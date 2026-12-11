@@ -1,0 +1,707 @@
+﻿//! Data model: library → notebooks → sections → pages → note containers.
+//! Everything is saved as JSON in the user's data folder.
+
+use serde::{Deserialize, Serialize};
+
+pub type Rgb = [u8; 3];
+
+pub fn now_secs() -> i64 {
+    chrono::Local::now().timestamp()
+}
+
+// ---------------------------------------------------------------- characters
+
+/// Formatting of a single character.
+#[derive(Clone, Copy, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct CharFmt {
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub bold: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub italic: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub underline: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub strike: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sub: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sup: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Rgb>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub highlight: Option<Rgb>,
+    /// Font size in points; `None` uses the paragraph style's size.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<f32>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub mono: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+// ---------------------------------------------------------------- paragraphs
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum ParaStyle {
+    #[default]
+    Normal,
+    H1,
+    H2,
+    H3,
+    H4,
+    H5,
+    H6,
+    PageTitle,
+    Citation,
+    Quote,
+    Code,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum ListKind {
+    #[default]
+    None,
+    Bullet,
+    Number,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum Align {
+    #[default]
+    Left,
+    Center,
+    Right,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct Tag {
+    pub kind: usize,
+    #[serde(default)]
+    pub done: bool,
+}
+
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Paragraph {
+    pub text: String,
+    /// One entry per character of `text`.
+    pub fmt: Vec<CharFmt>,
+    pub style: ParaStyle,
+    pub indent: u8,
+    pub list: ListKind,
+    pub tags: Vec<Tag>,
+    pub align: Align,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Run {
+    n: usize,
+    #[serde(flatten)]
+    f: CharFmt,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct ParagraphData {
+    text: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    runs: Vec<Run>,
+    #[serde(default)]
+    style: ParaStyle,
+    #[serde(default)]
+    indent: u8,
+    #[serde(default)]
+    list: ListKind,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    tags: Vec<Tag>,
+    #[serde(default)]
+    align: Align,
+}
+
+impl From<ParagraphData> for Paragraph {
+    fn from(d: ParagraphData) -> Self {
+        let mut fmt = Vec::new();
+        for r in d.runs {
+            fmt.extend(std::iter::repeat(r.f).take(r.n));
+        }
+        let mut p = Paragraph {
+            text: d.text,
+            fmt,
+            style: d.style,
+            indent: d.indent,
+            list: d.list,
+            tags: d.tags,
+            align: d.align,
+        };
+        p.normalize();
+        p
+    }
+}
+
+impl From<Paragraph> for ParagraphData {
+    fn from(p: Paragraph) -> Self {
+        let mut runs: Vec<Run> = Vec::new();
+        for f in &p.fmt {
+            match runs.last_mut() {
+                Some(r) if r.f == *f => r.n += 1,
+                _ => runs.push(Run { n: 1, f: *f }),
+            }
+        }
+        if runs.len() == 1 && runs[0].f == CharFmt::default() {
+            runs.clear();
+        }
+        ParagraphData {
+            text: p.text,
+            runs,
+            style: p.style,
+            indent: p.indent,
+            list: p.list,
+            tags: p.tags,
+            align: p.align,
+        }
+    }
+}
+
+impl Serialize for Paragraph {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        ParagraphData::from(self.clone()).serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Paragraph {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Ok(ParagraphData::deserialize(d)?.into())
+    }
+}
+
+impl Paragraph {
+    pub fn new(text: &str) -> Self {
+        let mut p = Paragraph { text: text.to_string(), ..Default::default() };
+        p.normalize();
+        p
+    }
+    pub fn styled(text: &str, style: ParaStyle) -> Self {
+        let mut p = Self::new(text);
+        p.style = style;
+        p
+    }
+    pub fn with_list(mut self, list: ListKind, indent: u8) -> Self {
+        self.list = list;
+        self.indent = indent;
+        self
+    }
+    pub fn with_tag(mut self, kind: usize, done: bool) -> Self {
+        self.tags.push(Tag { kind, done });
+        self
+    }
+    pub fn char_len(&self) -> usize {
+        self.text.chars().count()
+    }
+    /// Keeps one format entry per character.
+    pub fn normalize(&mut self) {
+        let n = self.char_len();
+        let fill = self.fmt.last().copied().unwrap_or_default();
+        self.fmt.resize(n, fill);
+    }
+    /// Applies a format to characters `a..b`.
+    pub fn format_range(&mut self, a: usize, b: usize, f: impl Fn(&mut CharFmt)) {
+        self.normalize();
+        let b = b.min(self.fmt.len());
+        for x in &mut self.fmt[a.min(b)..b] {
+            f(x);
+        }
+    }
+    /// Splits at character index `at`; returns the second half.
+    pub fn split_off(&mut self, at: usize) -> Paragraph {
+        self.normalize();
+        let byte = char_to_byte(&self.text, at);
+        let rest_text = self.text.split_off(byte);
+        let rest_fmt = self.fmt.split_off(at.min(self.fmt.len()));
+        Paragraph {
+            text: rest_text,
+            fmt: rest_fmt,
+            style: self.style,
+            indent: self.indent,
+            list: self.list,
+            tags: self.tags.iter().map(|t| Tag { kind: t.kind, done: false }).collect(),
+            align: self.align,
+        }
+    }
+    pub fn append(&mut self, other: Paragraph) {
+        self.normalize();
+        self.text.push_str(&other.text);
+        self.fmt.extend(other.fmt);
+        self.normalize();
+    }
+    pub fn insert_text(&mut self, at: usize, s: &str) {
+        self.normalize();
+        let at = at.min(self.char_len());
+        let f = if at > 0 { self.fmt[at - 1] } else { self.fmt.first().copied().unwrap_or_default() };
+        let byte = char_to_byte(&self.text, at);
+        self.text.insert_str(byte, s);
+        let n = s.chars().count();
+        for i in 0..n {
+            self.fmt.insert(at + i, f);
+        }
+    }
+}
+
+pub fn char_to_byte(s: &str, ci: usize) -> usize {
+    s.char_indices().nth(ci).map(|(b, _)| b).unwrap_or(s.len())
+}
+
+// ---------------------------------------------------------------- containers
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub enum Body {
+    Text { paras: Vec<Paragraph> },
+    Table { cells: Vec<Vec<String>>, widths: Vec<f32>, #[serde(default = "yes")] borders: bool },
+    Image { file: String, h: f32 },
+    /// A formula written in the formula editor.
+    Math { row: Vec<crate::math::MNode> },
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// A note container placed freely on the page (page coordinates in pixels at 100 % zoom).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Container {
+    pub id: u64,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub body: Body,
+}
+
+impl Container {
+    pub fn is_empty_text(&self) -> bool {
+        match &self.body {
+            Body::Text { paras } => paras.iter().all(|p| p.text.trim().is_empty() && p.tags.is_empty()),
+            Body::Math { row } => row.is_empty(),
+            _ => false,
+        }
+    }
+    pub fn plain_text(&self) -> String {
+        match &self.body {
+            Body::Text { paras } => paras.iter().map(|p| p.text.clone()).collect::<Vec<_>>().join("\n"),
+            Body::Table { cells, .. } => cells.iter().map(|r| r.join("\t")).collect::<Vec<_>>().join("\n"),
+            Body::Image { .. } => String::new(),
+            Body::Math { row } => crate::math::to_text(row),
+        }
+    }
+}
+
+// ---------------------------------------------------------------- ink
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum InkKind {
+    Pen,
+    Pencil,
+    Highlighter,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Stroke {
+    pub kind: InkKind,
+    pub color: Rgb,
+    /// Width in millimetres.
+    pub mm: f32,
+    pub pts: Vec<[f32; 2]>,
+}
+
+// ---------------------------------------------------------------- pages
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum Lines {
+    #[default]
+    None,
+    RuleNarrow,
+    RuleCollege,
+    RuleStandard,
+    RuleWide,
+    GridSmall,
+    GridMedium,
+    GridLarge,
+    GridVeryLarge,
+}
+
+impl Lines {
+    pub const ALL: [Lines; 9] = [
+        Lines::None,
+        Lines::RuleNarrow,
+        Lines::RuleCollege,
+        Lines::RuleStandard,
+        Lines::RuleWide,
+        Lines::GridSmall,
+        Lines::GridMedium,
+        Lines::GridLarge,
+        Lines::GridVeryLarge,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Lines::None => "Keine Linien",
+            Lines::RuleNarrow => "Schmale Linien",
+            Lines::RuleCollege => "Collegeblock-Linien",
+            Lines::RuleStandard => "Standardlinien",
+            Lines::RuleWide => "Breite Linien",
+            Lines::GridSmall => "Kleines Raster",
+            Lines::GridMedium => "Mittleres Raster",
+            Lines::GridLarge => "Großes Raster",
+            Lines::GridVeryLarge => "Sehr großes Raster",
+        }
+    }
+    /// Line spacing in pixels at 100 % zoom (estimated).
+    pub fn spacing(self) -> f32 {
+        match self {
+            Lines::None => 0.0,
+            Lines::RuleNarrow => 18.0,
+            Lines::RuleCollege => 21.0,
+            Lines::RuleStandard => 24.0,
+            Lines::RuleWide => 30.0,
+            Lines::GridSmall => 9.0,
+            Lines::GridMedium => 18.0,
+            Lines::GridLarge => 27.0,
+            Lines::GridVeryLarge => 36.0,
+        }
+    }
+    pub fn is_grid(self) -> bool {
+        matches!(self, Lines::GridSmall | Lines::GridMedium | Lines::GridLarge | Lines::GridVeryLarge)
+    }
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Page {
+    pub id: u64,
+    pub title: String,
+    pub created: i64,
+    #[serde(default)]
+    pub modified: i64,
+    /// 0 = page, 1 = subpage, 2 = sub-subpage.
+    #[serde(default)]
+    pub level: u8,
+    #[serde(default)]
+    pub collapsed: bool,
+    #[serde(default)]
+    pub items: Vec<Container>,
+    #[serde(default)]
+    pub strokes: Vec<Stroke>,
+    #[serde(default)]
+    pub color: Option<Rgb>,
+    #[serde(default)]
+    pub lines: Lines,
+    #[serde(default)]
+    pub line_color: Option<Rgb>,
+}
+
+impl Page {
+    pub fn new(id: u64, title: &str) -> Self {
+        let t = now_secs();
+        Page {
+            id,
+            title: title.into(),
+            created: t,
+            modified: t,
+            level: 0,
+            collapsed: false,
+            items: vec![],
+            strokes: vec![],
+            color: None,
+            lines: Lines::None,
+            line_color: None,
+        }
+    }
+    pub fn all_text(&self) -> String {
+        let mut s = self.title.clone();
+        for c in &self.items {
+            s.push('\n');
+            s.push_str(&c.plain_text());
+        }
+        s
+    }
+    pub fn preview(&self) -> String {
+        for c in &self.items {
+            let t = c.plain_text();
+            let t = t.trim();
+            if !t.is_empty() {
+                return t.lines().next().unwrap_or("").chars().take(60).collect();
+            }
+        }
+        String::new()
+    }
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Section {
+    pub id: u64,
+    pub name: String,
+    pub color: usize,
+    pub pages: Vec<Page>,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Notebook {
+    pub id: u64,
+    pub name: String,
+    pub color: usize,
+    pub sections: Vec<Section>,
+    #[serde(default = "yes")]
+    pub expanded: bool,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub enum Trashed {
+    Page { page: Page, notebook: u64, section: u64, section_name: String },
+    Section { section: Section, notebook: u64 },
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct TrashItem {
+    pub deleted: i64,
+    pub what: Trashed,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum PageSort {
+    #[default]
+    Manual,
+    Title,
+    Created,
+    Modified,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Settings {
+    #[serde(default = "yes")]
+    pub pages_left: bool,
+    #[serde(default)]
+    pub dark: bool,
+    #[serde(default)]
+    pub always_show_containers: bool,
+    #[serde(default)]
+    pub new_page_lines: Lines,
+    #[serde(default)]
+    pub page_sort: PageSort,
+    #[serde(default = "yes")]
+    pub show_dates: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            pages_left: true,
+            dark: false,
+            always_show_containers: false,
+            new_page_lines: Lines::None,
+            page_sort: PageSort::Manual,
+            show_dates: true,
+        }
+    }
+}
+
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct SecMeta {
+    #[serde(default)]
+    pub group: String,
+    /// Hash of the password (a lock against casual opening, not encryption).
+    #[serde(default)]
+    pub pw: Option<u64>,
+}
+
+pub fn pw_hash(s: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    ("notizbuch-salt", s).hash(&mut h);
+    h.finish()
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Library {
+    pub notebooks: Vec<Notebook>,
+    #[serde(default)]
+    pub trash: Vec<TrashItem>,
+    /// Section groups and passwords, by section id.
+    #[serde(default)]
+    pub secmeta: std::collections::HashMap<u64, SecMeta>,
+    pub next_id: u64,
+    #[serde(default)]
+    pub settings: Settings,
+}
+
+impl Library {
+    pub fn new_id(&mut self) -> u64 {
+        self.next_id += 1;
+        self.next_id
+    }
+
+    /// Notebook, section and page given by ids, if they still exist.
+    pub fn find_page(&self, page: u64) -> Option<(usize, usize, usize)> {
+        for (ni, nb) in self.notebooks.iter().enumerate() {
+            for (si, s) in nb.sections.iter().enumerate() {
+                if let Some(pi) = s.pages.iter().position(|p| p.id == page) {
+                    return Some((ni, si, pi));
+                }
+            }
+        }
+        None
+    }
+
+    pub fn sample() -> Library {
+        let mut lib = Library { notebooks: vec![], trash: vec![], secmeta: Default::default(), next_id: 0, settings: Settings::default() };
+        let nb_id = lib.new_id();
+        let mut sections = vec![];
+
+        // Section 1: quick notes
+        let sid = lib.new_id();
+        let pid = lib.new_id();
+        let mut p = Page::new(pid, "Willkommen");
+        let cid = lib.new_id();
+        let mut intro = Paragraph::new("Klicke irgendwo auf die Seite und schreibe los.");
+        intro.format_range(0, 7, |f| f.bold = true);
+        p.items.push(Container {
+            id: cid,
+            x: 48.0,
+            y: 140.0,
+            w: 520.0,
+            body: Body::Text {
+                paras: vec![
+                    Paragraph::styled("Erste Schritte", ParaStyle::H1),
+                    intro,
+                    Paragraph::new("Notizfelder lassen sich am oberen Rand verschieben.").with_list(ListKind::Bullet, 0),
+                    Paragraph::new("Mit Tab rückst du ein, mit Umschalt+Tab wieder aus.").with_list(ListKind::Bullet, 0),
+                    Paragraph::new("Unterpunkte funktionieren genauso.").with_list(ListKind::Bullet, 1),
+                    Paragraph::new("Tags setzt du mit Strg+1 bis Strg+9.").with_list(ListKind::Bullet, 0),
+                ],
+            },
+        });
+        let cid2 = lib.new_id();
+        p.items.push(Container {
+            id: cid2,
+            x: 620.0,
+            y: 140.0,
+            w: 300.0,
+            body: Body::Text {
+                paras: vec![
+                    Paragraph::styled("Heute erledigen", ParaStyle::H3),
+                    Paragraph::new("Einkaufsliste schreiben").with_tag(0, true),
+                    Paragraph::new("Ideen sammeln").with_tag(0, false),
+                    Paragraph::new("Wichtigen Termin eintragen").with_tag(1, false),
+                    Paragraph::new("Wie funktioniert das Raster?").with_tag(2, false),
+                ],
+            },
+        });
+        let tid = lib.new_id();
+        p.items.push(Container {
+            id: tid,
+            x: 48.0,
+            y: 380.0,
+            w: 420.0,
+            body: Body::Table {
+                cells: vec![
+                    vec!["Tag".into(), "Thema".into(), "Status".into()],
+                    vec!["Montag".into(), "Planung".into(), "fertig".into()],
+                    vec!["Dienstag".into(), "Entwurf".into(), "offen".into()],
+                ],
+                widths: vec![110.0, 160.0, 110.0],
+                borders: true,
+            },
+        });
+        let mid = lib.new_id();
+        p.items.push(Container {
+            id: mid,
+            x: 520.0,
+            y: 520.0,
+            w: 300.0,
+            body: Body::Math { row: crate::math::type_str("x=(-b+-sqrt b^2→-4ac→)/2a") },
+        });
+        p.strokes.push(Stroke {
+            kind: InkKind::Highlighter,
+            color: [0xFF, 0xFC, 0x00],
+            mm: 5.0,
+            pts: (0..30).map(|i| [640.0 + i as f32 * 6.0, 170.0 + (i as f32 * 0.3).sin()]).collect(),
+        });
+        p.strokes.push(Stroke {
+            kind: InkKind::Pen,
+            color: [0xE7, 0x12, 0x24],
+            mm: 0.5,
+            pts: (0..=40)
+                .map(|i| {
+                    let a = i as f32 / 40.0 * std::f32::consts::TAU;
+                    [760.0 + 70.0 * a.cos(), 430.0 + 34.0 * a.sin()]
+                })
+                .collect(),
+        });
+        let mut p2 = Page::new(lib.new_id(), "Besprechungsnotizen");
+        let c3 = lib.new_id();
+        p2.items.push(Container {
+            id: c3,
+            x: 48.0,
+            y: 140.0,
+            w: 500.0,
+            body: Body::Text {
+                paras: vec![
+                    Paragraph::styled("Teilnehmende", ParaStyle::H2),
+                    Paragraph::new("Team A").with_list(ListKind::Number, 0),
+                    Paragraph::new("Team B").with_list(ListKind::Number, 0),
+                    Paragraph::styled("Beschlüsse", ParaStyle::H2),
+                    Paragraph::new("Nächstes Treffen in zwei Wochen.").with_tag(4, false),
+                    Paragraph::styled("Gute Notizen sparen später Zeit.", ParaStyle::Quote),
+                ],
+            },
+        });
+        let mut p3 = Page::new(lib.new_id(), "Details");
+        p3.level = 1;
+        let c4 = lib.new_id();
+        p3.items.push(Container {
+            id: c4,
+            x: 48.0,
+            y: 140.0,
+            w: 460.0,
+            body: Body::Text {
+                paras: vec![
+                    Paragraph::new("Eine Unterseite gehört zur Seite darüber."),
+                    Paragraph::styled("let summe = a + b;", ParaStyle::Code),
+                ],
+            },
+        });
+        sections.push(Section { id: sid, name: "Schnelle Notizen".into(), color: 0, pages: vec![p, p2, p3] });
+
+        let s2 = lib.new_id();
+        let mut pp = Page::new(lib.new_id(), "Projektübersicht");
+        pp.lines = Lines::RuleCollege;
+        let c5 = lib.new_id();
+        pp.items.push(Container {
+            id: c5,
+            x: 48.0,
+            y: 140.0,
+            w: 480.0,
+            body: Body::Text {
+                paras: vec![
+                    Paragraph::styled("Ziele", ParaStyle::H1),
+                    Paragraph::new("Erste Version fertigstellen").with_tag(0, false),
+                    Paragraph::new("Rückmeldungen einholen").with_tag(0, false),
+                ],
+            },
+        });
+        sections.push(Section { id: s2, name: "Projekte".into(), color: 1, pages: vec![pp] });
+
+        let s3 = lib.new_id();
+        let pi = Page::new(lib.new_id(), "Ideensammlung");
+        sections.push(Section { id: s3, name: "Ideen".into(), color: 2, pages: vec![pi] });
+
+        lib.notebooks.push(Notebook { id: nb_id, name: "Mein Notizbuch".into(), color: 0, sections, expanded: true });
+
+        let nb2 = lib.new_id();
+        let s4 = lib.new_id();
+        let pr = Page::new(lib.new_id(), "Rezepte");
+        lib.notebooks.push(Notebook {
+            id: nb2,
+            name: "Privat".into(),
+            color: 6,
+            sections: vec![Section { id: s4, name: "Allgemein".into(), color: 5, pages: vec![pr] }],
+            expanded: false,
+        });
+        lib
+    }
+}
