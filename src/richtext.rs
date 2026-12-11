@@ -1,0 +1,174 @@
+﻿//! Character formatting while typing, and turning a paragraph into a laid-out text job.
+
+use crate::model::{CharFmt, ParaStyle, Rgb};
+use crate::style::{self, c, family_for, PT_TO_PX};
+use eframe::egui::{self, text::LayoutJob, Color32, FontId, Stroke, TextFormat};
+
+/// Adjusts per-character formats after the text changed from `old` to `new`.
+/// Inserted characters take `insert` or the format of the character before them.
+pub fn edit_fmt(old: &str, new: &str, fmt: &[CharFmt], insert: Option<CharFmt>) -> Vec<CharFmt> {
+    let o: Vec<char> = old.chars().collect();
+    let n: Vec<char> = new.chars().collect();
+    let mut fmt = fmt.to_vec();
+    fmt.resize(o.len(), fmt.last().copied().unwrap_or_default());
+    let max = o.len().min(n.len());
+    let mut pre = 0;
+    while pre < max && o[pre] == n[pre] {
+        pre += 1;
+    }
+    let mut suf = 0;
+    while suf < max - pre && o[o.len() - 1 - suf] == n[n.len() - 1 - suf] {
+        suf += 1;
+    }
+    let inserted = n.len() - pre - suf;
+    let f = insert.unwrap_or_else(|| {
+        if pre > 0 {
+            fmt[pre - 1]
+        } else {
+            fmt.get(pre).copied().unwrap_or_default()
+        }
+    });
+    let mut out = Vec::with_capacity(n.len());
+    out.extend_from_slice(&fmt[..pre]);
+    out.extend(std::iter::repeat(f).take(inserted));
+    out.extend_from_slice(&fmt[o.len() - suf..]);
+    out
+}
+
+/// Char ranges where `needle` occurs (case-insensitive).
+pub fn find_ranges(text: &str, needle: &str) -> Vec<(usize, usize)> {
+    let mut out = vec![];
+    if needle.is_empty() {
+        return out;
+    }
+    let hay: Vec<char> = text.chars().flat_map(|ch| ch.to_lowercase().take(1)).collect();
+    let nd: Vec<char> = needle.chars().flat_map(|ch| ch.to_lowercase().take(1)).collect();
+    if nd.len() > hay.len() {
+        return out;
+    }
+    let mut i = 0;
+    while i + nd.len() <= hay.len() {
+        if hay[i..i + nd.len()] == nd[..] {
+            out.push((i, i + nd.len()));
+            i += nd.len();
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// Char ranges of `[[page links]]` and web addresses.
+pub fn link_ranges(text: &str) -> Vec<(usize, usize, String)> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = vec![];
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '[' && chars.get(i + 1) == Some(&'[') {
+            if let Some(end) = (i + 2..chars.len().saturating_sub(1)).find(|&j| chars[j] == ']' && chars[j + 1] == ']') {
+                let target: String = chars[i + 2..end].iter().collect();
+                out.push((i, end + 2, format!("page:{target}")));
+                i = end + 2;
+                continue;
+            }
+        }
+        let rest: String = chars[i..chars.len().min(i + 8)].iter().collect();
+        if (rest.starts_with("http://") || rest.starts_with("https://") || rest.starts_with("www."))
+            && (i == 0 || chars[i - 1].is_whitespace() || chars[i - 1] == '(')
+        {
+            let mut j = i;
+            while j < chars.len() && !chars[j].is_whitespace() {
+                j += 1;
+            }
+            let url: String = chars[i..j].iter().collect();
+            let url = if url.starts_with("www.") { format!("https://{url}") } else { url };
+            out.push((i, j, url));
+            i = j;
+            continue;
+        }
+        i += 1;
+    }
+    out
+}
+
+pub struct JobCtx<'a> {
+    pub zoom: f32,
+    pub text_color: Color32,
+    pub search: &'a str,
+    pub para_highlight: Option<Rgb>,
+    pub strike_all: bool,
+}
+
+pub fn char_format(style: ParaStyle, f: &CharFmt, jc: &JobCtx) -> TextFormat {
+    let p = style.props();
+    let fam = if f.mono { style::Fam::Mono } else { p.fam };
+    let bold = f.bold ^ p.bold;
+    let italic = f.italic ^ p.italic;
+    let (family, synth) = family_for(fam, bold, italic);
+    let mut size = f.size.unwrap_or(p.size_pt) * PT_TO_PX * jc.zoom;
+    let mut valign = egui::Align::BOTTOM;
+    if f.sub || f.sup {
+        size *= 0.65;
+        valign = if f.sup { egui::Align::TOP } else { egui::Align::BOTTOM };
+    }
+    let mut color = f.color.map(c).or(p.color.map(c)).unwrap_or(jc.text_color);
+    // On a dark page dark text colours are lightened so they stay readable.
+    let lum = |k: Color32| 0.299 * k.r() as f32 + 0.587 * k.g() as f32 + 0.114 * k.b() as f32;
+    if lum(jc.text_color) > 128.0 && lum(color) < 120.0 {
+        color = color.lerp_to_gamma(Color32::WHITE, 0.6);
+    }
+    let background = f
+        .highlight
+        .or(jc.para_highlight)
+        .map(|h| Color32::from_rgb(h[0], h[1], h[2]))
+        .unwrap_or(Color32::TRANSPARENT);
+    let line = Stroke::new((size / 14.0).max(1.0), color);
+    TextFormat {
+        font_id: FontId::new(size, family),
+        color,
+        background,
+        italics: synth,
+        underline: if f.underline { line } else { Stroke::NONE },
+        strikethrough: if f.strike || jc.strike_all { line } else { Stroke::NONE },
+        valign,
+        ..Default::default()
+    }
+}
+
+/// Builds the laid-out text for a paragraph.
+pub fn build_job(text: &str, fmt: &[CharFmt], style: ParaStyle, jc: &JobCtx, wrap: f32) -> LayoutJob {
+    let mut job = LayoutJob { wrap: egui::text::TextWrapping { max_width: wrap, ..Default::default() }, ..Default::default() };
+    let hits = find_ranges(text, jc.search);
+    let links = link_ranges(text);
+    let chars: Vec<char> = text.chars().collect();
+    if chars.is_empty() {
+        let f = fmt.first().copied().unwrap_or_default();
+        job.append("", 0.0, char_format(style, &f, jc));
+        return job;
+    }
+    let mut seg = String::new();
+    let mut seg_fmt: Option<TextFormat> = None;
+    for (i, ch) in chars.iter().enumerate() {
+        let f = fmt.get(i).copied().unwrap_or_else(|| fmt.last().copied().unwrap_or_default());
+        let mut tf = char_format(style, &f, jc);
+        if links.iter().any(|(a, b, _)| i >= *a && i < *b) {
+            tf.color = Color32::from_rgb(0x00, 0x66, 0xCC);
+            tf.underline = Stroke::new(1.0, tf.color);
+        }
+        if hits.iter().any(|(a, b)| i >= *a && i < *b) {
+            tf.background = Color32::from_rgb(0xFF, 0xD8, 0x69);
+        }
+        if seg_fmt.as_ref() != Some(&tf) {
+            if let Some(sf) = seg_fmt.take() {
+                job.append(&seg, 0.0, sf);
+                seg.clear();
+            }
+            seg_fmt = Some(tf);
+        }
+        seg.push(*ch);
+    }
+    if let Some(sf) = seg_fmt {
+        job.append(&seg, 0.0, sf);
+    }
+    job
+}

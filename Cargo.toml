@@ -1,0 +1,22 @@
+[package]
+name = "notizbuch"
+version = "0.1.0"
+edition = "2021"
+description = "Ein lokales Notizbuch: Notizbücher, Abschnitte, Seiten, frei platzierbare Notizfelder, Tags, Zeichnen und Suche."
+
+[dependencies]
+eframe = "=0.29.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+rfd = "0.15"
+chrono = "0.4"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+winit = "0.30"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2

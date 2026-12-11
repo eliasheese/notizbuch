@@ -1,0 +1,376 @@
+//! Colours, paragraph styles, tags, ink defaults and fonts.
+//! Values and their sources are listed in MECHANICS.md.
+
+use crate::model::{InkKind, ParaStyle, Rgb};
+use eframe::egui::{self, Color32, FontData, FontDefinitions, FontFamily};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+pub fn c(rgb: Rgb) -> Color32 {
+    Color32::from_rgb(rgb[0], rgb[1], rgb[2])
+}
+
+/// Notebook / section colours (onmain.dll 0x181193970, read by ThemeColors::GetColor 0x1803c66c0).
+pub const BASE_COLORS: [Rgb; 16] = [
+    [0x8A, 0xA8, 0xE4],
+    [0xFF, 0xD8, 0x69],
+    [0xB7, 0xC9, 0x97],
+    [0xEE, 0x95, 0x97],
+    [0xB4, 0x9E, 0xDE],
+    [0x91, 0xBA, 0xAE],
+    [0xF6, 0xB0, 0x78],
+    [0xD5, 0xA4, 0xBB],
+    [0x9B, 0xBB, 0xD2],
+    [0xAB, 0x9C, 0xB7],
+    [0xE8, 0xD1, 0x99],
+    [0xF5, 0xF9, 0x6F],
+    [0xAD, 0xE7, 0x92],
+    [0x4D, 0xBC, 0xCA],
+    [0xBA, 0x75, 0x75],
+    [0x95, 0x95, 0xAA],
+];
+
+/// Stronger navigation colours of the same 16 slots (onmain.dll 0x181193930).
+pub const NAV_COLORS: [Rgb; 16] = [
+    [0x00, 0x4F, 0x8B],
+    [0xFF, 0xC1, 0x14],
+    [0x00, 0x8C, 0x3A],
+    [0xE7, 0x12, 0x24],
+    [0xAB, 0x00, 0x8B],
+    [0x00, 0xA0, 0xD7],
+    [0xF6, 0x63, 0x0D],
+    [0xD2, 0x00, 0x78],
+    [0x00, 0x69, 0xAF],
+    [0x5B, 0x2D, 0x90],
+    [0xC6, 0xA3, 0x77],
+    [0x7E, 0xC4, 0x00],
+    [0x00, 0xB4, 0x4B],
+    [0x1E, 0xC3, 0xB4],
+    [0xC1, 0x00, 0x52],
+    [0x84, 0x93, 0x98],
+];
+
+pub const COLOR_NAMES: [&str; 16] = [
+    "Blau",
+    "Gelb",
+    "Grün",
+    "Rot",
+    "Lila",
+    "Zyan",
+    "Orange",
+    "Magenta",
+    "Blaunebel",
+    "Lilanebel",
+    "Hellbraun",
+    "Zitronengelb",
+    "Apfelgrün",
+    "Blaugrün",
+    "Rote Kreide",
+    "Silber",
+];
+
+pub const ACCENT: Color32 = Color32::from_rgb(0x77, 0x19, 0xAA);
+pub const ACCENT_LIGHT: Color32 = Color32::from_rgb(0xF3, 0xEA, 0xF8);
+
+/// Text highlight colours offered in the ribbon (estimated: common office highlight set).
+pub const HIGHLIGHTS: [Rgb; 8] = [
+    [0xFF, 0xFF, 0x00],
+    [0x00, 0xFF, 0x00],
+    [0x00, 0xFF, 0xFF],
+    [0xFF, 0x00, 0xFF],
+    [0x00, 0x80, 0xFF],
+    [0xFF, 0x80, 0x00],
+    [0xC0, 0xC0, 0xC0],
+    [0xFF, 0xC0, 0xCB],
+];
+
+/// Font colours offered in the ribbon: black plus the 16 navigation colours.
+pub fn font_colors() -> Vec<Rgb> {
+    let mut v = vec![[0, 0, 0], [0x59, 0x59, 0x59]];
+    v.extend_from_slice(&NAV_COLORS);
+    v
+}
+
+// ---------------------------------------------------------------- paragraph styles
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Fam {
+    Body,
+    Light,
+    Mono,
+}
+
+pub struct StyleProps {
+    pub size_pt: f32,
+    pub color: Option<Rgb>,
+    pub fam: Fam,
+    pub bold: bool,
+    pub italic: bool,
+    /// Extra space above the paragraph, in pixels at 100 %.
+    pub space_before: f32,
+}
+
+impl ParaStyle {
+    pub const ALL: [ParaStyle; 11] = [
+        ParaStyle::H1,
+        ParaStyle::H2,
+        ParaStyle::H3,
+        ParaStyle::H4,
+        ParaStyle::H5,
+        ParaStyle::H6,
+        ParaStyle::PageTitle,
+        ParaStyle::Citation,
+        ParaStyle::Quote,
+        ParaStyle::Code,
+        ParaStyle::Normal,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            ParaStyle::Normal => "Normal",
+            ParaStyle::H1 => "Überschrift 1",
+            ParaStyle::H2 => "Überschrift 2",
+            ParaStyle::H3 => "Überschrift 3",
+            ParaStyle::H4 => "Überschrift 4",
+            ParaStyle::H5 => "Überschrift 5",
+            ParaStyle::H6 => "Überschrift 6",
+            ParaStyle::PageTitle => "Seitentitel",
+            ParaStyle::Citation => "Zitat (Quelle)",
+            ParaStyle::Quote => "Zitat",
+            ParaStyle::Code => "Code",
+        }
+    }
+    pub fn is_heading(self) -> bool {
+        matches!(
+            self,
+            ParaStyle::H1 | ParaStyle::H2 | ParaStyle::H3 | ParaStyle::H4 | ParaStyle::H5 | ParaStyle::H6 | ParaStyle::PageTitle
+        )
+    }
+    /// Normal = Calibri 11 (0x180b23468); Citation = #595959 Calibri 9 (0x180b2355c);
+    /// heading sizes and colours are estimated.
+    pub fn props(self) -> StyleProps {
+        let p = |size_pt, color: Option<Rgb>, fam, bold, italic, space_before| StyleProps {
+            size_pt,
+            color,
+            fam,
+            bold,
+            italic,
+            space_before,
+        };
+        match self {
+            ParaStyle::Normal => p(11.0, None, Fam::Body, false, false, 0.0),
+            ParaStyle::H1 => p(16.0, Some([0x1E, 0x4E, 0x79]), Fam::Body, false, false, 6.0),
+            ParaStyle::H2 => p(14.0, Some([0x2E, 0x75, 0xB5]), Fam::Body, false, false, 5.0),
+            ParaStyle::H3 => p(12.0, Some([0x1F, 0x37, 0x63]), Fam::Body, false, false, 4.0),
+            ParaStyle::H4 => p(12.0, Some([0x2F, 0x54, 0x96]), Fam::Body, false, true, 4.0),
+            ParaStyle::H5 => p(11.0, Some([0x2F, 0x54, 0x96]), Fam::Body, true, false, 3.0),
+            ParaStyle::H6 => p(11.0, Some([0x2F, 0x54, 0x96]), Fam::Body, true, true, 3.0),
+            ParaStyle::PageTitle => p(20.0, None, Fam::Light, false, false, 4.0),
+            ParaStyle::Citation => p(9.0, Some([0x59, 0x59, 0x59]), Fam::Body, false, false, 0.0),
+            ParaStyle::Quote => p(11.0, Some([0x59, 0x59, 0x59]), Fam::Body, false, true, 0.0),
+            ParaStyle::Code => p(11.0, None, Fam::Mono, false, false, 0.0),
+        }
+    }
+}
+
+/// Points to pixels at 100 % zoom (96 dpi).
+pub const PT_TO_PX: f32 = 96.0 / 72.0;
+/// Millimetres to pixels at 100 % zoom (96 dpi).
+pub const MM_TO_PX: f32 = 96.0 / 25.4;
+
+pub const FONT_SIZES: [f32; 16] = [8.0, 9.0, 10.0, 10.5, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 36.0, 48.0];
+
+// ---------------------------------------------------------------- tags
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum TagIcon {
+    Check,
+    Glyph(&'static str),
+    Highlight,
+}
+
+pub struct TagDef {
+    pub name: &'static str,
+    pub icon: TagIcon,
+    pub color: Rgb,
+    pub highlight: Option<Rgb>,
+}
+
+const fn t(name: &'static str, icon: TagIcon, color: Rgb, highlight: Option<Rgb>) -> TagDef {
+    TagDef { name, icon, color, highlight }
+}
+
+/// The standard tag set; the first nine have Ctrl+1 … Ctrl+9.
+pub const TAGS: &[TagDef] = &[
+    t("Aufgabe", TagIcon::Check, [0x2F, 0x54, 0x96], None),
+    t("Wichtig", TagIcon::Glyph("★"), [0xF2, 0xB7, 0x00], None),
+    t("Frage", TagIcon::Glyph("?"), [0x7B, 0x2F, 0xBE], None),
+    t("Für später merken", TagIcon::Highlight, [0xB0, 0x9A, 0x00], Some([0xFF, 0xFF, 0x00])),
+    t("Definition", TagIcon::Highlight, [0x2E, 0x8B, 0x2E], Some([0x92, 0xF0, 0x92])),
+    t("Hervorheben", TagIcon::Glyph("✎"), [0xC0, 0x30, 0x30], None),
+    t("Kontakt", TagIcon::Glyph("☺"), [0x2F, 0x54, 0x96], None),
+    t("Adresse", TagIcon::Glyph("⌂"), [0x2F, 0x54, 0x96], None),
+    t("Telefonnummer", TagIcon::Glyph("☎"), [0x2F, 0x54, 0x96], None),
+    t("Zu besuchende Website", TagIcon::Glyph("◎"), [0x00, 0x78, 0xD4], None),
+    t("Idee", TagIcon::Glyph("☀"), [0xE0, 0xA0, 0x00], None),
+    t("Kennwort", TagIcon::Glyph("⚿"), [0x80, 0x80, 0x80], None),
+    t("Kritisch", TagIcon::Glyph("!"), [0xE7, 0x12, 0x24], None),
+    t("Projekt A", TagIcon::Glyph("A"), [0xE7, 0x12, 0x24], None),
+    t("Projekt B", TagIcon::Glyph("B"), [0xF2, 0xB7, 0x00], None),
+    t("Film ansehen", TagIcon::Glyph("▶"), [0x5B, 0x2D, 0x90], None),
+    t("Buch lesen", TagIcon::Glyph("▤"), [0x8B, 0x45, 0x13], None),
+    t("Musik hören", TagIcon::Glyph("♫"), [0x00, 0x8C, 0x3A], None),
+    t("Quelle für Artikel", TagIcon::Glyph("✍"), [0x2F, 0x54, 0x96], None),
+    t("Für Blog merken", TagIcon::Glyph("✉"), [0xD2, 0x00, 0x78], None),
+    t("Mit Person A besprechen", TagIcon::Glyph("☻"), [0x00, 0x8C, 0x3A], None),
+    t("Mit Person B besprechen", TagIcon::Glyph("☻"), [0xF6, 0x63, 0x0D], None),
+    t("Mit Vorgesetzten besprechen", TagIcon::Glyph("☻"), [0xE7, 0x12, 0x24], None),
+    t("Per E-Mail senden", TagIcon::Glyph("✉"), [0x00, 0x78, 0xD4], None),
+    t("Besprechung planen", TagIcon::Glyph("▦"), [0x00, 0x78, 0xD4], None),
+    t("Rückruf", TagIcon::Glyph("☏"), [0x00, 0x78, 0xD4], None),
+    t("Aufgabe Priorität 1", TagIcon::Check, [0xE7, 0x12, 0x24], None),
+    t("Aufgabe Priorität 2", TagIcon::Check, [0xF2, 0xB7, 0x00], None),
+    t("Kundenanfrage", TagIcon::Check, [0x00, 0x8C, 0x3A], None),
+];
+
+// ---------------------------------------------------------------- ink
+
+/// Pen widths in mm (onmain.dll c_penThicknesses 0x1812187e8).
+pub const PEN_MM: [f32; 6] = [0.25, 0.35, 0.5, 1.0, 2.0, 3.5];
+/// Highlighter widths in mm (c_highlighterThicknesses 0x1812188a8).
+pub const HIGHLIGHTER_MM: [f32; 5] = [2.0, 4.0, 6.0, 8.0, 10.0];
+/// Eraser sizes in mm (c_eraserThicknesses 0x1812184c0).
+pub const ERASER_MM: [f32; 5] = [2.0, 2.5, 6.5, 7.5, 9.0];
+/// Highlighter alpha 127/255 (c_HighlighterStyleTransparency 0x18127c068).
+pub const HIGHLIGHTER_ALPHA: u8 = 127;
+/// Default pen: black, 2.8346 pt = 1 mm (c_DefaultPen 0x1816853e0).
+pub const DEFAULT_PEN: (Rgb, f32) = ([0, 0, 0], 1.0);
+/// Default highlighter: #FFFC00, nib 5 mm tall (c_DefaultHighlighter 0x181685408).
+pub const DEFAULT_HIGHLIGHTER: (Rgb, f32) = ([0xFF, 0xFC, 0x00], 5.0);
+/// Default pencil: #849398, 1 mm (c_DefaultPencil 0x181685430).
+pub const DEFAULT_PENCIL: (Rgb, f32) = ([0x84, 0x93, 0x98], 1.0);
+
+pub fn ink_color(kind: InkKind, rgb: Rgb) -> Color32 {
+    match kind {
+        InkKind::Pen => c(rgb),
+        InkKind::Pencil => Color32::from_rgba_unmultiplied(rgb[0], rgb[1], rgb[2], 200),
+        InkKind::Highlighter => Color32::from_rgba_unmultiplied(rgb[0], rgb[1], rgb[2], 255 - HIGHLIGHTER_ALPHA),
+    }
+}
+
+// ---------------------------------------------------------------- fonts
+
+static REAL_ITALIC: AtomicBool = AtomicBool::new(false);
+
+pub fn fam_body() -> FontFamily {
+    FontFamily::Name("body".into())
+}
+
+/// Family for a base font with bold/italic; second value says whether egui must slant it.
+pub fn family_for(fam: Fam, bold: bool, italic: bool) -> (FontFamily, bool) {
+    let real_italic = REAL_ITALIC.load(Ordering::Relaxed);
+    let name = match (fam, bold, italic && real_italic) {
+        (Fam::Mono, true, _) => "mono_b",
+        (Fam::Mono, false, _) => "mono",
+        (Fam::Light, false, false) => "light",
+        (_, false, false) => "body",
+        (_, true, false) => "body_b",
+        (_, false, true) => "body_i",
+        (_, true, true) => "body_bi",
+    };
+    let synth = italic && (!real_italic || fam == Fam::Mono);
+    (FontFamily::Name(name.into()), synth)
+}
+
+pub fn setup_fonts(ctx: &egui::Context) {
+    let mut fonts = FontDefinitions::default();
+    let mac = cfg!(target_os = "macos");
+    let dirs: [&str; 3] = if mac {
+        ["/System/Library/Fonts/Supplemental", "/System/Library/Fonts", "/Library/Fonts"]
+    } else {
+        ["C:\\Windows\\Fonts", "C:\\Windows\\Fonts", "C:\\Windows\\Fonts"]
+    };
+    let mut load = |key: &str, file: &str| -> bool {
+        let file = if mac {
+            match file {
+                "calibri.ttf" | "segoeui.ttf" => "Arial.ttf",
+                "calibrib.ttf" => "Arial Bold.ttf",
+                "calibrii.ttf" => "Arial Italic.ttf",
+                "calibriz.ttf" => "Arial Bold Italic.ttf",
+                "calibril.ttf" => "Arial.ttf",
+                "consola.ttf" => "Courier New.ttf",
+                "consolab.ttf" => "Courier New Bold.ttf",
+                "seguisym.ttf" => "Arial Unicode.ttf",
+                f => f,
+            }
+        } else {
+            file
+        };
+        let found = dirs.iter().find_map(|d| std::fs::read(std::path::Path::new(d).join(file)).ok());
+        match found.ok_or(()) {
+            Ok(bytes) => {
+                fonts.font_data.insert(key.to_string(), FontData::from_owned(bytes));
+                true
+            }
+            Err(_) => false,
+        }
+    };
+    let have_body = load("calibri", "calibri.ttf");
+    let have_b = load("calibrib", "calibrib.ttf");
+    let have_i = load("calibrii", "calibrii.ttf");
+    let have_bi = load("calibriz", "calibriz.ttf");
+    let have_l = load("calibril", "calibril.ttf");
+    let have_m = load("consola", "consola.ttf");
+    let have_mb = load("consolab", "consolab.ttf");
+    let have_ui = load("segoeui", "segoeui.ttf");
+    let have_sym = load("seguisym", "seguisym.ttf");
+    REAL_ITALIC.store(have_i && have_bi, Ordering::Relaxed);
+
+    let defaults: Vec<String> = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    let mono_defaults: Vec<String> = fonts.families.get(&FontFamily::Monospace).cloned().unwrap_or_default();
+    let mut chain = |first: Option<&str>, base: &Vec<String>| -> Vec<String> {
+        let mut v = vec![];
+        if let Some(f) = first {
+            v.push(f.to_string());
+        }
+        if have_body {
+            v.push("calibri".into());
+        }
+        if have_sym {
+            v.push("seguisym".into());
+        }
+        v.extend(base.iter().cloned());
+        v
+    };
+    let body = chain(None, &defaults);
+    let body_b = chain(have_b.then_some("calibrib"), &defaults);
+    let body_i = chain(have_i.then_some("calibrii"), &defaults);
+    let body_bi = chain(have_bi.then_some("calibriz"), &defaults);
+    let light = chain(have_l.then_some("calibril"), &defaults);
+    let mono = chain(have_m.then_some("consola"), &mono_defaults);
+    let mono_b = chain(have_mb.then_some("consolab").or(have_m.then_some("consola")), &mono_defaults);
+    fonts.families.insert(FontFamily::Name("body".into()), body);
+    fonts.families.insert(FontFamily::Name("body_b".into()), body_b);
+    fonts.families.insert(FontFamily::Name("body_i".into()), body_i);
+    fonts.families.insert(FontFamily::Name("body_bi".into()), body_bi);
+    fonts.families.insert(FontFamily::Name("light".into()), light);
+    fonts.families.insert(FontFamily::Name("mono".into()), mono);
+    fonts.families.insert(FontFamily::Name("mono_b".into()), mono_b);
+
+    // UI font: Segoe UI (ONENOTE.EXE 0x140086908).
+    if let Some(p) = fonts.families.get_mut(&FontFamily::Proportional) {
+        if have_sym {
+            p.insert(0, "seguisym".into());
+        }
+        if have_ui {
+            p.insert(0, "segoeui".into());
+        }
+    }
+    if mac {
+        if let Ok(b) = std::fs::read("/System/Library/Fonts/Apple Symbols.ttf") {
+            fonts.font_data.insert("applesym".into(), FontData::from_owned(b));
+            for f in fonts.families.values_mut() {
+                f.push("applesym".into());
+            }
+        }
+    }
+    ctx.set_fonts(fonts);
+}

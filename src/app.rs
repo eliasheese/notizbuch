@@ -1,0 +1,1213 @@
+//! Application state, saving, undo, keyboard shortcuts and editing commands.
+
+use crate::model::*;
+use crate::richtext;
+use crate::style::{self, DEFAULT_HIGHLIGHTER, DEFAULT_PEN, DEFAULT_PENCIL, ERASER_MM, TAGS};
+use eframe::egui::{self, Key, KeyboardShortcut, Modifiers};
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RibbonTab {
+    File,
+    Home,
+    Insert,
+    Draw,
+    View,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Tool {
+    Laser,
+    Lasso,
+    Type,
+    Eraser,
+    Ink(InkKind),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RightPanel {
+    None,
+    Search,
+    Tags,
+    Trash,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Scope {
+    All,
+    Notebook,
+    Section,
+    Page,
+}
+
+impl Scope {
+    pub fn label(self) -> &'static str {
+        match self {
+            Scope::All => "Alle Notizbücher",
+            Scope::Notebook => "Dieses Notizbuch",
+            Scope::Section => "Dieser Abschnitt",
+            Scope::Page => "Diese Seite",
+        }
+    }
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub enum RenameTarget {
+    Notebook(u64),
+    Section(u64),
+}
+
+pub struct FocusReq {
+    pub cid: u64,
+    pub para: usize,
+    /// Cursor to place; `None` keeps the previous selection.
+    pub cursor: Option<usize>,
+}
+
+#[derive(Clone, Copy)]
+pub enum CharOp {
+    Bold,
+    Italic,
+    Underline,
+    Strike,
+    Sub,
+    Sup,
+    Color(Option<Rgb>),
+    Highlight(Option<Rgb>),
+    Size(f32),
+    Grow(bool),
+    Clear,
+}
+
+pub struct App {
+    pub lib: Library,
+    pub nb: usize,
+    pub sec: usize,
+    pub page: usize,
+    pub zoom: f32,
+    pub tab: RibbonTab,
+    pub tab_switched: f64,
+    pub tool: Tool,
+    pub pen: (Rgb, f32),
+    pub pencil: (Rgb, f32),
+    pub highlighter: (Rgb, f32),
+    pub eraser_mm: f32,
+    pub last_highlight: Rgb,
+    pub last_font_color: Rgb,
+
+    pub focus: Option<(u64, usize)>,
+    pub prev_focus: Option<(u64, usize)>,
+    pub last_focus: Option<(u64, usize)>,
+    pub want_focus: Option<FocusReq>,
+    pub focused_cell: Option<(u64, usize, usize)>,
+    pub last_cell: Option<(u64, usize, usize)>,
+    pub selected: Option<u64>,
+    pub pending_fmt: Option<CharFmt>,
+    pub single_row: HashMap<(u64, usize), bool>,
+    pub heights: HashMap<u64, f32>,
+    pub drawing: Option<Stroke>,
+    pub open_link: Option<String>,
+    pub focus_title: bool,
+    pub laser_trail: Vec<(egui::Pos2, f64)>,
+    pub lasso_rect: Option<([f32; 2], [f32; 2])>,
+    pub sel_strokes: Vec<usize>,
+    pub lasso_move: bool,
+    pub unlocked: std::collections::HashSet<u64>,
+    pub pw_dialog: Option<(u64, String, bool)>,
+    pub pw_entry: String,
+    pub pw_error: bool,
+    pub group_edit: Option<(u64, String)>,
+    pub math: Option<(u64, crate::math::Cursor)>,
+    pub want_math: Option<u64>,
+    pub ribbon_rect: egui::Rect,
+    pub want_cell: Option<(u64, usize, usize)>,
+
+    pub undo: Vec<Page>,
+    pub redo: Vec<Page>,
+    pub last_change: f64,
+
+    pub search: String,
+    pub search_scope: Scope,
+    pub focus_search: bool,
+    pub right: RightPanel,
+    pub tag_scope: Scope,
+    pub hide_done: bool,
+    pub full_page: bool,
+    pub renaming: Option<RenameTarget>,
+    pub rename_buf: String,
+    pub confirm_delete_nb: Option<u64>,
+    pub textures: HashMap<String, egui::TextureHandle>,
+    pub status: String,
+
+    pub data_dir: PathBuf,
+    pub saved_json: String,
+    pub last_save: f64,
+    pub no_save: bool,
+    pub screenshot: Option<PathBuf>,
+    pub frame: u64,
+    pub shot_requested: bool,
+}
+
+impl App {
+    pub fn new(cc: &eframe::CreationContext<'_>, screenshot: Option<PathBuf>) -> Self {
+        style::setup_fonts(&cc.egui_ctx);
+        cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
+        let base = std::env::var("APPDATA")
+            .map(PathBuf::from)
+            .or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join("Library").join("Application Support")))
+            .unwrap_or_else(|_| std::env::temp_dir());
+        let data_dir = base.join("Notizbuch");
+        let no_save = screenshot.is_some();
+        let lib = if no_save {
+            Library::sample()
+        } else {
+            std::fs::read_to_string(data_dir.join("library.json"))
+                .ok()
+                .and_then(|s| serde_json::from_str::<Library>(&s).ok())
+                .filter(|l| !l.notebooks.is_empty())
+                .unwrap_or_else(Library::sample)
+        };
+        let mut app = App {
+            lib,
+            nb: 0,
+            sec: 0,
+            page: 0,
+            zoom: 1.0,
+            tab: RibbonTab::Home,
+            tab_switched: -10.0,
+            tool: Tool::Type,
+            pen: DEFAULT_PEN,
+            pencil: DEFAULT_PENCIL,
+            highlighter: DEFAULT_HIGHLIGHTER,
+            eraser_mm: ERASER_MM[2],
+            last_highlight: style::HIGHLIGHTS[0],
+            last_font_color: style::NAV_COLORS[3],
+            focus: None,
+            prev_focus: None,
+            last_focus: None,
+            want_focus: None,
+            focused_cell: None,
+            last_cell: None,
+            selected: None,
+            pending_fmt: None,
+            single_row: HashMap::new(),
+            heights: HashMap::new(),
+            drawing: None,
+            open_link: None,
+            focus_title: false,
+            laser_trail: vec![],
+            lasso_rect: None,
+            sel_strokes: vec![],
+            lasso_move: false,
+            unlocked: Default::default(),
+            pw_dialog: None,
+            pw_entry: String::new(),
+            pw_error: false,
+            group_edit: None,
+            math: None,
+            want_math: None,
+            ribbon_rect: egui::Rect::NOTHING,
+            want_cell: None,
+            undo: vec![],
+            redo: vec![],
+            last_change: 0.0,
+            search: String::new(),
+            search_scope: Scope::All,
+            focus_search: false,
+            right: RightPanel::None,
+            tag_scope: Scope::All,
+            hide_done: false,
+            full_page: false,
+            renaming: None,
+            rename_buf: String::new(),
+            confirm_delete_nb: None,
+            textures: HashMap::new(),
+            status: String::new(),
+            data_dir,
+            saved_json: String::new(),
+            last_save: 0.0,
+            no_save,
+            screenshot,
+            frame: 0,
+            shot_requested: false,
+        };
+        if std::env::args().any(|a| a == "--dark") {
+            app.lib.settings.dark = true;
+        }
+        app.purge_trash();
+        app.saved_json = serde_json::to_string(&app.lib).unwrap_or_default();
+        app.apply_visuals(&cc.egui_ctx);
+        app
+    }
+
+    pub fn apply_visuals(&self, ctx: &egui::Context) {
+        let mut v = if self.lib.settings.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
+        v.selection.bg_fill = egui::Color32::from_rgb(0xC9, 0xA8, 0xE0);
+        v.selection.stroke.color = style::ACCENT;
+        v.hyperlink_color = egui::Color32::from_rgb(0x00, 0x66, 0xCC);
+        // Modern Office-like look: flat controls, soft rounding, animated hover.
+        let dark = self.lib.settings.dark;
+        let hov = if dark { egui::Color32::from_gray(70) } else { egui::Color32::from_rgb(0xE9, 0xDD, 0xF1) };
+        let act = if dark { egui::Color32::from_gray(90) } else { egui::Color32::from_rgb(0xD2, 0xBC, 0xE3) };
+        let r = egui::Rounding::same(4.0);
+        v.widgets.inactive.rounding = r;
+        v.widgets.hovered.rounding = r;
+        v.widgets.active.rounding = r;
+        v.widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
+        v.widgets.inactive.bg_stroke = egui::Stroke::NONE;
+        v.widgets.hovered.weak_bg_fill = hov;
+        v.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, style::ACCENT.linear_multiply(0.5));
+        v.widgets.hovered.expansion = 0.0;
+        v.widgets.active.weak_bg_fill = act;
+        v.widgets.active.expansion = 0.0;
+        ctx.set_visuals(v);
+        ctx.style_mut(|st| st.animation_time = 0.14);
+    }
+
+    // ------------------------------------------------------------ navigation
+
+    pub fn clamp_nav(&mut self) {
+        if self.lib.notebooks.is_empty() {
+            let id = self.lib.new_id();
+            self.lib.notebooks.push(Notebook { id, name: "Notizbuch".into(), color: 0, sections: vec![], expanded: true });
+        }
+        self.nb = self.nb.min(self.lib.notebooks.len() - 1);
+        let nb = &self.lib.notebooks[self.nb];
+        self.sec = self.sec.min(nb.sections.len().saturating_sub(1));
+        let pages = nb.sections.get(self.sec).map(|s| s.pages.len()).unwrap_or(0);
+        self.page = self.page.min(pages.saturating_sub(1));
+    }
+
+    pub fn cur(&self) -> Option<(usize, usize, usize)> {
+        let s = self.lib.notebooks.get(self.nb)?.sections.get(self.sec)?;
+        if self.page < s.pages.len() {
+            Some((self.nb, self.sec, self.page))
+        } else {
+            None
+        }
+    }
+
+    pub fn cur_page(&self) -> Option<&Page> {
+        let (n, s, p) = self.cur()?;
+        Some(&self.lib.notebooks[n].sections[s].pages[p])
+    }
+
+    pub fn cur_page_mut(&mut self) -> Option<&mut Page> {
+        let (n, s, p) = self.cur()?;
+        Some(&mut self.lib.notebooks[n].sections[s].pages[p])
+    }
+
+    pub fn is_locked(&self, sid: u64) -> bool {
+        self.lib.secmeta.get(&sid).map(|m| m.pw.is_some()).unwrap_or(false) && !self.unlocked.contains(&sid)
+    }
+
+    pub fn cur_section(&self) -> Option<&Section> {
+        self.lib.notebooks.get(self.nb)?.sections.get(self.sec)
+    }
+
+    pub fn reset_focus(&mut self) {
+        self.focus = None;
+        self.prev_focus = None;
+        self.last_focus = None;
+        self.want_focus = None;
+        self.focused_cell = None;
+        self.last_cell = None;
+        self.selected = None;
+        self.pending_fmt = None;
+        self.drawing = None;
+        self.math = None;
+        self.sel_strokes.clear();
+        self.lasso_rect = None;
+    }
+
+    pub fn go(&mut self, nb: usize, sec: usize, page: usize) {
+        if (nb, sec, page) != (self.nb, self.sec, self.page) {
+            self.reset_focus();
+        }
+        self.nb = nb;
+        self.sec = sec;
+        self.page = page;
+        if let Some(n) = self.lib.notebooks.get_mut(nb) {
+            n.expanded = true;
+        }
+        self.clamp_nav();
+    }
+
+    pub fn go_page_id(&mut self, id: u64) {
+        if let Some((n, s, p)) = self.lib.find_page(id) {
+            self.go(n, s, p);
+        }
+    }
+
+    pub fn add_page(&mut self, level: u8, title: &str) {
+        self.clamp_nav();
+        if self.lib.notebooks[self.nb].sections.is_empty() {
+            self.add_section();
+        }
+        let id = self.lib.new_id();
+        let mut p = Page::new(id, title);
+        p.level = level;
+        p.lines = self.lib.settings.new_page_lines;
+        let sec = &mut self.lib.notebooks[self.nb].sections[self.sec];
+        // Insert after the current page and its subpages.
+        let mut at = sec.pages.len();
+        if level > 0 && self.page < sec.pages.len() {
+            at = self.page + 1;
+            let base = sec.pages[self.page].level;
+            while at < sec.pages.len() && sec.pages[at].level > base {
+                at += 1;
+            }
+        }
+        sec.pages.insert(at, p);
+        let (n, s) = (self.nb, self.sec);
+        self.go(n, s, at);
+        self.focus_title = true;
+        self.status = "Neue Seite erstellt".into();
+    }
+
+    pub fn add_section(&mut self) {
+        self.clamp_nav();
+        let id = self.lib.new_id();
+        let pid = self.lib.new_id();
+        let nb = &mut self.lib.notebooks[self.nb];
+        let color = (nb.sections.len() + 1) % 16;
+        let name = format!("Neuer Abschnitt {}", nb.sections.len() + 1);
+        nb.sections.push(Section { id, name: name.clone(), color, pages: vec![Page::new(pid, "")] });
+        let s = nb.sections.len() - 1;
+        let n = self.nb;
+        self.go(n, s, 0);
+        self.renaming = Some(RenameTarget::Section(id));
+        self.rename_buf = name;
+    }
+
+    pub fn add_notebook(&mut self) {
+        let id = self.lib.new_id();
+        let sid = self.lib.new_id();
+        let pid = self.lib.new_id();
+        let color = self.lib.notebooks.len() % 16;
+        let name = format!("Neues Notizbuch {}", self.lib.notebooks.len() + 1);
+        self.lib.notebooks.push(Notebook {
+            id,
+            name: name.clone(),
+            color,
+            sections: vec![Section { id: sid, name: "Neuer Abschnitt 1".into(), color: (color + 1) % 16, pages: vec![Page::new(pid, "")] }],
+            expanded: true,
+        });
+        let n = self.lib.notebooks.len() - 1;
+        self.go(n, 0, 0);
+        self.renaming = Some(RenameTarget::Notebook(id));
+        self.rename_buf = name;
+    }
+
+    /// A new page in the first notebook's "Schnelle Notizen" section.
+    pub fn quick_note(&mut self) {
+        self.clamp_nav();
+        let si = match self.lib.notebooks[0].sections.iter().position(|s| s.name == "Schnelle Notizen") {
+            Some(i) => i,
+            None => {
+                let id = self.lib.new_id();
+                self.lib.notebooks[0].sections.push(Section { id, name: "Schnelle Notizen".into(), color: 0, pages: vec![] });
+                self.lib.notebooks[0].sections.len() - 1
+            }
+        };
+        self.go(0, si, 0);
+        self.add_page(0, "");
+        self.focus_title = false;
+        let cid = self.lib.new_id();
+        if let Some(p) = self.cur_page_mut() {
+            p.items.push(Container { id: cid, x: 48.0, y: 140.0, w: 480.0, body: Body::Text { paras: vec![Paragraph::new("")] } });
+        }
+        self.want_focus = Some(FocusReq { cid, para: 0, cursor: Some(0) });
+    }
+
+    pub fn delete_page(&mut self, n: usize, s: usize, p: usize) {
+        let nb_id = self.lib.notebooks[n].id;
+        let sec = &mut self.lib.notebooks[n].sections[s];
+        if p >= sec.pages.len() {
+            return;
+        }
+        let page = sec.pages.remove(p);
+        let (sid, sname) = (sec.id, sec.name.clone());
+        // Subpages move up one level.
+        let base = page.level;
+        let mut i = p;
+        while i < sec.pages.len() && sec.pages[i].level > base {
+            sec.pages[i].level -= 1;
+            i += 1;
+        }
+        self.lib.trash.push(TrashItem {
+            deleted: now_secs(),
+            what: Trashed::Page { page, notebook: nb_id, section: sid, section_name: sname },
+        });
+        self.reset_focus();
+        self.clamp_nav();
+        self.status = "Seite in den Papierkorb verschoben".into();
+    }
+
+    pub fn delete_section(&mut self, n: usize, s: usize) {
+        let nb_id = self.lib.notebooks[n].id;
+        let section = self.lib.notebooks[n].sections.remove(s);
+        self.lib.trash.push(TrashItem { deleted: now_secs(), what: Trashed::Section { section, notebook: nb_id } });
+        self.reset_focus();
+        self.clamp_nav();
+        self.status = "Abschnitt in den Papierkorb verschoben".into();
+    }
+
+    pub fn restore(&mut self, i: usize) {
+        let item = self.lib.trash.remove(i);
+        match item.what {
+            Trashed::Page { page, notebook, section, section_name } => {
+                let ni = self.lib.notebooks.iter().position(|n| n.id == notebook).unwrap_or(0);
+                let si = match self.lib.notebooks[ni].sections.iter().position(|s| s.id == section) {
+                    Some(s) => s,
+                    None => {
+                        let id = self.lib.new_id();
+                        self.lib.notebooks[ni].sections.push(Section { id, name: section_name, color: 0, pages: vec![] });
+                        self.lib.notebooks[ni].sections.len() - 1
+                    }
+                };
+                let pid = page.id;
+                self.lib.notebooks[ni].sections[si].pages.push(page);
+                self.go_page_id(pid);
+            }
+            Trashed::Section { section, notebook } => {
+                let ni = self.lib.notebooks.iter().position(|n| n.id == notebook).unwrap_or(0);
+                self.lib.notebooks[ni].sections.push(section);
+                let si = self.lib.notebooks[ni].sections.len() - 1;
+                self.go(ni, si, 0);
+            }
+        }
+        self.status = "Wiederhergestellt".into();
+    }
+
+    /// Items stay 60 days in the recycle bin (estimated).
+    pub fn purge_trash(&mut self) {
+        let limit = now_secs() - 60 * 24 * 3600;
+        self.lib.trash.retain(|t| t.deleted >= limit);
+    }
+
+    // ------------------------------------------------------------ editing helpers
+
+    fn para_id(cid: u64, pi: usize) -> egui::Id {
+        egui::Id::new(("para", cid, pi))
+    }
+
+    /// The paragraph the formatting commands act on.
+    pub fn target_para(&self) -> Option<(u64, usize)> {
+        let (cid, pi) = self.focus.or(self.last_focus)?;
+        let page = self.cur_page()?;
+        let c = page.items.iter().find(|c| c.id == cid)?;
+        match &c.body {
+            Body::Text { paras } if pi < paras.len() => Some((cid, pi)),
+            _ => None,
+        }
+    }
+
+    fn selection(&self, ctx: &egui::Context, cid: u64, pi: usize, len: usize) -> (usize, usize) {
+        let st = egui::text_edit::TextEditState::load(ctx, Self::para_id(cid, pi));
+        match st.and_then(|s| s.cursor.char_range()) {
+            Some(r) => {
+                let a = r.primary.index.min(r.secondary.index).min(len);
+                let b = r.primary.index.max(r.secondary.index).min(len);
+                (a, b)
+            }
+            None => (0, 0),
+        }
+    }
+
+    fn with_para<R>(&mut self, cid: u64, pi: usize, f: impl FnOnce(&mut Paragraph) -> R) -> Option<R> {
+        let page = self.cur_page_mut()?;
+        let c = page.items.iter_mut().find(|c| c.id == cid)?;
+        match &mut c.body {
+            Body::Text { paras } => paras.get_mut(pi).map(f),
+            _ => None,
+        }
+    }
+
+    pub fn refocus(&mut self) {
+        if let Some((cid, pi)) = self.target_para() {
+            self.want_focus = Some(FocusReq { cid, para: pi, cursor: None });
+        }
+    }
+
+    pub fn apply_char(&mut self, ctx: &egui::Context, op: CharOp) {
+        let targets: Vec<(u64, usize, usize, usize)> = if let Some((cid, pi)) = self.target_para() {
+            let len = self.with_para(cid, pi, |p| p.char_len()).unwrap_or(0);
+            let (a, b) = self.selection(ctx, cid, pi, len);
+            if a == b {
+                // No selection: format what is typed next.
+                let cur = self
+                    .with_para(cid, pi, |p| {
+                        p.normalize();
+                        if a > 0 { p.fmt[a - 1] } else { p.fmt.first().copied().unwrap_or_default() }
+                    })
+                    .unwrap_or_default();
+                let mut f = self.pending_fmt.unwrap_or(cur);
+                let style = self.with_para(cid, pi, |p| p.style).unwrap_or_default();
+                let on = is_on(&f, op);
+                mutate(&mut f, op, on, style);
+                self.pending_fmt = Some(f);
+                self.refocus();
+                return;
+            }
+            vec![(cid, pi, a, b)]
+        } else if let Some(sel) = self.selected {
+            // A selected note container: format all of it.
+            let page = match self.cur_page() {
+                Some(p) => p,
+                None => return,
+            };
+            match page.items.iter().find(|c| c.id == sel).map(|c| &c.body) {
+                Some(Body::Text { paras }) => paras.iter().enumerate().map(|(i, p)| (sel, i, 0, p.char_len())).collect(),
+                _ => vec![],
+            }
+        } else {
+            vec![]
+        };
+        if targets.is_empty() {
+            self.status = "Klicke zuerst in einen Text".into();
+            return;
+        }
+        // Toggles switch on unless every selected character already has it.
+        let all_on = targets.iter().all(|&(cid, pi, a, b)| {
+            self.with_para(cid, pi, |p| {
+                p.normalize();
+                p.fmt[a..b].iter().all(|f| is_on(f, op))
+            })
+            .unwrap_or(false)
+        });
+        for (cid, pi, a, b) in targets {
+            self.with_para(cid, pi, |p| {
+                let style = p.style;
+                p.format_range(a, b, |f| mutate(f, op, all_on, style));
+            });
+        }
+        self.refocus();
+    }
+
+    pub fn apply_para(&mut self, f: impl Fn(&mut Paragraph)) {
+        if let Some((cid, pi)) = self.target_para() {
+            self.with_para(cid, pi, f);
+            self.refocus();
+        } else if let Some(sel) = self.selected {
+            if let Some(page) = self.cur_page_mut() {
+                if let Some(Body::Text { paras }) = page.items.iter_mut().find(|c| c.id == sel).map(|c| &mut c.body) {
+                    for p in paras.iter_mut() {
+                        f(p);
+                    }
+                }
+            }
+        } else {
+            self.status = "Klicke zuerst in einen Text".into();
+        }
+    }
+
+    pub fn toggle_tag(&mut self, kind: usize) {
+        self.apply_para(|p| {
+            if let Some(i) = p.tags.iter().position(|t| t.kind == kind) {
+                p.tags.remove(i);
+            } else {
+                p.tags.push(Tag { kind, done: false });
+            }
+        });
+    }
+
+    pub fn set_list(&mut self, list: ListKind) {
+        let current = self
+            .target_para()
+            .and_then(|(c, p)| self.with_para(c, p, |p| p.list))
+            .unwrap_or(ListKind::None);
+        let new = if current == list { ListKind::None } else { list };
+        self.apply_para(|p| p.list = new);
+    }
+
+    pub fn insert_text(&mut self, ctx: &egui::Context, s: &str) {
+        if let Some((cid, pi)) = self.target_para() {
+            let len = self.with_para(cid, pi, |p| p.char_len()).unwrap_or(0);
+            let (_, b) = self.selection(ctx, cid, pi, len);
+            self.with_para(cid, pi, |p| p.insert_text(b, s));
+            self.want_focus = Some(FocusReq { cid, para: pi, cursor: Some(b + s.chars().count()) });
+        } else {
+            self.new_container_with(Paragraph::new(s));
+        }
+    }
+
+    /// New note container below the existing ones.
+    pub fn new_container_with(&mut self, p: Paragraph) {
+        let cid = self.lib.new_id();
+        let heights = self.heights.clone();
+        let len = p.char_len();
+        if let Some(page) = self.cur_page_mut() {
+            let y = page.items.iter().map(|c| c.y + heights.get(&c.id).copied().unwrap_or(30.0)).fold(140.0f32, f32::max) + 20.0;
+            page.items.push(Container { id: cid, x: 48.0, y, w: 480.0, body: Body::Text { paras: vec![p] } });
+            self.want_focus = Some(FocusReq { cid, para: 0, cursor: Some(len) });
+        }
+    }
+
+    /// New formula container below the others; the cursor goes into it.
+    pub fn new_math(&mut self) -> Option<u64> {
+        let cid = self.lib.new_id();
+        let heights = self.heights.clone();
+        let page = self.cur_page_mut()?;
+        let y = page.items.iter().map(|c| c.y + heights.get(&c.id).copied().unwrap_or(30.0)).fold(140.0f32, f32::max) + 20.0;
+        page.items.push(Container { id: cid, x: 48.0, y, w: 300.0, body: Body::Math { row: vec![] } });
+        self.math = Some((cid, crate::math::Cursor::default()));
+        self.want_math = Some(cid);
+        self.selected = None;
+        Some(cid)
+    }
+
+    /// Runs an action on the formula being edited (creating a formula if there is none).
+    pub fn math_edit(&mut self, f: impl FnOnce(&mut Vec<crate::math::MNode>, &mut crate::math::Cursor)) {
+        let exists = self
+            .math
+            .as_ref()
+            .map(|(cid, _)| self.cur_page().map(|p| p.items.iter().any(|c| c.id == *cid && matches!(c.body, Body::Math { .. }))).unwrap_or(false))
+            .unwrap_or(false);
+        if !exists {
+            // A selected formula container is edited too.
+            let sel = self.selected.filter(|s| {
+                self.cur_page().map(|p| p.items.iter().any(|c| c.id == *s && matches!(c.body, Body::Math { .. }))).unwrap_or(false)
+            });
+            match sel {
+                Some(s) => {
+                    self.math = Some((s, crate::math::Cursor::default()));
+                    if let Some(Body::Math { row }) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == s)).map(|c| &c.body) {
+                        let end = crate::math::Cursor::end(row);
+                        self.math = Some((s, end));
+                    }
+                }
+                None => {
+                    if self.new_math().is_none() {
+                        return;
+                    }
+                }
+            }
+        }
+        let Some((cid, mut cur)) = self.math.clone() else { return };
+        if let Some(page) = self.cur_page_mut() {
+            if let Some(Body::Math { row }) = page.items.iter_mut().find(|c| c.id == cid).map(|c| &mut c.body) {
+                f(row, &mut cur);
+            }
+        }
+        self.math = Some((cid, cur));
+        self.want_math = Some(cid);
+    }
+
+    pub fn insert_table(&mut self, rows: usize, cols: usize) {
+        let cid = self.lib.new_id();
+        let heights = self.heights.clone();
+        if let Some(page) = self.cur_page_mut() {
+            let y = page.items.iter().map(|c| c.y + heights.get(&c.id).copied().unwrap_or(30.0)).fold(140.0f32, f32::max) + 20.0;
+            page.items.push(Container {
+                id: cid,
+                x: 48.0,
+                y,
+                w: 120.0 * cols as f32,
+                body: Body::Table { cells: vec![vec![String::new(); cols]; rows], widths: vec![120.0; cols], borders: true },
+            });
+            self.selected = Some(cid);
+        }
+    }
+
+    pub fn insert_image(&mut self) {
+        let Some(path) = rfd::FileDialog::new().add_filter("Bilder", &["png", "jpg", "jpeg"]).pick_file() else {
+            return;
+        };
+        let dims = image::image_dimensions(&path).unwrap_or((400, 300));
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("png").to_lowercase();
+        let cid = self.lib.new_id();
+        let file = format!("bild-{cid}.{ext}");
+        let dir = self.data_dir.join("bilder");
+        let _ = std::fs::create_dir_all(&dir);
+        if std::fs::copy(&path, dir.join(&file)).is_err() {
+            self.status = "Bild konnte nicht kopiert werden".into();
+            return;
+        }
+        let w = (dims.0 as f32).min(600.0);
+        let h = w * dims.1 as f32 / dims.0.max(1) as f32;
+        let heights = self.heights.clone();
+        if let Some(page) = self.cur_page_mut() {
+            let y = page.items.iter().map(|c| c.y + heights.get(&c.id).copied().unwrap_or(30.0)).fold(140.0f32, f32::max) + 20.0;
+            page.items.push(Container { id: cid, x: 48.0, y, w, body: Body::Image { file, h } });
+        }
+    }
+
+    pub fn table_op(&mut self, op: &str) {
+        let Some((cid, r, c)) = self.focused_cell.or(self.last_cell) else {
+            self.status = "Klicke zuerst in eine Tabellenzelle".into();
+            return;
+        };
+        let Some(page) = self.cur_page_mut() else { return };
+        let Some(cont) = page.items.iter_mut().find(|x| x.id == cid) else { return };
+        let mut width = None;
+        if let Body::Table { cells, widths, borders } = &mut cont.body {
+            let cols = widths.len();
+            match op {
+                "row_above" => cells.insert(r, vec![String::new(); cols]),
+                "row_below" => cells.insert(r + 1, vec![String::new(); cols]),
+                "col_left" | "col_right" => {
+                    let at = if op == "col_left" { c } else { c + 1 };
+                    for row in cells.iter_mut() {
+                        row.insert(at, String::new());
+                    }
+                    widths.insert(at, 120.0);
+                }
+                "del_row" if cells.len() > 1 => {
+                    cells.remove(r);
+                }
+                "del_col" if cols > 1 => {
+                    for row in cells.iter_mut() {
+                        row.remove(c);
+                    }
+                    widths.remove(c);
+                }
+                "borders" => *borders = !*borders,
+                _ => {}
+            }
+            width = Some(widths.iter().sum::<f32>());
+        }
+        if let Some(w) = width {
+            cont.w = w;
+        }
+        self.last_cell = None;
+        self.focused_cell = None;
+    }
+
+    pub fn delete_selected_container(&mut self) {
+        if let Some(sel) = self.selected.take() {
+            if let Some(p) = self.cur_page_mut() {
+                p.items.retain(|c| c.id != sel);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ undo
+
+    pub fn undo(&mut self) {
+        let Some(cur) = self.cur_page().cloned() else { return };
+        if let Some(i) = self.undo.iter().rposition(|p| p.id == cur.id) {
+            let prev = self.undo.remove(i);
+            self.redo.push(cur);
+            if let Some(p) = self.cur_page_mut() {
+                *p = prev;
+            }
+            self.last_change = 0.0;
+            self.reset_focus();
+        }
+    }
+
+    pub fn redo(&mut self) {
+        let Some(cur) = self.cur_page().cloned() else { return };
+        if let Some(i) = self.redo.iter().rposition(|p| p.id == cur.id) {
+            let next = self.redo.remove(i);
+            self.undo.push(cur);
+            if let Some(p) = self.cur_page_mut() {
+                *p = next;
+            }
+            self.last_change = 0.0;
+            self.reset_focus();
+        }
+    }
+
+    // ------------------------------------------------------------ saving
+
+    fn autosave(&mut self, now: f64, force: bool) {
+        if self.no_save || (!force && now - self.last_save < 2.0) {
+            return;
+        }
+        self.last_save = now;
+        let Ok(json) = serde_json::to_string(&self.lib) else { return };
+        if json == self.saved_json {
+            return;
+        }
+        let _ = std::fs::create_dir_all(&self.data_dir);
+        let tmp = self.data_dir.join("library.json.tmp");
+        if std::fs::write(&tmp, &json).is_ok() && std::fs::rename(&tmp, self.data_dir.join("library.json")).is_ok() {
+            self.saved_json = json;
+        }
+    }
+
+    // ------------------------------------------------------------ shortcuts
+
+    fn shortcuts(&mut self, ctx: &egui::Context) {
+        let k = |m: Modifiers, key: Key| ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(m, key)));
+        let cmd = Modifiers::COMMAND;
+        let cmd_shift = Modifiers::COMMAND | Modifiers::SHIFT;
+        let cmd_alt = Modifiers::COMMAND | Modifiers::ALT;
+        let alt_shift = Modifiers::ALT | Modifiers::SHIFT;
+
+        // Most specific combinations first.
+        let heads = [
+            (Key::Num1, ParaStyle::H1),
+            (Key::Num2, ParaStyle::H2),
+            (Key::Num3, ParaStyle::H3),
+            (Key::Num4, ParaStyle::H4),
+            (Key::Num5, ParaStyle::H5),
+            (Key::Num6, ParaStyle::H6),
+        ];
+        for (key, st) in heads {
+            if k(cmd_alt, key) {
+                self.apply_para(move |p| p.style = st);
+            }
+        }
+        if k(cmd_alt, Key::H) {
+            let h = self.last_highlight;
+            self.apply_char(ctx, CharOp::Highlight(Some(h)));
+        }
+        if k(cmd_shift, Key::N) {
+            self.apply_para(|p| {
+                p.style = ParaStyle::Normal;
+                p.fmt.iter_mut().for_each(|f| *f = CharFmt::default());
+            });
+        }
+        if k(cmd_shift, Key::Equals) || k(cmd_shift, Key::Plus) {
+            self.apply_char(ctx, CharOp::Sup);
+        }
+        if k(alt_shift, Key::D) {
+            self.insert_text(ctx, &date_text(now_secs()));
+        }
+        if k(alt_shift, Key::T) {
+            self.insert_text(ctx, &time_text(now_secs()));
+        }
+        if k(alt_shift, Key::F) {
+            let t = now_secs();
+            self.insert_text(ctx, &format!("{} {}", date_text(t), time_text(t)));
+        }
+        if k(Modifiers::ALT, Key::Equals) {
+            self.new_math();
+        }
+        if k(cmd, Key::N) {
+            self.add_page(0, "");
+        }
+        if k(cmd, Key::T) {
+            self.add_section();
+        }
+        if k(cmd, Key::E) || k(cmd, Key::F) {
+            self.focus_search = true;
+            self.right = RightPanel::Search;
+        }
+        if k(cmd, Key::B) {
+            self.apply_char(ctx, CharOp::Bold);
+        }
+        if k(cmd, Key::I) {
+            self.apply_char(ctx, CharOp::Italic);
+        }
+        if k(cmd, Key::U) {
+            self.apply_char(ctx, CharOp::Underline);
+        }
+        if k(cmd, Key::Minus) {
+            self.apply_char(ctx, CharOp::Strike);
+        }
+        if k(cmd, Key::Equals) {
+            self.apply_char(ctx, CharOp::Sub);
+        }
+        if k(cmd, Key::Period) {
+            self.set_list(ListKind::Bullet);
+        }
+        if k(cmd, Key::Slash) {
+            self.set_list(ListKind::Number);
+        }
+        if k(cmd, Key::L) {
+            self.apply_para(|p| p.align = Align::Left);
+        }
+        if k(cmd, Key::R) {
+            self.apply_para(|p| p.align = Align::Right);
+        }
+        let nums = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9];
+        for (i, key) in nums.iter().enumerate() {
+            if k(cmd, *key) {
+                self.toggle_tag(i);
+            }
+        }
+        if k(cmd, Key::Num0) {
+            self.apply_para(|p| p.tags.clear());
+        }
+        if k(cmd, Key::Z) {
+            self.undo();
+        }
+        if k(cmd, Key::Y) {
+            self.redo();
+        }
+        if k(Modifiers::NONE, Key::F11) {
+            self.full_page = !self.full_page;
+        }
+        let typing = ctx.memory(|m| m.focused().is_some());
+        if !typing && self.math.is_none() && self.selected.is_some() && (k(Modifiers::NONE, Key::Delete) || k(Modifiers::NONE, Key::Backspace)) {
+            self.delete_selected_container();
+        }
+        if !typing && k(Modifiers::NONE, Key::Escape) {
+            self.tool = Tool::Type;
+            self.selected = None;
+        }
+        // Ctrl + mouse wheel zooms the page.
+        let zd = ctx.input(|i| i.zoom_delta());
+        if zd != 1.0 {
+            self.zoom = (self.zoom * zd).clamp(0.25, 4.0);
+        }
+    }
+}
+
+fn is_on(f: &CharFmt, op: CharOp) -> bool {
+    match op {
+        CharOp::Bold => f.bold,
+        CharOp::Italic => f.italic,
+        CharOp::Underline => f.underline,
+        CharOp::Strike => f.strike,
+        CharOp::Sub => f.sub,
+        CharOp::Sup => f.sup,
+        _ => false,
+    }
+}
+
+fn mutate(f: &mut CharFmt, op: CharOp, all_on: bool, style: ParaStyle) {
+    match op {
+        CharOp::Bold => f.bold = !all_on,
+        CharOp::Italic => f.italic = !all_on,
+        CharOp::Underline => f.underline = !all_on,
+        CharOp::Strike => f.strike = !all_on,
+        CharOp::Sub => {
+            f.sub = !all_on;
+            f.sup = false;
+        }
+        CharOp::Sup => {
+            f.sup = !all_on;
+            f.sub = false;
+        }
+        CharOp::Color(c) => f.color = c,
+        CharOp::Highlight(h) => f.highlight = h,
+        CharOp::Size(s) => f.size = Some(s),
+        CharOp::Grow(up) => {
+            let cur = f.size.unwrap_or(style.props().size_pt);
+            let sizes = style::FONT_SIZES;
+            let next = if up {
+                sizes.iter().copied().find(|s| *s > cur + 0.01).unwrap_or(cur + 2.0)
+            } else {
+                sizes.iter().rev().copied().find(|s| *s < cur - 0.01).unwrap_or((cur - 1.0).max(6.0))
+            };
+            f.size = Some(next);
+        }
+        CharOp::Clear => *f = CharFmt::default(),
+    }
+}
+
+const WEEKDAYS: [&str; 7] = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+const MONTHS: [&str; 12] = [
+    "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember",
+];
+
+pub fn date_text(t: i64) -> String {
+    use chrono::{Datelike, TimeZone};
+    match chrono::Local.timestamp_opt(t, 0).single() {
+        Some(d) => format!(
+            "{}, {}. {} {}",
+            WEEKDAYS[d.weekday().num_days_from_monday() as usize],
+            d.day(),
+            MONTHS[d.month0() as usize],
+            d.year()
+        ),
+        None => String::new(),
+    }
+}
+
+pub fn short_date(t: i64) -> String {
+    use chrono::TimeZone;
+    chrono::Local.timestamp_opt(t, 0).single().map(|d| d.format("%d.%m.%Y").to_string()).unwrap_or_default()
+}
+
+pub fn time_text(t: i64) -> String {
+    use chrono::TimeZone;
+    chrono::Local.timestamp_opt(t, 0).single().map(|d| d.format("%H:%M").to_string()).unwrap_or_default()
+}
+
+impl eframe::App for App {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let now = ctx.input(|i| i.time);
+        self.frame += 1;
+        self.clamp_nav();
+        self.prev_focus = self.focus.take();
+        if self.focused_cell.is_some() {
+            self.last_cell = self.focused_cell;
+        }
+        self.focused_cell = None;
+        self.shortcuts(ctx);
+
+        let before = self.cur_page().cloned();
+
+        crate::panels::top_bar(self, ctx);
+        if !self.full_page {
+            crate::ribbon::ribbon(self, ctx);
+            crate::panels::notebook_panel(self, ctx);
+            crate::panels::page_panel(self, ctx);
+        }
+        crate::panels::right_panel(self, ctx);
+        crate::panels::status_bar(self, ctx);
+        egui::CentralPanel::default().frame(egui::Frame::none()).show(ctx, |ui| {
+            crate::canvas::page_area(self, ui);
+        });
+        crate::panels::dialogs(self, ctx);
+
+        if let Some(link) = self.open_link.take() {
+            if let Some(name) = link.strip_prefix("page:") {
+                let hit = self.lib.notebooks.iter().enumerate().find_map(|(n, nb)| {
+                    nb.sections.iter().enumerate().find_map(|(s, sec)| {
+                        sec.pages.iter().position(|p| p.title.eq_ignore_ascii_case(name.trim())).map(|p| (n, s, p))
+                    })
+                });
+                match hit {
+                    Some((n, s, p)) => self.go(n, s, p),
+                    None => self.status = format!("Keine Seite namens „{name}“ gefunden"),
+                }
+            } else {
+                ctx.open_url(egui::OpenUrl::new_tab(link));
+            }
+        }
+
+        // Undo history: one step per editing burst (pause of 1 s).
+        if let (Some(b), Some(cur)) = (before, self.cur_page()) {
+            if b.id == cur.id && *cur != b {
+                if now - self.last_change > 1.0 {
+                    self.undo.push(b);
+                    if self.undo.len() > 200 {
+                        self.undo.remove(0);
+                    }
+                    self.redo.clear();
+                }
+                self.last_change = now;
+                if let Some(p) = self.cur_page_mut() {
+                    p.modified = now_secs();
+                }
+            }
+        }
+
+        let closing = ctx.input(|i| i.viewport().close_requested());
+        self.autosave(now, closing);
+
+        if let Some(path) = self.screenshot.clone() {
+            ctx.request_repaint();
+            if self.frame >= 120 && !self.shot_requested {
+                self.shot_requested = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot);
+            }
+            let shot = ctx.input(|i| {
+                i.raw.events.iter().find_map(|e| match e {
+                    egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                    _ => None,
+                })
+            });
+            if let Some(img) = shot {
+                if let Some(parent) = path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                let [w, h] = img.size;
+                let bytes: Vec<u8> = img.pixels.iter().flat_map(|p| p.to_array()).collect();
+                if let Some(buf) = image::RgbaImage::from_raw(w as u32, h as u32, bytes) {
+                    let _ = buf.save(&path);
+                }
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        } else if self.drawing.is_some() || self.want_focus.is_some() {
+            ctx.request_repaint();
+        }
+    }
+}
+
+/// Searches the scope for pages whose text contains `query`.
+pub fn search_hits(app: &App, query: &str, scope: Scope) -> Vec<(u64, String, String, String)> {
+    let mut out = vec![];
+    if query.trim().is_empty() {
+        return out;
+    }
+    for (ni, nb) in app.lib.notebooks.iter().enumerate() {
+        if matches!(scope, Scope::Notebook | Scope::Section | Scope::Page) && ni != app.nb {
+            continue;
+        }
+        for (si, s) in nb.sections.iter().enumerate() {
+            if matches!(scope, Scope::Section | Scope::Page) && si != app.sec {
+                continue;
+            }
+            if app.is_locked(s.id) {
+                continue;
+            }
+            for (pi, p) in s.pages.iter().enumerate() {
+                if scope == Scope::Page && pi != app.page {
+                    continue;
+                }
+                let text = p.all_text();
+                let hits = richtext::find_ranges(&text, query);
+                if let Some(&(a, _)) = hits.first() {
+                    let chars: Vec<char> = text.chars().collect();
+                    let from = a.saturating_sub(25);
+                    let to = (a + 45).min(chars.len());
+                    let snippet: String = chars[from..to].iter().collect::<String>().replace('\n', " · ");
+                    out.push((p.id, page_title(p), format!("{} › {}", nb.name, s.name), snippet));
+                }
+            }
+        }
+    }
+    out
+}
+
+pub fn page_title(p: &Page) -> String {
+    if p.title.trim().is_empty() {
+        "Unbenannte Seite".into()
+    } else {
+        p.title.clone()
+    }
+}
+
+/// Every tagged paragraph in the scope: (page id, container id, paragraph, tag index in paragraph).
+pub struct TagHit {
+    pub page: u64,
+    pub cid: u64,
+    pub para: usize,
+    pub tag: usize,
+    pub kind: usize,
+    pub done: bool,
+    pub text: String,
+    pub page_title: String,
+}
+
+pub fn tag_hits(app: &App, scope: Scope) -> Vec<TagHit> {
+    let mut out = vec![];
+    for (ni, nb) in app.lib.notebooks.iter().enumerate() {
+        if scope != Scope::All && ni != app.nb {
+            continue;
+        }
+        for (si, s) in nb.sections.iter().enumerate() {
+            if matches!(scope, Scope::Section | Scope::Page) && si != app.sec {
+                continue;
+            }
+            if app.is_locked(s.id) {
+                continue;
+            }
+            for (pi, p) in s.pages.iter().enumerate() {
+                if scope == Scope::Page && pi != app.page {
+                    continue;
+                }
+                for c in &p.items {
+                    if let Body::Text { paras } = &c.body {
+                        for (i, para) in paras.iter().enumerate() {
+                            for (ti, t) in para.tags.iter().enumerate() {
+                                if t.kind < TAGS.len() {
+                                    out.push(TagHit {
+                                        page: p.id,
+                                        cid: c.id,
+                                        para: i,
+                                        tag: ti,
+                                        kind: t.kind,
+                                        done: t.done,
+                                        text: para.text.clone(),
+                                        page_title: page_title(p),
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out
+}
