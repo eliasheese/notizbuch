@@ -2,6 +2,7 @@
 
 mod app;
 mod crypto;
+mod csv;
 mod lock;
 mod store;
 mod canvas;
