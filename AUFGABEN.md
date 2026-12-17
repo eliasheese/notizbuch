@@ -1,6 +1,6 @@
 # Notizbuch – Aufgabenliste
 
-Stand: 17.12.2026. Alles hier ist lokal machbar: ohne Apple-Developer-Account, ohne Server, ohne kostenpflichtige Dienste.
+Stand: 18.12.2026. Alles hier ist lokal machbar: ohne Apple-Developer-Account, ohne Server, ohne kostenpflichtige Dienste.
 
 Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Issue**, diese Datei ist nur die Übersicht.
 
@@ -197,6 +197,37 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **145** · S · Hinweise an Werkzeugen mit Tastenkürzel vereinheitlichen
 - **146** · S · Speicherstatus sichtbar anzeigen („Gespeichert“)
 - **147** · M ⭐ · „Rückgängig“ auch für Verschieben und Löschen von Seiten und Abschnitten
+
+## Neue Wünsche (18.12.2026)
+
+Kurzfristig:
+
+- **174** · L · Word-, PowerPoint- und Excel-Dateien als „Ausdruck“ auf die Seite einfügen
+- **175** · M · Anleitungen zur App, aus dem Hilfe-Menü zu öffnen
+- **176** · M · Notizbuch als Git-Repository führen (ohne Konto, versteckt in den Notizbuch-Einstellungen)
+- **177** · M · Verweise auf andere Seiten und Abschnitte im Text, mit einem Klick öffnen
+- **21** · M · Codeblöcke mit Syntaxfarben, Sprachauswahl und Kopieren-Knopf (steht oben)
+- **178** · L · Unterstützung für Plugins aus der Community (versteckt in Untermenüs)
+
+Langfristig:
+
+- **179** · L · Windows-Unterstützung
+- **180** · L · Linux-Unterstützung
+- **181** · L · Bei Fertigstellung: Leistung, Sicherheit, veraltete Tests und Altlasten prüfen
+
+## Ideen nach Obsidian und seinen Plugins
+
+- **182** · M · Seiteneigenschaften (z. B. Status, Datum, Person)
+- **183** · L · Abfragen: Listen, die sich selbst aus Tags, Aufgaben und Eigenschaften füllen
+- **184** · M · Aufgaben als Kanban-Tafel ansehen und per Ziehen umsortieren
+- **185** · M · #Schlagwörter im Text mit Übersicht
+- **186** · M · Eine Seite in eine andere einbetten (![[Seite]])
+- **187** · S · Platzhalter in Vorlagen (Datum, Uhrzeit, Titel)
+- **188** · L · Diagramme aus Text (Ablauf, Sequenz, wie Mermaid)
+- **189** · M · Quellenangaben und Literaturverzeichnis (BibTeX, z. B. aus Zotero)
+- **190** · M · Mindmap aus einer Gliederung erzeugen
+- **191** · S · Wochennotiz und frei wählbare Startseite
+- **192** · S · Unverlinkte Erwähnungen: Seiten, die diesen Titel nennen
 
 ## Bewusst nicht dabei
 
