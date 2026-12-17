@@ -1,6 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod crypto;
+mod lock;
+mod store;
 mod canvas;
 mod commands;
 mod export;

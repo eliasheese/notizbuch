@@ -563,12 +563,12 @@ mod imp {
     // ------------------------------------------------------------ text in pictures
 
     /// The words in a picture, read by the Vision framework. Slow; call off the main thread.
-    pub fn ocr(path: &Path) -> String {
+    pub fn ocr(picture: &[u8]) -> String {
         objc2::rc::autoreleasepool(|_| unsafe {
-            let url = file_url(path);
+            let data = ns_data(picture);
             let dict: Retained<AnyObject> = msg_send_id![class!(NSDictionary), dictionary];
             let h: objc2::rc::Allocated<AnyObject> = msg_send_id![class!(VNImageRequestHandler), alloc];
-            let handler: Retained<AnyObject> = msg_send_id![h, initWithURL: &*url, options: &*dict];
+            let handler: Retained<AnyObject> = msg_send_id![h, initWithData: &*data, options: &*dict];
             let request: Retained<AnyObject> = msg_send_id![class!(VNRecognizeTextRequest), new];
             let langs: Retained<AnyObject> = msg_send_id![class!(NSMutableArray), array];
             for l in ["de-DE", "en-US"] {
@@ -666,6 +666,16 @@ mod imp {
         }
     }
 
+    pub fn stop_playing() {
+        if let Some((p, _)) = PLAYER.lock().unwrap().take() {
+            unsafe {
+                if let Some(pl) = Retained::from_raw(p as *mut AnyObject) {
+                    let _: () = msg_send![&pl, stop];
+                }
+            }
+        }
+    }
+
     pub fn playing(path: &Path) -> bool {
         let g = PLAYER.lock().unwrap();
         let Some((p, name)) = g.as_ref() else { return false };
@@ -709,7 +719,7 @@ mod other {
         vec![]
     }
     pub fn learn_word(_: &str) {}
-    pub fn ocr(_: &Path) -> String {
+    pub fn ocr(_: &[u8]) -> String {
         String::new()
     }
     pub fn record_start(_: &Path) -> bool {
@@ -717,6 +727,7 @@ mod other {
     }
     pub fn record_stop() {}
     pub fn play_toggle(_: &Path) {}
+    pub fn stop_playing() {}
     pub fn playing(_: &Path) -> bool {
         false
     }

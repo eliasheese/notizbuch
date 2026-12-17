@@ -1,0 +1,8 @@
+changelog:
+  categories:
+    - title: Neu und verbessert
+      labels: [aufgabe]
+    - title: Behoben
+      labels: [fehler]
+    - title: Sonstiges
+      labels: ['*']

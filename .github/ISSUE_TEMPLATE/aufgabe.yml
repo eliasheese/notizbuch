@@ -1,0 +1,9 @@
+name: Aufgabe
+description: Neue Funktion oder Verbesserung
+labels: [aufgabe]
+body:
+  - type: textarea
+    attributes: { label: "Was soll die App können?" }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: "Woran erkennt man, dass es fertig ist?" }

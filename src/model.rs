@@ -578,6 +578,35 @@ pub struct Section {
     pub name: String,
     pub color: usize,
     pub pages: Vec<Page>,
+    /// Encrypted pages of a locked section.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sealed: Vec<Sealed>,
+}
+
+/// One encrypted page.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Sealed {
+    pub id: u64,
+    pub data: String,
+}
+
+/// What is needed to check a password: the salt and something encrypted with its key.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Lock {
+    pub salt: String,
+    pub check: String,
+}
+
+impl Lock {
+    pub fn new(key: &crate::crypto::Key) -> Lock {
+        Lock { salt: crate::crypto::to_b64(&key.salt), check: crate::crypto::to_b64(&key.seal(b"Notizbuch")) }
+    }
+    /// The key, if the password is right.
+    pub fn key(&self, password: &str) -> Option<crate::crypto::Key> {
+        let salt: [u8; 16] = crate::crypto::from_b64(&self.salt).try_into().ok()?;
+        let key = crate::crypto::Key::derive(password, salt);
+        key.open(&crate::crypto::from_b64(&self.check)).map(|_| key)
+    }
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -594,6 +623,8 @@ pub struct Notebook {
 pub enum Trashed {
     Page { page: Page, notebook: u64, section: u64, section_name: String },
     Section { section: Section, notebook: u64 },
+    /// A deleted page of a protected section.
+    SealedPage { page: Sealed, notebook: u64, section: u64, section_name: String },
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -701,8 +732,11 @@ pub struct SecMeta {
     #[serde(default)]
     pub group: String,
     /// Hash of the password (a lock against casual opening, not encryption).
-    #[serde(default)]
+    /// Only in libraries from before encryption; replaced on the first unlock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pw: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lock: Option<Lock>,
 }
 
 pub fn pw_hash(s: &str) -> u64 {
@@ -908,7 +942,7 @@ impl Library {
             },
         });
         let p4 = Library::formula_page(&mut lib);
-        sections.push(Section { id: sid, name: "Schnelle Notizen".into(), color: 0, pages: vec![p, p2, p3, p4] });
+        sections.push(Section { id: sid, name: "Schnelle Notizen".into(), color: 0, pages: vec![p, p2, p3, p4], sealed: vec![] });
 
         let s2 = lib.new_id();
         let mut pp = Page::new(lib.new_id(), "Projektübersicht");
@@ -927,11 +961,11 @@ impl Library {
                 ],
             },
         });
-        sections.push(Section { id: s2, name: "Projekte".into(), color: 1, pages: vec![pp] });
+        sections.push(Section { id: s2, name: "Projekte".into(), color: 1, pages: vec![pp], sealed: vec![] });
 
         let s3 = lib.new_id();
         let pi = Page::new(lib.new_id(), "Ideensammlung");
-        sections.push(Section { id: s3, name: "Ideen".into(), color: 2, pages: vec![pi] });
+        sections.push(Section { id: s3, name: "Ideen".into(), color: 2, pages: vec![pi], sealed: vec![] });
 
         lib.notebooks.push(Notebook { id: nb_id, name: "Mein Notizbuch".into(), color: 0, sections, expanded: true });
 
@@ -942,7 +976,7 @@ impl Library {
             id: nb2,
             name: "Privat".into(),
             color: 6,
-            sections: vec![Section { id: s4, name: "Allgemein".into(), color: 5, pages: vec![pr] }],
+            sections: vec![Section { id: s4, name: "Allgemein".into(), color: 5, pages: vec![pr], sealed: vec![] }],
             expanded: false,
         });
         lib

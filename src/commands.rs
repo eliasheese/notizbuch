@@ -107,6 +107,7 @@ pub enum Cmd {
     Template(usize),
     OwnTemplate(usize),
     InsertLink(u64),
+    LockAll,
     RemoveTemplate(usize),
 }
 
@@ -187,6 +188,8 @@ impl App {
             item("Zuletzt bearbeitet", Cmd::Pane(2)),
             item("Seitenversionen", Cmd::Pane(3)),
             item("Papierkorb", Cmd::Pane(4)),
+            MItem::Sep,
+            keyed("Geschützte Abschnitte sperren", Cmd::LockAll, "l", CMD | ALT),
             MItem::Sep,
             MItem::Sub("Linien".into(), Lines::ALL.iter().enumerate().map(|(i, l)| item(l.label(), Cmd::PageLines(i as u8))).collect()),
             MItem::Sub("Erscheinungsbild".into(), vec![theme(0, "Wie System"), theme(1, "Hell"), theme(2, "Dunkel")]),
@@ -462,14 +465,19 @@ impl App {
                     self.lib.notebooks[n].sections[s].color = col;
                 }
             }
+            Cmd::SectionPassword(id) if self.is_locked(id) => {
+                if let Some((n, s)) = self.section_loc(id) {
+                    self.go(n, s, 0);
+                }
+                self.status = "Entsperre den Abschnitt zuerst".into();
+            }
             Cmd::SectionPassword(id) => {
+                self.pw_repeat.clear();
                 self.pw_entry.clear();
                 self.pw_dialog = Some((id, String::new(), false));
             }
-            Cmd::SectionLock(id) => {
-                self.unlocked.remove(&id);
-                self.reset_focus();
-            }
+            Cmd::SectionLock(id) => self.lock_section(id),
+            Cmd::LockAll => self.lock_all(),
             Cmd::SectionGroup(id) => {
                 let cur = self.lib.secmeta.get(&id).map(|m| m.group.clone()).unwrap_or_default();
                 self.group_edit = Some((id, cur));
@@ -505,14 +513,13 @@ impl App {
                 }
             }
             Cmd::PageMoveTo(id, sid) => {
-                if let (Some((n, s, p)), Some((tn, ts))) = (self.page_loc(id), self.section_loc(sid)) {
-                    let mut page = self.lib.notebooks[n].sections[s].pages.remove(p);
-                    page.level = 0;
-                    let name = self.lib.notebooks[tn].sections[ts].name.clone();
-                    self.lib.notebooks[tn].sections[ts].pages.push(page);
-                    self.reset_focus();
-                    self.clamp_nav();
-                    self.status = format!("Seite nach „{name}“ verschoben");
+                if let (Some(from), Some((tn, ts))) = (self.page_loc(id), self.section_loc(sid)) {
+                    if self.move_page(from, (tn, ts)) {
+                        let name = self.lib.notebooks[tn].sections[ts].name.clone();
+                        self.reset_focus();
+                        self.clamp_nav();
+                        self.status = format!("Seite nach „{name}“ verschoben");
+                    }
                 }
             }
             Cmd::PageMove(id, d) => {
