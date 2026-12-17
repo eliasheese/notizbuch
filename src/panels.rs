@@ -131,7 +131,14 @@ pub fn status_bar(app: &mut App, ctx: &egui::Context) {
                     }
                     ui.add_space(10.0);
                     if let Some(pg) = app.cur_page() {
-                        ui.label(RichText::new(format!("Geändert {}", short_date(pg.modified.max(pg.created)))).font(small).color(p.tertiary));
+                        ui.label(RichText::new(format!("Geändert {}", short_date(pg.modified.max(pg.created)))).font(small.clone()).color(p.tertiary));
+                        let n = crate::typing::count(pg);
+                        if n.words > 0 {
+                            ui.add_space(14.0);
+                            let words = if n.words == 1 { "1 Wort".to_string() } else { format!("{} Wörter", n.words) };
+                            ui.label(RichText::new(words).font(small).color(p.tertiary))
+                                .on_hover_text(format!("{} Zeichen, {} ohne Leerzeichen\nLesezeit etwa {} Min.", n.chars, n.chars_without_space, n.minutes()));
+                        }
                     }
                 });
             });

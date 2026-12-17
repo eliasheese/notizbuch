@@ -23,6 +23,7 @@ mod render;
 mod ribbon;
 mod richtext;
 mod style;
+mod typing;
 
 use eframe::egui;
 
