@@ -1,0 +1,37 @@
+name: Fortschritt
+
+# Hält den Fortschrittsbalken in der README aktuell. Der Commit mit dem eingebauten Token
+# löst selbst keinen weiteren Lauf aus.
+on:
+  push:
+    branches: [main]
+  issues:
+    types: [opened, closed, reopened, deleted, transferred]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: read
+
+concurrency:
+  group: fortschritt
+  cancel-in-progress: false
+
+jobs:
+  readme:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: README aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sh scripts/progress.sh
+          git diff --quiet README.md && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "README: Fortschritt aktualisiert" README.md
+          git push || { git pull --rebase && git push; }
