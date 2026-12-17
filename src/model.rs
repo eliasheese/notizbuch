@@ -277,7 +277,14 @@ pub enum Body {
         text: String,
     },
     /// A function plot.
-    Graph { expr: String, h: f32, range: f32 },
+    Graph {
+        expr: String,
+        h: f32,
+        range: f32,
+        /// Der Punkt des Koordinatensystems in der Bildmitte.
+        #[serde(default)]
+        center: [f32; 2],
+    },
     /// An attached file, copied into the app's folder.
     File { file: String, name: String, size: u64 },
     /// A formula written in the formula editor.

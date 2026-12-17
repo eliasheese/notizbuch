@@ -438,7 +438,7 @@ fn container(
                 }
                 Body::File { file, name, size } => file_body(app, ui, cid, file, name, *size, w, z),
                 Body::Image { file, h, .. } => image_body(app, ui, cid, file, w, *h * z),
-                Body::Graph { expr, h, range } => graph_body(app, ui, cid, expr, range, w, *h * z, z, text_color),
+                Body::Graph { expr, h, range, center } => graph_body(app, ui, cid, expr, range, center, w, *h * z, z, text_color),
             }
         })
         .response;
@@ -1333,7 +1333,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
 
 /// An attached file: its name and size next to a small sheet; a double click opens it.
 #[allow(clippy::too_many_arguments)]
-fn graph_body(app: &mut App, ui: &mut Ui, cid: u64, expr: &mut String, range: &mut f32, w: f32, h: f32, z: f32, text_color: Color32) {
+fn graph_body(app: &mut App, ui: &mut Ui, cid: u64, expr: &mut String, range: &mut f32, center: &mut [f32; 2], w: f32, h: f32, z: f32, text_color: Color32) {
     let pal = crate::mac::pal();
     ui.spacing_mut().item_spacing = vec2(6.0 * z, 4.0 * z);
     ui.horizontal(|ui| {
@@ -1353,11 +1353,36 @@ fn graph_body(app: &mut App, ui: &mut Ui, cid: u64, expr: &mut String, range: &m
             }
         }
     });
-    let (r, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
+    let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click_and_drag());
+    let resp = resp.on_hover_cursor(CursorIcon::Grab);
+    if resp.clicked() {
+        select(app, ui, cid);
+    }
+    // Ziehen verschiebt, Doppelklick führt zurück, Zoomgesten (oder ⌘ + Mausrad) zoomen um den Zeiger.
+    let unit = |range: f32| w / 2.0 / range.max(0.1);
+    if resp.dragged() {
+        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+        let d = resp.drag_delta() / unit(*range);
+        *center = [center[0] - d.x, center[1] + d.y];
+    }
+    if resp.double_clicked() {
+        *center = [0.0, 0.0];
+        *range = 10.0;
+    }
+    if let Some(mouse) = resp.hover_pos() {
+        app.over_graph = true;
+        let factor = ui.input(|i| i.zoom_delta());
+        if factor != 1.0 {
+            let off = (mouse - r.center()) / unit(*range);
+            (*center, *range) = crate::graph::zoom_view(*center, *range, [off.x, -off.y], factor);
+        }
+    }
     let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
     let rx = range.max(0.1);
     let ry = rx * h / w.max(1.0);
-    let at = |x: f32, y: f32| pos2(r.center().x + x / rx * w / 2.0, r.center().y - y / ry * h / 2.0);
+    let [cx, cy] = *center;
+    let at = |x: f32, y: f32| pos2(r.center().x + (x - cx) / rx * w / 2.0, r.center().y - (y - cy) / ry * h / 2.0);
+    let (left, right, bottom, top) = (cx - rx, cx + rx, cy - ry, cy + ry);
     // Grid lines at 1, 2 or 5 times a power of ten.
     let mut step = 10f32.powf((rx / 4.0).log10().floor());
     for f in [5.0, 2.0] {
@@ -1367,27 +1392,33 @@ fn graph_body(app: &mut App, ui: &mut Ui, cid: u64, expr: &mut String, range: &m
         }
     }
     let small = FontId::proportional(9.5 * z);
-    let n = (rx / step).ceil() as i32;
-    for i in -n..=n {
+    let label = |v: f32| format!("{}", (v * 1000.0).round() / 1000.0);
+    // Liegt eine Achse außerhalb, bleiben ihre Zahlen am Rand stehen.
+    let (axis_x, axis_y) = (0f32.clamp(left + rx * 0.12, right), 0f32.clamp(bottom, top - ry * 0.14));
+    for i in (left / step).floor() as i64..=(right / step).ceil() as i64 {
         let v = i as f32 * step;
-        p.line_segment([at(v, -ry), at(v, ry)], EStroke::new(1.0, pal.separator));
-        p.line_segment([at(-rx, v), at(rx, v)], EStroke::new(1.0, pal.separator));
-        if i != 0 && v.abs() < rx * 0.96 {
-            let label = format!("{}", (v * 1000.0).round() / 1000.0);
-            p.text(at(v, 0.0) + vec2(0.0, 3.0), egui::Align2::CENTER_TOP, &label, small.clone(), pal.secondary);
-            p.text(at(0.0, v) + vec2(-4.0, 0.0), egui::Align2::RIGHT_CENTER, &label, small.clone(), pal.secondary);
+        p.line_segment([at(v, bottom), at(v, top)], EStroke::new(1.0, pal.separator));
+        if i != 0 {
+            p.text(at(v, axis_y) + vec2(0.0, 3.0), egui::Align2::CENTER_TOP, label(v), small.clone(), pal.secondary);
         }
     }
-    p.line_segment([at(-rx, 0.0), at(rx, 0.0)], EStroke::new(1.3, pal.secondary));
-    p.line_segment([at(0.0, -ry), at(0.0, ry)], EStroke::new(1.3, pal.secondary));
+    for i in (bottom / step).floor() as i64..=(top / step).ceil() as i64 {
+        let v = i as f32 * step;
+        p.line_segment([at(left, v), at(right, v)], EStroke::new(1.0, pal.separator));
+        if i != 0 {
+            p.text(at(axis_x, v) + vec2(-4.0, 0.0), egui::Align2::RIGHT_CENTER, label(v), small.clone(), pal.secondary);
+        }
+    }
+    p.line_segment([at(left, 0.0), at(right, 0.0)], EStroke::new(1.3, pal.secondary));
+    p.line_segment([at(0.0, bottom), at(0.0, top)], EStroke::new(1.3, pal.secondary));
     let colors = [style::accent(), Color32::from_rgb(0xE5, 0x48, 0x4D), Color32::from_rgb(0x2F, 0x9E, 0x44), Color32::from_rgb(0xF0, 0x8C, 0x00)];
     for (k, f) in crate::graph::functions(expr).iter().enumerate() {
         let col = colors[k % colors.len()];
         let samples = (w as usize).clamp(100, 1200);
         let mut run: Vec<egui::Pos2> = vec![];
         for i in 0..=samples {
-            let x = -rx + 2.0 * rx * i as f32 / samples as f32;
-            let y = crate::graph::eval(f, x as f64).map(|y| y as f32).filter(|y| y.is_finite() && y.abs() < ry * 3.0);
+            let x = left + 2.0 * rx * i as f32 / samples as f32;
+            let y = crate::graph::eval(f, x as f64).map(|y| y as f32).filter(|y| y.is_finite() && (y - cy).abs() < ry * 3.0);
             match y {
                 // A jump across the whole window is a pole, not a line.
                 Some(y) if run.last().map_or(true, |l| (at(x, y).y - l.y).abs() < h) => run.push(at(x, y)),
@@ -1420,6 +1451,23 @@ fn graph_body(app: &mut App, ui: &mut Ui, cid: u64, expr: &mut String, range: &m
             p.galley(pos2(back.left() + 6.0 * z, y), g, colors[k % colors.len()]);
             y += height;
         }
+    }
+    // Werte unter dem Zeiger.
+    if let Some(mouse) = resp.hover_pos().filter(|_| !resp.dragged() && !app.printing) {
+        let x = cx + (mouse.x - r.center().x) / unit(rx);
+        p.line_segment([pos2(mouse.x, r.top()), pos2(mouse.x, r.bottom())], EStroke::new(1.0, pal.secondary.gamma_multiply(0.6)));
+        let mut text = vec![format!("x = {}", label(x))];
+        for (k, f) in names.iter().enumerate() {
+            if let Some(y) = crate::graph::eval(f, x as f64).map(|y| y as f32).filter(|y| y.is_finite()) {
+                p.circle_filled(at(x, y), 3.5 * z, colors[k % colors.len()]);
+                text.push(format!("{f} = {}", label(y)));
+            }
+        }
+        let galley = p.layout_no_wrap(text.join("\n"), FontId::proportional(11.0 * z), pal.label);
+        let size = galley.size() + vec2(10.0, 6.0);
+        let back = Rect::from_min_size(pos2(r.right() - size.x - 4.0, r.bottom() - size.y - 4.0), size);
+        p.rect_filled(back, 4.0, pal.group);
+        p.galley(back.min + vec2(5.0, 3.0), galley, pal.label);
     }
     p.rect_stroke(r, 6.0, EStroke::new(1.0, pal.separator));
 }

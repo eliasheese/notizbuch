@@ -55,11 +55,6 @@ fn main() -> eframe::Result<()> {
     // Ohne Angabe setzt eframe beim ersten Bild sein eigenes Symbol (ein großes „e“) ins Dock.
     // Ein leeres lässt das Symbol der App in Ruhe.
     viewport = viewport.with_icon(std::sync::Arc::new(egui::IconData::default()));
-    if screenshot.is_none() {
-        if let Some(state) = winstate::read(&app::data_dir()) {
-            viewport = state.apply(viewport);
-        }
-    }
     // macOS: unified, transparent title bar. Content runs under the traffic lights like in
     // Notes, Mail or Finder; the app draws its own toolbar there.
     #[cfg(target_os = "macos")]

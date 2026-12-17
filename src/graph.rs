@@ -134,9 +134,24 @@ pub fn functions(line: &str) -> Vec<String> {
     line.split(';').map(|f| f.rsplit('=').next().unwrap_or("").trim().to_string()).filter(|f| !f.is_empty()).collect()
 }
 
+/// Zoomt um einen Punkt: `off` ist sein Abstand von der Mitte in Koordinaten, `factor` > 1 vergrößert.
+pub fn zoom_view(center: [f32; 2], range: f32, off: [f32; 2], factor: f32) -> ([f32; 2], f32) {
+    let new = (range / factor.max(0.01)).clamp(0.5, 1000.0);
+    let k = 1.0 - new / range;
+    ([center[0] + off[0] * k, center[1] + off[1] * k], new)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zooming_keeps_the_point_under_the_pointer() {
+        // Punkt (5, 2): vorher und nachher an derselben Stelle des Bildes.
+        let (c, r) = zoom_view([0.0, 0.0], 10.0, [5.0, 2.0], 2.0);
+        assert_eq!((c, r), ([2.5, 1.0], 5.0));
+        assert_eq!((5.0 - c[0]) / r, 5.0 / 10.0);
+    }
 
     #[test]
     fn expressions() {
