@@ -871,7 +871,7 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
     });
     my_pens(app, ui);
     group(ui, "Formen", |ui| {
-        ui.set_max_width(200.0);
+        ui.set_max_width(320.0);
         for (k, name) in ShapeKind::ALL {
             if shape_button(ui, k, app.tool == Tool::Shape(k), name) {
                 app.tool = Tool::Shape(k);
@@ -939,6 +939,10 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
                     if toggle(ui, (app.eraser_mm - mm).abs() < 0.01, format!("{mm} mm"), "Größe des Radierers") {
                         app.eraser_mm = mm;
                     }
+                }
+                ui.end_row();
+                if toggle(ui, app.eraser_partial, "Nur Berührtes", "Wie ein Radiergummi: trennt Striche, statt sie ganz zu löschen") {
+                    app.eraser_partial = !app.eraser_partial;
                 }
             });
         }
