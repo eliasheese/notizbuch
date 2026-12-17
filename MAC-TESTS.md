@@ -22,6 +22,9 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 - [ ] Einfügen › „Text in Tabelle umwandeln“ und zurück („In Text“ im Tabellen-Ribbon) (#196)
 - [ ] Einstellungen › Schrift: eigene Farben anlegen; erscheinen sie bei Schrift, Marker und Stift? (#197)
 
+## Eigene Formatvorlagen
+- [ ] Format › Eigene Formatvorlagen › „Aus der Auswahl sichern“, mit ⌃⌘1 anwenden, in den Einstellungen umbenennen und löschen (#199)
+
 ## Fenster und Start
 - [ ] Fenster verschieben und vergrößern, App neu starten: gleiche Position, Größe und Leistenbreiten (#161, #160)
 - [ ] `sh scripts/update-mac.sh` läuft durch, holt selbst den Repo-Stand und startet die neue App (#162, #165)

@@ -363,6 +363,13 @@ pub enum InkKind {
     Highlighter,
 }
 
+/// Eine benannte Zeichenformatierung.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct OwnStyle {
+    pub name: String,
+    pub fmt: CharFmt,
+}
+
 /// Ein gemerkter Stift: Art, Farbe und Stärke.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub struct SavedPen {
@@ -749,6 +756,9 @@ pub struct Settings {
     /// Eigene Textmarkerfarben.
     #[serde(default)]
     pub own_highlights: Vec<Rgb>,
+    /// Eigene Formatvorlagen.
+    #[serde(default)]
+    pub styles: Vec<OwnStyle>,
     /// Eigene Kürzel: getipptes Wort und sein Ersatz.
     #[serde(default)]
     pub replacements: Vec<(String, String)>,
@@ -815,6 +825,7 @@ impl Default for Settings {
             pens: vec![],
             own_colors: vec![],
             own_highlights: vec![],
+            styles: vec![],
             replacements: vec![],
             saved_searches: vec![],
             ocr: true,
