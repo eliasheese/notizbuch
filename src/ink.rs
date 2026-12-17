@@ -3,7 +3,7 @@
 use eframe::egui::{self, pos2, vec2, Color32, Id, Key, Modifiers, Rect, Sense};
 
 use crate::app::App;
-use crate::model::{Page, Rgb};
+use crate::model::{Page, Rgb, Stroke};
 
 /// Nimmt das Zittern aus einem Freihandstrich; Anfang und Ende bleiben, wo sie sind.
 pub fn smooth(pts: &[[f32; 2]]) -> Vec<[f32; 2]> {
@@ -22,6 +22,21 @@ pub fn smooth(pts: &[[f32; 2]]) -> Vec<[f32; 2]> {
         }
     }
     out
+}
+
+/// Liegt der Punkt (Seitenkoordinaten) auf dem Strich? `slack` ist die Zugabe zur halben Breite.
+pub fn hits(s: &Stroke, at: [f32; 2], slack: f32) -> bool {
+    let reach = s.mm * crate::style::MM_TO_PX / 2.0 + slack;
+    let near = |a: [f32; 2], b: [f32; 2]| {
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let len = dx * dx + dy * dy;
+        let t = if len > 0.0 { (((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / len).clamp(0.0, 1.0) } else { 0.0 };
+        (at[0] - a[0] - t * dx).hypot(at[1] - a[1] - t * dy) <= reach
+    };
+    match s.pts.as_slice() {
+        [one] => near(*one, *one),
+        pts => pts.windows(2).any(|w| near(w[0], w[1])),
+    }
 }
 
 const COLORS: [Rgb; 6] = [[0, 0, 0], [0xD1, 0x24, 0x2F], [0xF0, 0x8C, 0x00], [0x2F, 0x9E, 0x44], [0x1C, 0x6E, 0xD6], [0x7B, 0x3F, 0xC4]];
@@ -91,6 +106,14 @@ pub fn viewer(app: &mut App, ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_click_finds_the_stroke() {
+        let s = Stroke { kind: crate::model::InkKind::Pen, color: [0, 0, 0], mm: 0.5, pts: vec![[0.0, 0.0], [100.0, 0.0]] };
+        assert!(hits(&s, [50.0, 4.0], 5.0));
+        assert!(!hits(&s, [50.0, 20.0], 5.0));
+        assert!(!hits(&s, [120.0, 0.0], 5.0));
+    }
 
     #[test]
     fn smoothing_keeps_ends_and_corners() {

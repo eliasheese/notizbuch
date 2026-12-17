@@ -52,6 +52,9 @@ fn main() -> eframe::Result<()> {
         .with_title("Notizbuch")
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size([900.0, 560.0]);
+    // Ohne Angabe setzt eframe beim ersten Bild sein eigenes Symbol (ein großes „e“) ins Dock.
+    // Ein leeres lässt das Symbol der App in Ruhe.
+    viewport = viewport.with_icon(std::sync::Arc::new(egui::IconData::default()));
     if screenshot.is_none() {
         if let Some(state) = winstate::read(&app::data_dir()) {
             viewport = state.apply(viewport);
