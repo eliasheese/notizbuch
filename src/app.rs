@@ -299,31 +299,11 @@ fn script_events(step: &str) -> Vec<egui::Event> {
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext<'_>, screenshot: Option<PathBuf>) -> Self {
-        style::setup_fonts(&cc.egui_ctx);
-        cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
-        if screenshot.is_some() {
-            // Secondary windows must appear in the picture.
-            cc.egui_ctx.set_embed_viewports(true);
-        }
-        let data_dir = data_dir();
+    /// Die App mit geladener Bibliothek, noch ohne Fenster; auch für die Ablauftests.
+    pub(crate) fn blank(lib: Library, data_dir: PathBuf, store: crate::store::Store, read_only: bool, screenshot: Option<PathBuf>) -> Self {
         let no_save = screenshot.is_some();
-        let mut store = crate::store::Store::default();
-        let mut read_only = false;
-        let mut notice: Option<String> = None;
-        let lib = if no_save {
-            // Screenshots show the sample, or a library given with --library, which is only read.
-            let path = std::env::args().skip_while(|a| a != "--library").nth(1);
-            path.and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(Library::sample)
-        } else {
-            let opened = open_library(&data_dir);
-            store = opened.1;
-            read_only = opened.2;
-            notice = opened.3;
-            opened.0
-        };
         let (ocr_tx, ocr_rx) = std::sync::mpsc::channel();
-        let mut app = App {
+        App {
             lib,
             nb: 0,
             sec: 0,
@@ -443,7 +423,33 @@ impl App {
             completion: None,
             over_graph: false,
             started: std::time::Instant::now(),
+        }
+    }
+
+    pub fn new(cc: &eframe::CreationContext<'_>, screenshot: Option<PathBuf>) -> Self {
+        style::setup_fonts(&cc.egui_ctx);
+        cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
+        if screenshot.is_some() {
+            // Secondary windows must appear in the picture.
+            cc.egui_ctx.set_embed_viewports(true);
+        }
+        let data_dir = data_dir();
+        let no_save = screenshot.is_some();
+        let mut store = crate::store::Store::default();
+        let mut read_only = false;
+        let mut notice: Option<String> = None;
+        let lib = if no_save {
+            // Screenshots show the sample, or a library given with --library, which is only read.
+            let path = std::env::args().skip_while(|a| a != "--library").nth(1);
+            path.and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(Library::sample)
+        } else {
+            let opened = open_library(&data_dir);
+            store = opened.1;
+            read_only = opened.2;
+            notice = opened.3;
+            opened.0
         };
+        let mut app = App::blank(lib, data_dir, store, read_only, screenshot);
         app.zoom = app.lib.settings.default_zoom.clamp(0.25, 4.0);
         app.shape_assist = app.lib.settings.shape_assist;
         if !app.no_save {
