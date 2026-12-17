@@ -118,6 +118,9 @@ fn contents(app: &mut App, ui: &mut Ui) {
             row(ui, "Zeichnen", |ui| {
                 mac::switch(ui, &mut s.smooth_ink, "Freihandstriche glätten");
             });
+            row(ui, "Bilder", |ui| {
+                mac::switch(ui, &mut s.shrink_images, "Sehr große beim Einsetzen verkleinern");
+            });
             row(ui, "Automatische Listen", |ui| {
                 mac::switch(ui, &mut s.auto_lists, "* - + und 1. mit Leertaste");
             });
