@@ -668,7 +668,7 @@ pub fn math_body(app: &mut App, ui: &mut Ui, cid: u64, root: &mut Vec<MNode>, z:
     let axis = rect.top() + pad.y + m.up;
     if active {
         ui.painter().rect_filled(rect, 4.0, Color32::from_rgba_unmultiplied(0x77, 0x19, 0xAA, 18));
-        ui.painter().rect_stroke(rect, 4.0, Stroke::new(1.0, style::ACCENT));
+        ui.painter().rect_stroke(rect, 4.0, Stroke::new(1.0, style::accent()));
     }
     let mut lay = Lay { ui, color: text_color, carets: vec![] };
     draw_list(&mut lay, root, size, rect.left() + pad.x, axis, &mut vec![], false);
@@ -710,7 +710,7 @@ pub fn math_body(app: &mut App, ui: &mut Ui, cid: u64, root: &mut Vec<MNode>, z:
             let blink = ((ctx.input(|i| i.time) * 2.0 * std::f64::consts::PI / 1.06).cos() * 0.5 + 0.5) as f32;
             ctx.request_repaint_after(std::time::Duration::from_millis(33));
             let a = 0.25 + 0.75 * blink.sqrt();
-            ui.painter().line_segment([egui::pos2(cx, ct), egui::pos2(cx, cb)], Stroke::new(2.0, style::ACCENT.gamma_multiply(a)));
+            ui.painter().line_segment([egui::pos2(cx, ct), egui::pos2(cx, cb)], Stroke::new(2.0, style::accent().gamma_multiply(a)));
         }
         ctx.memory_mut(|mem| {
             mem.request_focus(id);

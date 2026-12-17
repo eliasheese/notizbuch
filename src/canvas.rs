@@ -4,7 +4,7 @@ use crate::app::{date_text, time_text, App, FocusReq, Tool};
 use crate::math::math_body;
 use crate::model::*;
 use crate::richtext::{self, JobCtx};
-use crate::style::{self, c, family_for, Fam, TagIcon, BASE_COLORS, MM_TO_PX, PT_TO_PX, TAGS};
+use crate::style::{self, c, family_for, Fam, TagIcon, MM_TO_PX, PT_TO_PX, TAGS};
 use eframe::egui::{
     self, pos2, text::CCursor, text::CCursorRange, vec2, Color32, CursorIcon, FontId, Id, Key, Margin, Modifiers, Rect,
     Sense, Shape, Stroke as EStroke, TextEdit, Ui, UiBuilder,
@@ -28,25 +28,39 @@ enum ContAct {
 }
 
 pub fn page_area(app: &mut App, ui: &mut Ui) {
+    let pal = crate::mac::pal();
+    ui.painter().rect_filled(ui.max_rect(), 0.0, pal.page);
     let Some((n, s, p)) = app.cur() else {
         ui.centered_and_justified(|ui| {
-            ui.label(egui::RichText::new("Dieser Abschnitt hat noch keine Seiten.\nStrg+N erstellt eine neue Seite.").size(16.0).color(Color32::GRAY));
+            ui.label(egui::RichText::new("Dieser Abschnitt hat noch keine Seiten.\n⌘N erstellt eine neue Seite.").size(15.0).color(pal.secondary));
         });
         return;
     };
-    // Section colour strip above the page.
-    let sec_color = BASE_COLORS[app.lib.notebooks[n].sections[s].color % 16];
-    let (strip, _) = ui.allocate_exact_size(vec2(ui.available_width(), 4.0), Sense::hover());
-    ui.painter().rect_filled(strip, 0.0, c(sec_color));
+    // Switching pages cross-fades the new page in instead of cutting hard.
+    let pid = app.lib.notebooks[n].sections[s].pages[p].id;
+    let now = ui.input(|i| i.time);
+    let key = Id::new("page_fade");
+    let (last, since) = ui.ctx().data(|d| d.get_temp::<(u64, f64)>(key)).unwrap_or((pid, -10.0));
+    let since = if last != pid { now } else { since };
+    ui.ctx().data_mut(|d| d.insert_temp(key, (pid, since)));
+    let t = ((now - since) as f32 / crate::mac::dur(0.22).max(0.001)).clamp(0.0, 1.0);
+    if t < 1.0 {
+        ui.ctx().request_repaint();
+        ui.multiply_opacity(crate::mac::ease_out(t));
+    }
 
     let sid = app.lib.notebooks[n].sections[s].id;
     if app.is_locked(sid) {
         ui.vertical_centered(|ui| {
             ui.add_space(120.0);
-            ui.label(egui::RichText::new("🔒 Dieser Abschnitt ist durch ein Kennwort geschützt").size(18.0));
+            ui.label(egui::RichText::new("🔒").size(40.0).color(pal.tertiary));
+            ui.add_space(6.0);
+            ui.label(egui::RichText::new("Dieser Abschnitt ist geschützt").font(crate::mac::semibold(17.0)).color(pal.label));
+            ui.label(egui::RichText::new("Gib das Kennwort ein, um ihn zu öffnen.").color(pal.secondary));
             ui.add_space(10.0);
             let r = ui.add(TextEdit::singleline(&mut app.pw_entry).password(true).hint_text("Kennwort").desired_width(220.0));
-            let go = ui.button("Entsperren").clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)));
+            ui.add_space(6.0);
+            let go = crate::mac::push_button(ui, "Entsperren", crate::mac::ButtonKind::Primary).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)));
             if go {
                 if app.lib.secmeta.get(&sid).and_then(|m| m.pw) == Some(pw_hash(&app.pw_entry)) {
                     app.unlocked.insert(sid);
@@ -73,7 +87,7 @@ fn luminance(col: Color32) -> f32 {
 
 fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
     let z = app.zoom;
-    let ctx = ui.ctx().clone();
+    let _ctx = ui.ctx().clone();
 
     // Empty note containers disappear once they lose focus.
     let keep = app.prev_focus.map(|f| f.0);
@@ -86,11 +100,19 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
     });
 
     let dark = app.lib.settings.dark;
-    let bg = page.color.map(c).unwrap_or(if dark { Color32::from_rgb(0x20, 0x20, 0x20) } else { Color32::WHITE });
-    let text_color = if luminance(bg) < 110.0 { Color32::WHITE } else { Color32::BLACK };
+    let _ = dark;
+    let pal = crate::mac::pal();
+    // Without a page colour the page follows the (animated) appearance, so light/dark cross-fades.
+    let (bg, text_color) = match page.color {
+        Some(col) => {
+            let bg = c(col);
+            (bg, if luminance(bg) < 110.0 { Color32::WHITE } else { Color32::BLACK })
+        }
+        None => (pal.page, pal.page_text),
+    };
 
     egui::Frame::none().fill(bg).show(ui, |ui| {
-        ui.visuals_mut().text_cursor.stroke = EStroke::new(2.0, text_color);
+        ui.visuals_mut().text_cursor.stroke = EStroke::new(2.0, pal.accent);
         ui.visuals_mut().override_text_color = Some(text_color);
         egui::ScrollArea::both()
             .id_source(("page", page.id))
@@ -211,10 +233,10 @@ fn draw_title(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mut
         }
     });
     let painter = ui.painter();
-    let gray = Color32::from_rgb(0x9A, 0x9A, 0x9A);
-    painter.line_segment([pos2(r.left(), r.bottom() + 3.0 * z), pos2(r.right(), r.bottom() + 3.0 * z)], EStroke::new(1.0, gray));
-    let small = FontId::new(10.0 * PT_TO_PX * z, style::fam_body());
-    let meta = Color32::from_rgb(0x76, 0x76, 0x76);
+    let pal = crate::mac::pal();
+    painter.line_segment([pos2(r.left(), r.bottom() + 3.0 * z), pos2(r.right(), r.bottom() + 3.0 * z)], EStroke::new(1.0, pal.separator));
+    let small = FontId::new(10.0 * PT_TO_PX * z, egui::FontFamily::Proportional);
+    let meta = pal.secondary;
     let d = painter.text(pos2(r.left(), r.bottom() + 9.0 * z), egui::Align2::LEFT_TOP, date_text(page.created), small.clone(), meta);
     painter.text(pos2(d.right() + 24.0 * z, d.top()), egui::Align2::LEFT_TOP, time_text(page.created), small, meta);
 }
@@ -272,13 +294,22 @@ fn container(
     let edge_resp = ui.interact(edge, Id::new(("cedge", cont.id)), Sense::drag());
 
     let show = hovered || active || app.lib.settings.always_show_containers || bar_resp.dragged() || edge_resp.dragged();
-    if show && app.tool == Tool::Type {
-        painter.rect_stroke(frame, 2.0, EStroke::new(1.0, if dk { Color32::from_gray(0x5A) } else { Color32::from_rgb(0xC8, 0xC8, 0xC8) }));
-        painter.rect_filled(bar, 0.0, if dk { Color32::from_gray(0x45) } else { Color32::from_rgb(0xE4, 0xE4, 0xE4) });
-        painter.text(bar.center(), egui::Align2::CENTER_CENTER, "• • •", FontId::proportional(7.0), Color32::from_rgb(0x80, 0x80, 0x80));
+    // Note frames fade in on hover instead of popping; a rounded handle with a grip sits on top.
+    let vis = crate::mac::anim(ui.ctx(), Id::new(("cvis", cont.id)), show && app.tool == Tool::Type, 0.16);
+    if vis > 0.0 {
+        let line = if dk { Color32::from_gray(0x55) } else { Color32::from_rgb(0xD6, 0xD6, 0xDB) };
+        let handle = if dk { Color32::from_gray(0x3C) } else { Color32::from_rgb(0xEC, 0xEC, 0xF0) };
+        let hb = bar_resp.hovered() || bar_resp.dragged();
+        let handle = if hb { crate::mac::mix_col(handle, style::accent(), 0.25) } else { handle };
+        painter.rect_stroke(frame, 6.0, EStroke::new(1.0, line.gamma_multiply(vis)));
+        painter.rect_filled(bar, egui::Rounding { nw: 6.0, ne: 6.0, sw: 0.0, se: 0.0 }, handle.gamma_multiply(vis));
+        let grip = if dk { Color32::from_gray(0x8A) } else { Color32::from_gray(0x9A) };
+        for i in -1..=1 {
+            painter.circle_filled(bar.center() + vec2(i as f32 * 5.0, 0.0), 1.2, grip.gamma_multiply(vis));
+        }
     }
     if app.selected == Some(cont.id) {
-        painter.rect_stroke(frame, 2.0, EStroke::new(1.5, style::ACCENT));
+        painter.rect_stroke(frame.expand(1.0), 7.0, EStroke::new(2.0, style::accent()));
     }
     if bar_resp.hovered() || bar_resp.dragged() {
         ui.ctx().set_cursor_icon(CursorIcon::Move);
@@ -928,11 +959,11 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
             }
             if let Some((a, b)) = app.lasso_rect {
                 let r = Rect::from_two_pos(origin + vec2(a[0], a[1]) * z, origin + vec2(b[0], b[1]) * z);
-                ui.painter().rect_stroke(r, 0.0, EStroke::new(1.0, style::ACCENT));
-                ui.painter().rect_filled(r, 0.0, style::ACCENT.gamma_multiply(0.08));
+                ui.painter().rect_filled(r, 4.0, style::accent().gamma_multiply(0.08));
+                ui.painter().rect_stroke(r, 4.0, EStroke::new(1.0, style::accent()));
             }
             if let Some(b) = bbox(page, &app.sel_strokes) {
-                ui.painter().rect_stroke(b, 2.0, EStroke::new(1.5, style::ACCENT));
+                ui.painter().rect_stroke(b, 6.0, EStroke::new(1.5, style::accent()));
                 if ui.input(|i| i.key_pressed(Key::Delete) || i.key_pressed(Key::Backspace)) {
                     let sel = std::mem::take(&mut app.sel_strokes);
                     let mut idx = 0;
