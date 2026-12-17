@@ -89,7 +89,7 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                             app.redo();
                         }
                     });
-                    ui.add_enabled_ui(!app.undo.is_empty(), |ui| {
+                    ui.add_enabled_ui(app.can_undo(), |ui| {
                         if mac::icon_button(ui, Icon::Undo, false).on_hover_text("Widerrufen (⌘Z)").clicked() {
                             app.undo();
                         }
@@ -233,6 +233,11 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                             let n = &app.lib.notebooks[ni];
                             (n.id, n.name.clone(), n.color, n.expanded)
                         };
+                        let archived = app.lib.notebooks[ni].archived;
+                        // Archivierte erscheinen nur auf Wunsch, oder solange eine ihrer Seiten offen ist.
+                        if archived && !app.show_archived && ni != app.nb {
+                            continue;
+                        }
                         let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H + 2.0), Sense::click());
                         mac::row_hover(ui, &resp, r, false);
                         let openness = mac::anim(ui.ctx(), Id::new(("nbopen", id)), expanded, 0.22);
@@ -255,7 +260,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                                 app.renaming = None;
                             }
                         } else {
-                            mac::text_in(ui.painter(), text_rect, 0.0, &name, mac::semibold(13.0), p.label);
+                            mac::text_in(ui.painter(), text_rect, 0.0, &name, mac::semibold(13.0), if archived { p.tertiary } else { p.label });
                         }
                         if resp.clicked() {
                             let on_chevron = resp.interact_pointer_pos().map(|pp| chev_hit.contains(pp)).unwrap_or(false);
@@ -277,6 +282,8 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                                 item("Umbenennen", Cmd::RenameNotebook(id)),
                                 color_items(color, |c| Cmd::NotebookColor(id, c)),
                                 item("Neuer Abschnitt", Cmd::NewSectionIn(id)),
+                                item("Duplizieren", Cmd::DuplicateNotebook(id)),
+                                if app.lib.notebooks[ni].archived { item("Aus dem Archiv holen", Cmd::Archive(id, false)) } else { item("Archivieren", Cmd::Archive(id, true)) },
                                 MItem::Sep,
                                 item("Nach oben", Cmd::NotebookMove(id, -1)),
                                 item("Nach unten", Cmd::NotebookMove(id, 1)),
@@ -346,6 +353,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                                     use crate::macos::{item, MItem};
                                     let mut m = vec![
                                         item("Umbenennen", Cmd::RenameSection(sid)),
+                                        item("Duplizieren", Cmd::DuplicateSection(sid)),
                                         color_items(scol, |c| Cmd::SectionColor(sid, c)),
                                         item("Abschnittsgruppe festlegen …", Cmd::SectionGroup(sid)),
                                         item("Kennwort festlegen / ändern / entfernen …", Cmd::SectionPassword(sid)),
@@ -375,6 +383,13 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                             }
                         });
                         ui.add_space(4.0);
+                    }
+                    let count = app.lib.notebooks.iter().filter(|n| n.archived).count();
+                    if count > 0 {
+                        let label = if app.show_archived { "Archiv ausblenden".to_string() } else { format!("Archiv ({count})") };
+                        if mac::tool_button(ui, RichText::new(label).font(mac::font(12.0)).color(p.secondary), false).clicked() {
+                            app.show_archived = !app.show_archived;
+                        }
                     }
                     mac::sliding_pill(ui, pill, Id::new("nb_pill"), origin, sel_rect, p.selection);
                 });
@@ -668,7 +683,10 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
         if let Some((pi, tn, ts)) = move_to {
             if (tn, ts) != (n, s) {
                 let id = app.lib.notebooks[n].sections[s].pages[pi].id;
-                if app.move_page((n, s, pi), (tn, ts)) {
+                app.remember("Seite verschoben");
+                if !app.move_page((n, s, pi), (tn, ts)) {
+                    app.moves.pop();
+                } else {
                     app.go_page_id(id);
                 }
             }
@@ -1199,6 +1217,7 @@ pub fn dialogs(app: &mut App, ctx: &egui::Context) {
         if let Some(ok) = done {
             if ok {
                 if let Some(ni) = app.lib.notebooks.iter().position(|n| n.id == id) {
+                    app.remember("Notizbuch gelöscht");
                     let nb = app.lib.notebooks.remove(ni);
                     for s in nb.sections {
                         let mut s = s;

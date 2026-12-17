@@ -27,6 +27,7 @@ mod prefs;
 mod render;
 mod ribbon;
 mod richtext;
+mod structure;
 mod style;
 mod typing;
 

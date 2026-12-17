@@ -113,6 +113,9 @@ pub enum Cmd {
     Forward,
     PageFavorite(u64),
     Favorite,
+    DuplicateSection(u64),
+    DuplicateNotebook(u64),
+    Archive(u64, bool),
     QuickSwitch,
     Commands,
     FindNext,
@@ -159,6 +162,8 @@ impl App {
             keyed("Neue Unterseite", Cmd::NewSubpage, "n", CMD | ALT),
             keyed("Neuer Abschnitt", Cmd::NewSection, "t", CMD),
             keyed("Neues Notizbuch", Cmd::NewNotebook, "n", CMD | SHIFT | ALT),
+            item("Abschnitt duplizieren", Cmd::DuplicateSection(self.cur_section().map(|s| s.id).unwrap_or(0))),
+            item("Notizbuch duplizieren", Cmd::DuplicateNotebook(self.lib.notebooks.get(self.nb).map(|n| n.id).unwrap_or(0))),
             keyed("Schnelle Notiz", Cmd::QuickNote, "n", CMD | CTRL),
             MItem::Sep,
             item("PDF als Ausdruck einfügen …", Cmd::ImportPdf),
@@ -516,6 +521,9 @@ impl App {
             Cmd::Commands => self.palette = Some(crate::palette::Palette::new(crate::palette::Kind::Commands)),
             Cmd::FindNext => self.step_hit(ctx, false),
             Cmd::FindPrev => self.step_hit(ctx, true),
+            Cmd::DuplicateSection(id) => self.duplicate_section(id),
+            Cmd::DuplicateNotebook(id) => self.duplicate_notebook(id),
+            Cmd::Archive(id, on) => self.set_archived(id, on),
             Cmd::Back => self.navigate(true),
             Cmd::Forward => self.navigate(false),
             Cmd::PageFavorite(id) => self.toggle_favorite(id),
@@ -526,6 +534,7 @@ impl App {
             }
             Cmd::PageLevel(id, d) => {
                 if let Some((n, s, p)) = self.page_loc(id) {
+                    self.remember("Seite umgestuft");
                     let pg = &mut self.lib.notebooks[n].sections[s].pages[p];
                     pg.level = (pg.level as i8 + d).clamp(0, 2) as u8;
                 }
@@ -555,7 +564,10 @@ impl App {
             }
             Cmd::PageMoveTo(id, sid) => {
                 if let (Some(from), Some((tn, ts))) = (self.page_loc(id), self.section_loc(sid)) {
-                    if self.move_page(from, (tn, ts)) {
+                    self.remember("Seite verschoben");
+                    if !self.move_page(from, (tn, ts)) {
+                        self.moves.pop();
+                    } else {
                         let name = self.lib.notebooks[tn].sections[ts].name.clone();
                         self.reset_focus();
                         self.clamp_nav();
@@ -565,16 +577,17 @@ impl App {
             }
             Cmd::PageMove(id, d) => {
                 if let Some((n, s, p)) = self.page_loc(id) {
-                    let pages = &mut self.lib.notebooks[n].sections[s].pages;
                     let to = p as isize + d as isize;
-                    if to >= 0 && (to as usize) < pages.len() {
-                        pages.swap(p, to as usize);
+                    if to >= 0 && (to as usize) < self.lib.notebooks[n].sections[s].pages.len() {
+                        self.remember("Seite verschoben");
+                        self.lib.notebooks[n].sections[s].pages.swap(p, to as usize);
                         self.go(n, s, to as usize);
                     }
                 }
             }
             Cmd::PageDemote(id) => {
                 if let Some((n, s, p)) = self.page_loc(id) {
+                    self.remember("Seite umgestuft");
                     let pages = &mut self.lib.notebooks[n].sections[s].pages;
                     // At most two levels below a page, and only below a page of the level above.
                     let max = if p > 0 { pages[p - 1].level + 1 } else { 0 };
@@ -592,6 +605,7 @@ impl App {
                 if let Some(n) = self.lib.notebooks.iter().position(|x| x.id == id) {
                     let to = n as isize + d as isize;
                     if to >= 0 && (to as usize) < self.lib.notebooks.len() {
+                        self.remember("Notizbuch verschoben");
                         self.lib.notebooks.swap(n, to as usize);
                         self.nb = to as usize;
                         self.reset_focus();
@@ -601,16 +615,17 @@ impl App {
             }
             Cmd::SectionMove(id, d) => {
                 if let Some((n, s)) = self.section_loc(id) {
-                    let secs = &mut self.lib.notebooks[n].sections;
                     let to = s as isize + d as isize;
-                    if to >= 0 && (to as usize) < secs.len() {
-                        secs.swap(s, to as usize);
+                    if to >= 0 && (to as usize) < self.lib.notebooks[n].sections.len() {
+                        self.remember("Abschnitt verschoben");
+                        self.lib.notebooks[n].sections.swap(s, to as usize);
                         self.go(n, to as usize, 0);
                     }
                 }
             }
             Cmd::SectionTo(id, nb) => {
                 if let (Some((n, s)), Some(t)) = (self.section_loc(id), self.lib.notebooks.iter().position(|x| x.id == nb)) {
+                    self.remember("Abschnitt verschoben");
                     let sec = self.lib.notebooks[n].sections.remove(s);
                     self.lib.notebooks[t].sections.push(sec);
                     self.reset_focus();

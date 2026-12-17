@@ -332,6 +332,7 @@ fn without_pages(lib: &Library) -> Library {
                 name: n.name.clone(),
                 color: n.color,
                 expanded: n.expanded,
+                archived: n.archived,
                 sections: n.sections.iter().map(|s| Section { id: s.id, name: s.name.clone(), color: s.color, pages: vec![], sealed: vec![] }).collect(),
             })
             .collect(),
@@ -407,6 +408,19 @@ mod tests {
                 std::fs::read(&p).unwrap().windows(needle.len()).any(|w| w == needle.as_bytes())
             }
         })
+    }
+
+    #[test]
+    fn keeps_newer_fields() {
+        let dir = temp("fields");
+        let mut lib = Library::sample();
+        lib.notebooks[1].archived = true;
+        lib.notebooks[0].sections[0].pages[0].favorite = true;
+        lib.settings.lock_minutes = 30;
+        Store::default().save(&dir, &lib, &Keys::new()).unwrap();
+        let (back, _, _) = Store::load(&dir).unwrap().unwrap();
+        assert!(back == lib);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
