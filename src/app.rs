@@ -1547,6 +1547,14 @@ impl eframe::App for App {
                     if c == "favorites" {
                         self.toggle_pane(RightPanel::Favorites);
                     }
+                    if let Some(p) = c.strip_prefix("import-csv=") {
+                        self.import_csv(std::path::Path::new(p));
+                    }
+                    if let Some(name) = c.strip_prefix("template=") {
+                        if let Some(t) = crate::extras::TEMPLATES.iter().find(|t| t.name == name) {
+                            self.add_from_template(t);
+                        }
+                    }
                     if c == "lock" {
                         self.lock_section(sid);
                     }

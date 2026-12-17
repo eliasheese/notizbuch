@@ -626,6 +626,9 @@ fn insert_tab(app: &mut App, ui: &mut Ui) {
         if big(app, ui, false, "photo", "Bild", "Bild aus einer Datei (⌘V setzt Screenshots ein)").clicked() {
             app.insert_image();
         }
+        if big(app, ui, false, "tablecells", "CSV", "CSV-Datei als Tabelle einfügen").clicked() {
+            app.choose_csv();
+        }
         if big(app, ui, false, "doc.richtext", "PDF-Ausdruck", "PDF-Seiten auf die Seite legen und darauf schreiben").clicked() {
             app.import_pdf();
         }
