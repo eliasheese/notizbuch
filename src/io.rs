@@ -1,0 +1,212 @@
+//! Pictures and PDFs coming in, PDFs and printouts going out, recordings and text recognition.
+
+use crate::app::App;
+use crate::macos;
+use crate::model::*;
+use eframe::egui;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+pub const AUDIO: [&str; 4] = ["m4a", "mp3", "wav", "aac"];
+
+impl App {
+    /// Saves a picture among the app's images and puts it on the page.
+    fn add_image(&mut self, png: &[u8], w: f32, y: f32, text: String) -> Option<f32> {
+        let (iw, ih) = image::load_from_memory(png).map(|i| (i.width(), i.height())).ok()?;
+        let cid = self.lib.new_id();
+        let dir = self.data_dir.join("bilder");
+        let _ = std::fs::create_dir_all(&dir);
+        let file = format!("bild-{cid}.png");
+        std::fs::write(dir.join(&file), png).ok()?;
+        let h = w * ih as f32 / iw.max(1) as f32;
+        let needs_ocr = text.trim().is_empty();
+        let page = self.cur_page_mut()?;
+        page.items.push(Container { id: cid, x: 48.0, y, w, body: Body::Image { file: file.clone(), h, text } });
+        let pid = page.id;
+        if needs_ocr {
+            self.recognize(pid, cid, dir.join(file));
+        }
+        Some(h)
+    }
+
+    /// Reads the words of a picture in the background.
+    pub fn recognize(&mut self, page: u64, cid: u64, path: PathBuf) {
+        if !self.lib.settings.ocr || self.no_save {
+            return;
+        }
+        let tx = self.ocr_tx.clone();
+        std::thread::spawn(move || {
+            let text = macos::ocr(&path);
+            if !text.is_empty() {
+                let _ = tx.send((page, cid, text));
+            }
+        });
+    }
+
+    pub fn take_recognized(&mut self) {
+        while let Ok((page, cid, found)) = self.ocr_rx.try_recv() {
+            let Some((n, s, p)) = self.lib.find_page(page) else { continue };
+            let items = &mut self.lib.notebooks[n].sections[s].pages[p].items;
+            if let Some(Container { body: Body::Image { text, .. }, .. }) = items.iter_mut().find(|c| c.id == cid) {
+                *text = found;
+            }
+        }
+    }
+
+    pub fn paste_image(&mut self, _ctx: &egui::Context, png: &[u8]) {
+        if self.cur_page().is_none() {
+            return;
+        }
+        let Ok(iw) = image::load_from_memory(png).map(|i| i.width()) else {
+            self.status = "Das Bild in der Zwischenablage lässt sich nicht lesen".into();
+            return;
+        };
+        // Screenshots of a Retina display have two pixels per point.
+        let w = (iw as f32 / 2.0).max(iw.min(200) as f32).min(640.0);
+        let y = self.below_all();
+        if self.add_image(png, w, y, String::new()).is_some() {
+            self.status = "Bild eingesetzt".into();
+        }
+    }
+
+    pub fn import_pdf(&mut self) {
+        if let Some(path) = rfd::FileDialog::new().add_filter("PDF", &["pdf"]).pick_file() {
+            self.insert_pdf(&path);
+        }
+    }
+
+    /// Puts every page of a PDF on the note page as a picture to write on.
+    pub fn insert_pdf(&mut self, path: &Path) {
+        if self.cur_page().is_none() {
+            return;
+        }
+        const MAX: usize = 150;
+        let pages = macos::pdf_pages(path, 2.0, MAX);
+        if pages.is_empty() {
+            self.status = "Das PDF lässt sich nicht öffnen (beschädigt oder geschützt?)".into();
+            return;
+        }
+        let texts = macos::pdf_text(path);
+        let count = pages.len();
+        let mut y = self.below_all();
+        for (i, (img, w_pt, _)) in pages.into_iter().enumerate() {
+            let mut png = vec![];
+            if img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).is_err() {
+                continue;
+            }
+            let w = (w_pt * 1.333).min(760.0);
+            let text = texts.get(i).cloned().unwrap_or_default();
+            if let Some(h) = self.add_image(&png, w, y, text) {
+                y += h + 16.0;
+            }
+        }
+        self.status = if count == MAX { format!("Die ersten {MAX} Seiten eingefügt") } else { if count == 1 { "1 PDF-Seite eingefügt".into() } else { format!("{count} PDF-Seiten eingefügt") } };
+    }
+
+    pub fn save_image(&mut self, id: u64) {
+        let file = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == id)).and_then(|c| match &c.body {
+            Body::Image { file, .. } => Some(file.clone()),
+            _ => None,
+        });
+        let Some(file) = file else { return };
+        let ext = Path::new(&file).extension().and_then(|e| e.to_str()).unwrap_or("png").to_string();
+        if let Some(to) = rfd::FileDialog::new().set_file_name(format!("Bild.{ext}")).save_file() {
+            self.status = match std::fs::copy(self.data_dir.join("bilder").join(&file), &to) {
+                Ok(_) => format!("Gesichert: {}", to.display()),
+                Err(e) => format!("Sichern fehlgeschlagen: {e}"),
+            };
+        }
+    }
+
+    pub fn insert_graph(&mut self) {
+        let cid = self.lib.new_id();
+        let y = self.below_all();
+        if let Some(page) = self.cur_page_mut() {
+            page.items.push(Container { id: cid, x: 48.0, y, w: 420.0, body: Body::Graph { expr: "f(x)=x^2".into(), h: 260.0, range: 10.0 } });
+        }
+    }
+
+    pub fn toggle_recording(&mut self) {
+        match self.recording.take() {
+            Some((path, page)) => {
+                macos::record_stop();
+                let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+                let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let cid = self.lib.new_id();
+                if let Some((n, s, p)) = self.lib.find_page(page) {
+                    let items = &mut self.lib.notebooks[n].sections[s].pages[p].items;
+                    let y = items.iter().map(|c| c.y + self.heights.get(&c.id).copied().unwrap_or(30.0)).fold(140.0f32, f32::max) + 20.0;
+                    items.push(Container { id: cid, x: 48.0, y, w: 300.0, body: Body::File { name: file.clone(), file, size } });
+                    self.status = "Aufnahme auf der Seite abgelegt".into();
+                }
+            }
+            None => {
+                let Some(page) = self.cur_page().map(|p| p.id) else { return };
+                let dir = self.data_dir.join("dateien");
+                let _ = std::fs::create_dir_all(&dir);
+                let path = dir.join(format!("Aufnahme {}.m4a", chrono::Local::now().format("%Y-%m-%d %H-%M-%S")));
+                if !self.no_save && macos::record_start(&path) {
+                    self.recording = Some((path, page));
+                    self.status = "Aufnahme läuft – nochmals wählen, um sie zu beenden".into();
+                } else {
+                    self.status = "Aufnahme nicht möglich. Mikrofonzugriff in den Systemeinstellungen erlauben.".into();
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ PDF out
+
+    /// The current page as a PDF document with A4 sheets.
+    fn page_pdf(&mut self) -> Option<Vec<u8>> {
+        let (img, bg) = crate::render::page(self)?;
+        Some(crate::render::pdf(&img, bg))
+    }
+
+    pub fn export_pdf(&mut self) {
+        let Some(title) = self.cur_page().map(crate::app::page_title) else { return };
+        let name: String = title.chars().filter(|c| !"\\/:*?\"<>|".contains(*c)).collect();
+        if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{name}.pdf")).add_filter("PDF", &["pdf"]).save_file() {
+            let done = self.page_pdf().map(|data| std::fs::write(&path, data));
+            self.status = match done {
+                Some(Ok(_)) => format!("Exportiert: {}", path.display()),
+                _ => "PDF konnte nicht erstellt werden".into(),
+            };
+        }
+    }
+
+    pub fn print_page(&mut self) {
+        let path = std::env::temp_dir().join("notizbuch-druck.pdf");
+        match self.page_pdf() {
+            Some(data) if std::fs::write(&path, &data).is_ok() => macos::print_pdf(&path),
+            _ => self.status = "Die Seite konnte nicht zum Drucken vorbereitet werden".into(),
+        }
+    }
+
+    /// Spelling mistakes of a paragraph, remembered so each text is checked once.
+    pub fn misspelled(&mut self, text: &str) -> Vec<(usize, usize)> {
+        if let Some(v) = self.spell_cache.get(text) {
+            return v.clone();
+        }
+        if self.spell_cache.len() > 2000 {
+            self.spell_cache = HashMap::new();
+        }
+        let found = macos::spell(text);
+        self.spell_cache.insert(text.to_string(), found.clone());
+        found
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn mac_services() {
+        let text = "Hier ist ein Fheler drin. Ünd noch eyn fheler Halo Weld Tippfhler";
+        let bad = crate::macos::spell(text);
+        for (a, b) in &bad {
+            let w: String = text.chars().skip(*a).take(b - a).collect();
+            println!("{w}: {:?}", crate::macos::guesses(&w));
+        }
+        println!("{bad:?}");
+    }
+}

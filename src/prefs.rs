@@ -1,0 +1,199 @@
+//! The settings window (⌘,) and the help window.
+
+use crate::app::App;
+use crate::mac;
+use crate::model::Lines;
+use crate::style;
+use eframe::egui::{self, vec2, RichText, Ui};
+
+const PAGES: [&str; 5] = ["Allgemein", "Schrift", "Seiten", "Schreiben", "Sicherung"];
+
+fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
+    ui.label(label);
+    ui.horizontal(add);
+    ui.end_row();
+}
+
+fn note(ui: &mut Ui, text: &str) {
+    ui.label(RichText::new(text).font(mac::font(11.0)).color(mac::pal().secondary));
+}
+
+fn contents(app: &mut App, ui: &mut Ui) {
+    ui.vertical_centered(|ui| {
+        if let Some(i) = mac::segmented(ui, egui::Id::new("prefs_tabs"), &PAGES, app.prefs_tab, 28.0) {
+            app.prefs_tab = i;
+        }
+    });
+    ui.add_space(14.0);
+    let old = app.lib.settings.clone();
+    let s = &mut app.lib.settings;
+    egui::Grid::new("prefs_grid").num_columns(2).spacing(vec2(18.0, 12.0)).min_col_width(170.0).show(ui, |ui| match app.prefs_tab {
+        0 => {
+            row(ui, "Erscheinungsbild", |ui| {
+                let cur = if s.follow_system { 0 } else if s.dark { 2 } else { 1 };
+                if let Some(i) = mac::segmented(ui, egui::Id::new("prefs_theme"), &["System", "Hell", "Dunkel"], cur, 24.0) {
+                    s.follow_system = i == 0;
+                    if i > 0 {
+                        s.dark = i == 2;
+                    }
+                }
+            });
+            row(ui, "Beim Start", |ui| {
+                mac::switch(ui, &mut s.reopen_last, "Zuletzt geöffnete Seite zeigen");
+            });
+            row(ui, "Seitenliste", |ui| {
+                mac::switch(ui, &mut s.pages_left, "Links neben der Seite");
+            });
+            row(ui, "Datum in der Seitenliste", |ui| {
+                mac::switch(ui, &mut s.show_dates, "Anzeigen");
+            });
+            row(ui, "Rahmen der Notizfelder", |ui| {
+                mac::switch(ui, &mut s.always_show_containers, "Immer anzeigen");
+            });
+            row(ui, "Menüband", |ui| {
+                mac::switch(ui, &mut s.ribbon_labels, "Symbole beschriften");
+            });
+        }
+        1 => {
+            let name = |i: Option<u8>| i.and_then(|i| style::FONTS.get(i as usize)).map(|f| f.0).unwrap_or("Standard");
+            row(ui, "Standardschrift", |ui| {
+                egui::ComboBox::from_id_salt("prefs_font").icon(mac::combo_icon).width(190.0).selected_text(name(s.default_font)).show_ui(ui, |ui| {
+                    for i in std::iter::once(None).chain((0..style::FONTS.len() as u8).map(Some)) {
+                        ui.selectable_value(&mut s.default_font, i, name(i));
+                    }
+                });
+            });
+            row(ui, "Standard-Schriftgröße", |ui| {
+                egui::ComboBox::from_id_salt("prefs_size").icon(mac::combo_icon).width(80.0).selected_text(format!("{}", s.default_size)).show_ui(ui, |ui| {
+                    for v in style::FONT_SIZES {
+                        ui.selectable_value(&mut s.default_size, v, format!("{v}"));
+                    }
+                });
+            });
+            ui.label("");
+            note(ui, "Gilt für Text ohne eigene Schriftart oder Größe.");
+            ui.end_row();
+        }
+        2 => {
+            row(ui, "Standard-Seitenzoom", |ui| {
+                egui::ComboBox::from_id_salt("prefs_zoom").icon(mac::combo_icon).width(80.0).selected_text(format!("{:.0} %", s.default_zoom * 100.0)).show_ui(ui, |ui| {
+                    for v in [0.5, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0] {
+                        ui.selectable_value(&mut s.default_zoom, v, format!("{:.0} %", v * 100.0));
+                    }
+                });
+            });
+            row(ui, "Linien neuer Seiten", |ui| {
+                egui::ComboBox::from_id_salt("prefs_lines").icon(mac::combo_icon).width(190.0).selected_text(s.new_page_lines.label()).show_ui(ui, |ui| {
+                    for l in Lines::ALL {
+                        ui.selectable_value(&mut s.new_page_lines, l, l.label());
+                    }
+                });
+            });
+            row(ui, "Farbe neuer Seiten", |ui| {
+                let mut on = s.new_page_color.is_some();
+                if mac::switch(ui, &mut on, "Eigene Farbe") {
+                    s.new_page_color = on.then_some([0xFF, 0xF9, 0xDB]);
+                }
+                if let Some(c) = &mut s.new_page_color {
+                    ui.color_edit_button_srgb(c);
+                }
+            });
+        }
+        3 => {
+            row(ui, "Rechtschreibung", |ui| {
+                mac::switch(ui, &mut s.spellcheck, "Beim Schreiben prüfen");
+            });
+            row(ui, "Automatische Listen", |ui| {
+                mac::switch(ui, &mut s.auto_lists, "* - + und 1. mit Leertaste");
+            });
+            row(ui, "Rechnen", |ui| {
+                mac::switch(ui, &mut s.auto_calc, "Ergebnis nach = einsetzen");
+            });
+            row(ui, "Formen", |ui| {
+                mac::switch(ui, &mut s.shape_assist, "Gezeichnete Formen erkennen");
+            });
+            row(ui, "Bilder und PDFs", |ui| {
+                mac::switch(ui, &mut s.ocr, "Text darin für die Suche erkennen");
+            });
+        }
+        _ => {
+            row(ui, "Tägliche Sicherungen", |ui| {
+                egui::ComboBox::from_id_salt("prefs_days").icon(mac::combo_icon).width(100.0).selected_text(format!("{} Tage", s.backup_days)).show_ui(ui, |ui| {
+                    for d in [7u32, 14, 30, 90, 365] {
+                        ui.selectable_value(&mut s.backup_days, d, format!("{d} Tage"));
+                    }
+                });
+            });
+        }
+    });
+    if app.prefs_tab == 4 {
+        ui.add_space(8.0);
+        note(ui, &format!("Deine Notizen liegen in {}", app.data_dir.display()));
+        ui.horizontal(|ui| {
+            if mac::push_button(ui, "Sicherungen zeigen", mac::ButtonKind::Normal).clicked() {
+                app.open_backups();
+            }
+            if mac::push_button(ui, "Jetzt sichern …", mac::ButtonKind::Normal).clicked() {
+                crate::export::backup(app);
+            }
+        });
+    }
+    let s = &app.lib.settings;
+    if s.default_zoom != old.default_zoom {
+        app.zoom = s.default_zoom;
+    }
+    if s.shape_assist != old.shape_assist {
+        app.shape_assist = s.shape_assist;
+    }
+    if s.spellcheck != old.spellcheck || s.follow_system != old.follow_system || s.dark != old.dark {
+        app.menu_dirty = true;
+    }
+}
+
+pub fn windows(app: &mut App, ctx: &egui::Context) {
+    if app.show_prefs {
+        let builder = egui::ViewportBuilder::default().with_title("Einstellungen").with_inner_size([600.0, 420.0]).with_resizable(false);
+        ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("prefs"), builder, |ctx, class| {
+            if class == egui::ViewportClass::Embedded {
+                // Screenshots and tests: an ordinary window inside the app.
+                egui::Window::new("Einstellungen").collapsible(false).resizable(false).default_width(560.0).show(ctx, |ui| contents(app, ui));
+            } else {
+                let p = mac::pal();
+                egui::CentralPanel::default().frame(egui::Frame::none().fill(p.window).inner_margin(20.0)).show(ctx, |ui| contents(app, ui));
+            }
+            let close = ctx.input_mut(|i| {
+                i.viewport().close_requested() || i.consume_key(egui::Modifiers::NONE, egui::Key::Escape) || i.consume_key(egui::Modifiers::COMMAND, egui::Key::W)
+            });
+            if close {
+                app.show_prefs = false;
+            }
+        });
+    }
+    if app.show_help {
+        let mut open = true;
+        egui::Window::new("Kurzbefehle und Eingabehilfen").open(&mut open).collapsible(false).default_width(460.0).show(ctx, |ui| {
+            egui::ScrollArea::vertical().max_height(460.0).show(ui, |ui| {
+                egui::Grid::new("help").num_columns(2).spacing(vec2(20.0, 6.0)).show(ui, |ui| {
+                    for (a, b) in [
+                        ("* - + dann Leertaste", "Aufzählung"),
+                        ("1. dann Leertaste", "Nummerierung"),
+                        ("Enter im Seitentitel", "Erste Zeile darunter"),
+                        ("⌥= oder ⌥⌘M", "Formel"),
+                        ("^  _  in der Formel", "Hoch- und tiefstellen"),
+                        ("12*3= Leertaste", "Ergebnis einsetzen"),
+                        ("[[Seitentitel]]", "Link, ⌘-Klick öffnet"),
+                        ("⌘V", "Auch Bilder und Screenshots"),
+                        ("⇥ / ⇧⇥", "Einzug"),
+                        ("⌥⇧↑ / ⌥⇧↓", "Absatz verschieben"),
+                        ("Rechtsklick", "Kontextmenü, Schreibvorschläge"),
+                    ] {
+                        ui.label(RichText::new(a).font(mac::semibold(12.0)));
+                        ui.label(b);
+                        ui.end_row();
+                    }
+                });
+            });
+        });
+        app.show_help = open;
+    }
+}

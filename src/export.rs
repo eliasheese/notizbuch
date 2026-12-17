@@ -95,6 +95,7 @@ pub fn page_markdown(page: &Page) -> String {
             Body::Math { row } => s.push_str(&format!("$$\n{}\n$$\n\n", crate::mathtex::to_tex(row))),
             Body::File { name, .. } => s.push_str(&format!("[Anlage: {name}]\n\n")),
             Body::Image { file, .. } => s.push_str(&format!("![Bild]({file})\n\n")),
+            Body::Graph { expr, .. } => s.push_str(&format!("[Graph: {expr}]\n\n")),
         }
     }
     s
@@ -197,6 +198,7 @@ table{{border-collapse:collapse}}td,th{{border:1px solid #a6a6a6;padding:3px 6px
             Body::Math { row } => s.push_str(&format!("<p style=\"font-size:14pt\">{}</p>", crate::mathtex::to_mathml(row, true))),
             Body::File { name, .. } => s.push_str(&format!("<p>[Anlage: {}]</p>", esc(name))),
             Body::Image { file, .. } => s.push_str(&format!("<p>[Bild: {}]</p>", esc(file))),
+            Body::Graph { expr, .. } => s.push_str(&format!("<p>[Graph: {}]</p>", esc(expr))),
         }
     }
     s.push_str("</body></html>");

@@ -259,7 +259,15 @@ pub fn char_to_byte(s: &str, ci: usize) -> usize {
 pub enum Body {
     Text { paras: Vec<Paragraph> },
     Table { cells: Vec<Vec<String>>, widths: Vec<f32>, #[serde(default = "yes")] borders: bool, #[serde(default)] style: TableStyle },
-    Image { file: String, h: f32 },
+    Image {
+        file: String,
+        h: f32,
+        /// Words found in the picture, for the search.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        text: String,
+    },
+    /// A function plot.
+    Graph { expr: String, h: f32, range: f32 },
     /// An attached file, copied into the app's folder.
     File { file: String, name: String, size: u64 },
     /// A formula written in the formula editor.
@@ -321,7 +329,8 @@ impl Container {
         match &self.body {
             Body::Text { paras } => resolve(&paras.iter().map(|p| p.text.as_str()).collect::<Vec<_>>().join("\n"), maths, |r| crate::math::to_text(r)),
             Body::Table { cells, .. } => resolve(&cells.iter().map(|r| r.join("\t")).collect::<Vec<_>>().join("\n"), maths, |r| crate::math::to_text(r)),
-            Body::Image { .. } => String::new(),
+            Body::Image { text, .. } => text.clone(),
+            Body::Graph { expr, .. } => expr.clone(),
             Body::File { name, .. } => name.clone(),
             Body::Math { row } => crate::math::to_text(row),
         }
@@ -619,6 +628,45 @@ pub struct Settings {
     /// Follow the macOS appearance (light/dark) automatically.
     #[serde(default = "yes")]
     pub follow_system: bool,
+    /// Font of text without one of its own; `None` is the standard font.
+    #[serde(default)]
+    pub default_font: Option<u8>,
+    #[serde(default = "eleven")]
+    pub default_size: f32,
+    #[serde(default = "one")]
+    pub default_zoom: f32,
+    #[serde(default = "yes")]
+    pub spellcheck: bool,
+    /// `* `, `- `, `+ ` and `1. ` start a list.
+    #[serde(default = "yes")]
+    pub auto_lists: bool,
+    #[serde(default = "yes")]
+    pub auto_calc: bool,
+    #[serde(default)]
+    pub shape_assist: bool,
+    /// Read the text in pictures for the search.
+    #[serde(default = "yes")]
+    pub ocr: bool,
+    #[serde(default = "yes")]
+    pub reopen_last: bool,
+    #[serde(default)]
+    pub last_page: u64,
+    #[serde(default = "fortnight")]
+    pub backup_days: u32,
+    #[serde(default)]
+    pub new_page_color: Option<Rgb>,
+    #[serde(default = "yes")]
+    pub ribbon_labels: bool,
+}
+
+fn eleven() -> f32 {
+    11.0
+}
+fn one() -> f32 {
+    1.0
+}
+fn fortnight() -> u32 {
+    14
 }
 
 impl Default for Settings {
@@ -631,6 +679,19 @@ impl Default for Settings {
             page_sort: PageSort::Manual,
             show_dates: true,
             follow_system: true,
+            default_font: None,
+            default_size: 11.0,
+            default_zoom: 1.0,
+            spellcheck: true,
+            auto_lists: true,
+            auto_calc: true,
+            shape_assist: false,
+            ocr: true,
+            reopen_last: true,
+            last_page: 0,
+            backup_days: 14,
+            new_page_color: None,
+            ribbon_labels: true,
         }
     }
 }

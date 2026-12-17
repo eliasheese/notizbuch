@@ -243,7 +243,7 @@ impl App {
 
     // ------------------------------------------------------------ files
 
-    fn below_all(&self) -> f32 {
+    pub fn below_all(&self) -> f32 {
         self.cur_page().map(|p| p.items.iter().map(|c| c.y + self.heights.get(&c.id).copied().unwrap_or(30.0)).fold(120.0f32, f32::max) + 20.0).unwrap_or(140.0)
     }
 
@@ -271,12 +271,18 @@ impl App {
         let (w, body) = match dims {
             Some((iw, ih)) => {
                 let w = (iw as f32).min(600.0);
-                (w, Body::Image { file, h: w * ih as f32 / iw.max(1) as f32 })
+                (w, Body::Image { file, h: w * ih as f32 / iw.max(1) as f32, text: String::new() })
             }
             None => (250.0, Body::File { file, name, size: std::fs::metadata(path).map(|m| m.len()).unwrap_or(0) }),
         };
         if let Some(page) = self.cur_page_mut() {
+            let image = matches!(body, Body::Image { .. });
+            let pid = page.id;
             page.items.push(Container { id: cid, x: 48.0, y, w, body });
+            if image {
+                let path = dir.join(format!("bild-{cid}.{ext}"));
+                self.recognize(pid, cid, path);
+            }
         }
     }
 
@@ -355,7 +361,7 @@ pub fn size_text(n: u64) -> String {
 
 /// Copies the library once a day before it is changed, and any file that cannot be read before it would
 /// be replaced.
-pub fn safety_copy(dir: &Path, readable: bool) {
+pub fn safety_copy(dir: &Path, readable: bool, keep: u32) {
     let lib = dir.join("library.json");
     if !lib.exists() {
         return;
@@ -370,7 +376,7 @@ pub fn safety_copy(dir: &Path, readable: bool) {
     if today.exists() || std::fs::copy(&lib, &today).is_err() {
         return;
     }
-    // Two weeks of days are kept. Only files with a date for a name are ever touched.
+    // The last `keep` days are kept. Only files with a date for a name are ever touched.
     let mut days: Vec<_> = std::fs::read_dir(&out)
         .into_iter()
         .flatten()
@@ -379,7 +385,7 @@ pub fn safety_copy(dir: &Path, readable: bool) {
         .filter(|p| p.extension().is_some_and(|e| e == "json") && p.file_stem().and_then(|s| s.to_str()).is_some_and(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok()))
         .collect();
     days.sort();
-    for old in days.iter().take(days.len().saturating_sub(14)) {
+    for old in days.iter().take(days.len().saturating_sub(keep.max(1) as usize)) {
         let _ = std::fs::remove_file(old);
     }
 }

@@ -82,6 +82,36 @@ pub fn page_area(app: &mut App, ui: &mut Ui) {
     app.lib.notebooks[n].sections[s].pages[p] = page;
 }
 
+/// The page alone, as it is printed.
+pub fn render_page(app: &mut App, ui: &mut Ui) {
+    let Some(mut page) = app.cur_page().cloned() else { return };
+    draw_page(app, ui, &mut page);
+}
+
+/// Titles of the pages that link to this one.
+fn backlinks(app: &App, page: &Page) -> Vec<(u64, String)> {
+    if page.title.trim().is_empty() {
+        return vec![];
+    }
+    let needle = format!("[[{}]]", page.title.trim().to_lowercase());
+    let mut out = vec![];
+    for nb in &app.lib.notebooks {
+        for s in &nb.sections {
+            if app.is_locked(s.id) {
+                continue;
+            }
+            for p in &s.pages {
+                let hit = p.id != page.id
+                    && p.items.iter().any(|c| matches!(&c.body, Body::Text { paras } if paras.iter().any(|q| q.text.to_lowercase().contains(&needle))));
+                if hit {
+                    out.push((p.id, crate::app::page_title(p)));
+                }
+            }
+        }
+    }
+    out
+}
+
 fn luminance(col: Color32) -> f32 {
     0.299 * col.r() as f32 + 0.587 * col.g() as f32 + 0.114 * col.b() as f32
 }
@@ -140,6 +170,23 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
 
                 draw_lines(&painter, ui.clip_rect(), origin, z, page);
                 draw_title(app, ui, origin, z, page, text_color);
+                if bg_resp.secondary_clicked() {
+                    use crate::commands::Cmd;
+                    use crate::macos::{item, MItem};
+                    crate::macos::popup(vec![
+                        item("Einsetzen", Cmd::Paste),
+                        MItem::Sep,
+                        item("Neues Notizfeld", Cmd::InsertNote),
+                        item("Tabelle", Cmd::InsertTable),
+                        item("Bild …", Cmd::InsertImage),
+                        item("PDF als Ausdruck …", Cmd::ImportPdf),
+                        item("Formel", Cmd::InsertFormula),
+                        item("Funktionsgraph", Cmd::InsertGraph),
+                        MItem::Sep,
+                        item("Seite als PDF exportieren …", Cmd::ExportPdf),
+                        item("Drucken …", Cmd::Print),
+                    ]);
+                }
 
                 // Click on empty paper: new note container there.
                 if app.tool == Tool::Type && bg_resp.clicked() {
@@ -231,10 +278,8 @@ fn draw_title(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mut
             .margin(Margin::ZERO)
             .desired_width(w)
             .show(ui);
-        if out.response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-            if let Some(first) = page.items.iter().find(|c| matches!(c.body, Body::Text { .. })) {
-                app.want_focus = Some(FocusReq { cid: first.id, para: 0, cursor: Some(0) });
-            }
+        if out.response.lost_focus() && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter)) {
+            line_under_title(app, page);
         }
     });
     let painter = ui.painter();
@@ -243,7 +288,43 @@ fn draw_title(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mut
     let small = FontId::new(10.0 * PT_TO_PX * z, egui::FontFamily::Proportional);
     let meta = pal.secondary;
     let d = painter.text(pos2(r.left(), r.bottom() + 9.0 * z), egui::Align2::LEFT_TOP, date_text(page.created), small.clone(), meta);
-    painter.text(pos2(d.right() + 24.0 * z, d.top()), egui::Align2::LEFT_TOP, time_text(page.created), small, meta);
+    let t = painter.text(pos2(d.right() + 24.0 * z, d.top()), egui::Align2::LEFT_TOP, time_text(page.created), small.clone(), meta);
+    let links = if app.printing { vec![] } else { backlinks(app, page) };
+    if !links.is_empty() {
+        let mut x = t.right() + 24.0 * z;
+        x = painter.text(pos2(x, d.top()), egui::Align2::LEFT_TOP, "Verlinkt von:", small.clone(), meta).right() + 6.0 * z;
+        for (id, title) in links.into_iter().take(6) {
+            let r = painter.text(pos2(x, d.top()), egui::Align2::LEFT_TOP, &title, small.clone(), pal.accent);
+            let resp = ui.interact(r, Id::new(("backlink", page.id, id)), Sense::click());
+            if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                app.go_later = Some(id);
+            }
+            x = r.right() + 12.0 * z;
+        }
+    }
+}
+
+/// Return in the title: a new note right below it, or a new first line in the one already there.
+fn line_under_title(app: &mut App, page: &mut Page) {
+    const TOP: f32 = 118.0;
+    let there = page.items.iter_mut().find(|c| c.y < TOP + 34.0 && c.x < 48.0 + NEW_CONTAINER_W && c.x + c.w > 48.0);
+    match there {
+        Some(Container { id, body: Body::Text { paras }, .. }) => {
+            if paras.first().is_some_and(|p| !p.text.is_empty()) {
+                paras.insert(0, Paragraph::new(""));
+            }
+            app.want_focus = Some(FocusReq { cid: *id, para: 0, cursor: Some(0) });
+        }
+        other => {
+            // A table or picture sits there: everything moves down one line to make room.
+            if other.is_some() {
+                page.items.iter_mut().for_each(|c| c.y += 40.0);
+            }
+            let cid = app.lib.new_id();
+            page.items.push(Container { id: cid, x: 48.0, y: TOP, w: NEW_CONTAINER_W, body: Body::Text { paras: vec![Paragraph::new("")] } });
+            app.want_focus = Some(FocusReq { cid, para: 0, cursor: Some(0) });
+        }
+    }
 }
 
 fn ctx_focus(ui: &Ui, id: Id) {
@@ -284,7 +365,8 @@ fn container(
                 }
                 Body::Table { cells, widths, borders, style } => table_body(app, ui, cid, cells, widths, *borders, style, z, text_color),
                 Body::File { file, name, size } => file_body(app, ui, cid, file, name, *size, w, z),
-                Body::Image { file, h } => image_body(app, ui, file, w, *h * z),
+                Body::Image { file, h, .. } => image_body(app, ui, file, w, *h * z),
+                Body::Graph { expr, h, range } => graph_body(app, ui, cid, expr, range, w, *h * z, z, text_color),
             }
         })
         .response;
@@ -299,7 +381,7 @@ fn container(
     let edge = Rect::from_min_max(pos2(frame.right() - 2.0, frame.top()), pos2(frame.right() + 6.0, frame.bottom()));
     let edge_resp = ui.interact(edge, Id::new(("cedge", cont.id)), Sense::drag());
 
-    let show = hovered || active || app.lib.settings.always_show_containers || bar_resp.dragged() || edge_resp.dragged();
+    let show = !app.printing && (hovered || active || app.lib.settings.always_show_containers || bar_resp.dragged() || edge_resp.dragged());
     // Note frames fade in on hover instead of popping; a rounded handle with a grip sits on top.
     let vis = crate::mac::anim(ui.ctx(), Id::new(("cvis", cont.id)), show && app.tool == Tool::Type, 0.16);
     if vis > 0.0 {
@@ -337,27 +419,21 @@ fn container(
         let ratio = new_w / cont.w.max(1.0);
         match &mut cont.body {
             Body::Table { widths, .. } => widths.iter_mut().for_each(|x| *x *= ratio),
-            Body::Image { h, .. } => *h *= ratio,
+            Body::Image { h, .. } | Body::Graph { h, .. } => *h *= ratio,
             _ => {}
         }
         cont.w = new_w;
     }
-    let id = cont.id;
-    let text = cont.plain_text(&app.maths);
-    bar_resp.context_menu(|ui| {
-        if ui.button("Notizfeld löschen").clicked() {
-            acts.push(ContAct::Delete(id));
-            ui.close_menu();
-        }
-        if ui.button("Text kopieren").clicked() {
-            ui.ctx().copy_text(text.clone());
-            ui.close_menu();
-        }
-        if ui.button("In den Vordergrund").clicked() {
-            acts.push(ContAct::Front(id));
-            ui.close_menu();
-        }
-    });
+    // Right click on the handle, or anywhere on a picture, file or plot: the macOS menu.
+    let body_menu = matches!(cont.body, Body::Image { .. } | Body::File { .. } | Body::Graph { .. })
+        && ui.input(|i| i.pointer.secondary_clicked())
+        && ui.rect_contains_pointer(frame);
+    if bar_resp.secondary_clicked() || body_menu {
+        app.selected = Some(cont.id);
+        let id = cont.id;
+        let menu = app.card_menu_for(id, &cont.body);
+        crate::macos::popup(menu);
+    }
 }
 
 /// The set formulas of one piece of text.
@@ -596,7 +672,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 let go = ctx.input(|inp| {
                     inp.events.iter().any(|e| matches!(e, egui::Event::Text(t) if t == " ") || matches!(e, egui::Event::Key { key: Key::Enter, pressed: true, modifiers, .. } if modifiers.is_none()))
                 });
-                if go && a > 0 && chars[a - 1] == '=' {
+                if go && app.lib.settings.auto_calc && a > 0 && chars[a - 1] == '=' {
                     let head: String = chars[..a].iter().collect();
                     if let Some(v) = math::eval_text_tail(&head) {
                         paras[i].insert_text(a, &v);
@@ -708,6 +784,24 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
 
             let job = out.galley.job.clone();
             let ink = |s: u32| job.sections.get(s as usize).map(|s| s.format.color).unwrap_or(text_color);
+            if app.lib.settings.spellcheck && !app.printing && style != ParaStyle::Code {
+                let typing = out.response.has_focus().then(|| out.cursor_range.map(|r| r.primary.ccursor.index)).flatten();
+                for (a, b) in app.misspelled(&para.text) {
+                    // The word still being typed is left alone.
+                    if typing != Some(b) {
+                        squiggle(ui.painter(), &out.galley, out.galley_pos, a, b);
+                    }
+                }
+            }
+            if out.response.secondary_clicked() {
+                if let Some(p) = out.response.interact_pointer_pos() {
+                    let at = out.galley.cursor_from_pos(p - out.galley_pos).ccursor.index;
+                    app.focus = Some((cid, i));
+                    app.last_focus = Some((cid, i));
+                    out.response.request_focus();
+                    crate::macos::popup(app.text_menu(cid, i, &para.text, at));
+                }
+            }
             if inline_paint(app, ui, &inl, &out.galley, out.galley_pos, ink) {
                 app.focus = Some((cid, i));
                 app.last_focus = Some((cid, i));
@@ -725,6 +819,20 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             }
             if out.response.changed() {
                 para.fmt = richtext::edit_fmt(&old_text, &para.text, &old_fmt, pending);
+                // "* ", "- ", "+ " and "1. " at the start of a line begin a list.
+                if app.lib.settings.auto_lists && para.list == ListKind::None && style == ParaStyle::Normal {
+                    let cur = out.cursor_range.map(|r| r.primary.ccursor.index);
+                    let start = [("* ", ListKind::Bullet), ("- ", ListKind::Bullet), ("+ ", ListKind::Bullet), ("1. ", ListKind::Number)]
+                        .into_iter()
+                        .find(|(m, _)| para.text.starts_with(m) && cur == Some(m.len()));
+                    if let Some((m, kind)) = start {
+                        para.text.drain(..m.len());
+                        para.fmt.drain(..m.len().min(para.fmt.len()));
+                        para.list = kind;
+                        app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(0) });
+                        ui.ctx().request_repaint();
+                    }
+                }
                 if para.text.contains('\n') && act.is_none() {
                     let cur = out.cursor_range.map(|r| r.primary.ccursor.index).unwrap_or_else(|| para.char_len());
                     act = Some(ParaAct::Split(i, cur));
@@ -771,6 +879,19 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             app.want_focus = Some(FocusReq { cid, para: j, cursor: None });
         }
         None => {}
+    }
+}
+
+/// The red dotted line under a misspelled word.
+fn squiggle(painter: &egui::Painter, galley: &egui::Galley, at: egui::Pos2, a: usize, b: usize) {
+    use egui::text::CCursor;
+    let from = galley.pos_from_ccursor(CCursor::new(a));
+    let to = galley.pos_from_ccursor(CCursor { index: b, prefer_next_row: false });
+    let right = if (to.top() - from.top()).abs() < 1.0 { to.left() } else { galley.rect.right() };
+    let mut x = at.x + from.left();
+    while x < at.x + right {
+        painter.circle_filled(pos2(x + 1.0, at.y + from.bottom() - 0.5), 1.0, Color32::from_rgb(0xFF, 0x3B, 0x30));
+        x += 3.5;
     }
 }
 
@@ -984,20 +1105,104 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
 }
 
 /// An attached file: its name and size next to a small sheet; a double click opens it.
+#[allow(clippy::too_many_arguments)]
+fn graph_body(app: &mut App, ui: &mut Ui, cid: u64, expr: &mut String, range: &mut f32, w: f32, h: f32, z: f32, text_color: Color32) {
+    let pal = crate::mac::pal();
+    ui.spacing_mut().item_spacing = vec2(6.0 * z, 4.0 * z);
+    ui.horizontal(|ui| {
+        TextEdit::singleline(expr)
+            .id(Id::new(("graph", cid)))
+            .hint_text("f(x)=sin(x); g(x)=x/2")
+            .font(FontId::proportional(13.0 * z))
+            .text_color(text_color)
+            .desired_width((w - 90.0 * z).max(80.0))
+            .show(ui);
+        if !app.printing {
+            if ui.button("−").on_hover_text("Größerer Ausschnitt").clicked() {
+                *range = (*range * 1.5).min(1000.0);
+            }
+            if ui.button("+").on_hover_text("Kleinerer Ausschnitt").clicked() {
+                *range = (*range / 1.5).max(0.5);
+            }
+        }
+    });
+    let (r, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
+    let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
+    let rx = range.max(0.1);
+    let ry = rx * h / w.max(1.0);
+    let at = |x: f32, y: f32| pos2(r.center().x + x / rx * w / 2.0, r.center().y - y / ry * h / 2.0);
+    // Grid lines at 1, 2 or 5 times a power of ten.
+    let mut step = 10f32.powf((rx / 4.0).log10().floor());
+    for f in [5.0, 2.0] {
+        if step * f <= rx / 3.0 {
+            step *= f;
+            break;
+        }
+    }
+    let small = FontId::proportional(9.5 * z);
+    let n = (rx / step).ceil() as i32;
+    for i in -n..=n {
+        let v = i as f32 * step;
+        p.line_segment([at(v, -ry), at(v, ry)], EStroke::new(1.0, pal.separator));
+        p.line_segment([at(-rx, v), at(rx, v)], EStroke::new(1.0, pal.separator));
+        if i != 0 && v.abs() < rx * 0.96 {
+            let label = format!("{}", (v * 1000.0).round() / 1000.0);
+            p.text(at(v, 0.0) + vec2(0.0, 3.0), egui::Align2::CENTER_TOP, &label, small.clone(), pal.secondary);
+            p.text(at(0.0, v) + vec2(-4.0, 0.0), egui::Align2::RIGHT_CENTER, &label, small.clone(), pal.secondary);
+        }
+    }
+    p.line_segment([at(-rx, 0.0), at(rx, 0.0)], EStroke::new(1.3, pal.secondary));
+    p.line_segment([at(0.0, -ry), at(0.0, ry)], EStroke::new(1.3, pal.secondary));
+    let colors = [style::accent(), Color32::from_rgb(0xE5, 0x48, 0x4D), Color32::from_rgb(0x2F, 0x9E, 0x44), Color32::from_rgb(0xF0, 0x8C, 0x00)];
+    for (k, f) in crate::graph::functions(expr).iter().enumerate() {
+        let col = colors[k % colors.len()];
+        let samples = (w as usize).clamp(100, 1200);
+        let mut run: Vec<egui::Pos2> = vec![];
+        for i in 0..=samples {
+            let x = -rx + 2.0 * rx * i as f32 / samples as f32;
+            let y = crate::graph::eval(f, x as f64).map(|y| y as f32).filter(|y| y.is_finite() && y.abs() < ry * 3.0);
+            match y {
+                // A jump across the whole window is a pole, not a line.
+                Some(y) if run.last().map_or(true, |l| (at(x, y).y - l.y).abs() < h) => run.push(at(x, y)),
+                _ => {
+                    if run.len() > 1 {
+                        p.add(Shape::line(std::mem::take(&mut run), EStroke::new(1.8 * z, col)));
+                    }
+                    run.clear();
+                    if let Some(y) = y {
+                        run.push(at(x, y));
+                    }
+                }
+            }
+        }
+        if run.len() > 1 {
+            p.add(Shape::line(run, EStroke::new(1.8 * z, col)));
+        }
+    }
+    p.rect_stroke(r, 6.0, EStroke::new(1.0, pal.separator));
+}
+
+#[allow(clippy::too_many_arguments)]
 fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size: u64, w: f32, z: f32) {
     let pal = crate::mac::pal();
     let (r, _) = ui.allocate_exact_size(vec2(w, 46.0 * z), Sense::hover());
-    let resp = ui.interact(r, Id::new(("file", cid)), Sense::click()).on_hover_text("Doppelklick öffnet die Datei");
+    let ext_low = std::path::Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    let audio = crate::io::AUDIO.contains(&ext_low.as_str());
+    let path = app.data_dir.join("dateien").join(file);
+    let playing = audio && crate::macos::playing(&path);
+    let resp = ui.interact(r, Id::new(("file", cid)), Sense::click()).on_hover_text(if audio { "Klicken spielt die Aufnahme ab" } else { "Doppelklick öffnet die Datei" });
     let hv = crate::mac::anim(ui.ctx(), resp.id.with("hv"), resp.hovered(), 0.14);
     let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
     p.rect_filled(r, 9.0 * z, crate::mac::mix_col(pal.group, pal.hover, hv));
     let sheet = Rect::from_min_size(r.left_top() + vec2(10.0, 7.0) * z, vec2(26.0, 32.0) * z);
     p.rect_filled(sheet, 4.0 * z, pal.accent);
     let ext: String = std::path::Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or("").to_uppercase().chars().take(4).collect();
-    p.text(sheet.center(), egui::Align2::CENTER_CENTER, ext, FontId::new(8.5 * z, crate::mac::ui_semibold()), pal.on_accent);
+    p.text(sheet.center(), egui::Align2::CENTER_CENTER, if playing { "■".into() } else if audio { "▶".into() } else { ext }, FontId::new(8.5 * z, crate::mac::ui_semibold()), pal.on_accent);
     p.text(r.left_top() + vec2(46.0, 8.0) * z, egui::Align2::LEFT_TOP, name, FontId::proportional(13.0 * z), pal.label);
     p.text(r.left_top() + vec2(46.0, 25.0) * z, egui::Align2::LEFT_TOP, crate::extras::size_text(size), FontId::proportional(11.0 * z), pal.secondary);
-    if resp.double_clicked() {
+    if audio && resp.clicked() {
+        crate::macos::play_toggle(&path);
+    } else if !audio && resp.double_clicked() {
         app.open_file(file);
     }
 }
@@ -1250,7 +1455,7 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
                 app.lasso_move = inside;
                 if !inside {
                     app.sel_strokes.clear();
-                    app.lasso_rect = start.map(|p| (to_page(p), to_page(p)));
+                    app.lasso_rect = start.map(|p| vec![to_page(p)]);
                 }
             }
             if ov.dragged() {
@@ -1265,26 +1470,30 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
                         }
                     }
                 } else if let (Some(r), Some(p)) = (&mut app.lasso_rect, ov.interact_pointer_pos()) {
-                    r.1 = to_page(p);
+                    r.push(to_page(p));
                 }
             }
             if ov.drag_stopped() {
-                if let Some((a, b)) = app.lasso_rect.take() {
-                    let (x0, x1, y0, y1) = (a[0].min(b[0]), a[0].max(b[0]), a[1].min(b[1]), a[1].max(b[1]));
-                    app.sel_strokes = page
-                        .strokes
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, s)| s.pts.iter().any(|p| p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1))
-                        .map(|(i, _)| i)
-                        .collect();
+                if let Some(loop_) = app.lasso_rect.take() {
+                    // Strokes with a point inside the drawn loop.
+                    let inside = |p: &[f32; 2]| {
+                        let mut odd = false;
+                        for k in 0..loop_.len() {
+                            let (a, b) = (loop_[k], loop_[(k + 1) % loop_.len()]);
+                            if (a[1] > p[1]) != (b[1] > p[1]) && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) {
+                                odd = !odd;
+                            }
+                        }
+                        odd
+                    };
+                    app.sel_strokes = page.strokes.iter().enumerate().filter(|(_, s)| s.pts.iter().any(inside)).map(|(i, _)| i).collect();
                 }
                 app.lasso_move = false;
             }
-            if let Some((a, b)) = app.lasso_rect {
-                let r = Rect::from_two_pos(origin + vec2(a[0], a[1]) * z, origin + vec2(b[0], b[1]) * z);
-                ui.painter().rect_filled(r, 4.0, style::accent().gamma_multiply(0.08));
-                ui.painter().rect_stroke(r, 4.0, EStroke::new(1.0, style::accent()));
+            if let Some(pts) = &app.lasso_rect {
+                let mut line: Vec<egui::Pos2> = pts.iter().map(|p| origin + vec2(p[0], p[1]) * z).collect();
+                line.extend(line.first().copied());
+                ui.painter().extend(Shape::dashed_line(&line, EStroke::new(1.2, style::accent()), 5.0, 4.0));
             }
             if let Some(b) = bbox(page, &app.sel_strokes) {
                 ui.painter().rect_stroke(b, 6.0, EStroke::new(1.5, style::accent()));

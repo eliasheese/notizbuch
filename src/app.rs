@@ -123,7 +123,7 @@ pub struct App {
     pub open_link: Option<String>,
     pub focus_title: bool,
     pub laser_trail: Vec<(egui::Pos2, f64)>,
-    pub lasso_rect: Option<([f32; 2], [f32; 2])>,
+    pub lasso_rect: Option<Vec<[f32; 2]>>,
     pub sel_strokes: Vec<usize>,
     pub lasso_move: bool,
     pub unlocked: std::collections::HashSet<u64>,
@@ -191,6 +191,22 @@ pub struct App {
     pub shot_requested: bool,
     /// With `--screenshot`: `--do "click:300,200|text:abc|key:alt+Equals"`, one step every few frames.
     pub script: std::collections::VecDeque<String>,
+    /// Input made by a menu choice, handed to egui with the next frame.
+    pub inject: Vec<egui::Event>,
+    pub show_prefs: bool,
+    pub prefs_tab: usize,
+    pub show_help: bool,
+    /// The menu bar shows check marks that need updating.
+    pub menu_dirty: bool,
+    pub spell_cache: HashMap<String, Vec<(usize, usize)>>,
+    pub ocr_tx: std::sync::mpsc::Sender<(u64, u64, String)>,
+    pub ocr_rx: std::sync::mpsc::Receiver<(u64, u64, String)>,
+    pub recording: Option<(PathBuf, u64)>,
+    /// The page is being drawn for a printout.
+    pub printing: bool,
+    pub script_command: Option<String>,
+    /// A page to open once the current one has been drawn.
+    pub go_later: Option<u64>,
 }
 
 fn script_events(step: &str) -> Vec<egui::Event> {
@@ -213,6 +229,7 @@ fn script_events(step: &str) -> Vec<egui::Event> {
         "key" => Key::from_name(name)
             .map(|key| [true, false].map(|pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: m }).to_vec())
             .unwrap_or_default(),
+        "cmd" => vec![],
         "click" | "down" | "move" | "up" | "right" => {
             let mut p = name.split(',').filter_map(|v| v.trim().parse::<f32>().ok());
             let pos = egui::pos2(p.next().unwrap_or(0.0), p.next().unwrap_or(0.0));
@@ -233,6 +250,10 @@ impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, screenshot: Option<PathBuf>) -> Self {
         style::setup_fonts(&cc.egui_ctx);
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
+        if screenshot.is_some() {
+            // Secondary windows must appear in the picture.
+            cc.egui_ctx.set_embed_viewports(true);
+        }
         let base = std::env::var("APPDATA")
             .map(PathBuf::from)
             .or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join("Library").join("Application Support")))
@@ -245,9 +266,10 @@ impl App {
             path.and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(Library::sample)
         } else {
             let read = std::fs::read_to_string(data_dir.join("library.json")).ok().and_then(|s| serde_json::from_str::<Library>(&s).ok());
-            crate::extras::safety_copy(&data_dir, read.is_some());
+            crate::extras::safety_copy(&data_dir, read.is_some(), read.as_ref().map(|l| l.settings.backup_days).unwrap_or(14));
             read.filter(|l| !l.notebooks.is_empty()).unwrap_or_else(Library::sample)
         };
+        let (ocr_tx, ocr_rx) = std::sync::mpsc::channel();
         let mut app = App {
             lib,
             nb: 0,
@@ -331,7 +353,26 @@ impl App {
             frame: 0,
             shot_requested: false,
             script: Default::default(),
+            inject: vec![],
+            show_prefs: false,
+            prefs_tab: 0,
+            show_help: false,
+            menu_dirty: true,
+            spell_cache: HashMap::new(),
+            ocr_tx,
+            ocr_rx,
+            recording: None,
+            printing: false,
+            script_command: None,
+            go_later: None,
         };
+        app.zoom = app.lib.settings.default_zoom.clamp(0.25, 4.0);
+        app.shape_assist = app.lib.settings.shape_assist;
+        if app.lib.settings.reopen_last {
+            let last = app.lib.settings.last_page;
+            app.go_page_id(last);
+        }
+        crate::macos::set_app_icon(include_bytes!("../assets/icon.png"));
         if !app.no_save {
             app.load_versions();
         }
@@ -468,6 +509,7 @@ impl App {
         let mut p = Page::new(id, title);
         p.level = level;
         p.lines = self.lib.settings.new_page_lines;
+        p.color = self.lib.settings.new_page_color;
         let sec = &mut self.lib.notebooks[self.nb].sections[self.sec];
         // Insert after the current page and its subpages.
         let mut at = sec.pages.len();
@@ -1307,12 +1349,17 @@ pub fn time_text(t: i64) -> String {
 
 impl eframe::App for App {
     fn raw_input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
+        input.events.append(&mut self.inject);
         if self.no_save {
             // Screenshots must not depend on where the real mouse happens to be.
             input.events.retain(|e| matches!(e, egui::Event::Screenshot { .. }));
             input.focused = true;
             if self.frame > 30 && self.frame % 4 == 0 {
                 if let Some(step) = self.script.pop_front() {
+                    // `do:newpage` and friends run a menu command.
+                    if let Some(c) = step.strip_prefix("do:") {
+                        self.script_command = Some(c.to_string());
+                    }
                     input.events.extend(script_events(&step));
                     if self.script.is_empty() {
                         self.frame = self.frame.max(90);
@@ -1337,9 +1384,35 @@ impl eframe::App for App {
             self.last_cell = self.focused_cell;
         }
         // Only notes and cells can hold formulas, not titles or the search field.
+        crate::style::set_default_font(self.lib.settings.default_font, self.lib.settings.default_size);
+        if self.menu_dirty && !self.no_save && self.frame > 2 {
+            self.menu_dirty = false;
+            self.install_menu_bar(ctx);
+        }
         let takes_formulas = self.prev_focus.is_some() || self.focused_cell.is_some();
         self.focused_cell = None;
+        self.run_menu_commands(ctx);
+        if let Some(c) = self.script_command.take() {
+            use crate::commands::Cmd;
+            match c.as_str() {
+                "prefs" => self.run(ctx, Cmd::Prefs),
+                "graph" => self.run(ctx, Cmd::InsertGraph),
+                "pdf" => {
+                    let out = std::env::var("NB_PDF").unwrap_or_default();
+                    if let Some((img, bg)) = crate::render::page(self) {
+                        let _ = std::fs::write(out, crate::render::pdf(&img, bg));
+                    }
+                }
+                _ => {
+                    if let Some(p) = c.strip_prefix("insert-pdf=") {
+                        self.data_dir = std::env::temp_dir().join("notizbuch-test");
+                        self.insert_pdf(std::path::Path::new(p));
+                    }
+                }
+            }
+        }
         self.shortcuts(ctx);
+        self.take_recognized();
         self.formula_tab(now);
         if self.math.is_none() && takes_formulas && ctx.memory(|m| m.focused().is_some()) {
             let pasted = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(t) if t.contains('$'))));
@@ -1382,11 +1455,22 @@ impl eframe::App for App {
             crate::canvas::page_area(self, ui);
         });
         crate::panels::dialogs(self, ctx);
+        if let Some(id) = self.go_later.take() {
+            self.go_page_id(id);
+        }
+        crate::prefs::windows(self, ctx);
+        if let Some(id) = self.cur_page().map(|p| p.id) {
+            self.lib.settings.last_page = id;
+        }
 
         self.paint_format(ctx);
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
         for path in dropped {
-            self.insert_file(&path);
+            if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
+                self.insert_pdf(&path);
+            } else {
+                self.insert_file(&path);
+            }
         }
 
         // Formulas leave the app as LaTeX.
@@ -1434,6 +1518,9 @@ impl eframe::App for App {
         }
 
         let closing = ctx.input(|i| i.viewport().close_requested());
+        if closing && self.recording.is_some() {
+            self.toggle_recording();
+        }
         self.autosave(now, closing);
 
         if let Some(path) = self.screenshot.clone() {

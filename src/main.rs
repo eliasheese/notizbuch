@@ -1,16 +1,22 @@
-﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
 mod canvas;
+mod commands;
 mod export;
 mod extras;
+mod graph;
+mod io;
 mod mac;
+mod macos;
 mod math;
 mod mathsyms;
 mod mathtex;
 mod mathview;
 mod model;
 mod panels;
+mod prefs;
+mod render;
 mod ribbon;
 mod richtext;
 mod style;

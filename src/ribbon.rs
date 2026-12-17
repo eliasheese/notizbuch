@@ -5,6 +5,8 @@ use crate::canvas::paint_tag;
 use crate::extras::ShapeKind;
 use crate::model::*;
 use crate::mac;
+use crate::commands::Cmd;
+use crate::macos::{self, item, MItem};
 use crate::style::{self, c, ERASER_MM, FONT_SIZES, HIGHLIGHTER_MM, PEN_MM, TAGS};
 use eframe::egui::{self, vec2, Color32, RichText, Sense, Ui};
 
@@ -14,6 +16,21 @@ fn btn(ui: &mut Ui, label: impl Into<egui::WidgetText>, tip: &str) -> bool {
 
 fn toggle(ui: &mut Ui, on: bool, label: impl Into<egui::WidgetText>, tip: &str) -> bool {
     mac::tool_button(ui, label, on).on_hover_text(tip).clicked()
+}
+
+fn sym(ui: &mut Ui, on: bool, name: &str, tip: &str) -> bool {
+    mac::sym_button(ui, name, on, None).on_hover_text(tip).clicked()
+}
+
+fn big(app: &App, ui: &mut Ui, on: bool, name: &str, label: &str, tip: &str) -> egui::Response {
+    mac::big_button(ui, name, label, on, app.lib.settings.ribbon_labels).on_hover_text(tip)
+}
+
+/// A large button that opens a native macOS pop-up menu.
+fn big_menu(app: &App, ui: &mut Ui, name: &str, label: &str, tip: &str, items: impl FnOnce() -> Vec<MItem>) {
+    if big(app, ui, false, name, &format!("{label} ▾"), tip).clicked() {
+        macos::popup(items());
+    }
 }
 
 /// A ribbon group: a softly tinted, rounded tray with a small caption underneath.
@@ -196,39 +213,39 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
                 }
             });
         });
-        if btn(ui, "A⁺", "Schrift vergrößern") {
+        if sym(ui, false, "textformat.size.larger", "Schrift vergrößern") {
             app.apply_char(&ctx, CharOp::Grow(true));
         }
-        if btn(ui, "A⁻", "Schrift verkleinern") {
+        if sym(ui, false, "textformat.size.smaller", "Schrift verkleinern") {
             app.apply_char(&ctx, CharOp::Grow(false));
         }
-        if toggle(ui, app.painter.is_some(), "Format übertragen", "Format hier aufnehmen, dann anderen Text mit der Maus markieren") {
+        if sym(ui, app.painter.is_some(), "paintbrush", "Format übertragen: Format hier aufnehmen, dann anderen Text mit der Maus markieren") {
             app.painter = if app.painter.is_some() { None } else { cur_para.as_ref().map(|p| (cur_fmt, p.style)) };
             if app.painter.is_some() {
                 app.status = "Markiere den Text, der das Format bekommen soll".into();
             }
         }
         ui.end_row();
-        if toggle(ui, cur_fmt.bold, RichText::new("F").strong(), "Fett (⌘B)") {
+        if sym(ui, cur_fmt.bold, "bold", "Fett (⌘B)") {
             app.apply_char(&ctx, CharOp::Bold);
         }
-        if toggle(ui, cur_fmt.italic, RichText::new("K").italics(), "Kursiv (⌘I)") {
+        if sym(ui, cur_fmt.italic, "italic", "Kursiv (⌘I)") {
             app.apply_char(&ctx, CharOp::Italic);
         }
-        if toggle(ui, cur_fmt.underline, RichText::new("U").underline(), "Unterstrichen (⌘U)") {
+        if sym(ui, cur_fmt.underline, "underline", "Unterstrichen (⌘U)") {
             app.apply_char(&ctx, CharOp::Underline);
         }
-        if toggle(ui, cur_fmt.strike, RichText::new("ab").strikethrough(), "Durchgestrichen (⌘-)") {
+        if sym(ui, cur_fmt.strike, "strikethrough", "Durchgestrichen (⌘-)") {
             app.apply_char(&ctx, CharOp::Strike);
         }
-        if toggle(ui, cur_fmt.sub, "x₂", "Tiefgestellt (⌘=)") {
+        if sym(ui, cur_fmt.sub, "textformat.subscript", "Tiefgestellt (⌘=)") {
             app.apply_char(&ctx, CharOp::Sub);
         }
-        if toggle(ui, cur_fmt.sup, "x²", "Hochgestellt (⇧⌘=)") {
+        if sym(ui, cur_fmt.sup, "textformat.superscript", "Hochgestellt (⇧⌘=)") {
             app.apply_char(&ctx, CharOp::Sup);
         }
         let hl = app.last_highlight;
-        if ui.add(egui::Button::new(RichText::new("ab").background_color(c(hl)).color(Color32::BLACK)).min_size(vec2(26.0, 26.0))).on_hover_text("Texthervorhebungsfarbe (⌥⌘H)").clicked() {
+        if mac::sym_button(ui, "highlighter", false, Some(c(hl))).on_hover_text("Texthervorhebungsfarbe (⌥⌘H)").clicked() {
             app.apply_char(&ctx, CharOp::Highlight(Some(hl)));
         }
         ui.menu_button("▾", |ui| {
@@ -248,7 +265,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
             }
         });
         let fc = app.last_font_color;
-        if ui.add(egui::Button::new(RichText::new("A").strong().color(c(fc))).min_size(vec2(26.0, 26.0))).on_hover_text("Schriftfarbe").clicked() {
+        if mac::sym_button(ui, "character", false, Some(c(fc))).on_hover_text("Schriftfarbe").clicked() {
             app.apply_char(&ctx, CharOp::Color(Some(fc)));
         }
         ui.menu_button("▾ ", |ui| {
@@ -268,34 +285,34 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
                 ui.close_menu();
             }
         });
-        if btn(ui, "⌫A", "Formatierung löschen (⇧⌘N)") {
+        if sym(ui, false, "eraser", "Formatierung löschen (⇧⌘N)") {
             app.apply_char(&ctx, CharOp::Clear);
         }
     });
 
     group(ui, "Absatz", |ui| {
         let list = cur_para.as_ref().map(|p| p.list).unwrap_or_default();
-        if toggle(ui, list == ListKind::Bullet, "• ≡", "Aufzählungszeichen (⌘.)") {
+        if sym(ui, list == ListKind::Bullet, "list.bullet", "Aufzählungszeichen (⌘.)") {
             app.set_list(ListKind::Bullet);
         }
-        if toggle(ui, list == ListKind::Number, "1. ≡", "Nummerierung (⌘/)") {
+        if sym(ui, list == ListKind::Number, "list.number", "Nummerierung (⌘/)") {
             app.set_list(ListKind::Number);
         }
-        if btn(ui, "⇤", "Einzug verkleinern (⇧⇥)") {
+        if sym(ui, false, "decrease.indent", "Einzug verkleinern (⇧⇥)") {
             app.apply_para(|p| p.indent = p.indent.saturating_sub(1));
         }
-        if btn(ui, "⇥", "Einzug vergrößern (⇥)") {
+        if sym(ui, false, "increase.indent", "Einzug vergrößern (⇥)") {
             app.apply_para(|p| p.indent = (p.indent + 1).min(8));
         }
         ui.end_row();
         let al = cur_para.as_ref().map(|p| p.align).unwrap_or_default();
-        if align_button(ui, Align::Left, al == Align::Left, "Linksbündig (⌘L)") {
+        if sym(ui, al == Align::Left, "text.alignleft", "Linksbündig (⌘L)") {
             app.apply_para(|p| p.align = Align::Left);
         }
-        if align_button(ui, Align::Center, al == Align::Center, "Zentriert") {
+        if sym(ui, al == Align::Center, "text.aligncenter", "Zentriert") {
             app.apply_para(|p| p.align = Align::Center);
         }
-        if align_button(ui, Align::Right, al == Align::Right, "Rechtsbündig (⌘R)") {
+        if sym(ui, al == Align::Right, "text.alignright", "Rechtsbündig (⌘R)") {
             app.apply_para(|p| p.align = Align::Right);
         }
     });
@@ -326,7 +343,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
 
     group(ui, "Tags", |ui| {
         let tags_now: Vec<usize> = cur_para.as_ref().map(|p| p.tags.iter().map(|t| t.kind).collect()).unwrap_or_default();
-        if toggle(ui, tags_now.contains(&0), "☑ Aufgabe", "Als Aufgabe markieren (⌘1)") {
+        if big(app, ui, tags_now.contains(&0), "checkmark.square", "Aufgabe", "Als Aufgabe markieren (⌘1)").clicked() {
             app.toggle_tag(0);
         }
         ui.menu_button("Tags ▾", |ui| {
@@ -353,7 +370,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
                 }
             });
         });
-        if toggle(ui, app.right == RightPanel::Tags, "Tags-Übersicht", "Tags-Zusammenfassung") {
+        if big(app, ui, app.right == RightPanel::Tags, "tag", "Übersicht", "Tags-Zusammenfassung").clicked() {
             app.right = if app.right == RightPanel::Tags { RightPanel::None } else { RightPanel::Tags };
         }
     });
@@ -392,11 +409,20 @@ fn put_tex(app: &mut App, ctx: &egui::Context, tex: &str) {
 
 fn math_group(app: &mut App, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
-    group(ui, "Symbole", |ui| {
-        if btn(ui, "∑ Formel", "Formel an der Einfügemarke oder auf der Seite (⌥= oder ⌥⌘M)") {
+    group(ui, "Formeln", |ui| {
+        if big(app, ui, false, "function", "Formel", "Formel an der Einfügemarke oder auf der Seite (⌥= oder ⌥⌘M)").clicked() {
             app.insert_formula(&ctx);
         }
-        ui.menu_button("Vorlagen ▾", |ui| gallery_menu(app, ui));
+        let labels = app.lib.settings.ribbon_labels;
+        let id = ui.make_persistent_id("formula_gallery");
+        let b = mac::big_button(ui, "x.squareroot", "Vorlagen ▾", false, labels).on_hover_text("Fertige Formeln");
+        if b.clicked() {
+            ui.memory_mut(|m| m.toggle_popup(id));
+        }
+        egui::popup_below_widget(ui, id, &b, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| gallery_menu(app, ui));
+        if big(app, ui, false, "chart.xyaxis.line", "Graph", "Funktionsgraph auf der Seite").clicked() {
+            app.insert_graph();
+        }
     });
 }
 
@@ -571,74 +597,100 @@ fn insert_tab(app: &mut App, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     math_group(app, ui);
     group(ui, "Einfügen", |ui| {
-        if btn(ui, "Notizfeld", "Neues Notizfeld auf der Seite") {
+        if big(app, ui, false, "character.textbox", "Notizfeld", "Neues Notizfeld auf der Seite").clicked() {
             app.new_container_with(Paragraph::new(""));
         }
-        ui.menu_button("Tabelle ▾", |ui| {
+        let labels = app.lib.settings.ribbon_labels;
+        let id = ui.make_persistent_id("table_popup");
+        let b = mac::big_button(ui, "tablecells", "Tabelle ▾", false, labels).on_hover_text("Tabelle einfügen");
+        if b.clicked() {
+            ui.memory_mut(|m| m.toggle_popup(id));
+        }
+        egui::popup_below_widget(ui, id, &b, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+            ui.set_min_width(130.0);
             ui.label("Zeilen × Spalten");
             egui::Grid::new("table_pick").spacing(vec2(2.0, 2.0)).show(ui, |ui| {
                 for r in 1..=6 {
                     for col in 1..=6 {
                         if ui.add(egui::Button::new(" ").min_size(vec2(18.0, 18.0))).on_hover_text(format!("{r} × {col}")).clicked() {
                             app.insert_table(r, col);
-                            ui.close_menu();
+                            ui.memory_mut(|m| m.close_popup());
                         }
                     }
                     ui.end_row();
                 }
             });
         });
-        ui.end_row();
-        if btn(ui, "Bild …", "Bild aus einer Datei einfügen") {
+    });
+    group(ui, "Dateien", |ui| {
+        if big(app, ui, false, "photo", "Bild", "Bild aus einer Datei (⌘V setzt Screenshots ein)").clicked() {
             app.insert_image();
         }
-        if btn(ui, "Datei …", "Datei anhängen – oder einfach auf die Seite ziehen") {
+        if big(app, ui, false, "doc.richtext", "PDF-Ausdruck", "PDF-Seiten auf die Seite legen und darauf schreiben").clicked() {
+            app.import_pdf();
+        }
+        if big(app, ui, false, "paperclip", "Datei", "Datei anhängen – oder einfach auf die Seite ziehen").clicked() {
             app.attach_file();
+        }
+        let rec = app.recording.is_some();
+        let (symbol, label) = if rec { ("stop.circle.fill", "Beenden") } else { ("mic", "Aufnahme") };
+        if big(app, ui, rec, symbol, label, "Ton aufnehmen").clicked() {
+            app.toggle_recording();
         }
     });
     if app.cur_table().is_some() {
         table_group(app, ui);
     }
     group(ui, "Seite", |ui| {
-        ui.menu_button("Seitenvorlagen ▾", |ui| template_menu(app, ui));
-        ui.end_row();
-        if btn(ui, "Als Vorlage sichern", "Diese Seite als Vorlage für neue Seiten aufheben") {
+        let own: Vec<String> = app.lib.templates.iter().map(|t| t.title.clone()).collect();
+        big_menu(app, ui, "doc.on.doc", "Vorlagen", "Neue Seite aus einer Vorlage", || template_items(&own));
+        if big(app, ui, false, "square.and.arrow.down", "Als Vorlage", "Diese Seite als Vorlage für neue Seiten aufheben").clicked() {
             app.save_as_template();
         }
     });
     group(ui, "Zeitstempel", |ui| {
         let t = now_secs();
-        if btn(ui, "Datum", "Datum einfügen (⌥⇧D)") {
+        if big(app, ui, false, "calendar", "Datum", "Datum einfügen (⌥⇧D)").clicked() {
             app.insert_text(&ctx, &date_text(t));
         }
-        if btn(ui, "Uhrzeit", "Uhrzeit einfügen (⌥⇧T)") {
+        if big(app, ui, false, "clock", "Uhrzeit", "Uhrzeit einfügen (⌥⇧T)").clicked() {
             app.insert_text(&ctx, &time_text(t));
         }
-        ui.end_row();
-        if btn(ui, "Datum & Uhrzeit", "Datum und Uhrzeit einfügen (⌥⇧F)") {
+        if big(app, ui, false, "calendar.badge.clock", "Beides", "Datum und Uhrzeit einfügen (⌥⇧F)").clicked() {
             app.insert_text(&ctx, &format!("{} {}", date_text(t), time_text(t)));
         }
     });
     group(ui, "Links", |ui| {
-        ui.menu_button("Seitenlink ▾", |ui| {
-            ui.label("Link zu einer Seite (⌘-Klick öffnet ihn)");
-            let titles: Vec<String> = app
-                .lib
-                .notebooks
-                .iter()
-                .flat_map(|n| n.sections.iter().flat_map(|s| s.pages.iter().map(|p| p.title.clone())))
-                .filter(|t| !t.trim().is_empty())
-                .collect();
-            egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-                for t in titles {
-                    if ui.button(&t).clicked() {
-                        app.insert_text(&ctx, &format!("[[{t}]]"));
-                        ui.close_menu();
-                    }
-                }
-            });
-        });
+        let pages: Vec<(u64, String)> = app
+            .lib
+            .notebooks
+            .iter()
+            .flat_map(|n| n.sections.iter().flat_map(|s| s.pages.iter().map(|p| (p.id, p.title.clone()))))
+            .filter(|(_, t)| !t.trim().is_empty())
+            .take(60)
+            .collect();
+        big_menu(app, ui, "link", "Seitenlink", "Link zu einer Seite (⌘-Klick öffnet ihn)", || pages.into_iter().map(|(id, t)| item(t, Cmd::InsertLink(id))).collect());
     });
+}
+
+/// The page templates as entries of a native menu.
+pub fn template_items(own: &[String]) -> Vec<MItem> {
+    let mut m = vec![];
+    let mut last = "";
+    for (i, t) in crate::extras::TEMPLATES.iter().enumerate() {
+        if t.group != last {
+            m.push(MItem::Label(t.group.into()));
+            last = t.group;
+        }
+        m.push(item(t.name, Cmd::Template(i)));
+    }
+    if !own.is_empty() {
+        m.push(MItem::Label("Eigene Vorlagen".into()));
+        m.extend(own.iter().enumerate().map(|(i, t)| item(t.clone(), Cmd::OwnTemplate(i))));
+        let remove = own.iter().enumerate().map(|(i, t)| item(t.clone(), Cmd::RemoveTemplate(i))).collect();
+        m.push(MItem::Sub("Eigene Vorlage entfernen".into(), remove));
+    }
+    m
 }
 
 /// Tools for the table the cursor is in.
@@ -667,7 +719,7 @@ fn table_group(app: &mut App, ui: &mut Ui) {
             }
         });
         for (al, op, tip) in [(Align::Left, "left", "Zelle linksbündig"), (Align::Center, "center", "Zelle zentriert"), (Align::Right, "right", "Zelle rechtsbündig")] {
-            if align_button(ui, al, false, tip) {
+            if sym(ui, false, match al { Align::Left => "text.alignleft", Align::Center => "text.aligncenter", Align::Right => "text.alignright" }, tip) {
                 app.table_op(op);
             }
         }
@@ -719,61 +771,6 @@ fn table_group(app: &mut App, ui: &mut Ui) {
     });
 }
 
-pub fn template_menu(app: &mut App, ui: &mut Ui) {
-    ui.set_min_width(220.0);
-    let mut last = "";
-    egui::ScrollArea::vertical().max_height(460.0).show(ui, |ui| {
-        for t in crate::extras::TEMPLATES {
-            if t.group != last {
-                ui.add_space(3.0);
-                ui.label(RichText::new(t.group).font(mac::semibold(11.0)).color(mac::pal().secondary));
-                last = t.group;
-            }
-            if ui.button(t.name).clicked() {
-                app.add_from_template(t);
-                ui.close_menu();
-            }
-        }
-        let own: Vec<String> = app.lib.templates.iter().map(|t| t.title.clone()).collect();
-        if !own.is_empty() {
-            ui.add_space(3.0);
-            ui.label(RichText::new("Eigene Vorlagen").font(mac::semibold(11.0)).color(mac::pal().secondary));
-        }
-        for (i, name) in own.iter().enumerate() {
-            let r = ui.button(name).on_hover_text("Rechtsklick entfernt die Vorlage");
-            if r.clicked() {
-                app.add_from_own_template(i);
-                ui.close_menu();
-            }
-            if r.secondary_clicked() {
-                app.lib.templates.remove(i);
-                break;
-            }
-        }
-    });
-}
-
-/// Four text lines, set to one side.
-fn align_button(ui: &mut Ui, al: Align, on: bool, tip: &str) -> bool {
-    let p = mac::pal();
-    let (r, resp) = ui.allocate_exact_size(vec2(32.0, 28.0), Sense::click());
-    mac::row_hover(ui, &resp, r, on);
-    if on {
-        ui.painter().rect_filled(r, 6.0, style::accent_light());
-    }
-    let ink = egui::Stroke::new(1.4, if on { p.accent } else { p.label });
-    for (i, w) in [14.0f32, 9.0, 14.0, 7.0].into_iter().enumerate() {
-        let x = r.center().x - 7.0
-            + match al {
-                Align::Left => 0.0,
-                Align::Center => (14.0 - w) / 2.0,
-                Align::Right => 14.0 - w,
-            };
-        ui.painter().hline(x..=x + w, r.center().y - 5.25 + i as f32 * 3.5, ink);
-    }
-    resp.on_hover_text(tip).clicked()
-}
-
 fn shape_button(ui: &mut Ui, kind: ShapeKind, on: bool, tip: &str) -> bool {
     let p = mac::pal();
     let (r, resp) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::click());
@@ -790,28 +787,29 @@ fn shape_button(ui: &mut Ui, kind: ShapeKind, on: bool, tip: &str) -> bool {
 
 fn draw_tab(app: &mut App, ui: &mut Ui) {
     group(ui, "Werkzeuge", |ui| {
-        if toggle(ui, app.tool == Tool::Type, "↖ Eingabe", "Text eingeben und auswählen (Esc)") {
+        ui.set_max_width(520.0);
+        if big(app, ui, app.tool == Tool::Type, "cursorarrow", "Eingabe", "Text eingeben und auswählen (Esc)").clicked() {
             app.tool = Tool::Type;
         }
-        if toggle(ui, app.tool == Tool::Eraser, "⌫ Radierer", "Striche löschen") {
+        if big(app, ui, app.tool == Tool::Eraser, "eraser", "Radierer", "Striche löschen").clicked() {
             app.tool = Tool::Eraser;
         }
-        if toggle(ui, app.tool == Tool::Ink(InkKind::Pen), "✒ Stift", "Mit dem Stift zeichnen") {
+        if big(app, ui, app.tool == Tool::Ink(InkKind::Pen), "pencil.tip", "Stift", "Mit dem Stift zeichnen").clicked() {
             app.tool = Tool::Ink(InkKind::Pen);
         }
-        if toggle(ui, app.tool == Tool::Ink(InkKind::Pencil), "✏ Bleistift", "Mit dem Bleistift zeichnen") {
+        if big(app, ui, app.tool == Tool::Ink(InkKind::Pencil), "pencil", "Bleistift", "Mit dem Bleistift zeichnen").clicked() {
             app.tool = Tool::Ink(InkKind::Pencil);
         }
-        if toggle(ui, app.tool == Tool::Ink(InkKind::Highlighter), "▰ Textmarker", "Mit dem Textmarker markieren") {
+        if big(app, ui, app.tool == Tool::Ink(InkKind::Highlighter), "highlighter", "Marker", "Mit dem Textmarker markieren").clicked() {
             app.tool = Tool::Ink(InkKind::Highlighter);
         }
-        if toggle(ui, app.tool == Tool::Lasso, "⬚ Auswahl", "Striche mit einem Rahmen auswählen, verschieben, mit Entf löschen") {
+        if big(app, ui, app.tool == Tool::Lasso, "lasso", "Lasso", "Striche umfahren, verschieben, mit Entf löschen").clicked() {
             app.tool = Tool::Lasso;
         }
-        if toggle(ui, app.tool == Tool::Space, "↕ Platz schaffen", "Alles unterhalb nach unten oder oben schieben") {
+        if big(app, ui, app.tool == Tool::Space, "arrow.up.and.down", "Platz", "Alles unterhalb nach unten oder oben schieben").clicked() {
             app.tool = Tool::Space;
         }
-        if toggle(ui, app.tool == Tool::Laser, "● Laserpointer", "Roter Zeigepunkt, hinterlässt nichts auf der Seite") {
+        if big(app, ui, app.tool == Tool::Laser, "smallcircle.filled.circle", "Laser", "Roter Zeigepunkt, hinterlässt nichts auf der Seite").clicked() {
             app.tool = Tool::Laser;
         }
     });
@@ -890,11 +888,10 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
         Tool::Type | Tool::Lasso | Tool::Laser | Tool::Space => {}
     }
     group(ui, "Bearbeiten", |ui| {
-        if btn(ui, "▶ Wiedergeben", "Die Zeichnungen der Seite noch einmal entstehen lassen") {
+        if big(app, ui, false, "play.circle", "Wiedergeben", "Die Zeichnungen der Seite noch einmal entstehen lassen").clicked() {
             app.replay = Some(ui.input(|i| i.time));
         }
-        ui.end_row();
-        if btn(ui, "Alle Freihandstriche löschen", "Entfernt alle Zeichnungen auf dieser Seite") {
+        if big(app, ui, false, "trash", "Alle löschen", "Entfernt alle Zeichnungen auf dieser Seite").clicked() {
             if let Some(p) = app.cur_page_mut() {
                 p.strokes.clear();
             }
