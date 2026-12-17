@@ -457,6 +457,8 @@ pub struct Page {
     pub level: u8,
     #[serde(default)]
     pub collapsed: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub favorite: bool,
     #[serde(default)]
     pub items: Vec<Container>,
     #[serde(default)]
@@ -482,6 +484,7 @@ impl Page {
             modified: t,
             level: 0,
             collapsed: false,
+            favorite: false,
             items: vec![],
             strokes: vec![],
             color: None,

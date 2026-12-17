@@ -38,6 +38,7 @@ pub enum RightPanel {
     Trash,
     Recent,
     Versions,
+    Favorites,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -212,6 +213,7 @@ pub struct App {
     pub script_command: Option<String>,
     /// A page to open once the current one has been drawn.
     pub go_later: Option<u64>,
+    pub history: crate::nav::History,
 }
 
 fn script_events(step: &str) -> Vec<egui::Event> {
@@ -378,6 +380,7 @@ impl App {
             printing: false,
             script_command: None,
             go_later: None,
+            history: Default::default(),
         };
         app.zoom = app.lib.settings.default_zoom.clamp(0.25, 4.0);
         app.shape_assist = app.lib.settings.shape_assist;
@@ -513,6 +516,21 @@ impl App {
         if let Some((n, s, p)) = self.lib.find_page(id) {
             self.go(n, s, p);
         }
+    }
+
+    /// ⌘[ und ⌘]: zur vorher gezeigten Seite und wieder vor.
+    pub fn navigate(&mut self, back: bool) {
+        let lib = &self.lib;
+        if let Some(id) = self.history.step(back, |id| lib.find_page(id).is_some()) {
+            self.go_page_id(id);
+        }
+    }
+
+    pub fn toggle_favorite(&mut self, id: u64) {
+        let Some((n, s, p)) = self.lib.find_page(id) else { return };
+        let page = &mut self.lib.notebooks[n].sections[s].pages[p];
+        page.favorite = !page.favorite;
+        self.status = if page.favorite { "Zu den Favoriten hinzugefügt" } else { "Aus den Favoriten entfernt" }.into();
     }
 
     pub fn add_page(&mut self, level: u8, title: &str) {
@@ -1147,7 +1165,7 @@ impl App {
             let prev = self.undo.remove(i);
             self.redo.push(cur);
             if let Some(p) = self.cur_page_mut() {
-                *p = prev;
+                *p = Page { favorite: p.favorite, ..prev };
             }
             self.last_change = 0.0;
             self.reset_focus();
@@ -1160,7 +1178,7 @@ impl App {
             let next = self.redo.remove(i);
             self.undo.push(cur);
             if let Some(p) = self.cur_page_mut() {
-                *p = next;
+                *p = Page { favorite: p.favorite, ..next };
             }
             self.last_change = 0.0;
             self.reset_focus();
@@ -1240,6 +1258,12 @@ impl App {
         // ⌥⌘M as well: on a German keyboard = needs the shift key, so ⌥= is no shortcut there.
         if k(Modifiers::ALT, Key::Equals) || k(cmd_alt, Key::M) {
             self.insert_formula(ctx);
+        }
+        if k(cmd, Key::OpenBracket) {
+            self.navigate(true);
+        }
+        if k(cmd, Key::CloseBracket) {
+            self.navigate(false);
         }
         if k(cmd, Key::N) {
             self.add_page(0, "");
@@ -1487,6 +1511,14 @@ impl eframe::App for App {
                     if let Some(pw) = c.strip_prefix("protect=") {
                         self.set_password(sid, pw);
                     }
+                    if c == "favorite" {
+                        if let Some(id) = self.cur_page().map(|p| p.id) {
+                            self.toggle_favorite(id);
+                        }
+                    }
+                    if c == "favorites" {
+                        self.toggle_pane(RightPanel::Favorites);
+                    }
                     if c == "lock" {
                         self.lock_section(sid);
                     }
@@ -1547,6 +1579,7 @@ impl eframe::App for App {
         crate::prefs::windows(self, ctx);
         if let Some(id) = self.cur_page().map(|p| p.id) {
             self.lib.settings.last_page = id;
+            self.history.visit(id);
         }
 
         self.paint_format(ctx);

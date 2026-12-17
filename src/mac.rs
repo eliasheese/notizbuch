@@ -428,6 +428,9 @@ pub enum Icon {
     Tag,
     Book,
     Clock,
+    Back,
+    Forward,
+    Star,
 }
 
 pub fn paint_icon(painter: &Painter, c: egui::Pos2, icon: Icon, color: Color32) {
@@ -496,6 +499,21 @@ pub fn paint_icon(painter: &Painter, c: egui::Pos2, icon: Icon, color: Color32) 
             let pts = vec![c + vec2(-6.0, -6.0), c + vec2(0.5, -6.0), c + vec2(6.5, 0.0), c + vec2(0.0, 6.5), c + vec2(-6.0, 0.5)];
             painter.add(Shape::closed_line(pts, s));
             painter.circle_filled(c + vec2(-2.8, -2.8), 1.3, color);
+        }
+        Icon::Back | Icon::Forward => {
+            let d = if icon == Icon::Back { 1.0 } else { -1.0 };
+            line(vec2(2.5 * d, -5.0), vec2(-2.5 * d, 0.0));
+            line(vec2(-2.5 * d, 0.0), vec2(2.5 * d, 5.0));
+        }
+        Icon::Star => {
+            let pts: Vec<egui::Pos2> = (0..10)
+                .map(|i| {
+                    let a = i as f32 * std::f32::consts::PI / 5.0 - std::f32::consts::FRAC_PI_2;
+                    let r = if i % 2 == 0 { 7.0 } else { 3.0 };
+                    c + vec2(a.cos() * r, a.sin() * r)
+                })
+                .collect();
+            painter.add(egui::Shape::closed_line(pts, s));
         }
         Icon::Clock => {
             painter.circle_stroke(c, 6.8, s);

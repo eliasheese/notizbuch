@@ -17,6 +17,7 @@ mod mathsyms;
 mod mathtex;
 mod mathview;
 mod model;
+mod nav;
 mod panels;
 mod prefs;
 mod render;

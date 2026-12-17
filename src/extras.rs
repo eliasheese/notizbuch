@@ -145,7 +145,7 @@ impl App {
             c.id = self.lib.new_id();
         }
         if let Some(p) = self.cur_page_mut() {
-            *p = Page { id: p.id, title: p.title.clone(), created: p.created, modified: p.modified, level: p.level, collapsed: false, ..src };
+            *p = Page { id: p.id, title: p.title.clone(), created: p.created, modified: p.modified, level: p.level, collapsed: false, favorite: false, ..src };
         }
     }
 
@@ -210,7 +210,7 @@ impl App {
         self.keep_version(&cur, true);
         self.undo.push(cur.clone());
         if let Some(p) = self.cur_page_mut() {
-            *p = Page { id: cur.id, level: cur.level, collapsed: cur.collapsed, modified: now_secs(), ..v.page };
+            *p = Page { id: cur.id, level: cur.level, collapsed: cur.collapsed, favorite: cur.favorite, modified: now_secs(), ..v.page };
         }
         self.reset_focus();
         self.status = "Frühere Version wiederhergestellt".into();
