@@ -656,6 +656,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                         item("Neue Unterseite darunter", Cmd::PageNewSub(id)),
                         item("Seite duplizieren", Cmd::PageDuplicate(id)),
                         item("Link zur Seite kopieren", Cmd::PageCopyLink(id)),
+                        item(if app.lib.settings.start_page == Some(id) { "Nicht mehr als Startseite" } else { "Als Startseite festlegen" }, Cmd::StartPage(id)),
                         item(if sec.pages[pi].favorite { "Aus Favoriten entfernen" } else { "Zu Favoriten hinzufügen" }, Cmd::PageFavorite(id)),
                         MItem::Sub("Verschieben nach".into(), moves),
                         MItem::Sep,

@@ -75,6 +75,7 @@ impl Library {
         page.lines = src.lines;
         page.line_color = src.line_color;
         page.color = src.color.or(page.color);
+        crate::typing::fill_placeholders(page, &crate::typing::placeholders(chrono::Local::now().naive_local(), &page.title.clone()));
     }
 }
 
@@ -212,6 +213,7 @@ impl App {
         for c in &mut src.items {
             c.id = self.lib.new_id();
         }
+        crate::typing::fill_placeholders(&mut src, &crate::typing::placeholders(chrono::Local::now().naive_local(), title));
         if let Some(p) = self.cur_page_mut() {
             *p = Page { id: p.id, title: p.title.clone(), created: p.created, modified: p.modified, level: p.level, collapsed: false, favorite: false, ..src };
         }

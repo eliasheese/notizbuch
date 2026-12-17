@@ -756,6 +756,9 @@ pub struct Settings {
     pub reopen_last: bool,
     #[serde(default)]
     pub last_page: u64,
+    /// Seite, die beim Start immer gezeigt wird.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_page: Option<u64>,
     #[serde(default = "fortnight")]
     pub backup_days: u32,
     /// Geschützte Abschnitte nach so vielen Minuten ohne Eingabe sperren; 0 = nie.
@@ -809,6 +812,7 @@ impl Default for Settings {
             ocr: true,
             reopen_last: true,
             last_page: 0,
+            start_page: None,
             backup_days: 14,
             lock_minutes: 10,
             backup_dir: None,
