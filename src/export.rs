@@ -233,13 +233,14 @@ pub fn backup(app: &mut App) {
 
 /// Adds the notebooks of a backup file (with fresh ids so nothing collides).
 pub fn restore_backup(app: &mut App) {
-    let Some(path) = rfd::FileDialog::new().add_filter("Sicherung", &["json"]).pick_file() else { return };
-    let Ok(text) = std::fs::read_to_string(&path) else {
+    let Some(path) = rfd::FileDialog::new().add_filter("Sicherung", &["json", "zip"]).pick_file() else { return };
+    let Ok(data) = std::fs::read(&path) else {
         app.status = "Datei konnte nicht gelesen werden".into();
         return;
     };
-    match serde_json::from_str::<Library>(&text) {
-        Ok(other) => {
+    let read = if data.starts_with(b"PK") { crate::bulk::unpack_zip(&app.data_dir, &data) } else { serde_json::from_slice::<Library>(&data).ok() };
+    match read {
+        Some(other) => {
             let n = other.notebooks.len();
             for mut nb in other.notebooks {
                 nb.id = app.lib.new_id();
@@ -264,6 +265,6 @@ pub fn restore_backup(app: &mut App) {
             }
             app.status = format!("{n} Notizbuch/Notizbücher hinzugefügt");
         }
-        Err(_) => app.status = "Das ist keine gültige Sicherung".into(),
+        None => app.status = "Das ist keine gültige Sicherung".into(),
     }
 }
