@@ -884,7 +884,8 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 });
                 if go && app.lib.settings.auto_calc && a > 0 && chars[a - 1] == '=' {
                     let head: String = chars[..a].iter().collect();
-                    if let Some(v) = math::eval_text_tail(&head) {
+                    let above: Vec<&str> = paras[..i].iter().map(|p| p.text.as_str()).collect();
+                    if let Some(v) = crate::calc::result(&above, &head) {
                         paras[i].insert_text(a, &v);
                         let mut st = egui::text_edit::TextEditState::load(&ctx, id).unwrap_or_default();
                         st.cursor.set_char_range(Some(CCursorRange::one(CCursor::new(a + v.chars().count()))));
