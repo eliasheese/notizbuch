@@ -108,6 +108,10 @@ pub enum Cmd {
     OwnTemplate(usize),
     InsertLink(u64),
     LockAll,
+    Back,
+    Forward,
+    PageFavorite(u64),
+    Favorite,
     RemoveTemplate(usize),
 }
 
@@ -156,6 +160,8 @@ impl App {
             item("Automatische Sicherungen zeigen", Cmd::OpenBackups),
             MItem::Sep,
             keyed("Drucken …", Cmd::Print, "p", CMD),
+            MItem::Sep,
+            item("Seite als Favorit merken/entfernen", Cmd::Favorite),
         ];
         let edit = vec![
             keyed("Widerrufen", Cmd::Undo, "z", CMD),
@@ -179,6 +185,9 @@ impl App {
             keyed("Ganze Seite", Cmd::FullPage, "f", CMD | CTRL),
             item("Seitenliste links/rechts", Cmd::PagesLeft),
             MItem::Sep,
+            keyed("Zurück", Cmd::Back, "[", CMD),
+            keyed("Vor", Cmd::Forward, "]", CMD),
+            MItem::Sep,
             keyed("Vergrößern", Cmd::ZoomIn, "+", CMD | ALT),
             keyed("Verkleinern", Cmd::ZoomOut, "-", CMD | ALT),
             keyed("Standardgröße", Cmd::ZoomReset, "0", CMD | ALT),
@@ -188,6 +197,7 @@ impl App {
             item("Zuletzt bearbeitet", Cmd::Pane(2)),
             item("Seitenversionen", Cmd::Pane(3)),
             item("Papierkorb", Cmd::Pane(4)),
+            item("Favoriten", Cmd::Pane(5)),
             MItem::Sep,
             keyed("Geschützte Abschnitte sperren", Cmd::LockAll, "l", CMD | ALT),
             MItem::Sep,
@@ -319,7 +329,7 @@ impl App {
                 self.menu_dirty = true;
             }
             Cmd::Pane(n) => {
-                let p = [RightPanel::Search, RightPanel::Tags, RightPanel::Recent, RightPanel::Versions, RightPanel::Trash][n.min(4) as usize];
+                let p = [RightPanel::Search, RightPanel::Tags, RightPanel::Recent, RightPanel::Versions, RightPanel::Trash, RightPanel::Favorites][n.min(5) as usize];
                 self.toggle_pane(p);
                 self.focus_search = self.right == RightPanel::Search;
             }
@@ -483,6 +493,14 @@ impl App {
                 self.group_edit = Some((id, cur));
             }
             Cmd::OpenPage(id) => self.go_page_id(id),
+            Cmd::Back => self.navigate(true),
+            Cmd::Forward => self.navigate(false),
+            Cmd::PageFavorite(id) => self.toggle_favorite(id),
+            Cmd::Favorite => {
+                if let Some(id) = self.cur_page().map(|p| p.id) {
+                    self.toggle_favorite(id);
+                }
+            }
             Cmd::PageLevel(id, d) => {
                 if let Some((n, s, p)) = self.page_loc(id) {
                     let pg = &mut self.lib.notebooks[n].sections[s].pages[p];

@@ -43,6 +43,15 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                         app.nav_hidden = !app.nav_hidden;
                     }
                 }
+                ui.add_space(4.0);
+                for (back, icon, tip) in [(true, Icon::Back, "Zurück (⌘[)"), (false, Icon::Forward, "Vor (⌘])")] {
+                    let can = app.history.can(back, |id| app.lib.find_page(id).is_some());
+                    ui.add_enabled_ui(can, |ui| {
+                        if mac::icon_button(ui, icon, false).on_hover_text(tip).clicked() {
+                            app.navigate(back);
+                        }
+                    });
+                }
                 ui.add_space(8.0);
                 let mut tabs = vec![RibbonTab::File, RibbonTab::Home, RibbonTab::Insert, RibbonTab::Draw, RibbonTab::View];
                 let mut labels = vec!["Datei", "Start", "Einfügen", "Zeichnen", "Ansicht"];
@@ -184,7 +193,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
             // Pinned rows at the bottom of the sidebar.
             ui.spacing_mut().item_spacing.y = 1.0;
             let trash_label = if app.lib.trash.is_empty() { "Papierkorb".to_string() } else { format!("Papierkorb  ·  {}", app.lib.trash.len()) };
-            for (pane, icon, label) in [(RightPanel::Trash, Icon::Trash, trash_label), (RightPanel::Tags, Icon::Tag, "Tags".to_string()), (RightPanel::Recent, Icon::Clock, "Zuletzt bearbeitet".to_string())] {
+            for (pane, icon, label) in [(RightPanel::Trash, Icon::Trash, trash_label), (RightPanel::Tags, Icon::Tag, "Tags".to_string()), (RightPanel::Recent, Icon::Clock, "Zuletzt bearbeitet".to_string()), (RightPanel::Favorites, Icon::Star, "Favoriten".to_string())] {
                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
                 let on = app.right == pane;
                 let sel = mac::anim(ui.ctx(), resp.id.with("sel"), on, 0.2);
@@ -581,6 +590,9 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                 } else {
                     clip.text(pos2(r.left() + tx, r.center().y), Align2::LEFT_CENTER, title, font, tcol);
                 }
+                if pg.favorite {
+                    ui.painter().text(pos2(r.right() - 8.0, r.top() + 8.0), Align2::RIGHT_TOP, "★", mac::font(12.0), mac::mix_col(p.secondary, p.on_accent, sel));
+                }
                 if resp.clicked() && act.is_none() {
                     act = Some(("open", pi));
                 }
@@ -598,6 +610,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                         item("Neue Unterseite darunter", Cmd::PageNewSub(id)),
                         item("Seite duplizieren", Cmd::PageDuplicate(id)),
                         item("Link zur Seite kopieren", Cmd::PageCopyLink(id)),
+                        item(if sec.pages[pi].favorite { "Aus Favoriten entfernen" } else { "Zu Favoriten hinzufügen" }, Cmd::PageFavorite(id)),
                         MItem::Sub("Verschieben nach".into(), moves),
                         MItem::Sep,
                         item("Seite löschen", Cmd::PageDelete(id)),
@@ -683,6 +696,7 @@ pub fn right_panel(app: &mut App, ctx: &egui::Context) {
                 RightPanel::Trash => "Papierkorb",
                 RightPanel::Recent => "Zuletzt bearbeitet",
                 RightPanel::Versions => "Seitenversionen",
+                RightPanel::Favorites => "Favoriten",
                 RightPanel::None => "",
             };
             ui.label(RichText::new(title).font(mac::semibold(17.0)).color(p.label));
@@ -702,6 +716,7 @@ pub fn right_panel(app: &mut App, ctx: &egui::Context) {
             RightPanel::Trash => trash_pane(app, ui),
             RightPanel::Recent => recent_pane(app, ui),
             RightPanel::Versions => versions_pane(app, ui),
+            RightPanel::Favorites => favorites_pane(app, ui),
             RightPanel::None => {}
         }
     });
@@ -837,6 +852,48 @@ fn tags_pane(app: &mut App, ui: &mut egui::Ui) {
     if let Some((pid, cid, para)) = go {
         app.go_page_id(pid);
         app.want_focus = Some(FocusReq { cid, para, cursor: Some(0) });
+    }
+}
+
+/// Die als Favorit gemerkten Seiten aller Notizbücher.
+fn favorites_pane(app: &mut App, ui: &mut egui::Ui) {
+    let p = mac::pal();
+    let mut pages: Vec<(u64, String, String)> = vec![];
+    for nb in &app.lib.notebooks {
+        for s in nb.sections.iter().filter(|s| !app.is_locked(s.id)) {
+            pages.extend(s.pages.iter().filter(|pg| pg.favorite).map(|pg| (pg.id, page_title(pg), format!("{} › {}", nb.name, s.name))));
+        }
+    }
+    let here = app.cur_page().map(|pg| (pg.id, pg.favorite));
+    let (mut go, mut toggle) = (None, None);
+    if let Some((id, on)) = here {
+        let label = if on { "Diese Seite entfernen" } else { "Diese Seite merken" };
+        if mac::push_button(ui, label, mac::ButtonKind::Normal).clicked() {
+            toggle = Some(id);
+        }
+        ui.add_space(8.0);
+    }
+    if pages.is_empty() {
+        ui.label(RichText::new("Noch keine Favoriten.").font(mac::font(12.0)).color(p.secondary));
+    }
+    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        for (id, title, path) in &pages {
+            let r = card(ui, Id::new(("favorite", *id)), |ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.label(RichText::new(title).font(mac::semibold(13.0)).color(if here.map(|h| h.0) == Some(*id) { p.accent } else { p.label }));
+                ui.add(egui::Label::new(RichText::new(path).font(mac::font(11.0)).color(p.secondary)).truncate());
+            });
+            if r.clicked() {
+                go = Some(*id);
+            }
+        }
+    });
+    if let Some(id) = toggle {
+        app.toggle_favorite(id);
+    }
+    if let Some(id) = go {
+        app.go_page_id(id);
     }
 }
 
