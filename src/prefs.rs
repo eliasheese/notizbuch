@@ -106,6 +106,9 @@ fn contents(app: &mut App, ui: &mut Ui) {
             row(ui, "Automatische Listen", |ui| {
                 mac::switch(ui, &mut s.auto_lists, "* - + und 1. mit Leertaste");
             });
+            row(ui, "Typografie", |ui| {
+                mac::switch(ui, &mut s.auto_typography, "„Anführung“, – und → beim Tippen");
+            });
             row(ui, "Rechnen", |ui| {
                 mac::switch(ui, &mut s.auto_calc, "Ergebnis nach = einsetzen");
             });
@@ -177,6 +180,8 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
                     for (a, b) in [
                         ("* - + dann Leertaste", "Aufzählung"),
                         ("1. dann Leertaste", "Nummerierung"),
+                        ("[ ] dann Leertaste", "Aufgabe mit Kästchen"),
+                        ("-> <- => und - zwischen Wörtern", "Pfeile und Gedankenstrich"),
                         ("Enter im Seitentitel", "Erste Zeile darunter"),
                         ("⌥= oder ⌥⌘M", "Formel"),
                         ("^  _  in der Formel", "Hoch- und tiefstellen"),

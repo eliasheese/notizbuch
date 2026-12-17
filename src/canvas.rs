@@ -5,6 +5,7 @@ use crate::math;
 use crate::mathview::{self, math_body, Layout, Leave};
 use crate::model::*;
 use crate::richtext::{self, JobCtx};
+use crate::typing;
 use crate::style::{self, c, family_for, Fam, TagIcon, MM_TO_PX, PT_TO_PX, TAGS};
 use eframe::egui::{
     self, pos2, text::CCursor, text::CCursorRange, vec2, Color32, CursorIcon, FontId, Id, Key, Margin, Modifiers, Rect,
@@ -833,6 +834,32 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                         para.list = kind;
                         app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(0) });
                         ui.ctx().request_repaint();
+                    }
+                }
+                let cur = out.cursor_range.map(|r| r.primary.ccursor.index);
+                // "[ ] " am Zeilenanfang wird zum Aufgabenkästchen, auch nach "- ".
+                if app.lib.settings.auto_lists && style == ParaStyle::Normal && para.tags.is_empty() {
+                    if let Some((len, done)) = cur.and_then(|c| typing::todo_marker(&para.text, c)) {
+                        para.text.drain(..len);
+                        para.fmt.drain(..len.min(para.fmt.len()));
+                        para.list = ListKind::None;
+                        para.tags.push(Tag { kind: 0, done });
+                        app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(0) });
+                        ui.ctx().request_repaint();
+                    }
+                }
+                // Nur selbst Getipptes wird ersetzt, nichts Eingefügtes.
+                if app.lib.settings.auto_typography && style != ParaStyle::Code {
+                    if let Some(c) = cur.filter(|c| *c > 0) {
+                        let last = para.text.chars().nth(c - 1);
+                        let just_typed = ui.input(|inp| inp.events.iter().any(|e| matches!(e, egui::Event::Text(t) if t.chars().count() == 1 && t.chars().next() == last)));
+                        if let Some(r) = typing::replacement(&para.text, c).filter(|_| just_typed) {
+                            let at = typing::replace(para, c, r);
+                            let mut st = egui::text_edit::TextEditState::load(ui.ctx(), id).unwrap_or_default();
+                            st.cursor.set_char_range(Some(CCursorRange::one(CCursor::new(at))));
+                            st.store(ui.ctx(), id);
+                            ui.ctx().request_repaint();
+                        }
                     }
                 }
                 if para.text.contains('\n') && act.is_none() {

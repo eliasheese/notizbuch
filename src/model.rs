@@ -673,6 +673,9 @@ pub struct Settings {
     pub auto_lists: bool,
     #[serde(default = "yes")]
     pub auto_calc: bool,
+    /// Typografische Anführungszeichen, Gedankenstriche und Pfeile beim Tippen.
+    #[serde(default = "yes")]
+    pub auto_typography: bool,
     #[serde(default)]
     pub shape_assist: bool,
     /// Read the text in pictures for the search.
@@ -716,6 +719,7 @@ impl Default for Settings {
             spellcheck: true,
             auto_lists: true,
             auto_calc: true,
+            auto_typography: true,
             shape_assist: false,
             ocr: true,
             reopen_last: true,
