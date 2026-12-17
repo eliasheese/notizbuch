@@ -6,6 +6,9 @@ Issue oder wird direkt behoben und bleibt bis zum nächsten Test stehen.
 
 Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
+## Seite
+- [ ] Hilfslinien (Ansicht › Linien, alle Arten) sind dezent genug, hell und dunkel, auch im PDF-Export
+
 ## Fenster und Start
 - [ ] Fenster verschieben und vergrößern, App neu starten: gleiche Position, Größe und Leistenbreiten (#161, #160)
 - [ ] `sh scripts/update-mac.sh` läuft durch, holt selbst den Repo-Stand und startet die neue App (#162, #165)

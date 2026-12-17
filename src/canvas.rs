@@ -254,7 +254,8 @@ fn draw_lines(painter: &egui::Painter, clip: Rect, origin: egui::Pos2, z: f32, p
     }
     let sp = page.lines.spacing() * z;
     // Rule line colour (estimated light blue); grid lines a little lighter.
-    let col = page.line_color.map(c).unwrap_or(Color32::from_rgb(0x9E, 0xC3, 0xE6));
+    // Dezent: Die Linien sollen beim Schreiben helfen, ohne sich vor den Text zu drängen.
+    let col = page.line_color.map(c).unwrap_or(Color32::from_rgb(0x9E, 0xC3, 0xE6)).gamma_multiply(0.5);
     // Erster Rasterpunkt im sichtbaren Bereich.
     let first = |from: f32, start: f32, step: f32| start + ((from - start) / step).ceil().max(0.0) * step;
     match page.lines {

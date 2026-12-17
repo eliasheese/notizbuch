@@ -11,6 +11,18 @@ Apple Human Interface Guidelines. Ein Nutzer, keine Server, keine Konten.
   LaTeX-Kenntnisse bedienbar. Änderungen daran nur mit Tests.
 - Nur, was **ohne Apple-Developer-Account, Server oder Bezahldienst** geht.
 
+## Gestaltung (verbindlich für jede Änderung)
+Gilt für alle, auch für Agenten: Nichts davon „mal eben anders“ lösen.
+- **Apple Human Interface Guidelines** einhalten: Aufbau, Begriffe, Abstände, Kurzbefehle, Dialoge wie in
+  einer echten Mac-App. Native Menüs und Kontextmenüs, SF Symbols.
+- **Modern und im bestehenden Stil**: Bausteine aus `mac.rs` und Farben aus `mac::pal()` / `style.rs`
+  verwenden, keine eigenen Farben, Radien oder Schriften daneben. Hell und Dunkel müssen beide stimmen.
+- **Weiche Übergänge statt harter Schnitte**: Ein- und Ausblenden, Aufklappen, Wechsel und Hover werden
+  animiert (`mac::anim`, `mac::ease_out` und die vorhandenen Muster).
+- **Aufgeräumte Oberfläche**: Selten Gebrauchtes kommt in Untermenüs oder Einstellungen, nicht in Ribbon
+  oder Werkzeugleiste. Hilfslinien, Rahmen und Hinweise bleiben dezent.
+- Vor dem Merge per Bildschirmfoto neben die bestehende Oberfläche halten.
+
 ## Befehle
 ```sh
 cargo build --release            # bauen
@@ -87,7 +99,7 @@ PBKDF2-SHA256, AES-256-CBC + HMAC. Kein Zurücksetzen möglich.
   über ganze Dateien, sondern am vorhandenen Stil orientieren.
 
 ## Arbeiten mit GitHub
-- Aufgaben sind **Issues**; Issue-Nummer = Nummer in `AUFGABEN.md` (1–147). Der Status steht im Issue.
+- Aufgaben sind **Issues**; Issue-Nummer = Nummer in `AUFGABEN.md` (1–147, neue ab 174). Der Status steht im Issue.
   „Setz die 13 um“ heißt Issue #13: `gh issue view 13`.
 - Nie direkt auf `main` arbeiten: Branch `aufgabe/13-kurzname`, Pull Request mit `Closes #13`,
   CI grün, dann Squash-Merge (nur wenn der Nutzer das will). Branch-Schutz gibt es im kostenlosen
