@@ -88,6 +88,9 @@ pub struct App {
     pub zoom: f32,
     pub tab: RibbonTab,
     pub tab_switched: f64,
+    /// Direction of the last tab switch (+1 right, -1 left) for the slide.
+    pub tab_dir: f32,
+    pub confirm_empty_trash: bool,
     pub tool: Tool,
     pub pen: (Rgb, f32),
     pub pencil: (Rgb, f32),
@@ -131,9 +134,15 @@ pub struct App {
     pub search_scope: Scope,
     pub focus_search: bool,
     pub right: RightPanel,
+    /// The pane last shown on the right, kept while it slides out.
+    pub right_shown: RightPanel,
     pub tag_scope: Scope,
     pub hide_done: bool,
     pub full_page: bool,
+    /// Sidebar and page list hidden (⌃⌘S), toolbar stays.
+    pub nav_hidden: bool,
+    /// When the status message was set, so it can fade out.
+    pub status_since: (String, f64),
     pub renaming: Option<RenameTarget>,
     pub rename_buf: String,
     pub confirm_delete_nb: Option<u64>,
@@ -176,6 +185,8 @@ impl App {
             zoom: 1.0,
             tab: RibbonTab::Home,
             tab_switched: -10.0,
+            tab_dir: 1.0,
+            confirm_empty_trash: false,
             tool: Tool::Type,
             pen: DEFAULT_PEN,
             pencil: DEFAULT_PENCIL,
@@ -216,9 +227,12 @@ impl App {
             search_scope: Scope::All,
             focus_search: false,
             right: RightPanel::None,
+            right_shown: RightPanel::None,
             tag_scope: Scope::All,
             hide_done: false,
             full_page: false,
+            nav_hidden: false,
+            status_since: (String::new(), 0.0),
             renaming: None,
             rename_buf: String::new(),
             confirm_delete_nb: None,
@@ -234,35 +248,38 @@ impl App {
         };
         if std::env::args().any(|a| a == "--dark") {
             app.lib.settings.dark = true;
+            app.lib.settings.follow_system = false;
         }
+        if std::env::args().any(|a| a == "--light") {
+            app.lib.settings.dark = false;
+            app.lib.settings.follow_system = false;
+        }
+        crate::mac::set_theme_mix(if app.lib.settings.dark { 1.0 } else { 0.0 });
         app.purge_trash();
         app.saved_json = serde_json::to_string(&app.lib).unwrap_or_default();
         app.apply_visuals(&cc.egui_ctx);
         app
     }
 
+    /// Applies the macOS style for the current (possibly animating) appearance.
     pub fn apply_visuals(&self, ctx: &egui::Context) {
-        let mut v = if self.lib.settings.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
-        v.selection.bg_fill = egui::Color32::from_rgb(0xC9, 0xA8, 0xE0);
-        v.selection.stroke.color = style::ACCENT;
-        v.hyperlink_color = egui::Color32::from_rgb(0x00, 0x66, 0xCC);
-        // Modern Office-like look: flat controls, soft rounding, animated hover.
-        let dark = self.lib.settings.dark;
-        let hov = if dark { egui::Color32::from_gray(70) } else { egui::Color32::from_rgb(0xE9, 0xDD, 0xF1) };
-        let act = if dark { egui::Color32::from_gray(90) } else { egui::Color32::from_rgb(0xD2, 0xBC, 0xE3) };
-        let r = egui::Rounding::same(4.0);
-        v.widgets.inactive.rounding = r;
-        v.widgets.hovered.rounding = r;
-        v.widgets.active.rounding = r;
-        v.widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
-        v.widgets.inactive.bg_stroke = egui::Stroke::NONE;
-        v.widgets.hovered.weak_bg_fill = hov;
-        v.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, style::ACCENT.linear_multiply(0.5));
-        v.widgets.hovered.expansion = 0.0;
-        v.widgets.active.weak_bg_fill = act;
-        v.widgets.active.expansion = 0.0;
-        ctx.set_visuals(v);
-        ctx.style_mut(|st| st.animation_time = 0.14);
+        crate::mac::apply_style(ctx);
+    }
+
+    /// Light/dark appearance: follows the system if wanted and cross-fades every colour
+    /// instead of switching in one frame.
+    fn update_appearance(&mut self, ctx: &egui::Context) {
+        if self.lib.settings.follow_system {
+            if let Some(theme) = ctx.system_theme() {
+                self.lib.settings.dark = theme == egui::Theme::Dark;
+            }
+        }
+        let target = if self.lib.settings.dark { 1.0 } else { 0.0 };
+        let t = ctx.animate_value_with_time(egui::Id::new("theme_mix"), target, crate::mac::dur(0.35));
+        if (t - crate::mac::theme_mix()).abs() > 1e-4 || self.frame <= 1 {
+            crate::mac::set_theme_mix(t);
+            self.apply_visuals(ctx);
+        }
     }
 
     // ------------------------------------------------------------ navigation
@@ -837,6 +854,16 @@ impl App {
         let cmd_shift = Modifiers::COMMAND | Modifiers::SHIFT;
         let cmd_alt = Modifiers::COMMAND | Modifiers::ALT;
         let alt_shift = Modifiers::ALT | Modifiers::SHIFT;
+        // macOS standard shortcuts: ⌃⌘S toggles the sidebar, ⇧⌘Z redoes, ⌃⌘F full page.
+        if k(Modifiers::COMMAND | Modifiers::CTRL, Key::S) {
+            self.nav_hidden = !self.nav_hidden;
+        }
+        if k(Modifiers::COMMAND | Modifiers::CTRL, Key::F) {
+            self.full_page = !self.full_page;
+        }
+        if k(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z) {
+            self.redo();
+        }
 
         // Most specific combinations first.
         let heads = [
@@ -1022,7 +1049,13 @@ pub fn time_text(t: i64) -> String {
 }
 
 impl eframe::App for App {
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        crate::mac::pal().window.to_normalized_gamma_f32()
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        #[cfg(target_os = "macos")]
+        crate::mac::place_traffic_lights(_frame, 20.0, crate::panels::TOOLBAR_H as f64 / 2.0);
         let now = ctx.input(|i| i.time);
         self.frame += 1;
         self.clamp_nav();
@@ -1033,15 +1066,24 @@ impl eframe::App for App {
         self.focused_cell = None;
         self.shortcuts(ctx);
 
+        self.update_appearance(ctx);
+        if self.right != RightPanel::None {
+            self.right_shown = self.right;
+        }
+
         let before = self.cur_page().cloned();
 
-        crate::panels::top_bar(self, ctx);
-        if !self.full_page {
-            crate::ribbon::ribbon(self, ctx);
-            crate::panels::notebook_panel(self, ctx);
-            crate::panels::page_panel(self, ctx);
-        }
+        // Window background behind the floating sidebar and inspector.
+        let p = crate::mac::pal();
+        ctx.layer_painter(egui::LayerId::background()).rect_filled(ctx.screen_rect(), 0.0, p.window);
+
+        // Layout like a modern Mac app: full-height sidebar, unified toolbar to its right,
+        // then the page list, the inspector and the page itself.
+        crate::panels::notebook_panel(self, ctx);
         crate::panels::right_panel(self, ctx);
+        crate::panels::top_bar(self, ctx);
+        crate::ribbon::ribbon(self, ctx);
+        crate::panels::page_panel(self, ctx);
         crate::panels::status_bar(self, ctx);
         egui::CentralPanel::default().frame(egui::Frame::none()).show(ctx, |ui| {
             crate::canvas::page_area(self, ui);

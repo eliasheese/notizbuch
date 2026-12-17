@@ -3,6 +3,7 @@
 mod app;
 mod canvas;
 mod export;
+mod mac;
 mod math;
 mod model;
 mod panels;
@@ -14,6 +15,7 @@ use eframe::egui;
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    mac::read_system_prefs();
     let screenshot = args
         .iter()
         .position(|a| a == "--screenshot")
@@ -23,7 +25,13 @@ fn main() -> eframe::Result<()> {
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Notizbuch")
         .with_inner_size([1440.0, 900.0])
-        .with_min_inner_size([800.0, 500.0]);
+        .with_min_inner_size([900.0, 560.0]);
+    // macOS: unified, transparent title bar. Content runs under the traffic lights like in
+    // Notes, Mail or Finder; the app draws its own toolbar there.
+    #[cfg(target_os = "macos")]
+    {
+        viewport = viewport.with_fullsize_content_view(true).with_titlebar_shown(false).with_title_shown(false);
+    }
     if screenshot.is_some() {
         viewport = viewport.with_active(false);
         #[cfg(target_os = "windows")]

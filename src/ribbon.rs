@@ -3,111 +3,123 @@
 use crate::app::{date_text, time_text, App, CharOp, RibbonTab, RightPanel, Tool};
 use crate::canvas::paint_tag;
 use crate::model::*;
+use crate::mac;
 use crate::style::{self, c, ERASER_MM, FONT_SIZES, HIGHLIGHTER_MM, PEN_MM, TAGS};
 use eframe::egui::{self, vec2, Color32, RichText, Sense, Ui};
 
 fn btn(ui: &mut Ui, label: impl Into<egui::WidgetText>, tip: &str) -> bool {
-    ui.add(egui::Button::new(label).min_size(vec2(26.0, 26.0))).on_hover_text(tip).clicked()
+    mac::tool_button(ui, label, false).on_hover_text(tip).clicked()
 }
 
 fn toggle(ui: &mut Ui, on: bool, label: impl Into<egui::WidgetText>, tip: &str) -> bool {
-    ui.add(egui::Button::new(label).min_size(vec2(26.0, 26.0)).selected(on)).on_hover_text(tip).clicked()
+    mac::tool_button(ui, label, on).on_hover_text(tip).clicked()
 }
 
+/// A ribbon group: a softly tinted, rounded tray with a small caption underneath.
 fn group(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
+    let p = mac::pal();
     ui.vertical(|ui| {
-        ui.set_min_height(74.0);
-        ui.horizontal_wrapped(|ui| {
-            ui.set_max_width(420.0);
-            add(ui)
+        ui.spacing_mut().item_spacing.y = 3.0;
+        let frame = egui::Frame::none().fill(p.group).rounding(10.0).inner_margin(egui::Margin::symmetric(5.0, 4.0));
+        let resp = frame.show(ui, |ui| {
+            ui.set_min_height(60.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(2.0, 4.0);
+                // egui's own buttons (menus, combo boxes) blend in like toolbar items.
+                let w = &mut ui.visuals_mut().widgets;
+                w.inactive.weak_bg_fill = Color32::TRANSPARENT;
+                w.inactive.bg_stroke = egui::Stroke::NONE;
+                w.hovered.weak_bg_fill = p.hover;
+                w.hovered.bg_stroke = egui::Stroke::NONE;
+                w.open.weak_bg_fill = p.press;
+                w.open.bg_stroke = egui::Stroke::NONE;
+                w.active.weak_bg_fill = p.press;
+                w.active.bg_stroke = egui::Stroke::NONE;
+                ui.spacing_mut().button_padding = vec2(8.0, 6.0);
+                ui.set_max_width(420.0);
+                add(ui)
+            });
         });
-        ui.add_space((74.0 - ui.min_rect().height()).max(0.0));
-        ui.label(RichText::new(title).size(11.0).color(Color32::from_rgb(0x70, 0x70, 0x70)));
+        let w = resp.response.rect.width();
+        ui.allocate_ui_with_layout(vec2(w, 14.0), egui::Layout::top_down(egui::Align::Center), |ui| {
+            ui.label(RichText::new(title).font(mac::font(10.5)).color(p.secondary));
+        });
     });
-    ui.separator();
+    ui.add_space(4.0);
+}
+
+/// A pop-up button (combo box) that keeps a visible bezel inside the ribbon.
+fn popup_combo(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    let p = mac::pal();
+    ui.scope(|ui| {
+        let w = &mut ui.visuals_mut().widgets;
+        w.inactive.weak_bg_fill = p.control;
+        w.inactive.bg_stroke = egui::Stroke::new(0.5, p.control_border);
+        w.hovered.weak_bg_fill = mac::mix_col(p.control, p.label, 0.05);
+        w.hovered.bg_stroke = egui::Stroke::new(0.5, p.control_border);
+        ui.spacing_mut().button_padding = vec2(8.0, 4.0);
+        add(ui);
+    });
 }
 
 fn swatch(ui: &mut Ui, rgb: Rgb, selected: bool, tip: &str) -> bool {
-    let (r, resp) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::click());
-    ui.painter().rect_filled(r.shrink(1.0), 2.0, c(rgb));
-    let stroke = if selected { egui::Stroke::new(2.0, style::ACCENT) } else { egui::Stroke::new(1.0, Color32::from_gray(160)) };
-    ui.painter().rect_stroke(r.shrink(1.0), 2.0, stroke);
+    let p = mac::pal();
+    let (r, resp) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::click());
+    let hv = mac::anim(ui.ctx(), resp.id.with("hv"), resp.hovered(), 0.12);
+    let sel = mac::anim(ui.ctx(), resp.id.with("sel"), selected, 0.18);
+    let rad = 7.5 + hv * 1.0;
+    if sel > 0.0 {
+        ui.painter().circle_stroke(r.center(), 10.0, egui::Stroke::new(2.0, p.accent.gamma_multiply(sel)));
+    }
+    ui.painter().circle_filled(r.center(), rad, c(rgb));
+    ui.painter().circle_stroke(r.center(), rad, egui::Stroke::new(0.5, p.control_border));
     resp.on_hover_text(tip).clicked()
 }
 
 pub fn ribbon(app: &mut App, ctx: &egui::Context) {
-    let dark = app.lib.settings.dark;
-    let fill = if dark { Color32::from_gray(40) } else { Color32::WHITE };
-    let out = egui::TopBottomPanel::top("ribbon").frame(egui::Frame::none().fill(fill).inner_margin(egui::Margin::symmetric(8.0, 4.0))).show(ctx, |ui| {
-        ui.horizontal(|ui| {
-            let mut target: Option<(f32, f32, f32)> = None;
-            let mut bottom = 0.0;
-            for (tab, name) in [
-                (RibbonTab::File, "Datei"),
-                (RibbonTab::Home, "Start"),
-                (RibbonTab::Insert, "Einfügen"),
-                (RibbonTab::Draw, "Zeichnen"),
-                (RibbonTab::View, "Ansicht"),
-            ] {
-                let on = app.tab == tab;
-                let galley = egui::WidgetText::from(RichText::new(name).size(14.0)).into_galley(ui, None, f32::INFINITY, egui::TextStyle::Body);
-                let (rr, r) = ui.allocate_exact_size(galley.size() + vec2(20.0, 8.0), Sense::click());
-                let hv = ctx.animate_bool_with_time(r.id.with("hv"), r.hovered(), 0.12);
-                if hv > 0.0 {
-                    let a = (hv * if dark { 40.0 } else { 28.0 }) as u8;
-                    ui.painter().rect_filled(rr, 4.0, Color32::from_rgba_unmultiplied(0x77, 0x19, 0xAA, a));
-                }
-                let base = ui.visuals().text_color();
-                let col = if on { style::ACCENT } else { base.lerp_to_gamma(style::ACCENT, hv * 0.6) };
-                ui.painter().galley(rr.center() - galley.size() / 2.0, galley, col);
-                if on {
-                    target = Some((rr.left() + 8.0, rr.right() - 8.0, rr.bottom()));
-                }
-                if r.clicked() {
-                    app.tab = tab;
-                    app.tab_switched = ctx.input(|i| i.time);
-                }
-                bottom = rr.bottom();
+    let p = mac::pal();
+    let show = !app.full_page;
+    let out = egui::TopBottomPanel::top("ribbon")
+        .show_separator_line(true)
+        .frame(egui::Frame::none().fill(p.window).inner_margin(egui::Margin { left: 8.0, right: 8.0, top: 2.0, bottom: 6.0 }))
+        .show_animated(ctx, show, |ui| {
+            // Tab change: the new content slides in from the side it came from and fades up.
+            let t = ((ctx.input(|i| i.time) - app.tab_switched) as f32 / mac::dur(0.26).max(0.001)).clamp(0.0, 1.0);
+            if t < 1.0 {
+                ctx.request_repaint();
             }
-            if let Some((l, rt, b)) = target {
-                let id = egui::Id::new("tab_underline");
-                let l = ctx.animate_value_with_time(id.with("l"), l, 0.18);
-                let rt = ctx.animate_value_with_time(id.with("r"), rt, 0.18);
-                let _ = bottom;
-                ui.painter().rect_filled(egui::Rect::from_min_max(egui::pos2(l, b - 2.5), egui::pos2(rt, b)), 1.0, style::ACCENT);
-            }
-        });
-        ui.add_space(4.0);
-        let fade = ((ctx.input(|i| i.time) - app.tab_switched) / 0.18).clamp(0.0, 1.0) as f32;
-        if fade < 1.0 {
-            ctx.request_repaint();
-        }
-        ui.set_opacity(0.25 + 0.75 * fade);
-        egui::ScrollArea::horizontal().id_source("ribbon_scroll").show(ui, |ui| {
-            ui.horizontal(|ui| match app.tab {
-                RibbonTab::File => file_tab(app, ui),
-                RibbonTab::Home => home_tab(app, ui),
-                RibbonTab::Insert => insert_tab(app, ui),
-                RibbonTab::Draw => draw_tab(app, ui),
-                RibbonTab::View => view_tab(app, ui),
+            let e = mac::ease_out(t);
+            ui.multiply_opacity(0.15 + 0.85 * e);
+            egui::ScrollArea::horizontal().id_source("ribbon_scroll").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
+                ui.horizontal_top(|ui| {
+                    ui.add_space(((1.0 - e) * 18.0 * app.tab_dir).max(0.0));
+                    match app.tab {
+                        RibbonTab::File => file_tab(app, ui),
+                        RibbonTab::Home => home_tab(app, ui),
+                        RibbonTab::Insert => insert_tab(app, ui),
+                        RibbonTab::Draw => draw_tab(app, ui),
+                        RibbonTab::View => view_tab(app, ui),
+                    }
+                });
             });
         });
-    });
-    app.ribbon_rect = out.response.rect;
+    if let Some(out) = out {
+        app.ribbon_rect = out.response.rect;
+    }
 }
 
 fn file_tab(app: &mut App, ui: &mut Ui) {
     group(ui, "Neu", |ui| {
-        if btn(ui, "📓 Notizbuch", "Neues Notizbuch") {
+        if btn(ui, "Notizbuch", "Neues Notizbuch") {
             app.add_notebook();
         }
-        if btn(ui, "▤ Abschnitt", "Neuer Abschnitt (Strg+T)") {
+        if btn(ui, "Abschnitt", "Neuer Abschnitt (⌘T)") {
             app.add_section();
         }
-        if btn(ui, "📄 Seite", "Neue Seite (Strg+N)") {
+        if btn(ui, "Seite", "Neue Seite (⌘N)") {
             app.add_page(0, "");
         }
-        if btn(ui, "✎ Schnelle Notiz", "Neue Seite in „Schnelle Notizen“") {
+        if btn(ui, "Schnelle Notiz", "Neue Seite in „Schnelle Notizen“") {
             app.quick_note();
         }
     });
@@ -123,15 +135,15 @@ fn file_tab(app: &mut App, ui: &mut Ui) {
         }
     });
     group(ui, "Sicherung", |ui| {
-        if btn(ui, "⤓ Alles sichern", "Alle Notizbücher in eine Datei sichern") {
+        if btn(ui, "Alles sichern …", "Alle Notizbücher in eine Datei sichern") {
             crate::export::backup(app);
         }
-        if btn(ui, "⤒ Sicherung öffnen", "Notizbücher aus einer Sicherung hinzufügen") {
+        if btn(ui, "Sicherung öffnen …", "Notizbücher aus einer Sicherung hinzufügen") {
             crate::export::restore_backup(app);
         }
     });
     group(ui, "Papierkorb", |ui| {
-        if toggle(ui, app.right == RightPanel::Trash, format!("🗑 Papierkorb ({})", app.lib.trash.len()), "Gelöschte Seiten und Abschnitte") {
+        if toggle(ui, app.right == RightPanel::Trash, format!("Papierkorb ({})", app.lib.trash.len()), "Gelöschte Seiten und Abschnitte") {
             app.right = if app.right == RightPanel::Trash { RightPanel::None } else { RightPanel::Trash };
         }
     });
@@ -144,12 +156,14 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
 
     group(ui, "Schriftart", |ui| {
         let size = cur_fmt.size.unwrap_or_else(|| cur_para.as_ref().map(|p| p.style.props().size_pt).unwrap_or(11.0));
-        egui::ComboBox::from_id_source("fontsize").width(56.0).selected_text(format!("{size}")).show_ui(ui, |ui| {
-            for s in FONT_SIZES {
-                if ui.selectable_label((s - size).abs() < 0.01, format!("{s}")).clicked() {
-                    app.apply_char(&ctx, CharOp::Size(s));
+        popup_combo(ui, |ui| {
+            egui::ComboBox::from_id_salt("fontsize").icon(crate::mac::combo_icon).width(56.0).selected_text(format!("{size}")).show_ui(ui, |ui| {
+                for s in FONT_SIZES {
+                    if ui.selectable_label((s - size).abs() < 0.01, format!("{s}")).clicked() {
+                        app.apply_char(&ctx, CharOp::Size(s));
+                    }
                 }
-            }
+            });
         });
         if btn(ui, "A⁺", "Schrift vergrößern") {
             app.apply_char(&ctx, CharOp::Grow(true));
@@ -158,26 +172,26 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
             app.apply_char(&ctx, CharOp::Grow(false));
         }
         ui.end_row();
-        if toggle(ui, cur_fmt.bold, RichText::new("F").strong(), "Fett (Strg+B)") {
+        if toggle(ui, cur_fmt.bold, RichText::new("F").strong(), "Fett (⌘B)") {
             app.apply_char(&ctx, CharOp::Bold);
         }
-        if toggle(ui, cur_fmt.italic, RichText::new("K").italics(), "Kursiv (Strg+I)") {
+        if toggle(ui, cur_fmt.italic, RichText::new("K").italics(), "Kursiv (⌘I)") {
             app.apply_char(&ctx, CharOp::Italic);
         }
-        if toggle(ui, cur_fmt.underline, RichText::new("U").underline(), "Unterstrichen (Strg+U)") {
+        if toggle(ui, cur_fmt.underline, RichText::new("U").underline(), "Unterstrichen (⌘U)") {
             app.apply_char(&ctx, CharOp::Underline);
         }
-        if toggle(ui, cur_fmt.strike, RichText::new("ab").strikethrough(), "Durchgestrichen (Strg+-)") {
+        if toggle(ui, cur_fmt.strike, RichText::new("ab").strikethrough(), "Durchgestrichen (⌘-)") {
             app.apply_char(&ctx, CharOp::Strike);
         }
-        if toggle(ui, cur_fmt.sub, "x₂", "Tiefgestellt (Strg+=)") {
+        if toggle(ui, cur_fmt.sub, "x₂", "Tiefgestellt (⌘=)") {
             app.apply_char(&ctx, CharOp::Sub);
         }
-        if toggle(ui, cur_fmt.sup, "x²", "Hochgestellt (Strg+Umschalt+=)") {
+        if toggle(ui, cur_fmt.sup, "x²", "Hochgestellt (⇧⌘=)") {
             app.apply_char(&ctx, CharOp::Sup);
         }
         let hl = app.last_highlight;
-        if ui.add(egui::Button::new(RichText::new("ab").background_color(c(hl)).color(Color32::BLACK)).min_size(vec2(26.0, 26.0))).on_hover_text("Texthervorhebungsfarbe (Strg+Alt+H)").clicked() {
+        if ui.add(egui::Button::new(RichText::new("ab").background_color(c(hl)).color(Color32::BLACK)).min_size(vec2(26.0, 26.0))).on_hover_text("Texthervorhebungsfarbe (⌥⌘H)").clicked() {
             app.apply_char(&ctx, CharOp::Highlight(Some(hl)));
         }
         ui.menu_button("▾", |ui| {
@@ -217,63 +231,65 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
                 ui.close_menu();
             }
         });
-        if btn(ui, "⌫A", "Formatierung löschen (Strg+Umschalt+N)") {
+        if btn(ui, "⌫A", "Formatierung löschen (⇧⌘N)") {
             app.apply_char(&ctx, CharOp::Clear);
         }
     });
 
     group(ui, "Absatz", |ui| {
         let list = cur_para.as_ref().map(|p| p.list).unwrap_or_default();
-        if toggle(ui, list == ListKind::Bullet, "• ≡", "Aufzählungszeichen (Strg+.)") {
+        if toggle(ui, list == ListKind::Bullet, "• ≡", "Aufzählungszeichen (⌘.)") {
             app.set_list(ListKind::Bullet);
         }
-        if toggle(ui, list == ListKind::Number, "1. ≡", "Nummerierung (Strg+/)") {
+        if toggle(ui, list == ListKind::Number, "1. ≡", "Nummerierung (⌘/)") {
             app.set_list(ListKind::Number);
         }
-        if btn(ui, "⇤", "Einzug verkleinern (Umschalt+Tab)") {
+        if btn(ui, "⇤", "Einzug verkleinern (⇧⇥)") {
             app.apply_para(|p| p.indent = p.indent.saturating_sub(1));
         }
-        if btn(ui, "⇥", "Einzug vergrößern (Tab)") {
+        if btn(ui, "⇥", "Einzug vergrößern (⇥)") {
             app.apply_para(|p| p.indent = (p.indent + 1).min(8));
         }
         ui.end_row();
         let al = cur_para.as_ref().map(|p| p.align).unwrap_or_default();
-        if toggle(ui, al == Align::Left, "⯇≡", "Linksbündig (Strg+L)") {
+        if toggle(ui, al == Align::Left, "⯇≡", "Linksbündig (⌘L)") {
             app.apply_para(|p| p.align = Align::Left);
         }
         if toggle(ui, al == Align::Center, "≡", "Zentriert") {
             app.apply_para(|p| p.align = Align::Center);
         }
-        if toggle(ui, al == Align::Right, "≡⯈", "Rechtsbündig (Strg+R)") {
+        if toggle(ui, al == Align::Right, "≡⯈", "Rechtsbündig (⌘R)") {
             app.apply_para(|p| p.align = Align::Right);
         }
     });
 
     group(ui, "Formatvorlagen", |ui| {
         let cur = cur_para.as_ref().map(|p| p.style).unwrap_or_default();
-        egui::ComboBox::from_id_source("styles").width(140.0).selected_text(cur.label()).show_ui(ui, |ui| {
-            for st in ParaStyle::ALL {
-                let p = st.props();
-                let mut t = RichText::new(st.label()).size((p.size_pt * 1.1).min(22.0));
-                if let Some(col) = p.color {
-                    t = t.color(c(col));
+        popup_combo(ui, |ui| {
+            egui::ComboBox::from_id_salt("styles").icon(crate::mac::combo_icon).width(140.0).selected_text(cur.label()).show_ui(ui, |ui| {
+                for st in ParaStyle::ALL {
+                    let p = st.props();
+                    let mut t = RichText::new(st.label()).size((p.size_pt * 1.1).min(22.0));
+                    if let Some(col) = p.color {
+                        t = t.color(c(col));
+                    }
+                    if p.italic {
+                        t = t.italics();
+                    }
+                    if p.fam == style::Fam::Mono {
+                        t = t.monospace();
+                    }
+                    if ui.selectable_label(cur == st, t).clicked() {
+                        app.apply_para(move |para| para.style = st);
+                    }
                 }
-                if p.italic {
-                    t = t.italics();
-                }
-                if p.fam == style::Fam::Mono {
-                    t = t.monospace();
-                }
-                if ui.selectable_label(cur == st, t).clicked() {
-                    app.apply_para(move |para| para.style = st);
-                }
-            }
+            });
         });
     });
 
     group(ui, "Tags", |ui| {
         let tags_now: Vec<usize> = cur_para.as_ref().map(|p| p.tags.iter().map(|t| t.kind).collect()).unwrap_or_default();
-        if toggle(ui, tags_now.contains(&0), "☑ Aufgabe", "Als Aufgabe markieren (Strg+1)") {
+        if toggle(ui, tags_now.contains(&0), "☑ Aufgabe", "Als Aufgabe markieren (⌘1)") {
             app.toggle_tag(0);
         }
         ui.menu_button("Tags ▾", |ui| {
@@ -285,7 +301,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
                             ui.painter().rect_filled(r.shrink(2.0), 2.0, c(h));
                         }
                         paint_tag(ui.painter(), r, def, false, 1.0);
-                        let label = if i < 9 { format!("{}   Strg+{}", def.name, i + 1) } else { def.name.to_string() };
+                        let label = if i < 9 { format!("{}   ⌘{}", def.name, i + 1) } else { def.name.to_string() };
                         ui.selectable_label(tags_now.contains(&i), label)
                     });
                     if resp.inner.clicked() {
@@ -294,13 +310,13 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
                     }
                 }
                 ui.separator();
-                if ui.button("Alle Tags entfernen   Strg+0").clicked() {
+                if ui.button("Alle Tags entfernen   ⌘0").clicked() {
                     app.apply_para(|p| p.tags.clear());
                     ui.close_menu();
                 }
             });
         });
-        if toggle(ui, app.right == RightPanel::Tags, "🔎 Tags suchen", "Tags-Zusammenfassung") {
+        if toggle(ui, app.right == RightPanel::Tags, "Tags-Übersicht", "Tags-Zusammenfassung") {
             app.right = if app.right == RightPanel::Tags { RightPanel::None } else { RightPanel::Tags };
         }
     });
@@ -334,8 +350,8 @@ fn current_state(app: &App, ctx: &egui::Context) -> (CharFmt, Option<Paragraph>)
 
 fn math_group(app: &mut App, ui: &mut Ui) {
     use crate::math;
-    group(ui, "Formel (Alt+=)", |ui| {
-        if btn(ui, "∑ Formel", "Neue Formel auf der Seite (Alt+=)") {
+    group(ui, "Formel (⌥=)", |ui| {
+        if btn(ui, "∑ Formel", "Neue Formel auf der Seite (⌥=)") {
             app.new_math();
         }
         if btn(ui, "a⁄b", "Bruch – oder „/“ tippen") {
@@ -395,10 +411,10 @@ fn insert_tab(app: &mut App, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     math_group(app, ui);
     group(ui, "Einfügen", |ui| {
-        if btn(ui, "▭ Notizfeld", "Neues Notizfeld auf der Seite") {
+        if btn(ui, "Notizfeld", "Neues Notizfeld auf der Seite") {
             app.new_container_with(Paragraph::new(""));
         }
-        ui.menu_button("▦ Tabelle", |ui| {
+        ui.menu_button("Tabelle ▾", |ui| {
             ui.label("Zeilen × Spalten");
             egui::Grid::new("table_pick").spacing(vec2(2.0, 2.0)).show(ui, |ui| {
                 for r in 1..=6 {
@@ -412,7 +428,7 @@ fn insert_tab(app: &mut App, ui: &mut Ui) {
                 }
             });
         });
-        if btn(ui, "🖼 Bild", "Bild aus einer Datei einfügen") {
+        if btn(ui, "Bild …", "Bild aus einer Datei einfügen") {
             app.insert_image();
         }
     });
@@ -444,19 +460,19 @@ fn insert_tab(app: &mut App, ui: &mut Ui) {
     });
     group(ui, "Zeitstempel", |ui| {
         let t = now_secs();
-        if btn(ui, "📅 Datum", "Datum einfügen (Alt+Umschalt+D)") {
+        if btn(ui, "Datum", "Datum einfügen (⌥⇧D)") {
             app.insert_text(&ctx, &date_text(t));
         }
-        if btn(ui, "🕓 Uhrzeit", "Uhrzeit einfügen (Alt+Umschalt+T)") {
+        if btn(ui, "Uhrzeit", "Uhrzeit einfügen (⌥⇧T)") {
             app.insert_text(&ctx, &time_text(t));
         }
-        if btn(ui, "Datum & Uhrzeit", "Datum und Uhrzeit einfügen (Alt+Umschalt+F)") {
+        if btn(ui, "Datum & Uhrzeit", "Datum und Uhrzeit einfügen (⌥⇧F)") {
             app.insert_text(&ctx, &format!("{} {}", date_text(t), time_text(t)));
         }
     });
     group(ui, "Links", |ui| {
-        ui.menu_button("🔗 Seitenlink", |ui| {
-            ui.label("Link zu einer Seite (Strg+Klick öffnet ihn)");
+        ui.menu_button("Seitenlink ▾", |ui| {
+            ui.label("Link zu einer Seite (⌘-Klick öffnet ihn)");
             let titles: Vec<String> = app
                 .lib
                 .notebooks
@@ -529,7 +545,7 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
                 for &mm in sizes {
                     let (r, resp) = ui.allocate_exact_size(vec2(30.0, 26.0), Sense::click());
                     if (slot.1 - mm).abs() < 0.01 {
-                        ui.painter().rect_filled(r, 3.0, style::ACCENT_LIGHT);
+                        ui.painter().rect_filled(r, 3.0, style::accent_light());
                     }
                     let px = (mm * style::MM_TO_PX).clamp(1.0, 14.0);
                     ui.painter().circle_filled(r.center(), px / 2.0, style::ink_color(kind, slot.0));
@@ -560,19 +576,26 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
 }
 
 fn view_tab(app: &mut App, ui: &mut Ui) {
-    let ctx = ui.ctx().clone();
-    group(ui, "Ansichten", |ui| {
-        if toggle(ui, app.full_page, "⛶ Ganzseitenansicht", "Navigation ausblenden (F11)") {
-            app.full_page = !app.full_page;
-        }
-        if toggle(ui, app.lib.settings.dark, "◐ Dunkles Design", "Dunkle Oberfläche") {
-            app.lib.settings.dark = !app.lib.settings.dark;
-            app.apply_visuals(&ctx);
-        }
+    group(ui, "Darstellung", |ui| {
+        // Like System Settings › Appearance: follow the system or pick one; the switch cross-fades.
+        let cur = if app.lib.settings.follow_system { 0 } else if app.lib.settings.dark { 2 } else { 1 };
+        ui.vertical(|ui| {
+            ui.add_space(2.0);
+            if let Some(i) = mac::segmented(ui, egui::Id::new("appearance"), &["Automatisch", "Hell", "Dunkel"], cur, 26.0) {
+                app.lib.settings.follow_system = i == 0;
+                if i > 0 {
+                    app.lib.settings.dark = i == 2;
+                }
+            }
+            ui.add_space(2.0);
+            if toggle(ui, app.full_page, "Ganzseitenansicht", "Navigation und Menüband ausblenden (⌃⌘F)") {
+                app.full_page = !app.full_page;
+            }
+        });
     });
     group(ui, "Seite einrichten", |ui| {
         let page_color = app.cur_page().and_then(|p| p.color);
-        ui.menu_button("🎨 Seitenfarbe", |ui| {
+        ui.menu_button("Seitenfarbe ▾", |ui| {
             if ui.selectable_label(page_color.is_none(), "Keine Farbe").clicked() {
                 if let Some(p) = app.cur_page_mut() {
                     p.color = None;
@@ -594,7 +617,7 @@ fn view_tab(app: &mut App, ui: &mut Ui) {
             });
         });
         let lines = app.cur_page().map(|p| p.lines).unwrap_or_default();
-        ui.menu_button("☰ Linien", |ui| {
+        ui.menu_button("Linien ▾", |ui| {
             for l in Lines::ALL {
                 if ui.selectable_label(lines == l, l.label()).clicked() {
                     if let Some(p) = app.cur_page_mut() {
@@ -605,7 +628,7 @@ fn view_tab(app: &mut App, ui: &mut Ui) {
             }
             ui.separator();
             let mut def = app.lib.settings.new_page_lines == lines && lines != Lines::None;
-            if ui.checkbox(&mut def, "Für neue Seiten verwenden").changed() {
+            if mac::switch(ui, &mut def, "Für neue Seiten verwenden") {
                 app.lib.settings.new_page_lines = if def { lines } else { Lines::None };
             }
         });
@@ -624,19 +647,17 @@ fn view_tab(app: &mut App, ui: &mut Ui) {
     });
     group(ui, "Navigation", |ui| {
         let left = app.lib.settings.pages_left;
-        if toggle(ui, left, "Seitenliste links", "Seitenliste neben den Notizbüchern") {
-            app.lib.settings.pages_left = true;
-        }
-        if toggle(ui, !left, "Seitenliste rechts", "Seitenliste am rechten Rand") {
-            app.lib.settings.pages_left = false;
-        }
-        let mut sc = app.lib.settings.always_show_containers;
-        if ui.checkbox(&mut sc, "Notizfelder immer anzeigen").changed() {
-            app.lib.settings.always_show_containers = sc;
-        }
-        let mut sd = app.lib.settings.show_dates;
-        if ui.checkbox(&mut sd, "Datum in Seitenliste").changed() {
-            app.lib.settings.show_dates = sd;
-        }
+        ui.vertical(|ui| {
+            ui.add_space(2.0);
+            let cur = if left { 0 } else { 1 };
+            if let Some(i) = mac::segmented(ui, egui::Id::new("pagelist_side"), &["Seitenliste links", "rechts"], cur, 26.0) {
+                app.lib.settings.pages_left = i == 0;
+            }
+        });
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            mac::switch(ui, &mut app.lib.settings.always_show_containers, "Notizfelder immer zeigen");
+            mac::switch(ui, &mut app.lib.settings.show_dates, "Datum in Seitenliste");
+        });
     });
 }

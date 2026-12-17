@@ -1,0 +1,33 @@
+#!/bin/sh
+# Baut Notizbuch auf einem Mac (Apple Silicon) und packt es als Notizbuch.app.
+# Voraussetzung: Rust (https://rustup.rs). Aufruf im Ordner app/:  sh build-mac.sh
+set -e
+cd "$(dirname "$0")"
+rustup target add aarch64-apple-darwin >/dev/null 2>&1 || true
+cargo build --release --target aarch64-apple-darwin
+
+APP="Notizbuch.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp target/aarch64-apple-darwin/release/notizbuch "$APP/Contents/MacOS/Notizbuch"
+chmod +x "$APP/Contents/MacOS/Notizbuch"
+cat > "$APP/Contents/Info.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Notizbuch</string>
+  <key>CFBundleDisplayName</key><string>Notizbuch</string>
+  <key>CFBundleIdentifier</key><string>de.example.notizbuch</string>
+  <key>CFBundleExecutable</key><string>Notizbuch</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>0.1.0</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+EOF
+# Ohne Entwickler-Konto: ad-hoc signieren, damit Apple Silicon die App startet.
+codesign --force --deep --sign - "$APP" 2>/dev/null || true
+echo "Fertig: $(pwd)/$APP  (Rechtsklick > Öffnen beim ersten Start)"

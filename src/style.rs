@@ -68,8 +68,16 @@ pub const COLOR_NAMES: [&str; 16] = [
     "Silber",
 ];
 
-pub const ACCENT: Color32 = Color32::from_rgb(0x77, 0x19, 0xAA);
-pub const ACCENT_LIGHT: Color32 = Color32::from_rgb(0xF3, 0xEA, 0xF8);
+/// The user's macOS accent colour (System Settings › Appearance).
+pub fn accent() -> Color32 {
+    crate::mac::accent()
+}
+
+/// A light tint of the accent colour for selected states.
+pub fn accent_light() -> Color32 {
+    let p = crate::mac::pal();
+    crate::mac::mix_col(p.window, p.accent, 0.18)
+}
 
 /// Text highlight colours offered in the ribbon (estimated: common office highlight set).
 pub const HIGHLIGHTS: [Rgb; 8] = [
@@ -281,6 +289,10 @@ pub fn family_for(fam: Fam, bold: bool, italic: bool) -> (FontFamily, bool) {
 }
 
 pub fn setup_fonts(ctx: &egui::Context) {
+    #[cfg(target_os = "macos")]
+    if setup_fonts_mac(ctx) {
+        return;
+    }
     let mut fonts = FontDefinitions::default();
     let mac = cfg!(target_os = "macos");
     let dirs: [&str; 3] = if mac {
@@ -372,5 +384,69 @@ pub fn setup_fonts(ctx: &egui::Context) {
             }
         }
     }
+    let ui_bold = fonts.families.get(&FontFamily::Name("body_b".into())).cloned().unwrap_or_default();
+    fonts.families.insert(FontFamily::Name("ui_semibold".into()), ui_bold);
     ctx.set_fonts(fonts);
+}
+
+/// macOS: SF Pro for the interface (Apple's system font), Helvetica Neue for note text (it has real
+/// bold/italic cuts in one collection), Menlo for code. Falls back to the generic setup if missing.
+#[cfg(target_os = "macos")]
+fn setup_fonts_mac(ctx: &egui::Context) -> bool {
+    let read = |p: &str| -> Option<&'static [u8]> { std::fs::read(p).ok().map(|b| &*Box::leak(b.into_boxed_slice())) };
+    let (Some(sf), Some(hn)) = (read("/System/Library/Fonts/SFNS.ttf"), read("/System/Library/Fonts/HelveticaNeue.ttc")) else {
+        return false;
+    };
+    let menlo = read("/System/Library/Fonts/Menlo.ttc");
+    let mut fonts = FontDefinitions::default();
+    let mut add = |key: &str, bytes: &'static [u8], index: u32| {
+        let mut fd = FontData::from_static(bytes);
+        fd.index = index;
+        fonts.font_data.insert(key.to_string(), fd);
+    };
+    add("sf", sf, 0);
+    add("hn", hn, 0);
+    add("hn_b", hn, 1);
+    add("hn_i", hn, 2);
+    add("hn_bi", hn, 3);
+    add("hn_m", hn, 10);
+    if let Some(m) = menlo {
+        add("menlo", m, 0);
+        add("menlo_b", m, 1);
+    }
+    let mut fallback: Vec<String> = vec![];
+    for (key, path) in [("applesym", "/System/Library/Fonts/Apple Symbols.ttf"), ("arialuni", "/System/Library/Fonts/Supplemental/Arial Unicode.ttf")] {
+        if let Some(b) = read(path) {
+            add(key, b, 0);
+            fallback.push(key.to_string());
+        }
+    }
+    let defaults: Vec<String> = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    let mono_defaults: Vec<String> = fonts.families.get(&FontFamily::Monospace).cloned().unwrap_or_default();
+    let chain = |first: &[&str]| -> Vec<String> {
+        let mut v: Vec<String> = first.iter().map(|s| s.to_string()).collect();
+        v.extend(fallback.iter().cloned());
+        v.extend(defaults.iter().cloned());
+        v
+    };
+    let has_menlo = menlo.is_some();
+    let mono_first: Vec<&str> = if has_menlo { vec!["menlo"] } else { vec![] };
+    let mono_b_first: Vec<&str> = if has_menlo { vec!["menlo_b", "menlo"] } else { vec![] };
+    let mut mono = chain(&mono_first);
+    mono.splice(mono_first.len()..mono_first.len(), mono_defaults.iter().cloned());
+    let mut mono_b = chain(&mono_b_first);
+    mono_b.splice(mono_b_first.len()..mono_b_first.len(), mono_defaults.iter().cloned());
+    fonts.families.insert(FontFamily::Proportional, chain(&["sf"]));
+    fonts.families.insert(FontFamily::Monospace, mono.clone());
+    fonts.families.insert(FontFamily::Name("ui_semibold".into()), chain(&["hn_m", "sf"]));
+    fonts.families.insert(FontFamily::Name("body".into()), chain(&["hn"]));
+    fonts.families.insert(FontFamily::Name("body_b".into()), chain(&["hn_b", "hn"]));
+    fonts.families.insert(FontFamily::Name("body_i".into()), chain(&["hn_i", "hn"]));
+    fonts.families.insert(FontFamily::Name("body_bi".into()), chain(&["hn_bi", "hn"]));
+    fonts.families.insert(FontFamily::Name("light".into()), chain(&["hn_b", "hn"]));
+    fonts.families.insert(FontFamily::Name("mono".into()), mono);
+    fonts.families.insert(FontFamily::Name("mono_b".into()), mono_b);
+    REAL_ITALIC.store(true, Ordering::Relaxed);
+    ctx.set_fonts(fonts);
+    true
 }

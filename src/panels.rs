@@ -1,72 +1,141 @@
-//! Title bar with search, notebook tree, page list, side panes (search, tags, recycle bin) and dialogs.
+//! Unified toolbar with search, floating sidebar (notebooks and sections), page list, inspector panes
+//! (search, tags, recycle bin), status bar and alerts – laid out and animated like a modern Mac app.
 
-use crate::app::{page_title, search_hits, short_date, tag_hits, App, FocusReq, RenameTarget, RightPanel, Scope};
+use crate::app::{page_title, search_hits, short_date, tag_hits, App, FocusReq, RenameTarget, RibbonTab, RightPanel, Scope};
 use crate::canvas::paint_tag;
+use crate::mac::{self, ButtonKind, Icon};
 use crate::model::*;
-use crate::style::{self, c, BASE_COLORS, COLOR_NAMES, NAV_COLORS, TAGS};
-use eframe::egui::{self, vec2, Color32, RichText, Sense};
+use crate::style::{c, BASE_COLORS, COLOR_NAMES, NAV_COLORS, TAGS};
+use eframe::egui::{self, pos2, vec2, Align2, Color32, Id, Margin, Rect, RichText, Sense, Shape};
+
+/// Height of the unified toolbar (the traffic lights sit in it).
+pub const TOOLBAR_H: f32 = 52.0;
+/// Room the traffic lights need when the sidebar is hidden.
+const TRAFFIC_W: f32 = 84.0;
 
 pub fn top_bar(app: &mut App, ctx: &egui::Context) {
+    let p = mac::pal();
+    let nav_open = !app.full_page && !app.nav_hidden;
+    let side_t = mac::anim(ctx, Id::new("tb_nav"), nav_open, 0.32);
     egui::TopBottomPanel::top("titlebar")
-        .exact_height(38.0)
-        .frame(egui::Frame::none().fill(style::ACCENT).inner_margin(egui::Margin::symmetric(10.0, 5.0)))
+        .exact_height(TOOLBAR_H)
+        .show_separator_line(false)
+        .frame(egui::Frame::none().fill(p.window).inner_margin(Margin { left: 8.0, right: 10.0, top: 0.0, bottom: 0.0 }))
         .show(ctx, |ui| {
+            // The toolbar doubles as title bar: drag moves the window, double-click zooms it.
+            let row = ui.max_rect();
+            let drag = ui.interact(row, Id::new("toolbar_drag"), Sense::click_and_drag());
+            if drag.drag_started_by(egui::PointerButton::Primary) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+            }
+            if drag.double_clicked() {
+                let max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
+            }
             ui.horizontal_centered(|ui| {
-                ui.visuals_mut().override_text_color = Some(Color32::WHITE);
-                ui.visuals_mut().widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
-                ui.visuals_mut().widgets.hovered.weak_bg_fill = Color32::from_rgb(0x8E, 0x3A, 0xBE);
-                ui.label(RichText::new("Notizbuch").strong().size(15.0));
-                ui.add_space(12.0);
-                if ui.add(egui::Button::new(RichText::new("↶").size(16.0)).frame(false)).on_hover_text("Rückgängig (Strg+Z)").clicked() {
-                    app.undo();
+                ui.spacing_mut().item_spacing.x = 4.0;
+                ui.add_space(TRAFFIC_W * (1.0 - side_t));
+                if mac::icon_button(ui, Icon::Sidebar, false).on_hover_text("Seitenleiste ein-/ausblenden (⌃⌘S)").clicked() {
+                    if app.full_page {
+                        app.full_page = false;
+                        app.nav_hidden = false;
+                    } else {
+                        app.nav_hidden = !app.nav_hidden;
+                    }
                 }
-                if ui.add(egui::Button::new(RichText::new("↷").size(16.0)).frame(false)).on_hover_text("Wiederholen (Strg+Y)").clicked() {
-                    app.redo();
-                }
-                ui.add_space(12.0);
-                if let Some(p) = app.cur_page() {
-                    ui.label(RichText::new(page_title(p)).size(13.0));
+                ui.add_space(8.0);
+                let tabs = [RibbonTab::File, RibbonTab::Home, RibbonTab::Insert, RibbonTab::Draw, RibbonTab::View];
+                let cur = tabs.iter().position(|t| *t == app.tab).unwrap_or(1);
+                if let Some(i) = mac::segmented(ui, Id::new("ribbon_tabs"), &["Datei", "Start", "Einfügen", "Zeichnen", "Ansicht"], cur, 28.0) {
+                    app.tab_dir = if i > cur { 1.0 } else { -1.0 };
+                    app.tab = tabs[i];
+                    app.tab_switched = ctx.input(|i| i.time);
+                    app.full_page = false;
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(egui::Button::new(if app.full_page { "⤡" } else { "⛶" }).frame(false)).on_hover_text("Ganzseitenansicht (F11)").clicked() {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    let icon = if app.full_page { Icon::Collapse } else { Icon::Expand };
+                    if mac::icon_button(ui, icon, app.full_page).on_hover_text("Ganzseitenansicht (⌃⌘F)").clicked() {
                         app.full_page = !app.full_page;
                     }
-                    ui.visuals_mut().override_text_color = Some(Color32::BLACK);
-                    ui.visuals_mut().extreme_bg_color = Color32::from_rgb(0xF4, 0xEE, 0xF8);
-                    let resp = ui.add(egui::TextEdit::singleline(&mut app.search).hint_text("🔍 Suchen (Strg+E)").desired_width(260.0));
+                    ui.add_space(4.0);
+                    let w = (ui.available_width() - 80.0).clamp(110.0, 230.0);
+                    let sid = Id::new("toolbar_search");
                     if app.focus_search {
-                        resp.request_focus();
+                        ui.memory_mut(|m| m.request_focus(sid));
                         app.focus_search = false;
                     }
+                    let resp = mac::search_field(ui, &mut app.search, "Suchen", w, sid);
                     if resp.changed() && !app.search.is_empty() {
                         app.right = RightPanel::Search;
                     }
+                    ui.add_space(6.0);
+                    ui.add_enabled_ui(!app.redo.is_empty(), |ui| {
+                        if mac::icon_button(ui, Icon::Redo, false).on_hover_text("Wiederholen (⇧⌘Z)").clicked() {
+                            app.redo();
+                        }
+                    });
+                    ui.add_enabled_ui(!app.undo.is_empty(), |ui| {
+                        if mac::icon_button(ui, Icon::Undo, false).on_hover_text("Widerrufen (⌘Z)").clicked() {
+                            app.undo();
+                        }
+                    });
                 });
             });
         });
 }
 
 pub fn status_bar(app: &mut App, ctx: &egui::Context) {
-    egui::TopBottomPanel::bottom("status").exact_height(22.0).show(ctx, |ui| {
-        ui.horizontal_centered(|ui| {
-            let count: usize = app.lib.notebooks.iter().map(|n| n.sections.iter().map(|s| s.pages.len()).sum::<usize>()).sum();
-            ui.label(RichText::new(format!("{} Notizbücher · {} Seiten", app.lib.notebooks.len(), count)).size(11.0).weak());
-            if !app.status.is_empty() {
-                ui.separator();
-                ui.label(RichText::new(&app.status).size(11.0));
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(RichText::new(format!("Zoom {:.0} %", app.zoom * 100.0)).size(11.0).weak());
-                if let Some(p) = app.cur_page() {
-                    ui.label(RichText::new(format!("Geändert {}", short_date(p.modified.max(p.created)))).size(11.0).weak());
+    let p = mac::pal();
+    let now = ctx.input(|i| i.time);
+    if app.status != app.status_since.0 {
+        app.status_since = (app.status.clone(), now);
+    }
+    egui::TopBottomPanel::bottom("status")
+        .exact_height(28.0)
+        .frame(egui::Frame::none().fill(p.window).inner_margin(Margin::symmetric(14.0, 0.0)))
+        .show(ctx, |ui| {
+            ui.horizontal_centered(|ui| {
+                let small = mac::font(11.0);
+                if let Some(sec) = app.cur_section() {
+                    let nb = &app.lib.notebooks[app.nb].name;
+                    ui.label(RichText::new(format!("{nb}  ›  {}", sec.name)).font(small.clone()).color(p.secondary));
                 }
+                // Status messages fade out after a few seconds instead of sticking around.
+                let age = (now - app.status_since.1) as f32;
+                let alpha = if mac::reduce_motion() { (age < 5.0) as i32 as f32 } else { 1.0 - ((age - 4.0) / 0.8).clamp(0.0, 1.0) };
+                if !app.status.is_empty() && alpha > 0.0 {
+                    let fade_in = mac::ease_out(age / 0.25);
+                    ui.add_space(10.0);
+                    ui.label(RichText::new(&app.status).font(small.clone()).color(p.label.gamma_multiply(alpha * fade_in)));
+                    ctx.request_repaint_after(std::time::Duration::from_millis(if age > 3.9 || age < 0.3 { 16 } else { 500 }));
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    if mac::tool_button(ui, RichText::new("+").font(mac::font(13.0)), false).on_hover_text("Vergrößern (⌘ + Mausrad)").clicked() {
+                        app.zoom = (app.zoom + 0.1).min(4.0);
+                    }
+                    if mac::tool_button(ui, RichText::new(format!("{:.0} %", app.zoom * 100.0)).font(small.clone()).color(p.secondary), false)
+                        .on_hover_text("Originalgröße")
+                        .clicked()
+                    {
+                        app.zoom = 1.0;
+                    }
+                    if mac::tool_button(ui, RichText::new("−").font(mac::font(13.0)), false).on_hover_text("Verkleinern").clicked() {
+                        app.zoom = (app.zoom - 0.1).max(0.25);
+                    }
+                    ui.add_space(10.0);
+                    if let Some(pg) = app.cur_page() {
+                        ui.label(RichText::new(format!("Geändert {}", short_date(pg.modified.max(pg.created)))).font(small).color(p.tertiary));
+                    }
+                });
             });
         });
-    });
 }
 
-fn rename_field(app: &mut App, ui: &mut egui::Ui) -> Option<bool> {
-    let r = ui.add(egui::TextEdit::singleline(&mut app.rename_buf).desired_width(150.0));
+/// Inline rename field placed over a row.
+fn rename_field_at(app: &mut App, ui: &mut egui::Ui, rect: Rect) -> Option<bool> {
+    let r = ui.put(rect, egui::TextEdit::singleline(&mut app.rename_buf).margin(Margin::symmetric(6.0, 3.0)).desired_width(rect.width()));
     if !r.has_focus() && !r.lost_focus() {
         r.request_focus();
     }
@@ -79,131 +148,192 @@ fn rename_field(app: &mut App, ui: &mut egui::Ui) -> Option<bool> {
 fn color_menu(ui: &mut egui::Ui, current: usize) -> Option<usize> {
     let mut pick = None;
     ui.menu_button("Farbe", |ui| {
+        ui.set_min_width(170.0);
         for (i, name) in COLOR_NAMES.iter().enumerate() {
-            ui.horizontal(|ui| {
+            let resp = ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
-                ui.painter().rect_filled(r, 2.0, c(BASE_COLORS[i]));
-                if ui.selectable_label(i == current, *name).clicked() {
-                    pick = Some(i);
-                    ui.close_menu();
-                }
+                ui.painter().circle_filled(r.center(), 6.0, c(NAV_COLORS[i]));
+                ui.selectable_label(i == current, *name)
             });
+            if resp.inner.clicked() {
+                pick = Some(i);
+                ui.close_menu();
+            }
         }
     });
     pick
 }
 
+const ROW_H: f32 = 28.0;
+
 pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
-    let dark = app.lib.settings.dark;
-    let fill = if dark { Color32::from_gray(32) } else { Color32::from_rgb(0xF7, 0xF5, 0xF9) };
-    egui::SidePanel::left("notebooks")
-        .resizable(true)
-        .default_width(230.0)
-        .frame(egui::Frame::none().fill(fill).inner_margin(egui::Margin::same(6.0)))
-        .show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("Notizbücher").strong());
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("+").on_hover_text("Neues Notizbuch").clicked() {
-                        app.add_notebook();
-                    }
-                });
-            });
-            ui.separator();
-            let mut nav: Option<(usize, usize)> = None;
-            let mut cmd: Option<(&'static str, usize, usize)> = None;
-            let mut set_color: Option<(usize, Option<usize>, usize)> = None;
-            egui::ScrollArea::vertical().id_source("nbtree").show(ui, |ui| {
-                for ni in 0..app.lib.notebooks.len() {
-                    let (id, name, color, expanded) = {
-                        let n = &app.lib.notebooks[ni];
-                        (n.id, n.name.clone(), n.color, n.expanded)
-                    };
-                    ui.horizontal(|ui| {
-                        let arrow = if expanded { "⏷" } else { "⏵" };
-                        if ui.add(egui::Label::new(arrow).sense(Sense::click())).clicked() {
-                            app.lib.notebooks[ni].expanded = !expanded;
+    let open = !app.full_page && !app.nav_hidden;
+    let frame = mac::glass_frame(Margin { left: 8.0, right: 0.0, top: 8.0, bottom: 8.0 }, Margin { left: 10.0, right: 10.0, top: 0.0, bottom: 10.0 });
+    mac::side_panel(ctx, true, "notebooks", open, 250.0, (200.0, 380.0), frame, false, |ui| {
+        let p = mac::pal();
+        // Room for the traffic lights, like the sidebar of Notes or Finder.
+        ui.add_space(TOOLBAR_H - 10.0);
+        let mut nav: Option<(usize, usize)> = None;
+        let mut cmd: Option<(&'static str, usize, usize)> = None;
+        let mut set_color: Option<(usize, Option<usize>, usize)> = None;
+
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+            // Pinned rows at the bottom of the sidebar.
+            ui.spacing_mut().item_spacing.y = 1.0;
+            let trash_label = if app.lib.trash.is_empty() { "Papierkorb".to_string() } else { format!("Papierkorb  ·  {}", app.lib.trash.len()) };
+            for (pane, icon, label) in [(RightPanel::Trash, Icon::Trash, trash_label), (RightPanel::Tags, Icon::Tag, "Tags".to_string())] {
+                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
+                let on = app.right == pane;
+                let sel = mac::anim(ui.ctx(), resp.id.with("sel"), on, 0.2);
+                mac::row_hover(ui, &resp, r, on);
+                if sel > 0.0 {
+                    ui.painter().rect_filled(r, 7.0, p.selection.gamma_multiply(sel));
+                }
+                mac::paint_icon(ui.painter(), pos2(r.left() + 16.0, r.center().y), icon, mac::mix_col(p.secondary, p.accent, sel));
+                mac::text_in(ui.painter(), r, 34.0, &label, mac::font(13.0), p.label);
+                if resp.clicked() {
+                    app.right = if on { RightPanel::None } else { pane };
+                }
+            }
+            ui.add_space(4.0);
+            let y = ui.cursor().bottom();
+            ui.painter().hline(ui.max_rect().x_range(), y, egui::Stroke::new(1.0, p.separator));
+            ui.add_space(8.0);
+
+            ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                ui.horizontal(|ui| {
+                    ui.add_space(6.0);
+                    mac::section_header(ui, "Notizbücher");
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if mac::icon_button(ui, Icon::Plus, false).on_hover_text("Neues Notizbuch").clicked() {
+                            app.add_notebook();
                         }
-                        let (r, _) = ui.allocate_exact_size(vec2(12.0, 16.0), Sense::hover());
-                        ui.painter().rect_filled(r, 2.0, c(NAV_COLORS[color % 16]));
+                    });
+                });
+                egui::ScrollArea::vertical().id_source("nbtree").auto_shrink([false, false]).show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    let origin = ui.min_rect().min;
+                    let pill = ui.painter().add(Shape::Noop);
+                    let mut sel_rect: Option<Rect> = None;
+                    for ni in 0..app.lib.notebooks.len() {
+                        let (id, name, color, expanded) = {
+                            let n = &app.lib.notebooks[ni];
+                            (n.id, n.name.clone(), n.color, n.expanded)
+                        };
+                        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H + 2.0), Sense::click());
+                        mac::row_hover(ui, &resp, r, false);
+                        let openness = mac::anim(ui.ctx(), Id::new(("nbopen", id)), expanded, 0.22);
+                        let chev_hit = Rect::from_min_size(r.min, vec2(22.0, r.height()));
+                        mac::chevron(ui.painter(), pos2(r.left() + 11.0, r.center().y), openness, p.secondary);
+                        // Notebook icon: a small coloured book.
+                        let book = Rect::from_center_size(pos2(r.left() + 30.0, r.center().y), vec2(13.0, 16.0));
+                        ui.painter().rect_filled(book, 3.0, c(NAV_COLORS[color % 16]));
+                        ui.painter().rect_filled(
+                            Rect::from_min_size(book.min + vec2(2.5, 0.0), vec2(1.5, book.height())),
+                            0.0,
+                            Color32::from_white_alpha(90),
+                        );
+                        let text_rect = Rect::from_min_max(pos2(r.left() + 42.0, r.top()), r.max);
                         if app.renaming == Some(RenameTarget::Notebook(id)) {
-                            if let Some(ok) = rename_field(app, ui) {
+                            if let Some(ok) = rename_field_at(app, ui, text_rect.shrink2(vec2(0.0, 2.0))) {
                                 if ok && !app.rename_buf.trim().is_empty() {
                                     app.lib.notebooks[ni].name = app.rename_buf.trim().to_string();
                                 }
                                 app.renaming = None;
                             }
                         } else {
-                            let resp = ui.selectable_label(ni == app.nb, RichText::new(&name).strong());
-                            if resp.clicked() {
+                            mac::text_in(ui.painter(), text_rect, 0.0, &name, mac::semibold(13.0), p.label);
+                        }
+                        if resp.clicked() {
+                            let on_chevron = resp.interact_pointer_pos().map(|pp| chev_hit.contains(pp)).unwrap_or(false);
+                            if on_chevron {
+                                app.lib.notebooks[ni].expanded = !expanded;
+                            } else {
                                 app.lib.notebooks[ni].expanded = true;
                                 nav = Some((ni, 0));
                             }
-                            if resp.double_clicked() {
+                        }
+                        if resp.double_clicked() {
+                            app.renaming = Some(RenameTarget::Notebook(id));
+                            app.rename_buf = name.clone();
+                        }
+                        resp.context_menu(|ui| {
+                            if ui.button("Umbenennen").clicked() {
                                 app.renaming = Some(RenameTarget::Notebook(id));
                                 app.rename_buf = name.clone();
+                                ui.close_menu();
                             }
-                            resp.context_menu(|ui| {
-                                if ui.button("Umbenennen").clicked() {
-                                    app.renaming = Some(RenameTarget::Notebook(id));
-                                    app.rename_buf = name.clone();
-                                    ui.close_menu();
+                            if let Some(col) = color_menu(ui, color) {
+                                set_color = Some((ni, None, col));
+                            }
+                            if ui.button("Neuer Abschnitt").clicked() {
+                                cmd = Some(("new_section", ni, 0));
+                                ui.close_menu();
+                            }
+                            if ui.button("Nach oben").clicked() {
+                                cmd = Some(("nb_up", ni, 0));
+                                ui.close_menu();
+                            }
+                            if ui.button("Nach unten").clicked() {
+                                cmd = Some(("nb_down", ni, 0));
+                                ui.close_menu();
+                            }
+                            ui.separator();
+                            if ui.button(RichText::new("Notizbuch löschen …").color(mac::pal().destructive)).clicked() {
+                                app.confirm_delete_nb = Some(id);
+                                ui.close_menu();
+                            }
+                        });
+
+                        // Sections fold in and out with an animated height.
+                        let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), Id::new(("nbbody", id)), expanded);
+                        state.set_open(expanded);
+                        state.show_body_unindented(ui, |ui| {
+                            for si in 0..app.lib.notebooks[ni].sections.len() {
+                                let (sid, sname, scol) = {
+                                    let s = &app.lib.notebooks[ni].sections[si];
+                                    (s.id, s.name.clone(), s.color)
+                                };
+                                let grp = app.lib.secmeta.get(&sid).map(|m| m.group.clone()).unwrap_or_default();
+                                let prev_grp = if si > 0 {
+                                    app.lib.secmeta.get(&app.lib.notebooks[ni].sections[si - 1].id).map(|m| m.group.clone()).unwrap_or_default()
+                                } else {
+                                    String::new()
+                                };
+                                if !grp.is_empty() && grp != prev_grp {
+                                    let (gr, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
+                                    mac::text_in(ui.painter(), gr, 26.0, &grp, mac::semibold(11.0), p.secondary);
                                 }
-                                if let Some(col) = color_menu(ui, color) {
-                                    set_color = Some((ni, None, col));
-                                }
-                                if ui.button("Neuer Abschnitt").clicked() {
-                                    cmd = Some(("new_section", ni, 0));
-                                    ui.close_menu();
-                                }
-                                if ui.button("Nach oben").clicked() {
-                                    cmd = Some(("nb_up", ni, 0));
-                                    ui.close_menu();
-                                }
-                                if ui.button("Nach unten").clicked() {
-                                    cmd = Some(("nb_down", ni, 0));
-                                    ui.close_menu();
-                                }
-                                ui.separator();
-                                if ui.button("Notizbuch löschen …").clicked() {
-                                    app.confirm_delete_nb = Some(id);
-                                    ui.close_menu();
-                                }
-                            });
-                        }
-                    });
-                    if !expanded {
-                        continue;
-                    }
-                    for si in 0..app.lib.notebooks[ni].sections.len() {
-                        let (sid, sname, scol) = {
-                            let s = &app.lib.notebooks[ni].sections[si];
-                            (s.id, s.name.clone(), s.color)
-                        };
-                        let grp = app.lib.secmeta.get(&sid).map(|m| m.group.clone()).unwrap_or_default();
-                        let prev_grp = if si > 0 { app.lib.secmeta.get(&app.lib.notebooks[ni].sections[si - 1].id).map(|m| m.group.clone()).unwrap_or_default() } else { String::new() };
-                        if !grp.is_empty() && grp != prev_grp {
-                            ui.horizontal(|ui| {
-                                ui.add_space(18.0);
-                                ui.label(RichText::new(format!("📁 {grp}")).strong().size(12.0).color(style::ACCENT));
-                            });
-                        }
-                        let locked_mark = app.lib.secmeta.get(&sid).map(|m| m.pw.is_some()).unwrap_or(false);
-                        let sname = if locked_mark { format!("🔒 {sname}") } else { sname };
-                        ui.horizontal(|ui| {
-                            ui.add_space(if grp.is_empty() { 22.0 } else { 34.0 });
-                            let (r, _) = ui.allocate_exact_size(vec2(5.0, 18.0), Sense::hover());
-                            ui.painter().rect_filled(r, 1.0, c(BASE_COLORS[scol % 16]));
-                            if app.renaming == Some(RenameTarget::Section(sid)) {
-                                if let Some(ok) = rename_field(app, ui) {
-                                    if ok && !app.rename_buf.trim().is_empty() {
-                                        app.lib.notebooks[ni].sections[si].name = app.rename_buf.trim().to_string();
-                                    }
-                                    app.renaming = None;
-                                }
-                            } else {
+                                let locked_mark = app.lib.secmeta.get(&sid).map(|m| m.pw.is_some()).unwrap_or(false);
+                                let indent = if grp.is_empty() { 24.0 } else { 34.0 };
+                                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
                                 let on = ni == app.nb && si == app.sec;
-                                let resp = ui.selectable_label(on, &sname);
+                                if on {
+                                    sel_rect = Some(r);
+                                }
+                                mac::row_hover(ui, &resp, r, on);
+                                ui.painter().circle_filled(pos2(r.left() + indent + 6.0, r.center().y), 4.5, c(BASE_COLORS[scol % 16]));
+                                let text_rect = Rect::from_min_max(pos2(r.left() + indent + 18.0, r.top()), r.max);
+                                if app.renaming == Some(RenameTarget::Section(sid)) {
+                                    if let Some(ok) = rename_field_at(app, ui, text_rect.shrink2(vec2(0.0, 2.0))) {
+                                        if ok && !app.rename_buf.trim().is_empty() {
+                                            app.lib.notebooks[ni].sections[si].name = app.rename_buf.trim().to_string();
+                                        }
+                                        app.renaming = None;
+                                    }
+                                } else {
+                                    let tr = mac::text_in(ui.painter(), text_rect, 0.0, &sname, mac::font(13.0), p.label);
+                                    if locked_mark {
+                                        let locked_now = app.is_locked(sid);
+                                        ui.painter().text(
+                                            pos2(tr.right() + 6.0, r.center().y),
+                                            Align2::LEFT_CENTER,
+                                            if locked_now { "🔒" } else { "🔓" },
+                                            mac::font(10.0),
+                                            p.secondary,
+                                        );
+                                    }
+                                }
                                 if resp.clicked() {
                                     nav = Some((ni, si));
                                 }
@@ -261,67 +391,75 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                                         });
                                     }
                                     ui.separator();
-                                    if ui.button("Abschnitt löschen").clicked() {
+                                    if ui.button(RichText::new("Abschnitt löschen").color(mac::pal().destructive)).clicked() {
                                         cmd = Some(("sec_del", ni, si));
                                         ui.close_menu();
                                     }
                                 });
                             }
+                            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
+                            mac::row_hover(ui, &resp, r, false);
+                            let hv = mac::anim(ui.ctx(), resp.id.with("hv2"), resp.hovered(), 0.14);
+                            let col = mac::mix_col(p.tertiary, p.secondary, hv);
+                            let pc = pos2(r.left() + 30.0, r.center().y);
+                            ui.painter().line_segment([pc - vec2(4.0, 0.0), pc + vec2(4.0, 0.0)], egui::Stroke::new(1.3, col));
+                            ui.painter().line_segment([pc - vec2(0.0, 4.0), pc + vec2(0.0, 4.0)], egui::Stroke::new(1.3, col));
+                            mac::text_in(ui.painter(), r, 42.0, "Abschnitt hinzufügen", mac::font(12.0), col);
+                            if resp.clicked() {
+                                cmd = Some(("new_section", ni, 0));
+                            }
                         });
+                        ui.add_space(4.0);
                     }
-                    ui.horizontal(|ui| {
-                        ui.add_space(22.0);
-                        if ui.add(egui::Label::new(RichText::new("+ Abschnitt hinzufügen").weak()).sense(Sense::click())).clicked() {
-                            cmd = Some(("new_section", ni, 0));
-                        }
-                    });
-                    ui.add_space(4.0);
-                }
+                    mac::sliding_pill(ui, pill, Id::new("nb_pill"), origin, sel_rect, p.selection);
+                });
             });
-            if let Some((ni, si)) = nav {
-                let page = if ni == app.nb && si == app.sec { app.page } else { 0 };
-                app.go(ni, si, page);
-            }
-            if let Some((ni, si, col)) = set_color {
-                match si {
-                    Some(si) => app.lib.notebooks[ni].sections[si].color = col,
-                    None => app.lib.notebooks[ni].color = col,
-                }
-            }
-            if let Some((what, ni, si)) = cmd {
-                match what {
-                    "new_section" => {
-                        app.go(ni, 0, 0);
-                        app.add_section();
-                    }
-                    "nb_up" if ni > 0 => {
-                        app.lib.notebooks.swap(ni, ni - 1);
-                        app.go(ni - 1, 0, 0);
-                    }
-                    "nb_down" if ni + 1 < app.lib.notebooks.len() => {
-                        app.lib.notebooks.swap(ni, ni + 1);
-                        app.go(ni + 1, 0, 0);
-                    }
-                    "sec_up" if si > 0 => {
-                        app.lib.notebooks[ni].sections.swap(si, si - 1);
-                        app.go(ni, si - 1, 0);
-                    }
-                    "sec_down" if si + 1 < app.lib.notebooks[ni].sections.len() => {
-                        app.lib.notebooks[ni].sections.swap(si, si + 1);
-                        app.go(ni, si + 1, 0);
-                    }
-                    "sec_move" => {
-                        let (s, to) = (si / 1000, si % 1000);
-                        let sec = app.lib.notebooks[ni].sections.remove(s);
-                        app.lib.notebooks[to].sections.push(sec);
-                        let last = app.lib.notebooks[to].sections.len() - 1;
-                        app.go(to, last, 0);
-                    }
-                    "sec_del" => app.delete_section(ni, si),
-                    _ => {}
-                }
-            }
         });
+
+        if let Some((ni, si)) = nav {
+            let page = if ni == app.nb && si == app.sec { app.page } else { 0 };
+            app.go(ni, si, page);
+        }
+        if let Some((ni, si, col)) = set_color {
+            match si {
+                Some(si) => app.lib.notebooks[ni].sections[si].color = col,
+                None => app.lib.notebooks[ni].color = col,
+            }
+        }
+        if let Some((what, ni, si)) = cmd {
+            match what {
+                "new_section" => {
+                    app.go(ni, 0, 0);
+                    app.add_section();
+                }
+                "nb_up" if ni > 0 => {
+                    app.lib.notebooks.swap(ni, ni - 1);
+                    app.go(ni - 1, 0, 0);
+                }
+                "nb_down" if ni + 1 < app.lib.notebooks.len() => {
+                    app.lib.notebooks.swap(ni, ni + 1);
+                    app.go(ni + 1, 0, 0);
+                }
+                "sec_up" if si > 0 => {
+                    app.lib.notebooks[ni].sections.swap(si, si - 1);
+                    app.go(ni, si - 1, 0);
+                }
+                "sec_down" if si + 1 < app.lib.notebooks[ni].sections.len() => {
+                    app.lib.notebooks[ni].sections.swap(si, si + 1);
+                    app.go(ni, si + 1, 0);
+                }
+                "sec_move" => {
+                    let (s, to) = (si / 1000, si % 1000);
+                    let sec = app.lib.notebooks[ni].sections.remove(s);
+                    app.lib.notebooks[to].sections.push(sec);
+                    let last = app.lib.notebooks[to].sections.len() - 1;
+                    app.go(to, last, 0);
+                }
+                "sec_del" => app.delete_section(ni, si),
+                _ => {}
+            }
+        }
+    });
 }
 
 /// Which pages are visible (collapsed subpages are hidden) in display order.
@@ -362,41 +500,61 @@ fn visible_pages(sec: &Section, sort: PageSort) -> Vec<usize> {
 }
 
 pub fn page_panel(app: &mut App, ctx: &egui::Context) {
-    let dark = app.lib.settings.dark;
-    let fill = if dark { Color32::from_gray(38) } else { Color32::from_rgb(0xFB, 0xFA, 0xFC) };
-    let panel = if app.lib.settings.pages_left { egui::SidePanel::left("pages") } else { egui::SidePanel::right("pages") };
-    panel.resizable(true).default_width(220.0).frame(egui::Frame::none().fill(fill).inner_margin(egui::Margin::same(6.0))).show(ctx, |ui| {
+    let open = !app.full_page && !app.nav_hidden;
+    let p0 = mac::pal();
+    let frame = egui::Frame::none().fill(p0.window).inner_margin(Margin { left: 8.0, right: 8.0, top: 6.0, bottom: 6.0 });
+    let left = app.lib.settings.pages_left;
+    let id = if left { "pages" } else { "pages_r" };
+    mac::side_panel(ctx, left, id, open, 240.0, (180.0, 400.0), frame, true, |ui| {
+        let p = mac::pal();
         let Some(sec) = app.cur_section().cloned() else {
-            ui.label("Kein Abschnitt");
+            ui.label(RichText::new("Kein Abschnitt").color(p.secondary));
             return;
         };
         if app.is_locked(sec.id) {
-            ui.label(RichText::new("🔒 Gesperrt").strong());
+            ui.add_space(40.0);
+            ui.vertical_centered(|ui| {
+                ui.label(RichText::new("🔒").size(28.0).color(p.tertiary));
+                ui.label(RichText::new("Gesperrt").font(mac::semibold(13.0)).color(p.secondary));
+            });
             return;
         }
-        let accent = c(BASE_COLORS[sec.color % 16]);
+        // Header: section name, page count, sort and new page.
         ui.horizontal(|ui| {
-            if ui.button("+ Seite hinzufügen").on_hover_text("Strg+N").clicked() {
-                app.add_page(0, "");
-            }
+            ui.spacing_mut().item_spacing.x = 2.0;
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.label(RichText::new(&sec.name).font(mac::semibold(15.0)).color(p.label));
+                let n = sec.pages.len();
+                ui.label(RichText::new(if n == 1 { "1 Seite".to_string() } else { format!("{n} Seiten") }).font(mac::font(11.0)).color(p.secondary));
+            });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.menu_button("⇅", |ui| {
-                    ui.label("Seiten sortieren");
+                if mac::icon_button(ui, Icon::Plus, false).on_hover_text("Neue Seite (⌘N)").clicked() {
+                    app.add_page(0, "");
+                }
+                let resp = mac::icon_button(ui, Icon::Sort, false).on_hover_text("Seiten sortieren");
+                let pop = ui.make_persistent_id("sort_popup");
+                if resp.clicked() {
+                    ui.memory_mut(|m| m.toggle_popup(pop));
+                }
+                egui::popup::popup_below_widget(ui, pop, &resp, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+                    ui.set_min_width(190.0);
+                    ui.label(RichText::new("Sortieren nach").font(mac::semibold(11.0)).color(p.secondary));
                     for (s, name) in [
                         (PageSort::Manual, "Eigene Reihenfolge"),
-                        (PageSort::Title, "Alphabetisch"),
+                        (PageSort::Title, "Titel"),
                         (PageSort::Created, "Erstellungsdatum"),
                         (PageSort::Modified, "Änderungsdatum"),
                     ] {
                         if ui.selectable_label(app.lib.settings.page_sort == s, name).clicked() {
                             app.lib.settings.page_sort = s;
-                            ui.close_menu();
+                            ui.memory_mut(|m| m.close_popup());
                         }
                     }
                 });
             });
         });
-        ui.separator();
+        ui.add_space(6.0);
         let order = visible_pages(&sec, app.lib.settings.page_sort);
         let mut act: Option<(&'static str, usize)> = None;
         let mut move_to: Option<(usize, usize, usize)> = None;
@@ -407,51 +565,49 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
             .enumerate()
             .flat_map(|(n, nb)| nb.sections.iter().enumerate().map(move |(s, sc)| (n, s, format!("{} › {}", nb.name, sc.name))))
             .collect();
-        egui::ScrollArea::vertical().id_source("pagelist").show(ui, |ui| {
+        egui::ScrollArea::vertical().id_source("pagelist").auto_shrink([false, false]).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            let origin = ui.min_rect().min;
+            let pill = ui.painter().add(Shape::Noop);
+            let mut sel_rect = None;
             for &pi in &order {
-                let p = &sec.pages[pi];
+                let pg = &sec.pages[pi];
                 let on = pi == app.page;
-                let level = if app.lib.settings.page_sort == PageSort::Manual { p.level } else { 0 };
-                let has_children = sec.pages.get(pi + 1).map(|n| n.level > p.level).unwrap_or(false);
-                let resp = ui
-                    .horizontal(|ui| {
-                        ui.add_space(level as f32 * 16.0);
-                        if has_children && app.lib.settings.page_sort == PageSort::Manual {
-                            if ui.add(egui::Label::new(if p.collapsed { "⏵" } else { "⏷" }).sense(Sense::click())).on_hover_text("Unterseiten ein-/ausblenden").clicked() {
-                                act = Some(("toggle", pi));
-                            }
-                        }
-                        let w = ui.available_width();
-                        let h = if app.lib.settings.show_dates { 38.0 } else { 24.0 };
-                        let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
-                        if on {
-                            ui.painter().rect_filled(r, 3.0, accent.gamma_multiply(0.35));
-                            ui.painter().rect_filled(egui::Rect::from_min_size(r.min, vec2(3.0, r.height())), 0.0, accent);
-                        } else {
-                            let hv = ui.ctx().animate_bool_with_time(resp.id.with("hv"), resp.hovered(), 0.12);
-                            if hv > 0.0 {
-                                ui.painter().rect_filled(r, 3.0, ui.visuals().widgets.hovered.weak_bg_fill.gamma_multiply(hv));
-                            }
-                        }
-                        let tc = ui.visuals().text_color();
-                        let title = page_title(p);
-                        let font = egui::FontId::proportional(if level == 0 { 13.5 } else { 13.0 });
-                        let col = if p.title.trim().is_empty() { tc.gamma_multiply(0.6) } else { tc };
-                        ui.painter().with_clip_rect(r).text(r.left_top() + vec2(8.0, 4.0), egui::Align2::LEFT_TOP, title, font, col);
-                        if app.lib.settings.show_dates {
-                            let sub = format!("{}  {}", short_date(p.created), p.preview());
-                            ui.painter().with_clip_rect(r).text(
-                                r.left_top() + vec2(8.0, 21.0),
-                                egui::Align2::LEFT_TOP,
-                                sub,
-                                egui::FontId::proportional(11.0),
-                                tc.gamma_multiply(0.6),
-                            );
-                        }
-                        resp
-                    })
-                    .inner;
-                if resp.clicked() {
+                let level = if app.lib.settings.page_sort == PageSort::Manual { pg.level } else { 0 };
+                let has_children = sec.pages.get(pi + 1).map(|n| n.level > pg.level).unwrap_or(false) && app.lib.settings.page_sort == PageSort::Manual;
+                let h = if app.lib.settings.show_dates { 50.0 } else { 30.0 };
+                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click());
+                if on {
+                    sel_rect = Some(r);
+                }
+                mac::row_hover(ui, &resp, r, on);
+                let sel = mac::anim(ui.ctx(), Id::new(("pgsel", pg.id)), on, 0.22);
+                let indent = 10.0 + level as f32 * 14.0;
+                let title_col = mac::mix_col(p.label, p.on_accent, sel);
+                let sub_col = mac::mix_col(p.secondary, p.on_accent.gamma_multiply(0.85), sel);
+                if has_children {
+                    let cr = Rect::from_min_size(pos2(r.left() + indent - 6.0, r.top()), vec2(18.0, if app.lib.settings.show_dates { 28.0 } else { h }));
+                    let open_t = mac::anim(ui.ctx(), Id::new(("pgopen", pg.id)), !pg.collapsed, 0.2);
+                    mac::chevron(ui.painter(), cr.center(), open_t, sub_col);
+                    let cresp = ui.interact(cr, Id::new(("pgchev", pg.id)), Sense::click()).on_hover_text("Unterseiten ein-/ausblenden");
+                    if cresp.clicked() {
+                        act = Some(("toggle", pi));
+                    }
+                }
+                let tx = indent + if has_children { 14.0 } else { 0.0 };
+                let title = page_title(pg);
+                let font = if level == 0 { mac::semibold(13.0) } else { mac::font(13.0) };
+                let tcol = if pg.title.trim().is_empty() { mac::mix_col(p.secondary, p.on_accent, sel) } else { title_col };
+                let clip = ui.painter().with_clip_rect(r.shrink2(vec2(4.0, 0.0)));
+                if app.lib.settings.show_dates {
+                    clip.text(pos2(r.left() + tx, r.top() + 8.0), Align2::LEFT_TOP, title, font, tcol);
+                    let date = short_date(pg.created);
+                    let d = clip.text(pos2(r.left() + tx, r.top() + 28.0), Align2::LEFT_TOP, &date, mac::font(11.5), title_col.gamma_multiply(0.9));
+                    clip.text(pos2(d.right() + 8.0, r.top() + 28.0), Align2::LEFT_TOP, pg.preview(), mac::font(11.5), sub_col);
+                } else {
+                    clip.text(pos2(r.left() + tx, r.center().y), Align2::LEFT_CENTER, title, font, tcol);
+                }
+                if resp.clicked() && act.is_none() {
                     act = Some(("open", pi));
                 }
                 resp.context_menu(|ui| {
@@ -461,7 +617,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                         ("up", "Nach oben"),
                         ("down", "Nach unten"),
                         ("newsub", "Neue Unterseite darunter"),
-                        ("dup", "Seite kopieren"),
+                        ("dup", "Seite duplizieren"),
                         ("link", "Link zur Seite kopieren"),
                     ] {
                         if ui.button(label).clicked() {
@@ -478,12 +634,13 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                         }
                     });
                     ui.separator();
-                    if ui.button("Seite löschen").clicked() {
+                    if ui.button(RichText::new("Seite löschen").color(mac::pal().destructive)).clicked() {
                         act = Some(("del", pi));
                         ui.close_menu();
                     }
                 });
             }
+            mac::sliding_pill(ui, pill, Id::new(("pg_pill", sec.id)), origin, sel_rect, p.accent);
         });
         let (n, s) = (app.nb, app.sec);
         if let Some((what, pi)) = act {
@@ -523,8 +680,8 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                 }
                 "link" => {
                     let t = page_title(&pages[pi]);
-                    ctx.copy_text(format!("[[{t}]]"));
-                    app.status = "Link kopiert – in einen Text einfügen, Strg+Klick öffnet ihn".into();
+                    ui.ctx().copy_text(format!("[[{t}]]"));
+                    app.status = "Link kopiert – in einen Text einfügen, ⌘-Klick öffnet ihn".into();
                 }
                 "del" => app.delete_page(n, s, pi),
                 _ => {}
@@ -543,7 +700,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
 }
 
 fn scope_combo(ui: &mut egui::Ui, id: &str, scope: &mut Scope) {
-    egui::ComboBox::from_id_source(id).selected_text(scope.label()).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt(id).icon(crate::mac::combo_icon).width(ui.available_width() - 4.0).selected_text(scope.label()).show_ui(ui, |ui| {
         for s in [Scope::All, Scope::Notebook, Scope::Section, Scope::Page] {
             ui.selectable_value(scope, s, s.label());
         }
@@ -551,20 +708,21 @@ fn scope_combo(ui: &mut egui::Ui, id: &str, scope: &mut Scope) {
 }
 
 pub fn right_panel(app: &mut App, ctx: &egui::Context) {
-    if app.right == RightPanel::None {
-        return;
-    }
-    egui::SidePanel::right("rightpane").resizable(true).default_width(290.0).show(ctx, |ui| {
+    let open = app.right != RightPanel::None;
+    let shown = app.right_shown;
+    let frame = mac::glass_frame(Margin { left: 0.0, right: 8.0, top: 8.0, bottom: 8.0 }, Margin { left: 14.0, right: 14.0, top: 12.0, bottom: 12.0 });
+    mac::side_panel(ctx, false, "rightpane", open, 300.0, (240.0, 460.0), frame, false, |ui| {
+        let p = mac::pal();
         ui.horizontal(|ui| {
-            let title = match app.right {
-                RightPanel::Search => "Suchergebnisse",
-                RightPanel::Tags => "Tags-Zusammenfassung",
+            let title = match shown {
+                RightPanel::Search => "Suche",
+                RightPanel::Tags => "Tags",
                 RightPanel::Trash => "Papierkorb",
                 RightPanel::None => "",
             };
-            ui.label(RichText::new(title).strong().size(15.0));
+            ui.label(RichText::new(title).font(mac::semibold(17.0)).color(p.label));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("✕").clicked() {
+                if mac::icon_button(ui, Icon::Close, false).on_hover_text("Schließen").clicked() {
                     if app.right == RightPanel::Search {
                         app.search.clear();
                     }
@@ -572,8 +730,8 @@ pub fn right_panel(app: &mut App, ctx: &egui::Context) {
                 }
             });
         });
-        ui.separator();
-        match app.right {
+        ui.add_space(8.0);
+        match shown {
             RightPanel::Search => search_pane(app, ui),
             RightPanel::Tags => tags_pane(app, ui),
             RightPanel::Trash => trash_pane(app, ui),
@@ -582,31 +740,55 @@ pub fn right_panel(app: &mut App, ctx: &egui::Context) {
     });
 }
 
+/// A clickable card row in the inspector with a fading hover background.
+fn card(ui: &mut egui::Ui, id: Id, add: impl FnOnce(&mut egui::Ui)) -> egui::Response {
+    let p = mac::pal();
+    let slot = ui.painter().add(Shape::Noop);
+    let inner = egui::Frame::none().inner_margin(Margin::symmetric(10.0, 7.0)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        add(ui)
+    });
+    let resp = ui.interact(inner.response.rect, id, Sense::click());
+    let hv = mac::anim(ui.ctx(), id.with("hv"), resp.hovered(), 0.14);
+    ui.painter().set(slot, Shape::rect_filled(inner.response.rect, 9.0, mac::mix_col(p.group, p.hover, hv)));
+    if hv > 0.0 {
+        ui.painter().rect_stroke(inner.response.rect, 9.0, egui::Stroke::new(1.0, p.accent.gamma_multiply(0.35 * hv)));
+    }
+    resp
+}
+
 fn search_pane(app: &mut App, ui: &mut egui::Ui) {
-    ui.add(egui::TextEdit::singleline(&mut app.search).hint_text("Suchbegriff").desired_width(f32::INFINITY));
+    let p = mac::pal();
+    let w = ui.available_width();
+    mac::search_field(ui, &mut app.search, "Suchbegriff", w, Id::new("pane_search"));
+    ui.add_space(4.0);
     let mut scope = app.search_scope;
     scope_combo(ui, "search_scope", &mut scope);
     app.search_scope = scope;
-    ui.separator();
-    let hits = search_hits(app, &app.search, app.search_scope);
+    ui.add_space(6.0);
     if app.search.trim().is_empty() {
-        ui.label(RichText::new("Gib einen Suchbegriff ein.").weak());
+        ui.add_space(30.0);
+        ui.vertical_centered(|ui| {
+            ui.label(RichText::new("Gib einen Suchbegriff ein.").color(p.secondary));
+        });
         return;
     }
-    ui.label(RichText::new(format!("{} Seite(n) gefunden", hits.len())).weak());
+    let hits = search_hits(app, &app.search, app.search_scope);
+    ui.label(RichText::new(if hits.len() == 1 { "1 Treffer".to_string() } else { format!("{} Treffer", hits.len()) }).font(mac::font(11.0)).color(p.secondary));
+    ui.add_space(2.0);
     let mut go = None;
-    egui::ScrollArea::vertical().show(ui, |ui| {
+    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
         for (id, title, path, snippet) in &hits {
-            let r = ui.vertical(|ui| {
-                let t = ui.add(egui::Label::new(RichText::new(title).strong()).sense(Sense::click()));
-                ui.label(RichText::new(path).size(11.0).weak());
-                ui.label(RichText::new(snippet).size(12.0));
-                t
+            let r = card(ui, Id::new(("hit", *id)), |ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.label(RichText::new(title).font(mac::semibold(13.0)).color(p.label));
+                ui.label(RichText::new(path).font(mac::font(11.0)).color(p.secondary));
+                ui.add(egui::Label::new(RichText::new(snippet).font(mac::font(12.0)).color(p.label)).wrap());
             });
-            if r.inner.clicked() || r.response.interact(Sense::click()).clicked() {
+            if r.clicked() {
                 go = Some(*id);
             }
-            ui.separator();
         }
     });
     if let Some(id) = go {
@@ -615,19 +797,25 @@ fn search_pane(app: &mut App, ui: &mut egui::Ui) {
 }
 
 fn tags_pane(app: &mut App, ui: &mut egui::Ui) {
+    let p = mac::pal();
     let mut scope = app.tag_scope;
     scope_combo(ui, "tag_scope", &mut scope);
     app.tag_scope = scope;
-    ui.checkbox(&mut app.hide_done, "Erledigte Aufgaben ausblenden");
-    ui.separator();
+    ui.add_space(2.0);
+    mac::switch(ui, &mut app.hide_done, "Erledigte Aufgaben ausblenden");
+    ui.add_space(6.0);
     let hits = tag_hits(app, app.tag_scope);
     if hits.is_empty() {
-        ui.label(RichText::new("Keine Tags gefunden. Tags setzt du mit Strg+1 … Strg+9.").weak());
+        ui.add_space(30.0);
+        ui.vertical_centered(|ui| {
+            ui.label(RichText::new("Keine Tags gefunden.").font(mac::semibold(13.0)).color(p.secondary));
+            ui.label(RichText::new("Tags setzt du mit ⌘1 … ⌘9.").font(mac::font(12.0)).color(p.tertiary));
+        });
         return;
     }
     let mut toggle: Option<(u64, u64, usize, usize)> = None;
     let mut go: Option<(u64, u64, usize)> = None;
-    egui::ScrollArea::vertical().show(ui, |ui| {
+    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         for (kind, def) in TAGS.iter().enumerate() {
             let items: Vec<_> = hits.iter().filter(|h| h.kind == kind && !(app.hide_done && h.done)).collect();
             if items.is_empty() {
@@ -636,29 +824,38 @@ fn tags_pane(app: &mut App, ui: &mut egui::Ui) {
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
                 if let Some(h) = def.highlight {
-                    ui.painter().rect_filled(r.shrink(2.0), 2.0, c(h));
+                    ui.painter().rect_filled(r.shrink(2.0), 3.0, c(h));
                 }
                 paint_tag(ui.painter(), r, def, false, 1.0);
-                ui.label(RichText::new(format!("{} ({})", def.name, items.len())).strong());
+                ui.label(RichText::new(def.name).font(mac::semibold(12.0)).color(p.label));
+                ui.label(RichText::new(format!("{}", items.len())).font(mac::font(11.0)).color(p.secondary));
             });
             for h in items {
-                ui.horizontal(|ui| {
-                    ui.add_space(20.0);
-                    let (r, resp) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::click());
-                    paint_tag(ui.painter(), r, def, h.done, 1.0);
-                    if resp.clicked() {
-                        toggle = Some((h.page, h.cid, h.para, h.tag));
-                    }
-                    ui.vertical(|ui| {
-                        let text = if h.text.trim().is_empty() { "(leer)".to_string() } else { h.text.clone() };
-                        if ui.add(egui::Label::new(text).sense(Sense::click()).wrap()).clicked() {
-                            go = Some((h.page, h.cid, h.para));
+                let r = card(ui, Id::new(("taghit", h.page, h.cid, h.para, h.tag)), |ui| {
+                    ui.horizontal(|ui| {
+                        let (r, resp) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::click());
+                        paint_tag(ui.painter(), r, def, h.done, 1.0);
+                        if resp.clicked() {
+                            toggle = Some((h.page, h.cid, h.para, h.tag));
                         }
-                        ui.label(RichText::new(&h.page_title).size(11.0).weak());
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 1.0;
+                            let text = if h.text.trim().is_empty() { "(leer)".to_string() } else { h.text.clone() };
+                            let col = if h.done { p.secondary } else { p.label };
+                            let mut rt = RichText::new(text).font(mac::font(12.5)).color(col);
+                            if h.done {
+                                rt = rt.strikethrough();
+                            }
+                            ui.add(egui::Label::new(rt).wrap());
+                            ui.label(RichText::new(&h.page_title).font(mac::font(11.0)).color(p.secondary));
+                        });
                     });
                 });
+                if r.clicked() && toggle.is_none() {
+                    go = Some((h.page, h.cid, h.para));
+                }
             }
-            ui.add_space(6.0);
+            ui.add_space(8.0);
         }
     });
     if let Some((pid, cid, para, tag)) = toggle {
@@ -677,33 +874,43 @@ fn tags_pane(app: &mut App, ui: &mut egui::Ui) {
 }
 
 fn trash_pane(app: &mut App, ui: &mut egui::Ui) {
-    ui.label(RichText::new("Gelöschte Seiten und Abschnitte bleiben 60 Tage hier.").weak().size(12.0));
-    if !app.lib.trash.is_empty() && ui.button("Papierkorb leeren").clicked() {
-        app.lib.trash.clear();
+    let p = mac::pal();
+    ui.label(RichText::new("Gelöschte Seiten und Abschnitte bleiben 60 Tage hier.").font(mac::font(12.0)).color(p.secondary));
+    ui.add_space(6.0);
+    if !app.lib.trash.is_empty() && mac::push_button(ui, "Papierkorb leeren …", ButtonKind::Normal).clicked() {
+        app.confirm_empty_trash = true;
     }
-    ui.separator();
+    ui.add_space(8.0);
     let mut restore = None;
     let mut remove = None;
-    egui::ScrollArea::vertical().show(ui, |ui| {
+    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
         for (i, t) in app.lib.trash.iter().enumerate().rev() {
             let (kind, name) = match &t.what {
                 Trashed::Page { page, section_name, .. } => ("Seite", format!("{} (aus {})", page_title(page), section_name)),
                 Trashed::Section { section, .. } => ("Abschnitt", section.name.clone()),
             };
-            ui.label(RichText::new(name).strong());
-            ui.label(RichText::new(format!("{kind} · gelöscht am {}", short_date(t.deleted))).size(11.0).weak());
-            ui.horizontal(|ui| {
-                if ui.small_button("Wiederherstellen").clicked() {
-                    restore = Some(i);
-                }
-                if ui.small_button("Endgültig löschen").clicked() {
-                    remove = Some(i);
-                }
+            card(ui, Id::new(("trash", i, t.deleted)), |ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.label(RichText::new(name).font(mac::semibold(13.0)).color(p.label));
+                ui.label(RichText::new(format!("{kind} · gelöscht am {}", short_date(t.deleted))).font(mac::font(11.0)).color(p.secondary));
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    if mac::tool_button(ui, RichText::new("Wiederherstellen").color(p.accent), false).clicked() {
+                        restore = Some(i);
+                    }
+                    if mac::tool_button(ui, RichText::new("Endgültig löschen").color(p.destructive), false).clicked() {
+                        remove = Some(i);
+                    }
+                });
             });
-            ui.separator();
         }
         if app.lib.trash.is_empty() {
-            ui.label(RichText::new("Der Papierkorb ist leer.").weak());
+            ui.add_space(30.0);
+            ui.vertical_centered(|ui| {
+                ui.label(RichText::new("Der Papierkorb ist leer.").color(p.secondary));
+            });
         }
     });
     if let Some(i) = restore {
@@ -713,21 +920,79 @@ fn trash_pane(app: &mut App, ui: &mut egui::Ui) {
     }
 }
 
-pub fn dialogs(app: &mut App, ctx: &egui::Context) {
-    if let Some((sid, mut text)) = app.group_edit.clone() {
-        let mut done = None;
-        egui::Window::new("Abschnittsgruppe").collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
-            ui.label("Name der Gruppe (leer = keine Gruppe). Abschnitte mit gleichem Namen direkt untereinander bilden eine Gruppe.");
-            ui.text_edit_singleline(&mut text);
-            ui.horizontal(|ui| {
-                if ui.button("OK").clicked() {
-                    done = Some(true);
-                }
-                if ui.button("Abbrechen").clicked() {
-                    done = Some(false);
+// ------------------------------------------------------------------ alerts
+
+/// A macOS-style alert: no title bar, bold centred title, short message, buttons at the bottom right.
+fn alert<R>(ctx: &egui::Context, id: &str, title: &str, message: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> Option<R> {
+    let p = mac::pal();
+    // Dim the window behind the alert, fading in.
+    let t = mac::anim(ctx, Id::new(("alert_dim", id)), true, 0.2);
+    ctx.layer_painter(egui::LayerId::new(egui::Order::PanelResizeLine, Id::new("alert_dim")))
+        .rect_filled(ctx.screen_rect(), 0.0, Color32::from_black_alpha((if p.dark { 90.0 } else { 40.0 } * t) as u8));
+    egui::Window::new(title)
+        .id(Id::new(id))
+        .title_bar(false)
+        .collapsible(false)
+        .resizable(false)
+        .fade_in(true)
+        .anchor(Align2::CENTER_CENTER, vec2(0.0, -60.0))
+        .show(ctx, |ui| {
+            ui.set_width(300.0);
+            ui.vertical_centered(|ui| {
+                ui.label(RichText::new(title).font(mac::semibold(14.0)).color(p.label));
+                if !message.is_empty() {
+                    ui.add_space(2.0);
+                    ui.label(RichText::new(message).font(mac::font(12.0)).color(p.secondary));
                 }
             });
+            ui.add_space(10.0);
+            add(ui)
+        })
+        .and_then(|r| r.inner)
+}
+
+/// Cancel / confirm buttons; Return confirms, Escape cancels (HIG).
+fn alert_buttons(ui: &mut egui::Ui, ok: &str, kind: ButtonKind) -> Option<bool> {
+    let mut out = None;
+    ui.add_space(4.0);
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        if mac::push_button(ui, ok, kind).clicked() {
+            out = Some(true);
+        }
+        if mac::push_button(ui, "Abbrechen", ButtonKind::Normal).clicked() {
+            out = Some(false);
+        }
+    });
+    if out.is_none() {
+        ui.input(|i| {
+            if i.key_pressed(egui::Key::Escape) {
+                out = Some(false);
+            } else if i.key_pressed(egui::Key::Enter) {
+                out = Some(true);
+            }
         });
+    }
+    out
+}
+
+pub fn dialogs(app: &mut App, ctx: &egui::Context) {
+    if let Some((sid, mut text)) = app.group_edit.clone() {
+        let done = alert(
+            ctx,
+            "group_edit",
+            "Abschnittsgruppe",
+            "Abschnitte mit gleichem Gruppennamen direkt untereinander bilden eine Gruppe. Leer = keine Gruppe.",
+            |ui| {
+                let r = ui.add(egui::TextEdit::singleline(&mut text).hint_text("Name der Gruppe").margin(Margin::symmetric(8.0, 5.0)).desired_width(f32::INFINITY));
+                if !r.has_focus() && !r.lost_focus() {
+                    r.request_focus();
+                }
+                ui.add_space(8.0);
+                alert_buttons(ui, "OK", ButtonKind::Primary)
+            },
+        )
+        .flatten();
         match done {
             Some(true) => {
                 app.lib.secmeta.entry(sid).or_default().group = text.trim().to_string();
@@ -739,59 +1004,68 @@ pub fn dialogs(app: &mut App, ctx: &egui::Context) {
     }
     if let Some((sid, _, _)) = app.pw_dialog.clone() {
         let has = app.lib.secmeta.get(&sid).map(|m| m.pw.is_some()).unwrap_or(false);
-        let mut close = false;
-        egui::Window::new("Kennwort für Abschnitt").collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
-            if has {
-                ui.label("Dieser Abschnitt hat ein Kennwort. Neues Kennwort eingeben oder leer lassen zum Entfernen.");
-            } else {
-                ui.label("Neues Kennwort (der Abschnitt wird beim Öffnen gesperrt).");
+        let msg = if has {
+            "Neues Kennwort eingeben oder leer lassen, um es zu entfernen. Das ist eine Sperre gegen Mitlesen, keine Verschlüsselung."
+        } else {
+            "Der Abschnitt wird beim Öffnen gesperrt. Das ist eine Sperre gegen Mitlesen, keine Verschlüsselung."
+        };
+        let done = alert(ctx, "pw_dialog", "Kennwort für Abschnitt", msg, |ui| {
+            let r = ui.add(egui::TextEdit::singleline(&mut app.pw_entry).password(true).hint_text("Kennwort").margin(Margin::symmetric(8.0, 5.0)).desired_width(f32::INFINITY));
+            if !r.has_focus() && !r.lost_focus() {
+                r.request_focus();
             }
-            ui.add(egui::TextEdit::singleline(&mut app.pw_entry).password(true));
-            ui.label(RichText::new("Hinweis: Das ist eine Sperre gegen Mitlesen, keine Verschlüsselung der Datei.").size(11.0).weak());
-            ui.horizontal(|ui| {
-                if ui.button("OK").clicked() {
-                    let e = app.lib.secmeta.entry(sid).or_default();
-                    if app.pw_entry.is_empty() {
-                        e.pw = None;
-                    } else {
-                        e.pw = Some(pw_hash(&app.pw_entry));
-                        app.unlocked.insert(sid);
-                    }
-                    close = true;
+            ui.add_space(8.0);
+            alert_buttons(ui, "OK", ButtonKind::Primary)
+        })
+        .flatten();
+        if let Some(ok) = done {
+            if ok {
+                let e = app.lib.secmeta.entry(sid).or_default();
+                if app.pw_entry.is_empty() {
+                    e.pw = None;
+                } else {
+                    e.pw = Some(pw_hash(&app.pw_entry));
+                    app.unlocked.insert(sid);
                 }
-                if ui.button("Abbrechen").clicked() {
-                    close = true;
-                }
-            });
-        });
-        if close {
+            }
             app.pw_dialog = None;
             app.pw_entry.clear();
         }
     }
     if let Some(id) = app.confirm_delete_nb {
         let name = app.lib.notebooks.iter().find(|n| n.id == id).map(|n| n.name.clone()).unwrap_or_default();
-        let mut close = false;
-        egui::Window::new("Notizbuch löschen").collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0)).show(ctx, |ui| {
-            ui.label(format!("„{name}“ löschen? Seine Abschnitte kommen in den Papierkorb."));
-            ui.horizontal(|ui| {
-                if ui.button("Löschen").clicked() {
-                    if let Some(ni) = app.lib.notebooks.iter().position(|n| n.id == id) {
-                        let nb = app.lib.notebooks.remove(ni);
-                        for s in nb.sections {
-                            app.lib.trash.push(TrashItem { deleted: now_secs(), what: Trashed::Section { section: s, notebook: nb.id } });
-                        }
-                        app.go(0, 0, 0);
+        let done = alert(ctx, "del_nb", &format!("„{name}“ löschen?"), "Seine Abschnitte kommen in den Papierkorb.", |ui| {
+            alert_buttons(ui, "Löschen", ButtonKind::Destructive)
+        })
+        .flatten();
+        if let Some(ok) = done {
+            if ok {
+                if let Some(ni) = app.lib.notebooks.iter().position(|n| n.id == id) {
+                    let nb = app.lib.notebooks.remove(ni);
+                    for s in nb.sections {
+                        app.lib.trash.push(TrashItem { deleted: now_secs(), what: Trashed::Section { section: s, notebook: nb.id } });
                     }
-                    close = true;
+                    app.go(0, 0, 0);
                 }
-                if ui.button("Abbrechen").clicked() {
-                    close = true;
-                }
-            });
-        });
-        if close {
+            }
             app.confirm_delete_nb = None;
+        }
+    }
+    if app.confirm_empty_trash {
+        let n = app.lib.trash.len();
+        let done = alert(
+            ctx,
+            "empty_trash",
+            "Papierkorb leeren?",
+            &format!("{n} Element(e) werden endgültig gelöscht. Das kann nicht widerrufen werden."),
+            |ui| alert_buttons(ui, "Leeren", ButtonKind::Destructive),
+        )
+        .flatten();
+        if let Some(ok) = done {
+            if ok {
+                app.lib.trash.clear();
+            }
+            app.confirm_empty_trash = false;
         }
     }
 }

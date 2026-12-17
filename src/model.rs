@@ -485,6 +485,9 @@ pub struct Settings {
     pub page_sort: PageSort,
     #[serde(default = "yes")]
     pub show_dates: bool,
+    /// Follow the macOS appearance (light/dark) automatically.
+    #[serde(default = "yes")]
+    pub follow_system: bool,
 }
 
 impl Default for Settings {
@@ -496,6 +499,7 @@ impl Default for Settings {
             new_page_lines: Lines::None,
             page_sort: PageSort::Manual,
             show_dates: true,
+            follow_system: true,
         }
     }
 }
@@ -569,9 +573,9 @@ impl Library {
                     Paragraph::styled("Erste Schritte", ParaStyle::H1),
                     intro,
                     Paragraph::new("Notizfelder lassen sich am oberen Rand verschieben.").with_list(ListKind::Bullet, 0),
-                    Paragraph::new("Mit Tab rückst du ein, mit Umschalt+Tab wieder aus.").with_list(ListKind::Bullet, 0),
+                    Paragraph::new("Mit ⇥ rückst du ein, mit ⇧⇥ wieder aus.").with_list(ListKind::Bullet, 0),
                     Paragraph::new("Unterpunkte funktionieren genauso.").with_list(ListKind::Bullet, 1),
-                    Paragraph::new("Tags setzt du mit Strg+1 bis Strg+9.").with_list(ListKind::Bullet, 0),
+                    Paragraph::new("Tags setzt du mit ⌘1 bis ⌘9.").with_list(ListKind::Bullet, 0),
                 ],
             },
         });
