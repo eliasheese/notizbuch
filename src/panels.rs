@@ -142,7 +142,8 @@ pub fn status_bar(app: &mut App, ctx: &egui::Context) {
                     if let Some(pg) = app.cur_page() {
                         ui.label(RichText::new(format!("Geändert {}", short_date(pg.modified.max(pg.created)))).font(small.clone()).color(p.tertiary));
                         let n = crate::typing::count(pg);
-                        if n.words > 0 {
+                        // Bei schmalem Fenster hat die Meldung links Vorrang.
+                        if n.words > 0 && ui.available_width() > 260.0 {
                             ui.add_space(14.0);
                             let words = if n.words == 1 { "1 Wort".to_string() } else { format!("{} Wörter", n.words) };
                             ui.label(RichText::new(words).font(small).color(p.tertiary))
@@ -747,6 +748,31 @@ fn search_pane(app: &mut App, ui: &mut egui::Ui) {
     let mut scope = app.search_scope;
     scope_combo(ui, "search_scope", &mut scope);
     app.search_scope = scope;
+    ui.add_space(4.0);
+    ui.add(egui::TextEdit::singleline(&mut app.replacement).hint_text("Ersetzen durch").margin(Margin::symmetric(8.0, 5.0)).desired_width(f32::INFINITY));
+    ui.add_space(4.0);
+    ui.add_enabled_ui(!app.search.is_empty(), |ui| {
+        ui.horizontal(|ui| {
+            let ctx = ui.ctx().clone();
+            if mac::push_button(ui, "‹", ButtonKind::Normal).on_hover_text("Voriger Treffer auf der Seite (⇧⌘G)").clicked() {
+                app.step_hit(&ctx, true);
+            }
+            if mac::push_button(ui, "›", ButtonKind::Normal).on_hover_text("Nächster Treffer auf der Seite (⌘G)").clicked() {
+                app.step_hit(&ctx, false);
+            }
+            if mac::push_button(ui, "Ersetzen", ButtonKind::Normal).clicked() {
+                app.replace_current(&ctx);
+            }
+            if mac::push_button(ui, "Alle …", ButtonKind::Normal).on_hover_text("Alle Treffer im gewählten Bereich ersetzen").clicked() {
+                let (hits, pages) = app.count_matches();
+                if hits > 0 {
+                    app.confirm_replace = Some((hits, pages));
+                } else {
+                    app.status = "Nichts zu ersetzen".into();
+                }
+            }
+        });
+    });
     ui.add_space(6.0);
     if app.search.trim().is_empty() {
         ui.add_space(30.0);
@@ -1090,6 +1116,18 @@ fn alert_buttons(ui: &mut egui::Ui, ok: &str, kind: ButtonKind) -> Option<bool> 
 }
 
 pub fn dialogs(app: &mut App, ctx: &egui::Context) {
+    if let Some((hits, pages)) = app.confirm_replace {
+        let title = format!("{hits} Treffer auf {pages} Seite(n) ersetzen?");
+        let msg = format!("„{}“ wird durch „{}“ ersetzt. Titel und Formeln bleiben unverändert. Frühere Fassungen stehen in den Seitenversionen.", app.search, app.replacement);
+        match alert(ctx, "replace_all", &title, &msg, |ui| alert_buttons(ui, "Ersetzen", ButtonKind::Primary)).flatten() {
+            Some(true) => {
+                app.confirm_replace = None;
+                app.replace_everywhere();
+            }
+            Some(false) => app.confirm_replace = None,
+            None => {}
+        }
+    }
     if let Some((sid, mut text)) = app.group_edit.clone() {
         let done = alert(
             ctx,

@@ -615,6 +615,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
 
     for i in 0..n {
         let id = Id::new(("para", cid, i));
+        let mut scroll = false;
         if let Some(req) = &app.want_focus {
             if req.cid == cid && req.para == i {
                 if let Some(cur) = req.cursor {
@@ -624,6 +625,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 }
                 ctx.memory_mut(|m| m.request_focus(id));
                 app.want_focus = None;
+                scroll = std::mem::take(&mut app.scroll_to_focus);
             }
         }
         let focused = ctx.memory(|m| m.has_focus(id));
@@ -785,6 +787,9 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 .layouter(&mut layouter)
                 .show(ui);
 
+            if scroll {
+                ui.scroll_to_rect(out.response.rect, Some(egui::Align::Center));
+            }
             let job = out.galley.job.clone();
             let ink = |s: u32| job.sections.get(s as usize).map(|s| s.format.color).unwrap_or(text_color);
             if app.lib.settings.spellcheck && !app.printing && style != ParaStyle::Code {
@@ -1011,6 +1016,9 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                 if app.want_cell == Some((cid, r, col)) {
                     ctx.memory_mut(|m| m.request_focus(id));
                     app.want_cell = None;
+                    if std::mem::take(&mut app.scroll_to_focus) {
+                        ui.scroll_to_rect(ui.cursor(), Some(egui::Align::Center));
+                    }
                 }
                 if ctx.memory(|m| m.has_focus(id)) {
                     let next = if ctx.input_mut(|i| i.consume_key(Modifiers::SHIFT, Key::Tab)) {
