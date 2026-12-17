@@ -123,7 +123,7 @@ impl App {
         let cid = self.lib.new_id();
         let y = self.below_all();
         if let Some(page) = self.cur_page_mut() {
-            page.items.push(Container { id: cid, x: 48.0, y, w: 420.0, body: Body::Graph { expr: "f(x)=x^2".into(), h: 260.0, range: 10.0 } });
+            page.items.push(Container { id: cid, x: 48.0, y, w: 420.0, body: Body::Graph { expr: "f(x)=x^2".into(), h: 260.0, range: 10.0, center: [0.0, 0.0] } });
         }
     }
 

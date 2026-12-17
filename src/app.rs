@@ -238,6 +238,9 @@ pub struct App {
     /// Das letzte Speichern ist fehlgeschlagen.
     pub save_failed: bool,
     pub window: crate::winstate::Keeper,
+    pub window_placed: bool,
+    /// Die Maus steht über einem Graphen: Zoomgesten gelten ihm, nicht der Seite.
+    pub over_graph: bool,
     pub started: std::time::Instant,
 }
 
@@ -425,6 +428,8 @@ impl App {
             viewer: None,
             save_failed: false,
             window: Default::default(),
+            window_placed: false,
+            over_graph: false,
             started: std::time::Instant::now(),
         };
         app.zoom = app.lib.settings.default_zoom.clamp(0.25, 4.0);
@@ -1448,7 +1453,7 @@ impl App {
         }
         // Ctrl + mouse wheel zooms the page.
         let zd = ctx.input(|i| i.zoom_delta());
-        if zd != 1.0 {
+        if !std::mem::take(&mut self.over_graph) && zd != 1.0 {
             self.zoom = (self.zoom * zd).clamp(0.25, 4.0);
         }
     }
@@ -1597,6 +1602,11 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         #[cfg(target_os = "macos")]
         crate::mac::place_traffic_lights(_frame, 20.0, crate::panels::TOOLBAR_H as f64 / 2.0);
+        #[cfg(target_os = "macos")]
+        if !self.no_save && !self.window_placed {
+            self.window_placed = true;
+            crate::mac::remember_window_frame(_frame);
+        }
         let now = ctx.input(|i| i.time);
         self.frame += 1;
         self.auto_lock(ctx);

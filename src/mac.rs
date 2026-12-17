@@ -844,6 +844,26 @@ pub fn place_traffic_lights(frame: &eframe::Frame, x: f64, center_y: f64) {
     }
 }
 
+/// Lässt macOS Lage und Größe des Fensters merken und stellt sie wieder her. AppKit rechnet dabei
+/// selbst mit mehreren Bildschirmen, Skalierung und Menüleiste und speichert bei jedem Verschieben.
+#[cfg(target_os = "macos")]
+pub fn remember_window_frame(frame: &eframe::Frame) {
+    use objc2::runtime::AnyObject;
+    use objc2_app_kit::NSView;
+    use objc2_foundation::NSString;
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let Ok(handle) = frame.window_handle() else { return };
+    let RawWindowHandle::AppKit(ak) = handle.as_raw() else { return };
+    // SAFETY: the handle belongs to the live eframe window and we are on the main thread.
+    let view: &NSView = unsafe { ak.ns_view.cast::<NSView>().as_ref() };
+    let Some(win) = view.window() else { return };
+    let win: &AnyObject = win.as_ref();
+    let name = NSString::from_str("NotizbuchHauptfenster");
+    // Erst wiederherstellen, dann den Namen setzen: sonst überschriebe der neue Stand den alten.
+    let _: bool = unsafe { objc2::msg_send![win, setFrameUsingName: &*name] };
+    let _: bool = unsafe { objc2::msg_send![win, setFrameAutosaveName: &*name] };
+}
+
 // ------------------------------------------------------------------ SF Symbols
 
 /// An SF Symbol as a texture, `pt` points high (rendered once, then remembered).
