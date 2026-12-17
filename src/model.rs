@@ -690,6 +690,9 @@ pub struct Settings {
     pub last_page: u64,
     #[serde(default = "fortnight")]
     pub backup_days: u32,
+    /// Geschützte Abschnitte nach so vielen Minuten ohne Eingabe sperren; 0 = nie.
+    #[serde(default = "ten")]
+    pub lock_minutes: u32,
     #[serde(default)]
     pub new_page_color: Option<Rgb>,
     #[serde(default = "yes")]
@@ -701,6 +704,9 @@ fn eleven() -> f32 {
 }
 fn one() -> f32 {
     1.0
+}
+fn ten() -> u32 {
+    10
 }
 fn fortnight() -> u32 {
     14
@@ -728,6 +734,7 @@ impl Default for Settings {
             reopen_last: true,
             last_page: 0,
             backup_days: 14,
+            lock_minutes: 10,
             new_page_color: None,
             ribbon_labels: true,
         }

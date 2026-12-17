@@ -214,6 +214,17 @@ pub struct App {
     /// A page to open once the current one has been drawn.
     pub go_later: Option<u64>,
     pub history: crate::nav::History,
+    pub idle: crate::idle::Idle,
+    pub started: std::time::Instant,
+}
+
+/// Der Datenordner; `APPDATA` verlegt ihn (zum Testen).
+pub fn data_dir() -> PathBuf {
+    std::env::var("APPDATA")
+        .map(PathBuf::from)
+        .or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join("Library").join("Application Support")))
+        .unwrap_or_else(|_| std::env::temp_dir())
+        .join("Notizbuch")
 }
 
 fn script_events(step: &str) -> Vec<egui::Event> {
@@ -261,11 +272,7 @@ impl App {
             // Secondary windows must appear in the picture.
             cc.egui_ctx.set_embed_viewports(true);
         }
-        let base = std::env::var("APPDATA")
-            .map(PathBuf::from)
-            .or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join("Library").join("Application Support")))
-            .unwrap_or_else(|_| std::env::temp_dir());
-        let data_dir = base.join("Notizbuch");
+        let data_dir = data_dir();
         let no_save = screenshot.is_some();
         let mut store = crate::store::Store::default();
         let mut read_only = false;
@@ -381,6 +388,8 @@ impl App {
             script_command: None,
             go_later: None,
             history: Default::default(),
+            idle: Default::default(),
+            started: std::time::Instant::now(),
         };
         app.zoom = app.lib.settings.default_zoom.clamp(0.25, 4.0);
         app.shape_assist = app.lib.settings.shape_assist;
@@ -1199,6 +1208,24 @@ impl App {
         self.save_versions();
     }
 
+    /// Sperrt geschützte Abschnitte nach Untätigkeit oder Ruhezustand, bevor wieder etwas gezeigt wird.
+    fn auto_lock(&mut self, ctx: &egui::Context) {
+        let wall = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
+        let input = ctx.input(|i| !i.raw.events.is_empty());
+        let minutes = self.lib.settings.lock_minutes;
+        let due = self.idle.due(wall, self.started.elapsed().as_secs_f64(), input, (minutes > 0).then(|| minutes as f64 * 60.0));
+        if self.unlocked.is_empty() {
+            return;
+        }
+        // Eine laufende Aufnahme wird nicht abgebrochen.
+        if due && self.recording.is_none() {
+            self.lock_all();
+            self.status = "Geschützte Abschnitte wurden automatisch gesperrt".into();
+        }
+        // Auch ohne Eingaben regelmäßig nachsehen.
+        ctx.request_repaint_after(std::time::Duration::from_secs(5));
+    }
+
     // ------------------------------------------------------------ shortcuts
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
@@ -1481,6 +1508,7 @@ impl eframe::App for App {
         crate::mac::place_traffic_lights(_frame, 20.0, crate::panels::TOOLBAR_H as f64 / 2.0);
         let now = ctx.input(|i| i.time);
         self.frame += 1;
+        self.auto_lock(ctx);
         self.clamp_nav();
         self.prev_focus = self.focus.take();
         if self.focused_cell.is_some() {
