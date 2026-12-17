@@ -16,9 +16,28 @@ pub struct State {
     pub zoom: f32,
     #[serde(default)]
     pub nav_hidden: bool,
+    /// Breite von Seitenleiste, Seitenliste (links oder rechts) und rechter Leiste.
+    #[serde(default)]
+    pub panels: [Option<f32>; 4],
+}
+
+/// Die Namen, unter denen `mac::side_panel` die Breiten führt.
+const PANELS: [&str; 4] = ["notebooks", "pages", "pages_r", "rightpane"];
+
+fn width_key(name: &str) -> egui::Id {
+    egui::Id::new(name).with("w")
 }
 
 impl State {
+    /// Vor dem ersten Bild: danach merkt sich egui die Breiten selbst.
+    pub fn apply_panels(&self, ctx: &egui::Context) {
+        for (name, w) in PANELS.iter().zip(self.panels) {
+            if let Some(w) = w.filter(|w| (100.0..=800.0).contains(w)) {
+                ctx.data_mut(|d| d.insert_temp(width_key(name), w));
+            }
+        }
+    }
+
     pub fn apply(&self, mut v: egui::ViewportBuilder) -> egui::ViewportBuilder {
         if let Some([w, h]) = self.size.filter(|s| s.iter().all(|x| x.is_finite())) {
             v = v.with_inner_size([w.clamp(900.0, 10_000.0), h.clamp(560.0, 10_000.0)]);
@@ -79,6 +98,11 @@ impl Keeper {
             }
             if let Some(r) = view.outer_rect {
                 self.state.pos = Some([r.left().round(), r.top().round()]);
+            }
+        }
+        for (i, name) in PANELS.iter().enumerate() {
+            if let Some(w) = ctx.data(|d| d.get_temp::<f32>(width_key(name))) {
+                self.state.panels[i] = Some(w.round());
             }
         }
         self.state.zoom = zoom;

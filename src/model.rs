@@ -98,6 +98,8 @@ pub struct Paragraph {
     pub list: ListKind,
     pub tags: Vec<Tag>,
     pub align: Align,
+    /// Eine Trennlinie über dem Absatz.
+    pub rule: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -122,6 +124,8 @@ pub struct ParagraphData {
     tags: Vec<Tag>,
     #[serde(default)]
     align: Align,
+    #[serde(default, skip_serializing_if = "is_false")]
+    rule: bool,
 }
 
 impl From<ParagraphData> for Paragraph {
@@ -138,6 +142,7 @@ impl From<ParagraphData> for Paragraph {
             list: d.list,
             tags: d.tags,
             align: d.align,
+            rule: d.rule,
         };
         p.normalize();
         p
@@ -164,6 +169,7 @@ impl From<Paragraph> for ParagraphData {
             list: p.list,
             tags: p.tags,
             align: p.align,
+            rule: p.rule,
         }
     }
 }
@@ -231,6 +237,7 @@ impl Paragraph {
             list: self.list,
             tags: self.tags.iter().map(|t| Tag { kind: t.kind, done: false, due: None }).collect(),
             align: self.align,
+            rule: false,
         }
     }
     pub fn append(&mut self, other: Paragraph) {

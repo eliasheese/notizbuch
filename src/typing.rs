@@ -73,6 +73,11 @@ pub fn count(page: &Page) -> Counts {
     n
 }
 
+/// Eine Zeile nur aus drei Strichen, auch wenn die Typografie zwei davon schon zusammengezogen hat.
+pub fn is_rule(text: &str) -> bool {
+    matches!(text, "---" | "–-" | "-–" | "—-" | "—")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -103,6 +108,12 @@ mod tests {
         // Nichts anfassen, was Code oder eine Liste sein kann.
         assert_eq!(typed("<= >= --> !=> x-1 "), "<= >= --> !=> x-1 ");
         assert_eq!(typed("- Punkt"), "- Punkt");
+    }
+
+    #[test]
+    fn three_dashes_make_a_rule() {
+        assert!(is_rule(&typed("---")));
+        assert!(!is_rule(&typed("--")) && !is_rule("a---"));
     }
 
     #[test]

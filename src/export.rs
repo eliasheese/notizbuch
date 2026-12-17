@@ -75,6 +75,9 @@ pub fn page_markdown(page: &Page) -> String {
                             }
                         }
                     };
+                    if p.rule {
+                        s.push_str("\n---\n\n");
+                    }
                     if p.style == ParaStyle::Code {
                         s.push_str(&format!("{indent}`{}`\n", p.text));
                     } else {
@@ -170,6 +173,9 @@ table{{border-collapse:collapse}}td,th{{border:1px solid #a6a6a6;padding:3px 6px
                         ListKind::Number => "# ",
                         ListKind::None => "",
                     };
+                    if p.rule {
+                        s.push_str("<hr>");
+                    }
                     s.push_str(&format!("<p style=\"{css}\">{marker}{inner}</p>"));
                 }
                 s.push_str("</div><br>");

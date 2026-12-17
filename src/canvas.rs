@@ -430,7 +430,12 @@ fn container(
                     ui.set_min_width(w);
                     text_body(app, ui, cid, paras, z, text_color);
                 }
-                Body::Table { cells, widths, borders, style } => table_body(app, ui, cid, cells, widths, *borders, style, z, text_color),
+                Body::Table { cells, widths, borders, style } => {
+                    let before: f32 = widths.iter().sum();
+                    table_body(app, ui, cid, cells, widths, *borders, style, z, text_color);
+                    // Das Feld wächst und schrumpft mit den Spalten.
+                    cont.w += widths.iter().sum::<f32>() - before;
+                }
                 Body::File { file, name, size } => file_body(app, ui, cid, file, name, *size, w, z),
                 Body::Image { file, h, .. } => image_body(app, ui, cid, file, w, *h * z),
                 Body::Graph { expr, h, range } => graph_body(app, ui, cid, expr, range, w, *h * z, z, text_color),
@@ -843,6 +848,8 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                     p.tags.clear();
                 } else if p.indent > 0 {
                     p.indent -= 1;
+                } else if p.rule {
+                    p.rule = false;
                 } else if i > 0 {
                     act = Some(ParaAct::MergeUp(i));
                 }
@@ -871,6 +878,11 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
         let marker = markers[i].clone();
         let pending = if focused { app.pending_fmt } else { None };
         let align = para.align;
+
+        if para.rule {
+            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 11.0 * z), Sense::hover());
+            ui.painter().line_segment([pos2(r.left(), r.center().y), pos2(r.right(), r.center().y)], EStroke::new(1.0, text_color.gamma_multiply(0.35)));
+        }
 
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -968,6 +980,13 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             }
             if out.response.changed() {
                 para.fmt = richtext::edit_fmt(&old_text, &para.text, &old_fmt, pending);
+                if app.lib.settings.auto_lists && style == ParaStyle::Normal && para.list == ListKind::None && typing::is_rule(&para.text) {
+                    para.text.clear();
+                    para.fmt.clear();
+                    para.rule = true;
+                    app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(0) });
+                    ui.ctx().request_repaint();
+                }
                 // "* ", "- ", "+ " and "1. " at the start of a line begin a list.
                 if app.lib.settings.auto_lists && para.list == ListKind::None && style == ParaStyle::Normal {
                     let cur = out.cursor_range.map(|r| r.primary.ccursor.index);
@@ -1135,6 +1154,7 @@ fn split_lines(mut p: Paragraph, cursor: usize) -> (Vec<Paragraph>, usize, usize
                 list: p.list,
                 tags: p.tags.clone(),
                 align: p.align,
+                rule: p.rule && j == 0,
             };
             if j > 0 {
                 if p.style.is_heading() {
@@ -1274,6 +1294,22 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
         }
         ui.painter().set(shade_slot, Shape::Vec(fills));
     }
+    if rows > 0 && cols > 0 && app.tool == Tool::Type && !app.printing {
+        let top = rects[0].iter().map(|r| r.top()).fold(f32::INFINITY, f32::min);
+        let bottom = rects[rows - 1].iter().map(|r| r.bottom()).fold(f32::NEG_INFINITY, f32::max);
+        for col in 0..cols {
+            let x = rects[0][col].left() + widths[col] * z;
+            let grip = Rect::from_min_max(pos2(x - 3.0, top), pos2(x + 3.0, bottom));
+            let resp = ui.interact(grip, Id::new(("colw", cid, col)), Sense::drag());
+            if resp.hovered() || resp.dragged() {
+                ui.ctx().set_cursor_icon(CursorIcon::ResizeColumn);
+                ui.painter().line_segment([pos2(x, top), pos2(x, bottom)], EStroke::new(2.0, style::accent()));
+            }
+            if resp.dragged() {
+                widths[col] = (widths[col] + resp.drag_delta().x / z).max(30.0);
+            }
+        }
+    }
     if borders && rows > 0 && cols > 0 {
         let painter = ui.painter();
         let stroke = EStroke::new(1.0, line_col);
@@ -1368,6 +1404,21 @@ fn graph_body(app: &mut App, ui: &mut Ui, cid: u64, expr: &mut String, range: &m
         }
         if run.len() > 1 {
             p.add(Shape::line(run, EStroke::new(1.8 * z, col)));
+        }
+    }
+    let names = crate::graph::functions(expr);
+    if names.len() > 1 {
+        let font = FontId::proportional(11.0 * z);
+        let lines: Vec<_> = names.iter().enumerate().map(|(k, f)| p.layout_no_wrap(format!("y = {f}"), font.clone(), colors[k % colors.len()])).collect();
+        let w = lines.iter().map(|g| g.size().x).fold(0.0, f32::max);
+        let h: f32 = lines.iter().map(|g| g.size().y).sum();
+        let back = Rect::from_min_size(r.left_top() + vec2(6.0, 6.0) * z, vec2(w + 12.0 * z, h + 6.0 * z));
+        p.rect_filled(back, 4.0, pal.group);
+        let mut y = back.top() + 3.0 * z;
+        for (k, g) in lines.into_iter().enumerate() {
+            let height = g.size().y;
+            p.galley(pos2(back.left() + 6.0 * z, y), g, colors[k % colors.len()]);
+            y += height;
         }
     }
     p.rect_stroke(r, 6.0, EStroke::new(1.0, pal.separator));
