@@ -1,0 +1,211 @@
+//! Abläufe wie in der Bedienung, ohne Fenster: anlegen, verschieben, löschen, wiederherstellen,
+//! auch mit geschützten Abschnitten. Geprüft wird auch, was danach auf der Platte steht.
+
+use crate::app::App;
+use crate::model::*;
+use crate::store::{read_file, Store};
+use std::path::{Path, PathBuf};
+
+struct Sandbox(PathBuf);
+
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn start(name: &str) -> (App, Sandbox) {
+    let dir = std::env::temp_dir().join(format!("nb-ablauf-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("bilder")).unwrap();
+    let app = App::blank(Library::sample(), dir.clone(), Store::default(), false, None);
+    (app, Sandbox(dir))
+}
+
+fn save(app: &mut App) {
+    app.autosave(0.0, true);
+    app.save_versions();
+    assert!(!app.save_failed, "{}", app.status);
+}
+
+fn reload(dir: &Path) -> Library {
+    Store::load(dir).unwrap().unwrap().0
+}
+
+/// Steht `needle` in irgendeiner Datei unter `dir`?
+fn on_disk(dir: &Path, needle: &str) -> bool {
+    std::fs::read_dir(dir).unwrap().flatten().any(|e| {
+        let p = e.path();
+        if p.is_dir() {
+            on_disk(&p, needle)
+        } else {
+            std::fs::read(&p).unwrap().windows(needle.len()).any(|w| w == needle.as_bytes())
+        }
+    })
+}
+
+fn titles(app: &App, s: usize) -> Vec<String> {
+    app.lib.notebooks[0].sections[s].pages.iter().map(|p| p.title.clone()).collect()
+}
+
+/// Legt eine Seite mit eigenem Bild in den Abschnitt `s` und gibt ihre Stelle zurück.
+fn secret_page(app: &mut App, s: usize, title: &str, picture: &str) -> usize {
+    app.go(0, s, 0);
+    app.add_page(0, title);
+    std::fs::write(app.data_dir.join("bilder").join(format!("{picture}.png")), picture).unwrap();
+    let id = app.lib.new_id();
+    let page = app.cur_page_mut().unwrap();
+    assert_eq!(page.title, title);
+    page.items.push(Container { id, x: 0.0, y: 0.0, w: 10.0, body: Body::Image { file: format!("{picture}.png"), h: 10.0, text: String::new() } });
+    app.page
+}
+
+fn picture_of(app: &App, page: &Page) -> Vec<u8> {
+    let file = page.items.iter().find_map(|c| match &c.body {
+        Body::Image { file, .. } => Some(file),
+        _ => None,
+    });
+    read_file(&app.data_dir.join("bilder").join(file.unwrap()), app.keys.values()).unwrap()
+}
+
+#[test]
+fn pages_are_created_moved_deleted_and_restored() {
+    let (mut app, dir) = start("seiten");
+    let before = titles(&app, 0);
+    let projects = titles(&app, 1).len();
+    app.go(0, 0, 0);
+    app.add_page(0, "Neu");
+    assert_eq!(titles(&app, 0).len(), before.len() + 1);
+    save(&mut app);
+    assert!(reload(&dir.0) == app.lib);
+
+    let p = app.page;
+    app.remember("Seite verschoben");
+    assert!(app.move_page((0, 0, p), (0, 1)));
+    assert_eq!(titles(&app, 0), before);
+    assert_eq!(titles(&app, 1).last().unwrap(), "Neu");
+    app.undo_move();
+    assert_eq!(titles(&app, 1).len(), projects);
+    assert!(titles(&app, 0).contains(&"Neu".to_string()));
+
+    let p = titles(&app, 0).iter().position(|t| t == "Neu").unwrap();
+    app.delete_page(0, 0, p);
+    assert_eq!(titles(&app, 0), before);
+    save(&mut app);
+    assert!(reload(&dir.0) == app.lib);
+    app.restore(app.lib.trash.len() - 1);
+    assert_eq!(titles(&app, 0).last().unwrap(), "Neu");
+    assert!(app.lib.trash.is_empty());
+    save(&mut app);
+    assert!(reload(&dir.0) == app.lib);
+}
+
+#[test]
+fn a_deleted_section_comes_back_with_its_pages() {
+    let (mut app, dir) = start("abschnitt");
+    let (count, pages) = (app.lib.notebooks[0].sections.len(), titles(&app, 0));
+    let id = app.lib.notebooks[0].sections[0].id;
+    app.delete_section(0, 0);
+    assert_eq!(app.lib.notebooks[0].sections.len(), count - 1);
+    save(&mut app);
+    assert!(reload(&dir.0) == app.lib);
+    app.restore(0);
+    let back = app.lib.notebooks[0].sections.iter().position(|s| s.id == id).unwrap();
+    assert_eq!(titles(&app, back), pages);
+    save(&mut app);
+    assert!(reload(&dir.0) == app.lib);
+}
+
+#[test]
+fn protected_sections_keep_their_secrets_through_the_trash() {
+    let (mut app, dir) = start("tresor-papierkorb");
+    let p = secret_page(&mut app, 0, "Streng geheim", "BILDGEHEIMNIS");
+    save(&mut app);
+    assert!(on_disk(&dir.0, "Streng geheim"));
+    let sid = app.lib.notebooks[0].sections[0].id;
+    app.set_password(sid, "pw");
+    let hidden = |dir: &Path| !on_disk(dir, "Streng geheim") && !on_disk(dir, "BILDGEHEIMNIS");
+    assert!(hidden(&dir.0), "nach dem Schützen");
+
+    // Ein früherer Stand bleibt nur im Speicher.
+    let page = app.lib.notebooks[0].sections[0].pages[p].clone();
+    app.keep_version(&page, true);
+    app.versions_dirty = true;
+    save(&mut app);
+    assert!(hidden(&dir.0), "Verlauf");
+
+    app.delete_page(0, 0, p);
+    assert!(matches!(app.lib.trash[0].what, Trashed::SealedPage { .. }));
+    save(&mut app);
+    assert!(hidden(&dir.0), "im Papierkorb");
+
+    // Auch bei gesperrtem Abschnitt kommt die Seite verschlüsselt zurück.
+    app.lock_section(sid);
+    assert!(app.is_locked(sid) && app.keys.is_empty());
+    app.restore(0);
+    save(&mut app);
+    assert!(hidden(&dir.0), "gesperrt wiederhergestellt");
+    assert!(!app.unlock(sid, "falsch"));
+    assert!(app.unlock(sid, "pw"));
+    let page = app.lib.notebooks[0].sections[0].pages.iter().find(|p| p.title == "Streng geheim").unwrap().clone();
+    assert_eq!(picture_of(&app, &page), b"BILDGEHEIMNIS");
+
+    // Der ganze Abschnitt in den Papierkorb und zurück.
+    app.delete_section(0, 0);
+    assert!(app.keys.is_empty());
+    save(&mut app);
+    assert!(hidden(&dir.0), "Abschnitt im Papierkorb");
+    app.restore(0);
+    save(&mut app);
+    assert!(hidden(&dir.0), "Abschnitt zurück");
+    assert!(app.unlock(sid, "pw"));
+    let s = app.lib.notebooks[0].sections.iter().position(|s| s.id == sid).unwrap();
+    let page = app.lib.notebooks[0].sections[s].pages.iter().find(|p| p.title == "Streng geheim").unwrap().clone();
+    assert_eq!(picture_of(&app, &page), b"BILDGEHEIMNIS");
+}
+
+#[test]
+fn protected_sections_and_moving_pages() {
+    let (mut app, dir) = start("tresor-verschieben");
+    let p = secret_page(&mut app, 0, "Streng geheim", "BILDGEHEIMNIS");
+    let id = app.lib.notebooks[0].sections[0].pages[p].id;
+    let (first, second) = (app.lib.notebooks[0].sections[0].id, app.lib.notebooks[0].sections[1].id);
+    app.set_password(first, "eins");
+    let hidden = |dir: &Path| !on_disk(dir, "Streng geheim") && !on_disk(dir, "BILDGEHEIMNIS");
+    let find = |app: &App| {
+        let (n, s, p) = app.lib.find_page(id).unwrap();
+        ((n, s, p), app.lib.notebooks[n].sections[s].pages[p].clone())
+    };
+
+    // In einen offenen Abschnitt: danach ist sie bewusst lesbar.
+    let (at, _) = find(&app);
+    assert!(app.move_page(at, (0, 2)));
+    save(&mut app);
+    assert!(on_disk(&dir.0, "Streng geheim") && on_disk(&dir.0, "BILDGEHEIMNIS"));
+
+    // Zurück, dann in einen zweiten geschützten mit anderem Kennwort.
+    let (at, _) = find(&app);
+    assert!(app.move_page(at, (0, 0)));
+    save(&mut app);
+    assert!(hidden(&dir.0), "zurück im Tresor");
+    app.set_password(second, "zwei");
+    let (at, _) = find(&app);
+    assert!(app.move_page(at, (0, 1)));
+    save(&mut app);
+    assert!(hidden(&dir.0), "zwischen zwei Kennwörtern");
+
+    // Nach dem Sperren des alten Abschnitts bleibt das Bild lesbar.
+    app.lock_section(first);
+    let (at, page) = find(&app);
+    assert_eq!(picture_of(&app, &page), b"BILDGEHEIMNIS");
+
+    // In einen gesperrten Abschnitt geht nichts.
+    assert!(!app.move_page(at, (0, 0)));
+    assert_eq!(find(&app).0, at);
+    app.lock_section(second);
+    save(&mut app);
+    assert!(hidden(&dir.0), "alles gesperrt");
+
+    let back = reload(&dir.0);
+    assert!(back.notebooks[0].sections[0].pages.is_empty() && back.notebooks[0].sections[1].pages.is_empty());
+}
