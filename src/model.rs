@@ -743,6 +743,12 @@ pub struct Settings {
     pub shrink_images: bool,
     #[serde(default)]
     pub pens: Vec<SavedPen>,
+    /// Eigene Schrift- und Stiftfarben.
+    #[serde(default)]
+    pub own_colors: Vec<Rgb>,
+    /// Eigene Textmarkerfarben.
+    #[serde(default)]
+    pub own_highlights: Vec<Rgb>,
     /// Eigene Kürzel: getipptes Wort und sein Ersatz.
     #[serde(default)]
     pub replacements: Vec<(String, String)>,
@@ -807,6 +813,8 @@ impl Default for Settings {
             smooth_ink: true,
             shrink_images: true,
             pens: vec![],
+            own_colors: vec![],
+            own_highlights: vec![],
             replacements: vec![],
             saved_searches: vec![],
             ocr: true,
