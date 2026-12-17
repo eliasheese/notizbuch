@@ -37,6 +37,31 @@ pub fn replacement(text: &str, cursor: usize) -> Option<(usize, usize, &'static 
     }
 }
 
+/// Ein eigenes Kürzel, das gerade mit Leerzeichen oder Satzzeichen abgeschlossen wurde.
+/// Groß begonnen getippt, wird auch der Ersatz groß begonnen.
+pub fn shortcut(text: &str, cursor: usize, list: &[(String, String)]) -> Option<(usize, usize, String)> {
+    let c: Vec<char> = text.chars().take(cursor).collect();
+    if c.len() != cursor || cursor < 2 || !(c[cursor - 1] == ' ' || ".,;:!?)".contains(c[cursor - 1])) {
+        return None;
+    }
+    let end = cursor - 1;
+    let start = c[..end].iter().rposition(|x| x.is_whitespace() || "([{„‚".contains(*x)).map_or(0, |i| i + 1);
+    let word: String = c[start..end].iter().collect();
+    let upper = |s: &str| {
+        let mut it = s.chars();
+        it.next().map_or(String::new(), |f| f.to_uppercase().chain(it).collect())
+    };
+    list.iter()
+        .find_map(|(from, to)| {
+            if *from == word {
+                Some(to.clone())
+            } else {
+                (upper(from) == word).then(|| upper(to))
+            }
+        })
+        .map(|to| (start, end, to))
+}
+
 /// Ersetzt im Absatz und gibt die neue Schreibmarke zurück.
 pub fn replace(p: &mut Paragraph, cursor: usize, (start, end, with): (usize, usize, &str)) -> usize {
     p.normalize();
@@ -208,5 +233,20 @@ mod tests {
         assert_eq!(count(&page), Counts { words: 5, chars: 25, chars_without_space: 21 });
         assert_eq!(count(&page).minutes(), 1);
         assert_eq!(Counts::default().minutes(), 0);
+    }
+}
+
+#[cfg(test)]
+mod shortcut_tests {
+    use super::*;
+
+    #[test]
+    fn own_abbreviations_expand_after_a_separator() {
+        let list = vec![("mfg".to_string(), "Mit freundlichen Grüßen".to_string()), ("zb".to_string(), "zum Beispiel".to_string())];
+        assert_eq!(shortcut("mfg ", 4, &list), Some((0, 3, "Mit freundlichen Grüßen".into())));
+        assert_eq!(shortcut("Zb,", 3, &list), Some((0, 2, "Zum Beispiel".into())));
+        assert_eq!(shortcut("(zb)", 4, &list), Some((1, 3, "zum Beispiel".into())));
+        assert_eq!(shortcut("azb ", 4, &list), None);
+        assert_eq!(shortcut("zb", 2, &list), None);
     }
 }

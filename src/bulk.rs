@@ -159,6 +159,36 @@ impl App {
         };
     }
 
+    /// Alle Seiten des Abschnitts oder Notizbuchs in einem PDF; geschützte bleiben draußen.
+    pub fn export_many_pdf(&mut self, whole_notebook: bool) {
+        let ids: Vec<u64> = self.export_sections(whole_notebook).iter().flat_map(|s| s.pages.iter().map(|p| p.id)).collect();
+        if ids.is_empty() {
+            self.status = "Geschützte Abschnitte werden nicht gesammelt exportiert".into();
+            return;
+        }
+        let nb = &self.lib.notebooks[self.nb];
+        let title = if whole_notebook { nb.name.clone() } else { nb.sections[self.sec].name.clone() };
+        let Some(path) = rfd::FileDialog::new().set_file_name(format!("{}.pdf", clean(&title))).add_filter("PDF", &["pdf"]).save_file() else { return };
+        let data = self.pages_pdf(&ids);
+        self.status = match std::fs::write(&path, data) {
+            Ok(()) => format!("{} Seite(n) exportiert: {}", ids.len(), path.display()),
+            Err(e) => format!("Export fehlgeschlagen: {e}"),
+        };
+    }
+
+    fn pages_pdf(&mut self, ids: &[u64]) -> Vec<u8> {
+        let here = (self.nb, self.sec, self.page);
+        let mut pictures = vec![];
+        for &id in ids {
+            if let Some((n, s, p)) = self.lib.find_page(id) {
+                (self.nb, self.sec, self.page) = (n, s, p);
+                pictures.extend(crate::render::page(self));
+            }
+        }
+        (self.nb, self.sec, self.page) = here;
+        crate::render::pdf_pages(&pictures.iter().map(|(img, bg)| (img, *bg)).collect::<Vec<_>>())
+    }
+
     pub fn export_png(&mut self) {
         let Some(title) = self.cur_page().map(page_title) else { return };
         let Some(path) = rfd::FileDialog::new().set_file_name(format!("{}.png", clean(&title))).add_filter("Bild", &["png"]).save_file() else { return };

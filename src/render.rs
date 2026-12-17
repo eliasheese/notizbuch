@@ -161,25 +161,36 @@ pub fn page(app: &mut App) -> Option<(image::RgbImage, [u8; 3])> {
 
 /// Cuts the picture into A4 sheets and wraps them in a PDF.
 pub fn pdf(img: &image::RgbImage, bg: [u8; 3]) -> Vec<u8> {
+    pdf_pages(&[(img, bg)])
+}
+
+/// Wie `pdf`, für mehrere Seiten hintereinander; jede beginnt auf einem neuen Blatt.
+pub fn pdf_pages(pictures: &[(&image::RgbImage, [u8; 3])]) -> Vec<u8> {
     const A4: (f32, f32) = (595.0, 842.0);
     const MARGIN: f32 = 28.0;
-    let (w, h) = (img.width(), img.height());
-    // Points per pixel: the page fills the sheet's width, but is never enlarged.
-    let k = ((A4.0 - 2.0 * MARGIN) / w as f32).min(0.75 / SCALE);
-    let sheet = ((A4.1 - 2.0 * MARGIN) / k) as u32;
-    let mut cuts = vec![0u32];
-    while cuts[cuts.len() - 1] + sheet < h {
-        let from = cuts[cuts.len() - 1];
-        // Break where the fewest dark pixels are, near the end of the sheet.
-        let dark = |y: u32| (0..w).step_by(2).filter(|&x| img.get_pixel(x, y).0.iter().map(|&c| c as u32).sum::<u32>() < 420).count();
-        let cut = (from + sheet * 85 / 100..from + sheet).rev().min_by_key(|&y| dark(y)).unwrap_or(from + sheet);
-        cuts.push(cut);
+    let scale_for = |w: u32| ((A4.0 - 2.0 * MARGIN) / w as f32).min(0.75 / SCALE);
+    // Ein Blatt: Bild, Hintergrund, oberer und unterer Rand im Bild.
+    let mut sheets: Vec<(&image::RgbImage, [u8; 3], u32, u32)> = vec![];
+    for &(img, bg) in pictures {
+        let (w, h) = (img.width(), img.height());
+        // Points per pixel: the page fills the sheet's width, but is never enlarged.
+        let k = scale_for(w);
+        let sheet = ((A4.1 - 2.0 * MARGIN) / k) as u32;
+        let mut cuts = vec![0u32];
+        while cuts[cuts.len() - 1] + sheet < h {
+            let from = cuts[cuts.len() - 1];
+            // Break where the fewest dark pixels are, near the end of the sheet.
+            let dark = |y: u32| (0..w).step_by(2).filter(|&x| img.get_pixel(x, y).0.iter().map(|&c| c as u32).sum::<u32>() < 420).count();
+            let cut = (from + sheet * 85 / 100..from + sheet).rev().min_by_key(|&y| dark(y)).unwrap_or(from + sheet);
+            cuts.push(cut);
+        }
+        cuts.push(h);
+        sheets.extend(cuts.windows(2).map(|c| (img, bg, c[0], c[1])));
     }
-    cuts.push(h);
 
     let mut out: Vec<u8> = b"%PDF-1.4\n".to_vec();
     let mut offsets: Vec<usize> = vec![];
-    let n = cuts.len() - 1;
+    let n = sheets.len();
     let object = |out: &mut Vec<u8>, offsets: &mut Vec<usize>, head: String, stream: Option<&[u8]>| {
         offsets.push(out.len());
         out.extend(format!("{} 0 obj\n{head}\n", offsets.len()).bytes());
@@ -193,8 +204,9 @@ pub fn pdf(img: &image::RgbImage, bg: [u8; 3]) -> Vec<u8> {
     object(&mut out, &mut offsets, "<< /Type /Catalog /Pages 2 0 R >>".into(), None);
     let kids: String = (0..n).map(|i| format!("{} 0 R ", 3 + i * 3)).collect();
     object(&mut out, &mut offsets, format!("<< /Type /Pages /Count {n} /Kids [ {kids}] >>"), None);
-    for i in 0..n {
-        let (top, part) = (cuts[i], cuts[i + 1] - cuts[i]);
+    for (i, &(img, bg, top, end)) in sheets.iter().enumerate() {
+        let (w, part) = (img.width(), end - top);
+        let k = scale_for(w);
         let slice = image::imageops::crop_imm(img, 0, top, w, part).to_image();
         let mut jpg = vec![];
         let _ = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg, 92).encode_image(&slice);

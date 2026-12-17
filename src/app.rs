@@ -661,6 +661,10 @@ impl App {
         p.level = level;
         p.lines = self.lib.settings.new_page_lines;
         p.color = self.lib.settings.new_page_color;
+        if title.is_empty() {
+            let sid = self.lib.notebooks[self.nb].sections[self.sec].id;
+            self.lib.apply_section_template(sid, &mut p);
+        }
         let sec = &mut self.lib.notebooks[self.nb].sections[self.sec];
         // Insert after the current page and its subpages.
         let mut at = sec.pages.len();
