@@ -2,14 +2,69 @@
 //! the `\name` input, its suggestions and the formula tab share.
 
 use crate::math::{self, Deco, MNode, MatAlign, Row};
+use crate::mathsyms::MORE;
 
-pub const FUNCTIONS: [&str; 35] = [
+pub const FUNCTIONS: [&str; 62] = [
     "arcsin", "arccos", "arctan", "arccot", "arsinh", "arcosh", "artanh", "sinh", "cosh", "tanh", "coth", "sin", "cos", "tan", "cot", "sec", "csc",
-    "ln", "log", "lg", "exp", "lim", "max", "min", "sup", "inf", "det", "dim", "ker", "gcd", "ggT", "kgV", "arg", "deg", "mod",
+    "ln", "log", "lg", "exp", "lim", "max", "min", "sup", "inf", "det", "dim", "ker", "gcd", "ggT", "kgV", "arg", "deg", "mod", "limsup", "liminf",
+    "arcsec", "arccsc", "arcsinh", "arccosh", "arctanh", "asin", "acos", "atan", "sech", "csch", "arcoth", "Pr", "hom", "lcm", "sgn", "erf", "grad", "rot",
+    "div", "argmax", "argmin", "ess", "Im", "Re", "Var",
 ];
 
-/// Functions whose index stands underneath in a formula of its own.
-pub const LIMIT_FUNCTIONS: [&str; 8] = ["lim", "max", "min", "sup", "inf", "det", "gcd", "ggT"];
+/// Recognised even when other letters stand directly in front, as in `xsin`.
+pub const COMMON_FUNCTIONS: [&str; 22] = [
+    "arcsin", "arccos", "arctan", "arccot", "arsinh", "arcosh", "artanh", "sinh", "cosh", "tanh", "coth", "sin", "cos", "tan", "cot", "ln", "log", "exp",
+    "lim", "max", "min", "det",
+];
+
+/// Those LaTeX knows as commands.
+const LATEX_FUNCTIONS: [&str; 33] = [
+    "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh", "coth", "sin", "cos", "tan", "cot", "sec", "csc", "ln", "log", "lg", "exp", "lim", "max", "min",
+    "sup", "inf", "det", "dim", "ker", "gcd", "arg", "deg", "Pr", "hom", "limsup", "liminf", "injlim",
+];
+
+/// Functions whose index stands underneath.
+pub const LIMIT_FUNCTIONS: [&str; 14] = ["lim", "lim sup", "lim inf", "max", "min", "sup", "inf", "det", "gcd", "ggT", "lcm", "Pr", "argmax", "argmin"];
+
+/// Arrows that grow with a text on them.
+pub fn stretches(c: char) -> bool {
+    matches!(c, '→' | '←' | '↔' | '⇒' | '⇐' | '⇔')
+}
+
+/// Accents, typed after their letter.
+pub fn accent(name: &str) -> Option<Deco> {
+    Some(match name {
+        "hat" | "widehat" => Deco::Hat,
+        "check" => Deco::Check,
+        "tilde" | "widetilde" => Deco::Tilde,
+        "acute" => Deco::Acute,
+        "grave" => Deco::Grave,
+        "dot" => Deco::Dot,
+        "ddot" => Deco::DDot,
+        "dddot" => Deco::DDDot,
+        "breve" => Deco::Breve,
+        "bar" | "Bar" => Deco::Bar,
+        "ubar" => Deco::Under,
+        "vec" | "rhvec" | "hvec" => Deco::Vec,
+        "lvec" | "lhvec" => Deco::LVec,
+        _ => return None,
+    })
+}
+
+/// Brackets and alignment of the matrix commands.
+pub fn matrix_kind(name: &str) -> Option<(char, char, MatAlign)> {
+    Some(match name {
+        "matrix" => (' ', ' ', MatAlign::Center),
+        "pmatrix" => ('(', ')', MatAlign::Center),
+        "bmatrix" => ('[', ']', MatAlign::Center),
+        "Bmatrix" => ('{', '}', MatAlign::Center),
+        "vmatrix" => ('|', '|', MatAlign::Center),
+        "Vmatrix" => ('‖', '‖', MatAlign::Center),
+        "cases" => ('{', ' ', MatAlign::Left),
+        "eqarray" => (' ', ' ', MatAlign::Eq),
+        _ => return None,
+    })
+}
 
 pub type Group = (&'static str, &'static [(&'static str, char)]);
 
@@ -73,12 +128,20 @@ pub const SYMBOLS: &[Group] = &[
 
 /// Names that only make sense while typing; LaTeX does not know them.
 const ALIASES: &[(&str, &str)] = &[
-    ("bruch", "\\frac{}{}"), ("wurzel", "\\sqrt{}"), ("root", "\\sqrt[]{}"), ("matrix", "\\begin{pmatrix} & \\\\ & \\end{pmatrix}"),
+    ("bruch", "\\frac{}{}"), ("wurzel", "\\sqrt{}"), ("root", "\\sqrt[]{}"), ("matrix", "\\begin{matrix} & \\\\ & \\end{matrix}"),
+    ("pmatrix", "\\begin{pmatrix} & \\\\ & \\end{pmatrix}"), ("vmatrix", "\\begin{vmatrix} & \\\\ & \\end{vmatrix}"),
+    ("Bmatrix", "\\begin{Bmatrix} & \\\\ & \\end{Bmatrix}"), ("Vmatrix", "\\begin{Vmatrix} & \\\\ & \\end{Vmatrix}"),
+    ("eqarray", "\\begin{aligned} & \\\\ & \\end{aligned}"), ("cbrt", "\\sqrt[3]{}"), ("qdrt", "\\sqrt[4]{}"), ("acute", "\\acute{}"),
+    ("grave", "\\grave{}"), ("dddot", "\\dddot{}"), ("lvec", "\\overleftarrow{}"), ("overbar", "\\bar{}"), ("underbar", "\\underline{}"),
+    ("rect", "\\boxed{}"), ("choose", "\\binom{}{}"), ("atop", "\\begin{matrix} \\\\ \\end{matrix}"), ("above", "\\overset{}{}"),
+    ("below", "\\underset{}{}"), ("lbrace", "\\{"), ("lbrack", "["), ("lfloor", "\\lfloor "), ("lceil", "\\lceil "), ("bra", "\\langle "),
+    ("langle", "\\langle "), ("vert", "|"), ("Vert", "\\|"), ("vbar", "|"), ("quad", "\\quad "), ("emsp", "\\quad "), ("thinsp", "\\, "),
+    ("medsp", "\\, "), ("thicksp", "\\, "), ("nbsp", "\\, "), ("ensp", "\\, "),
     ("bmatrix", "\\begin{bmatrix} & \\\\ & \\end{bmatrix}"), ("det2", "\\begin{vmatrix} & \\\\ & \\end{vmatrix}"),
     ("vector", "\\begin{pmatrix}\\\\\\\\\\end{pmatrix}"), ("cases", "\\begin{cases} & \\\\ & \\end{cases}"), ("abs", "\\left|\\right|"),
     ("norm", "\\left\\|\\right\\|"), ("floor", "\\left\\lfloor\\right\\rfloor"), ("ceil", "\\left\\lceil\\right\\rceil"),
-    ("lim", "\\lim_{}"), ("limit", "\\lim_{}"), ("aligned", "\\begin{aligned} & \\\\ & \\end{aligned}"), ("xrightarrow", "\\xrightarrow{}"),
-    ("summe", "\\sum_{}^{}"), ("integral", "\\int_{}^{}"), ("frac", "\\frac{}{}"), ("sqrt", "\\sqrt{}"), ("binom", "\\binom{}{}"),
+    ("lim", "\\lim_{}\\placeholder "), ("limit", "\\lim_{}\\placeholder "), ("aligned", "\\begin{aligned} & \\\\ & \\end{aligned}"), ("xrightarrow", "\\xrightarrow{}"),
+    ("summe", "\\sum_{}^{}\\placeholder "), ("integral", "\\int_{}^{}\\placeholder "), ("produkt", "\\prod_{}^{}\\placeholder "), ("frac", "\\frac{}{}"), ("sqrt", "\\sqrt{}"), ("binom", "\\binom{}{}"),
     ("text", "\\text{}"), ("hat", "\\hat{}"), ("check", "\\check{}"), ("tilde", "\\tilde{}"), ("bar", "\\bar{}"), ("vec", "\\vec{}"),
     ("dot", "\\dot{}"), ("ddot", "\\ddot{}"), ("breve", "\\breve{}"), ("underline", "\\underline{}"), ("overline", "\\bar{}"),
     ("boxed", "\\boxed{}"), ("cancel", "\\cancel{}"), ("overbrace", "\\overbrace{}^{}"), ("underbrace", "\\underbrace{}_{}"),
@@ -92,11 +155,11 @@ pub const STRUCTURES: &[(&str, &[(&str, &str)])] = &[
     ("Wurzel", &[("Quadratwurzel", "\\sqrt{}"), ("n-te Wurzel", "\\sqrt[]{}"), ("Kubikwurzel", "\\sqrt[3]{}")]),
     (
         "Integral",
-        &[("Integral", "\\int"), ("Mit Grenzen", "\\int_{}^{}"), ("Doppelt", "\\iint_{}"), ("Dreifach", "\\iiint_{}"), ("Kontur", "\\oint_{}"), ("Stammfunktion", "\\left[\\right]_{}^{}")],
+        &[("Integral", "\\int \\placeholder "), ("Mit Grenzen", "\\int_{}^{}\\placeholder "), ("Doppelt", "\\iint_{}\\placeholder "), ("Dreifach", "\\iiint_{}\\placeholder "), ("Kontur", "\\oint_{}\\placeholder "), ("Stammfunktion", "\\left[\\right]_{}^{}")],
     ),
     (
         "Summe",
-        &[("Summe", "\\sum_{}^{}"), ("Summe, unten", "\\sum_{}"), ("Produkt", "\\prod_{}^{}"), ("Vereinigung", "\\bigcup_{}^{}"), ("Schnitt", "\\bigcap_{}^{}"), ("Koprodukt", "\\coprod_{}^{}")],
+        &[("Summe", "\\sum_{}^{}\\placeholder "), ("Summe, unten", "\\sum_{}\\placeholder "), ("Produkt", "\\prod_{}^{}\\placeholder "), ("Vereinigung", "\\bigcup_{}^{}\\placeholder "), ("Schnitt", "\\bigcap_{}^{}\\placeholder "), ("Koprodukt", "\\coprod_{}^{}\\placeholder ")],
     ),
     (
         "Klammer",
@@ -108,7 +171,7 @@ pub const STRUCTURES: &[(&str, &[(&str, &str)])] = &[
     ),
     (
         "Funktion",
-        &[("Grenzwert", "\\lim_{}"), ("Sinus", "\\sin"), ("Kosinus", "\\cos"), ("Tangens", "\\tan"), ("Logarithmus", "\\log_{}"), ("Natürlicher Log.", "\\ln"), ("Maximum", "\\max_{}"), ("Minimum", "\\min_{}")],
+        &[("Grenzwert", "\\lim_{}\\placeholder "), ("Sinus", "\\sin \\placeholder "), ("Kosinus", "\\cos \\placeholder "), ("Tangens", "\\tan \\placeholder "), ("Logarithmus", "\\log_{}\\placeholder "), ("Natürlicher Log.", "\\ln \\placeholder "), ("Maximum", "\\max_{}\\placeholder "), ("Minimum", "\\min_{}\\placeholder ")],
     ),
     (
         "Akzent",
@@ -148,7 +211,7 @@ pub const GALLERY: &[(&str, &str)] = &[
 ];
 
 fn symbol(name: &str) -> Option<char> {
-    SYMBOLS.iter().flat_map(|g| g.1).find(|(n, _)| *n == name).map(|x| x.1)
+    SYMBOLS.iter().flat_map(|g| g.1).chain(MORE).find(|(n, _)| *n == name).map(|x| x.1)
 }
 
 /// What `\name` inserts, as LaTeX with empty fields.
@@ -156,13 +219,20 @@ pub fn command_tex(name: &str) -> Option<String> {
     if let Some((_, t)) = ALIASES.iter().find(|(n, _)| *n == name) {
         return Some(t.to_string());
     }
+    // `\doubleR`, `\scriptL`, `\frakturg`
+    for (p, cmd) in [("double", "mathbb"), ("script", "mathcal"), ("fraktur", "mathfrak"), ("frak", "mathfrak")] {
+        let Some(rest) = name.strip_prefix(p) else { continue };
+        if rest.len() == 1 && rest.chars().all(|c| c.is_ascii_alphabetic()) {
+            return Some(format!("\\{cmd}{{{rest}}}"));
+        }
+    }
     (symbol(name).is_some() || FUNCTIONS.contains(&name)).then(|| format!("\\{name} "))
 }
 
 /// Suggestions for a half-typed `\name`, exact match first, shorter names before longer ones.
 pub fn suggestions(typed: &str) -> Vec<(&'static str, String)> {
     let low = typed.to_lowercase();
-    let names = ALIASES.iter().map(|a| a.0).chain(SYMBOLS.iter().flat_map(|g| g.1).map(|s| s.0)).chain(FUNCTIONS);
+    let names = ALIASES.iter().map(|a| a.0).chain(SYMBOLS.iter().flat_map(|g| g.1).chain(MORE).map(|s| s.0)).chain(FUNCTIONS);
     let mut v: Vec<&'static str> = names.filter(|n| n.to_lowercase().starts_with(&low)).collect();
     let mut seen = std::collections::HashSet::new();
     v.retain(|n| seen.insert(*n));
@@ -467,6 +537,13 @@ impl P {
             "dot" => acc(Deco::Dot, self.arg()),
             "ddot" => acc(Deco::DDot, self.arg()),
             "breve" => acc(Deco::Breve, self.arg()),
+            "acute" => acc(Deco::Acute, self.arg()),
+            "grave" => acc(Deco::Grave, self.arg()),
+            "dddot" => acc(Deco::DDDot, self.arg()),
+            "overleftarrow" => acc(Deco::LVec, self.arg()),
+            "placeholder" => MNode::Hole(vec![]),
+            "limsup" => MNode::Fun("lim sup".into()),
+            "liminf" => MNode::Fun("lim inf".into()),
             "underline" => acc(Deco::Under, self.arg()),
             "boxed" => acc(Deco::Box, self.arg()),
             "cancel" => acc(Deco::Cancel, self.arg()),
@@ -644,9 +721,8 @@ pub fn to_tex(l: &[MNode]) -> String {
                 s.push_str(&format!("\\{name}{below}{{{}}}", to_tex(a)));
             }
             // Only these are commands in standard LaTeX.
-            MNode::Fun(f) if FUNCTIONS.contains(&f.as_str()) && !matches!(f.as_str(), "arccot" | "arsinh" | "arcosh" | "artanh" | "ggT" | "kgV" | "mod") => {
-                s.push_str(&format!("\\{f} "))
-            }
+            MNode::Fun(f) if LATEX_FUNCTIONS.contains(&f.replace(' ', "").as_str()) => s.push_str(&format!("\\{} ", f.replace(' ', ""))),
+            MNode::Hole(_) => {}
             MNode::Fun(f) => s.push_str(&format!("\\operatorname{{{f}}}")),
             MNode::Text(a) => s.push_str(&format!("\\text{{{}}}", math::to_text(a).replace(['{', '}'], ""))),
             MNode::Acc(d, a) => {
@@ -663,6 +739,10 @@ pub fn to_tex(l: &[MNode]) -> String {
                     Deco::Dot => "dot",
                     Deco::DDot => "ddot",
                     Deco::Breve => "breve",
+                    Deco::Acute => "acute",
+                    Deco::Grave => "grave",
+                    Deco::DDDot => "dddot",
+                    Deco::LVec => "overleftarrow",
                     Deco::Under => "underline",
                     Deco::Box => "boxed",
                     Deco::Cancel => "cancel",
@@ -717,6 +797,7 @@ fn char_tex(c: char) -> String {
         '‖' => "\\|".into(),
         '⟨' | '⟩' | '⌊' | '⌋' | '⌈' | '⌉' => delim_tex(c).into(),
         '^' => "\\text{^}".into(),
+        'ⅆ' | 'ⅅ' | 'ⅇ' | 'ⅈ' | 'ⅉ' => format!("\\mathrm{{{}}}", math::plain_letter(c)),
         c => c.to_string(),
     }
 }
@@ -737,7 +818,7 @@ fn ml(l: &[MNode]) -> String {
     let mut i = 0;
     while i < l.len() {
         let n = &l[i];
-        let big = matches!(n, MNode::Ch('∑' | '∏' | '∐' | '⋃' | '⋂' | '⋁' | '⋀' | '⨁' | '⨂')) || matches!(n, MNode::Acc(Deco::OverBrace | Deco::UnderBrace, _)) || matches!(n, MNode::Fun(f) if LIMIT_FUNCTIONS.contains(&f.as_str()));
+        let big = matches!(n, MNode::Ch(c) if math::is_nary(*c) && !math::is_integral(*c)) || matches!(n, MNode::Acc(Deco::OverBrace | Deco::UnderBrace, _)) || matches!(n, MNode::Fun(f) if LIMIT_FUNCTIONS.contains(&f.as_str()));
         let base = match n {
             MNode::Ch(c) if c.is_ascii_digit() => {
                 let mut s = String::new();
@@ -755,6 +836,8 @@ fn ml(l: &[MNode]) -> String {
             MNode::Ch(' ') => "<mspace width=\"0.22em\"/>".into(),
             MNode::Ch('\u{2003}') => "<mspace width=\"1em\"/>".into(),
             MNode::Ch(c) if c.is_alphabetic() => format!("<mi>{c}</mi>"),
+            MNode::Ch(c) if big => format!("<mo movablelimits=\"false\">{c}</mo>"),
+            MNode::Hole(_) => String::new(),
             MNode::Ch(c) => format!("<mo>{}</mo>", esc(&c.to_string())),
             MNode::Frac(a, b) => format!("<mfrac>{}{}</mfrac>", ml(a), ml(b)),
             MNode::Binom(a, b) => format!("<mrow><mo>(</mo><mfrac linethickness=\"0\">{}{}</mfrac><mo>)</mo></mrow>", ml(a), ml(b)),
@@ -779,6 +862,10 @@ fn ml(l: &[MNode]) -> String {
                     Deco::Dot => ("mover", "˙"),
                     Deco::DDot => ("mover", "¨"),
                     Deco::Breve => ("mover", "˘"),
+                    Deco::Acute => ("mover", "´"),
+                    Deco::Grave => ("mover", "`"),
+                    Deco::DDDot => ("mover", "⃛"),
+                    Deco::LVec => ("mover", "←"),
                     Deco::OverBrace => ("mover", "⏞"),
                     Deco::UnderBrace => ("munder", "⏟"),
                     Deco::Under => ("munder", "_"),
@@ -842,6 +929,7 @@ mod tests {
         for t in GALLERY.iter().map(|g| g.1).chain(STRUCTURES.iter().flat_map(|s| s.1).map(|s| s.1)) {
             let r = parse(t);
             assert!(!r.is_empty(), "{t}");
+            let r: Row = r.into_iter().filter(|n| !matches!(n, MNode::Hole(_))).collect();
             assert!(!math::to_text(&r).contains('\\'), "{t}");
             assert_eq!(parse(&to_tex(&r)), r, "{t} -> {}", to_tex(&r));
         }
@@ -852,7 +940,7 @@ mod tests {
 
     #[test]
     fn every_command_resolves() {
-        for n in SYMBOLS.iter().flat_map(|g| g.1).map(|s| s.0).chain(ALIASES.iter().map(|a| a.0)).chain(FUNCTIONS) {
+        for n in SYMBOLS.iter().flat_map(|g| g.1).chain(MORE).map(|s| s.0).chain(ALIASES.iter().map(|a| a.0)).chain(FUNCTIONS) {
             let t = command_tex(n).unwrap();
             assert!(!math::to_text(&parse(&t)).contains('\\'), "{n}");
         }
@@ -872,6 +960,6 @@ mod tests {
     #[test]
     fn mathml() {
         assert_eq!(ml(&parse("x^2")), "<mrow><msup><mi>x</mi><mrow><mn>2</mn></mrow></msup></mrow>");
-        assert!(ml(&parse("\\sum_{i}^{n} 12,5<3")).contains("<munderover><mo>∑</mo>"));
+        assert!(ml(&parse("\\sum_{i}^{n} 12,5<3")).contains("<munderover><mo movablelimits=\"false\">∑</mo>"));
     }
 }

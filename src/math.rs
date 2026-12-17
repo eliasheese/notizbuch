@@ -22,6 +22,10 @@ pub enum Deco {
     Cancel,
     OverBrace,
     UnderBrace,
+    Acute,
+    Grave,
+    DDDot,
+    LVec,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -58,6 +62,8 @@ pub enum MNode {
     /// Upright function name (sin, lim …).
     Fun(String),
     Text(Row),
+    /// The box where the operand of `∑` or `sin` goes. Always empty: typing into it replaces it.
+    Hole(Row),
 }
 
 impl MNode {
@@ -74,7 +80,7 @@ impl MNode {
         match (self, i) {
             (Frac(a, _) | SubSup(a, _) | Root(a, _) | Binom(a, _) | Over(a, _) | Under(a, _) | Arrow(_, a, _), 0) => Some(a),
             (Frac(_, b) | SubSup(_, b) | Root(_, b) | Binom(_, b) | Over(_, b) | Under(_, b) | Arrow(_, _, b), 1) => Some(b),
-            (Pow(a) | Sub(a) | Sqrt(a) | Paren(_, _, a) | Acc(_, a) | Text(a), 0) => Some(a),
+            (Pow(a) | Sub(a) | Sqrt(a) | Paren(_, _, a) | Acc(_, a) | Text(a) | Hole(a), 0) => Some(a),
             (Mat { cells, .. }, i) => cells.get(i),
             _ => None,
         }
@@ -84,7 +90,7 @@ impl MNode {
         match (self, i) {
             (Frac(a, _) | SubSup(a, _) | Root(a, _) | Binom(a, _) | Over(a, _) | Under(a, _) | Arrow(_, a, _), 0) => Some(a),
             (Frac(_, b) | SubSup(_, b) | Root(_, b) | Binom(_, b) | Over(_, b) | Under(_, b) | Arrow(_, _, b), 1) => Some(b),
-            (Pow(a) | Sub(a) | Sqrt(a) | Paren(_, _, a) | Acc(_, a) | Text(a), 0) => Some(a),
+            (Pow(a) | Sub(a) | Sqrt(a) | Paren(_, _, a) | Acc(_, a) | Text(a) | Hole(a), 0) => Some(a),
             (Mat { cells, .. }, i) => cells.get_mut(i),
             _ => None,
         }
@@ -103,11 +109,19 @@ pub struct Cursor {
     pub anchor: Option<usize>,
     /// Depths of the fields opened by typing `/`, `^` or `_`: an operator typed at their end leaves them.
     pub auto: Vec<usize>,
+    /// Those among them that a closing bracket completes: `√(…)`, `\\overbar(…)`.
+    pub args: Vec<usize>,
+    /// Depths of matrices being typed as `\\matrix(a&b@c&d)`.
+    pub mats: Vec<usize>,
+    /// (Depth, position) where a space ended an operand: a numerator does not reach further back.
+    pub stop: Option<(usize, usize)>,
+    /// A bracket was closed just now: the next space only confirms it.
+    pub closed: bool,
 }
 
 impl Cursor {
     pub fn at(path: Vec<(usize, usize)>, pos: usize) -> Cursor {
-        Cursor { path, pos, anchor: None, auto: vec![] }
+        Cursor { path, pos, ..Default::default() }
     }
     pub fn end(row: &[MNode]) -> Cursor {
         Cursor::at(vec![], row.len())
@@ -154,6 +168,7 @@ pub fn to_text(l: &[MNode]) -> String {
             MNode::Under(a, b) => s.push_str(&format!("{}_({})", to_text(a), to_text(b))),
             MNode::Arrow(c, a, _) => s.push_str(&format!(" {} {c} ", to_text(a))),
             MNode::Fun(f) => s.push_str(f),
+            MNode::Hole(_) => {}
         }
     }
     s
@@ -206,6 +221,9 @@ pub fn cut_sel(root: &mut Row, cur: &mut Cursor) -> Row {
 /// Inserts nodes. A selection moves into their first empty slot; the cursor goes to the next one.
 pub fn insert_row(root: &mut Row, cur: &mut Cursor, mut nodes: Row) {
     fix(root, cur);
+    if cur.sel().is_none() {
+        dissolve(root, cur);
+    }
     let held = cut_sel(root, cur);
     if !held.is_empty() {
         if let Some(p) = first_empty(&nodes) {
@@ -276,54 +294,64 @@ fn ch_at(l: &Row, i: usize) -> Option<char> {
 fn is_atom(l: &Row, i: usize) -> bool {
     match ch_at(l, i) {
         Some(',') => i > 0 && ch_at(l, i - 1).is_some_and(|c| c.is_ascii_digit()) && ch_at(l, i + 1).is_some_and(|c| c.is_ascii_digit()),
-        Some(c) => c.is_alphanumeric() || matches!(c, '.' | '′' | '!' | '∞' | '∂' | '°' | '%'),
+        Some(c) => c.is_alphanumeric() || matches!(c, '.' | '′' | '!' | '∞' | '∂' | '°' | '%' | '∅' | '∇' | '‼'),
         None => false,
     }
 }
 
-/// `/`: the selection or the thing just typed becomes the numerator.
-fn fraction(root: &mut Row, cur: &mut Cursor) {
+#[derive(Clone, Copy, PartialEq)]
+enum Stack {
+    Frac,
+    Binom,
+    /// One above the other without a bar.
+    Plain,
+}
+
+/// `/`: the selection or the operand just typed becomes the numerator.
+fn fraction(root: &mut Row, cur: &mut Cursor, kind: Stack) {
     fix(root, cur);
     let held = cut_sel(root, cur);
+    let lo = cur.stop.filter(|s| s.0 == cur.path.len() && s.1 <= cur.pos).map(|s| s.1).unwrap_or(0);
     let Some(l) = list_mut(root, &cur.path) else { return };
     let end = cur.pos;
     let mut start = end;
     let num = if !held.is_empty() {
         held
-    } else if end > 0 && matches!(&l[end - 1], MNode::Paren('(', ')', _)) && !(end > 1 && matches!(&l[end - 2], MNode::Fun(_))) {
-        start = end - 1;
-        match l.remove(start) {
-            MNode::Paren(_, _, body) => body,
-            n => vec![n],
-        }
     } else {
-        while start > 0 {
-            match &l[start - 1] {
-                MNode::Pow(_) | MNode::Sub(_) | MNode::SubSup(..) => start -= 1,
-                MNode::Ch(_) => {
-                    while start > 0 && is_atom(l, start - 1) {
-                        start -= 1;
-                    }
-                    break;
-                }
-                MNode::Arrow(..) | MNode::Text(_) => break,
-                MNode::Paren(..) => {
-                    start -= 1;
-                    if start > 0 && matches!(&l[start - 1], MNode::Fun(_)) {
-                        start -= 1;
-                    }
-                    break;
-                }
-                _ => {
-                    start -= 1;
-                    break;
-                }
+        while start > lo {
+            let i = start - 1;
+            let bracket_next = start < end && matches!(l[start], MNode::Paren(..));
+            match &l[i] {
+                MNode::Pow(_) | MNode::Sub(_) | MNode::SubSup(..) => match i.checked_sub(1).map(|k| &l[k]) {
+                    // `∑_i a/b`: the sum is not part of the numerator, `sin^2(x)/2` is.
+                    Some(MNode::Ch(c)) if is_nary(*c) => break,
+                    Some(MNode::Fun(_)) if !bracket_next => break,
+                    Some(MNode::Fun(_)) => start = i - 1,
+                    _ => start = i,
+                },
+                MNode::Ch(_) if is_atom(l, i) => start = i,
+                MNode::Fun(_) if bracket_next => start = i,
+                MNode::Ch(_) | MNode::Fun(_) | MNode::Arrow(..) | MNode::Hole(_) => break,
+                _ => start = i,
             }
         }
-        l.drain(start..end).collect()
+        let start = start.max(lo.min(end));
+        let mut v: Row = l.drain(start..end).collect();
+        if let [MNode::Paren('(', ')', b) | MNode::Paren(' ', ' ', b)] = v.as_mut_slice() {
+            v = std::mem::take(b);
+        }
+        v
     };
+    let start = start.max(lo.min(end)).min(l.len());
     let slot = if num.is_empty() { 0 } else { 1 };
-    l.insert(start, MNode::Frac(num, vec![]));
+    l.insert(
+        start,
+        match kind {
+            Stack::Frac => MNode::Frac(num, vec![]),
+            Stack::Binom => MNode::Binom(num, vec![]),
+            Stack::Plain => MNode::Mat { l: ' ', r: ' ', cols: 1, cells: vec![num, vec![]], align: MatAlign::Center },
+        },
+    );
     cur.path.push((start, slot));
     if slot == 1 {
         cur.auto.push(cur.path.len());
@@ -347,6 +375,11 @@ fn script(root: &mut Row, cur: &mut Cursor, sup: bool) {
             Some(MNode::SubSup(a.clone(), vec![]))
         }
         Some(MNode::Pow(a)) if !sup => Some(MNode::SubSup(vec![], a.clone())),
+        Some(MNode::SubSup(a, b)) if sup && b.is_empty() => {
+            slot = 1;
+            Some(MNode::SubSup(a.clone(), vec![]))
+        }
+        Some(MNode::SubSup(a, b)) if !sup && a.is_empty() => Some(MNode::SubSup(vec![], b.clone())),
         _ => None,
     };
     let idx = match merged {
@@ -372,6 +405,8 @@ fn closing(c: char) -> char {
         '⟨' => '⟩',
         '⌊' => '⌋',
         '⌈' => '⌉',
+        '〖' => '〗',
+        '├' => '┤',
         c => c,
     }
 }
@@ -380,16 +415,30 @@ fn closing(c: char) -> char {
 fn close_paren(root: &mut Row, cur: &mut Cursor, c: char) -> bool {
     let Some(l) = list_mut(root, &cur.path) else { return false };
     let bar = matches!(c, '|' | '‖');
+    // After an operator a bar opens: `|x|−|y|`.
+    if bar && cur.pos.checked_sub(1).and_then(|i| ch_at(l, i)).is_some_and(|p| is_operator(p) || p == ',' || OPENERS.contains(p)) {
+        return false;
+    }
     for i in (0..cur.pos).rev() {
-        if let Some(o) = ch_at(l, i) {
-            let hit = if bar { o == c && i + 1 < cur.pos } else { matches!(o, '(' | '[' | '{' | '⟨' | '⌊' | '⌈') };
-            if hit {
-                let body: Row = l.drain(i + 1..cur.pos).collect();
-                l[i] = MNode::Paren(o, c, body);
-                cur.pos = i + 1;
-                return true;
-            }
+        let Some(o) = ch_at(l, i) else { continue };
+        let hit = if bar { o == c && i + 1 < cur.pos } else { OPENERS.contains(o) || (c == '⟩' && o == '|') };
+        if !hit {
+            continue;
         }
+        let mut body: Row = l.drain(i + 1..cur.pos).collect();
+        l[i] = match (o, c, body.as_mut_slice()) {
+            // `(_1^2)F`: scripts in front of their base.
+            ('(', ')', [MNode::Pow(_) | MNode::Sub(_) | MNode::SubSup(..)]) => body.remove(0),
+            ('(', ')', [MNode::Mat { l: ' ', r: ' ', cols: 1, cells, align: MatAlign::Center }]) if cells.len() == 2 => {
+                MNode::Binom(std::mem::take(&mut cells[0]), std::mem::take(&mut cells[1]))
+            }
+            _ => {
+                let side = |c: char| if "├┤〖〗".contains(c) { ' ' } else { c };
+                MNode::Paren(side(o), side(c), body)
+            }
+        };
+        cur.pos = i + 1;
+        return true;
     }
     false
 }
@@ -404,8 +453,12 @@ pub fn pending_command(root: &Row, cur: &Cursor) -> Option<String> {
     (s > 0 && ch_at(l, s - 1) == Some('\\')).then(|| l[s..cur.pos].iter().filter_map(|n| if let MNode::Ch(c) = n { Some(*c) } else { None }).collect())
 }
 
-/// Replaces the pending `\name` by what it stands for.
+/// Takes a suggestion for the pending `\name`: accents go on the letter before, structures come
+/// with empty fields.
 pub fn accept_command(root: &mut Row, cur: &mut Cursor, name: &str) -> bool {
+    if mathtex::accent(name).is_some() || matches!(name, "of" | "choose" | "atop" | "above" | "below") {
+        return run_command(root, cur, name, ' ');
+    }
     let Some(typed) = pending_command(root, cur) else { return false };
     let Some(tex) = mathtex::command_tex(name) else { return false };
     let n = typed.chars().count() + 1;
@@ -426,21 +479,38 @@ fn function_word(root: &mut Row, cur: &mut Cursor) -> bool {
     }
     for a in s..cur.pos {
         let w: String = (a..cur.pos).filter_map(|i| ch_at(l, i)).collect();
-        if w.len() >= 2 && w != "inf" && w != "sup" && mathtex::FUNCTIONS.contains(&w.as_str()) {
+        // Short and rare names only count on their own, not at the end of other letters.
+        let known = mathtex::FUNCTIONS.contains(&w.as_str()) && (a == s || mathtex::COMMON_FUNCTIONS.contains(&w.as_str()));
+        if w.len() >= 2 && known {
             l.drain(a..cur.pos);
-            l.insert(a, MNode::Fun(w));
-            cur.pos = a + 1;
+            if a > 0 && matches!(w.as_str(), "sup" | "inf") && l[a - 1] == MNode::Fun("lim".into()) {
+                l[a - 1] = MNode::Fun(format!("lim {w}"));
+                cur.pos = a;
+            } else {
+                let w = match w.as_str() {
+                    "limsup" => "lim sup".into(),
+                    "liminf" => "lim inf".into(),
+                    _ => w,
+                };
+                l.insert(a, MNode::Fun(w));
+                cur.pos = a + 1;
+            }
             return true;
         }
     }
     false
 }
 
-/// Whole words that turn into symbols after a space even without a backslash.
-fn plain_word(root: &mut Row, cur: &mut Cursor) -> bool {
-    const WORDS: [&str; 28] = [
-        "alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "kappa", "lambda", "mu", "nu", "xi", "pi", "rho", "sigma", "tau", "phi",
-        "chi", "psi", "omega", "Delta", "Omega", "sum", "int", "prod", "infty", "times",
+/// Names that turn into their sign even without a backslash.
+fn plain_word(root: &mut Row, cur: &mut Cursor, c: char) -> bool {
+    const WORDS: [(&str, &str); 46] = [
+        ("sqrt", "sqrt"), ("wurzel", "sqrt"), ("Wurzel", "sqrt"), ("cbrt", "cbrt"), ("sum", "sum"), ("summe", "sum"), ("Summe", "sum"), ("int", "int"),
+        ("integral", "int"), ("Integral", "int"), ("prod", "prod"), ("produkt", "prod"), ("Produkt", "prod"), ("pi", "pi"), ("infty", "infty"),
+        ("infinity", "infty"), ("unendlich", "infty"), ("alpha", "alpha"), ("beta", "beta"), ("gamma", "gamma"), ("delta", "delta"),
+        ("epsilon", "epsilon"), ("zeta", "zeta"), ("eta", "eta"), ("theta", "theta"), ("kappa", "kappa"), ("lambda", "lambda"), ("mu", "mu"),
+        ("nu", "nu"), ("rho", "rho"), ("sigma", "sigma"), ("tau", "tau"), ("phi", "varphi"), ("chi", "chi"), ("psi", "psi"), ("omega", "omega"),
+        ("Gamma", "Gamma"), ("Delta", "Delta"), ("Theta", "Theta"), ("Lambda", "Lambda"), ("Sigma", "Sigma"), ("Phi", "Phi"), ("Psi", "Psi"),
+        ("Omega", "Omega"), ("times", "times"), ("nabla", "nabla"),
     ];
     let Some(l) = list_mut(root, &cur.path) else { return false };
     let mut s = cur.pos;
@@ -448,52 +518,278 @@ fn plain_word(root: &mut Row, cur: &mut Cursor) -> bool {
         s -= 1;
     }
     let w: String = (s..cur.pos).filter_map(|i| ch_at(l, i)).collect();
-    let name = match w.as_str() {
-        "sqrt" => "sqrt",
-        "inf" => "infty",
-        w => match WORDS.iter().find(|k| **k == w) {
-            Some(k) => k,
-            None => return false,
-        },
-    };
-    let tex = mathtex::command_tex(name).unwrap_or_default();
+    let Some(k) = WORDS.iter().position(|k| k.0 == w) else { return false };
+    // Greek letters need the space; the others are clear from any sign after them.
+    if c != ' ' && k >= 17 {
+        return false;
+    }
     l.drain(s..cur.pos);
     cur.pos = s;
-    insert_tex(root, cur, &tex);
-    true
+    command(root, cur, WORDS[k].1, ' ')
 }
 
 fn in_text(root: &Row, cur: &Cursor) -> bool {
     (0..cur.path.len()).any(|k| matches!(list_at(root, &cur.path[..k]).and_then(|l| l.get(cur.path[k].0)), Some(MNode::Text(_))))
 }
 
-/// Steps out of a field that typing opened; brackets that only grouped its content go.
-fn leave_auto(root: &mut Row, cur: &mut Cursor) {
-    if let Some(l) = list_mut(root, &cur.path) {
-        if let [MNode::Paren('(', ')', body)] = l.as_mut_slice() {
-            let body = std::mem::take(body);
-            *l = body;
+const OPENERS: &str = "([{⟨⌊⌈├〖";
+
+/// Large operators: sums, products, integrals …
+pub fn is_nary(c: char) -> bool {
+    matches!(c, '∑' | '∏' | '∐' | '∫'..='∳' | '⋀'..='⋃' | '⨀'..='⨆' | '⨌')
+}
+
+/// Their limits stand beside the sign, not above and below.
+pub fn is_integral(c: char) -> bool {
+    matches!(c, '∫'..='∳' | '⨌')
+}
+
+/// The letter behind the special signs for d, e, i and j in differentials and the like.
+pub fn plain_letter(c: char) -> char {
+    match c {
+        'ⅅ' => 'D',
+        'ⅆ' => 'd',
+        'ⅇ' => 'e',
+        'ⅈ' => 'i',
+        'ⅉ' => 'j',
+        c => c,
+    }
+}
+
+/// Signs that end an exponent, an index or a denominator.
+fn is_operator(c: char) -> bool {
+    match c {
+        '+' | '-' | '*' | '/' | '=' | '<' | '>' | '~' | '±' | '·' | '×' | '÷' | ':' | ';' | '¦' => true,
+        '∞' | '∂' | '∇' | '∅' | '∆' | '∀' | '∃' | '∄' | '∁' | '∎' | '√' | '∛' | '∜' | '∟'..='∢' | '⋮'..='⋱' => false,
+        c if is_nary(c) => false,
+        '\u{2190}'..='\u{22FF}' | '\u{27F0}'..='\u{27FF}' | '\u{2A00}'..='\u{2AFF}' => true,
+        _ => false,
+    }
+}
+
+/// `/` in front of a relation crosses it out.
+pub fn negated(c: char) -> Option<char> {
+    const PAIRS: &str = "=≠<≮>≯∃∄∈∉∋∌∼≁~≁≃≄≅≇≈≉≍≭≡≢≤≰≥≱≶≸≷≹≺⊀≻⊁≼⋠≽⋡⊂⊄⊃⊅⊆⊈⊇⊉⊑⋢⊒⋣∣∤∥∦→↛←↚⇒⇏⇐⇍⇔⇎⊢⊬⊨⊭";
+    let v: Vec<char> = PAIRS.chars().collect();
+    v.chunks(2).find(|p| p[0] == c).map(|p| p[1])
+}
+
+/// The structure whose field the cursor is in.
+fn parent<'a>(root: &'a Row, cur: &Cursor) -> Option<&'a MNode> {
+    let (&(i, _), outer) = cur.path.split_last()?;
+    list_at(root, outer)?.get(i)
+}
+
+fn is_auto(cur: &Cursor) -> bool {
+    cur.auto.last() == Some(&cur.path.len())
+}
+
+fn row_open(l: &Row) -> bool {
+    l.iter().any(|n| matches!(n, MNode::Ch(c) if OPENERS.contains(*c)))
+}
+
+/// Takes away the box waiting for an operand, at or around the cursor.
+fn dissolve(root: &mut Row, cur: &mut Cursor) {
+    if matches!(parent(root, cur), Some(MNode::Hole(_))) {
+        if let Some((i, _)) = cur.path.pop() {
+            cur.pos = i;
         }
     }
-    cur.auto.pop();
+    let at = cur.pos;
+    if let Some(l) = list_mut(root, &cur.path) {
+        if matches!(l.get(at), Some(MNode::Hole(_))) {
+            l.remove(at);
+        }
+    }
+}
+
+/// Steps into the box behind the cursor, if there is one.
+fn enter_hole(root: &Row, cur: &mut Cursor) -> bool {
+    if matches!(list_at(root, &cur.path).and_then(|l| l.get(cur.pos)), Some(MNode::Hole(_))) {
+        cur.path.push((cur.pos, 0));
+        cur.pos = 0;
+        return true;
+    }
+    false
+}
+
+/// After an operator or a function a box shows where its operand goes, as long as nothing follows.
+fn offer_hole(root: &mut Row, cur: &mut Cursor) {
+    if enter_hole(root, cur) {
+        return;
+    }
+    let Some(l) = list_mut(root, &cur.path) else { return };
+    if cur.pos != l.len() || cur.pos == 0 {
+        return;
+    }
+    let base = match &l[cur.pos - 1] {
+        MNode::Pow(_) | MNode::Sub(_) | MNode::SubSup(..) if cur.pos > 1 => &l[cur.pos - 2],
+        n => n,
+    };
+    if matches!(base, MNode::Fun(_)) || matches!(base, MNode::Ch(c) if is_nary(*c)) {
+        l.push(MNode::Hole(vec![]));
+        enter_hole(root, cur);
+    }
+}
+
+/// Brackets that only grouped what belongs into a field go; `√(3&x)` becomes a cube root.
+fn ungroup(root: &mut Row, path: &[(usize, usize)]) {
+    let Some(l) = list_mut(root, path) else { return };
+    if let [MNode::Paren('(', ')', body) | MNode::Paren(' ', ' ', body)] = l.as_mut_slice() {
+        let body = std::mem::take(body);
+        *l = body;
+    }
+    let Some((&(i, _), outer)) = path.split_last() else { return };
+    let Some(n) = list_mut(root, outer).and_then(|l| l.get_mut(i)) else { return };
+    if let MNode::Sqrt(a) = n {
+        if let Some(k) = a.iter().position(|n| *n == MNode::Ch('&')) {
+            let rad = a.split_off(k + 1);
+            a.pop();
+            *n = MNode::Root(std::mem::take(a), rad);
+        }
+    }
+}
+
+/// Steps out of a field that typing opened.
+fn leave_auto(root: &mut Row, cur: &mut Cursor) {
+    let depth = cur.path.len();
+    ungroup(root, &cur.path);
+    cur.auto.retain(|d| *d < depth);
+    cur.args.retain(|d| *d < depth);
     if let Some((i, _)) = cur.path.pop() {
         cur.pos = i + 1;
     }
 }
 
+/// Ends all fields typing has opened, leaving the cursor where it is.
+fn settle(root: &mut Row, cur: &mut Cursor) {
+    for d in std::mem::take(&mut cur.auto).into_iter().rev() {
+        if d > cur.path.len() {
+            continue;
+        }
+        let path = cur.path[..d].to_vec();
+        let body = match list_at(root, &path).map(|l| l.as_slice()) {
+            Some([MNode::Paren('(', ')', b) | MNode::Paren(' ', ' ', b)]) => b.len(),
+            _ => continue,
+        };
+        if cur.path.len() > d {
+            cur.path.remove(d);
+        } else if cur.pos > 0 {
+            cur.pos = body;
+        }
+        if let Some(l) = list_mut(root, &path) {
+            if let [MNode::Paren(_, _, b)] = l.as_mut_slice() {
+                let b = std::mem::take(b);
+                *l = b;
+            }
+        }
+    }
+    cur.args.clear();
+    cur.mats.clear();
+    cur.stop = None;
+}
+
+/// Builds up what is still written out, when editing ends.
+pub fn finish(root: &mut Row, cur: &mut Cursor) {
+    let degree = empty_degree(root, cur);
+    finish_fields(root, cur);
+    close_degree(root, cur, degree);
+}
+
+/// A click moves the cursor from `old` to `new`.
+pub fn click(root: &mut Row, old: Option<&mut Cursor>, new: &mut Cursor) {
+    let mut degree = None;
+    if let Some(old) = old {
+        degree = empty_degree(root, old);
+        finish_fields(root, old);
+    }
+    open_degree(root, new);
+    close_degree(root, new, degree);
+}
+
+/// A square root has a field for its degree as well, at slot 1; going there makes it an nth root.
+fn open_degree(root: &mut Row, cur: &mut Cursor) {
+    let Some((&(i, 1), outer)) = cur.path.split_last() else { return };
+    let Some(n) = list_mut(root, outer).and_then(|l| l.get_mut(i)) else { return };
+    let MNode::Sqrt(a) = n else { return };
+    *n = MNode::Root(vec![], std::mem::take(a));
+    let k = cur.path.len() - 1;
+    cur.path[k].1 = 0;
+    cur.path.truncate(k + 1);
+    cur.pos = 0;
+    cur.anchor = None;
+}
+
+/// The empty degree field the cursor is in.
+fn empty_degree(root: &Row, cur: &Cursor) -> Option<Vec<(usize, usize)>> {
+    matches!(parent(root, cur), Some(MNode::Root(a, _)) if a.is_empty() && cur.path.last().is_some_and(|p| p.1 == 0)).then(|| cur.path.clone())
+}
+
+/// Left empty, the degree disappears again once the cursor has gone elsewhere.
+fn close_degree(root: &mut Row, cur: &mut Cursor, degree: Option<Vec<(usize, usize)>>) {
+    let Some(path) = degree else { return };
+    let Some((&(i, _), outer)) = path.split_last() else { return };
+    let Some(n) = list_mut(root, outer).and_then(|l| l.get_mut(i)) else { return };
+    let MNode::Root(a, b) = n else { return };
+    if !a.is_empty() {
+        return;
+    }
+    *n = MNode::Sqrt(std::mem::take(b));
+    let k = outer.len();
+    if cur.path.len() > k && cur.path[..k] == *outer && cur.path[k].0 == i {
+        if cur.path[k].1 == 0 {
+            cur.path.truncate(k);
+            cur.pos = i + 1;
+        } else {
+            cur.path[k].1 = 0;
+        }
+    }
+}
+
+fn finish_fields(root: &mut Row, cur: &mut Cursor) {
+    fix(root, cur);
+    if in_text(root, cur) {
+        return;
+    }
+    if cur.sel().is_none() {
+        match pending_command(root, cur) {
+            Some(n) if !n.is_empty() => {
+                run_command(root, cur, &n, ' ');
+            }
+            _ => {
+                function_word(root, cur);
+            }
+        }
+    }
+    settle(root, cur);
+}
+
 /// As in OneNote, `x^2+1` and `a/b=c` need no key to get out of the exponent or the denominator.
-fn leave_by_operator(root: &mut Row, cur: &mut Cursor, c: char) {
-    let open = |l: &Row| l.iter().any(|n| matches!(n, MNode::Ch('(' | '[' | '{' | '⟨' | '⌊' | '⌈')));
-    let closer = matches!(c, ')' | ']' | '}');
+/// Returns true if the sign has done its work (a bracket closing a typed matrix).
+fn leave_by_operator(root: &mut Row, cur: &mut Cursor, c: char) -> bool {
+    let closer = matches!(c, ')' | ']' | '}' | '⟩' | '⌋' | '⌉' | '┤' | '〗');
+    let bar = matches!(c, '|' | '‖');
     let start = (root.clone(), cur.clone());
-    while cur.sel().is_none() && (closer || cur.auto.last() == Some(&cur.path.len())) {
-        let Some(&(i, s)) = cur.path.last() else { return };
-        let Some(l) = list_at(root, &cur.path) else { return };
-        let dangling = matches!(l.last(), None | Some(MNode::Ch('+' | '−' | '±' | '∓' | '·' | '×' | '=' | '<' | '>' | '≤' | '≥' | '→' | '\\')));
-        if cur.pos != l.len() || dangling || open(l) {
+    while cur.sel().is_none() && !cur.path.is_empty() {
+        let depth = cur.path.len();
+        let auto = is_auto(cur);
+        if !auto && !closer || cur.mats.contains(&depth) {
             break;
         }
-        let Some(outer) = list_at(root, &cur.path[..cur.path.len() - 1]) else { return };
+        let (i, s) = cur.path[depth - 1];
+        let Some(l) = list_at(root, &cur.path) else { break };
+        let hanging = match l.last() {
+            None => true,
+            Some(MNode::Ch('\\')) => true,
+            // `e^-x`, but `ℝ^+=…`
+            Some(MNode::Ch(o)) if is_operator(*o) => !closer && !(l.len() == 1 && matches!(c, '=' | '<' | '>' | '≤' | '≥' | '∈' | '→')),
+            _ => false,
+        };
+        if cur.pos != l.len() || hanging || row_open(l) || (bar && l.contains(&MNode::Ch(c))) {
+            break;
+        }
+        let grouped = matches!(l.as_slice(), [MNode::Paren('(', ..)]);
+        let Some(outer) = list_at(root, &cur.path[..depth - 1]) else { break };
         let (sub, pow) = match &outer[i] {
             MNode::Sub(_) => (true, false),
             MNode::Pow(_) => (false, true),
@@ -502,63 +798,527 @@ fn leave_by_operator(root: &mut Row, cur: &mut Cursor, c: char) {
         };
         // `i=1` under a sum belongs together.
         let limit = sub
+            && !grouped
             && match i.checked_sub(1).map(|k| &outer[k]) {
-                Some(MNode::Ch(o)) => "∑∏∐∫∬∭∮⋃⋂⋁⋀⨁⨂".contains(*o),
+                Some(MNode::Ch(o)) => is_nary(*o),
                 Some(MNode::Fun(f)) => mathtex::LIMIT_FUNCTIONS.contains(&f.as_str()),
                 _ => false,
             };
         let go = match c {
             '^' => sub,
             '_' => pow,
-            '+' | '-' | '*' | '/' | '=' | '<' | '>' | '±' | '·' | '×' | '÷' | '≤' | '≥' | '≠' | '≈' | '→' | '⇒' => !limit,
-            _ => closer,
+            c if is_operator(c) => !limit,
+            _ => closer || bar,
         };
         if !go {
             break;
         }
-        if cur.auto.last() == Some(&cur.path.len()) {
+        if auto {
             leave_auto(root, cur);
         } else {
             cur.path.pop();
             cur.pos = i + 1;
         }
     }
-    if closer && !list_at(root, &cur.path).is_some_and(open) {
-        (*root, *cur) = start;
+    if closer {
+        let open = list_at(root, &cur.path).is_some_and(|l| row_open(l) || (c == '⟩' && l.contains(&MNode::Ch('|'))));
+        if !open && c == ')' && cur.mats.contains(&cur.path.len()) {
+            let depth = cur.path.len();
+            cur.mats.retain(|d| *d < depth);
+            if let Some((i, _)) = cur.path.pop() {
+                cur.pos = i + 1;
+            }
+            return true;
+        }
+        if !open {
+            (*root, *cur) = start;
+        }
+    }
+    false
+}
+
+/// Opens a structure whose operand follows, like `√`: what is typed next goes into it.
+fn prefix(root: &mut Row, cur: &mut Cursor, n: MNode) {
+    insert_row(root, cur, vec![n]);
+    if matches!(parent(root, cur), Some(MNode::Sqrt(_) | MNode::Root(..) | MNode::Acc(..))) {
+        cur.auto.push(cur.path.len());
+        cur.args.push(cur.path.len());
     }
 }
 
+/// Where the operand ending at the cursor starts, base and scripts together.
+fn operand_start(l: &Row, end: usize) -> usize {
+    let mut s = end;
+    while s > 0 && matches!(l[s - 1], MNode::Pow(_) | MNode::Sub(_) | MNode::SubSup(..)) {
+        s -= 1;
+    }
+    match s.checked_sub(1).map(|i| &l[i]) {
+        None | Some(MNode::Hole(_)) => end,
+        Some(MNode::Ch(c)) if !is_atom(l, s - 1) && !(s == end && mathtex::stretches(*c)) => end,
+        _ => s - 1,
+    }
+}
+
+/// `a\hat `: the accent goes on what stands before it, otherwise it waits for its letter.
+fn accent(root: &mut Row, cur: &mut Cursor, d: Deco) {
+    let held = cut_sel(root, cur);
+    let Some(l) = list_mut(root, &cur.path) else { return };
+    if !held.is_empty() {
+        l.insert(cur.pos, MNode::Acc(d, held));
+        cur.pos += 1;
+        return;
+    }
+    let s = operand_start(l, cur.pos);
+    let mut body: Row = l.drain(s..cur.pos).collect();
+    if let [MNode::Paren('(', ')', b)] = body.as_mut_slice() {
+        body = std::mem::take(b);
+    }
+    let empty = body.is_empty();
+    l.insert(s, MNode::Acc(d, body));
+    cur.pos = s + 1;
+    if empty {
+        cur.path.push((s, 0));
+        cur.pos = 0;
+        cur.auto.push(cur.path.len());
+        cur.args.push(cur.path.len());
+    }
+}
+
+/// `x\above y`, `lim\below(n→∞)`, and text on an arrow.
+fn above_below(root: &mut Row, cur: &mut Cursor, above: bool) {
+    let Some(l) = list_mut(root, &cur.path) else { return };
+    let s = if matches!(cur.pos.checked_sub(1).map(|i| &l[i]), Some(MNode::Fun(_))) { cur.pos - 1 } else { operand_start(l, cur.pos) };
+    let mut base: Row = l.drain(s..cur.pos).collect();
+    let (n, slot) = match base.as_mut_slice() {
+        [MNode::Ch(c)] if mathtex::stretches(*c) => (MNode::Arrow(*c, vec![], vec![]), usize::from(!above)),
+        [MNode::Paren('(', ')', b)] => {
+            let b = std::mem::take(b);
+            (if above { MNode::Over(b, vec![]) } else { MNode::Under(b, vec![]) }, 1)
+        }
+        _ => (if above { MNode::Over(base, vec![]) } else { MNode::Under(base, vec![]) }, 1),
+    };
+    l.insert(s, n);
+    cur.path.push((s, slot));
+    cur.pos = 0;
+    cur.auto.push(cur.path.len());
+    cur.args.push(cur.path.len());
+}
+
+/// `\matrix`: with `(` it grows as `a&b@c&d` is typed, with a digit it is an identity matrix.
+fn matrix(root: &mut Row, cur: &mut Cursor, (l, r, align): (char, char, MatAlign), next: char) {
+    let mat = |cols: usize, rows: usize| MNode::Mat { l, r, cols, cells: vec![vec![]; cols * rows], align };
+    // `2×3\matrix`
+    let size = list_at(root, &cur.path).and_then(|x| {
+        let d = |k: usize| cur.pos.checked_sub(k).and_then(|i| ch_at(x, i));
+        match (d(3), d(2), d(1)) {
+            (Some(a @ '1'..='9'), Some('×'), Some(b @ '1'..='9')) if !d(4).is_some_and(|c| c.is_alphanumeric()) => Some((a as usize - 48, b as usize - 48)),
+            _ => None,
+        }
+    });
+    if let (Some((rows, cols)), true) = (size, next != '(') {
+        if let Some(x) = list_mut(root, &cur.path) {
+            x.drain(cur.pos - 3..cur.pos);
+            cur.pos -= 3;
+        }
+        insert_row(root, cur, vec![mat(cols, rows)]);
+    } else if let d @ '1'..='9' = next {
+        let n = d as usize - 48;
+        let cells = (0..n * n).map(|i| vec![MNode::Ch(if i % (n + 1) == 0 { '1' } else { '0' })]).collect();
+        put(root, cur, MNode::Mat { l, r, cols: n, cells, align });
+        return;
+    } else {
+        insert_row(root, cur, vec![mat(2, 2)]);
+    }
+    cur.mats.push(cur.path.len());
+    if next == '(' {
+        shrink(root, cur);
+    }
+}
+
+/// `(` in a matrix just opened by its name: start with one cell. False if there is none.
+fn shrink(root: &mut Row, cur: &mut Cursor) -> bool {
+    if !cur.mats.contains(&cur.path.len()) {
+        return false;
+    }
+    let Some((&(i, 0), outer)) = cur.path.split_last() else { return false };
+    let Some(MNode::Mat { cols, cells, .. }) = list_mut(root, outer).and_then(|l| l.get_mut(i)) else { return false };
+    if cells.len() < 2 || !cells.iter().all(|c| c.is_empty()) {
+        return false;
+    }
+    *cols = 1;
+    *cells = vec![vec![]];
+    true
+}
+
+/// `&` and `@` go to the next cell and the next row of a matrix, adding them as needed.
+fn next_cell(root: &mut Row, cur: &mut Cursor, row: bool) -> bool {
+    let Some(k) = matrix_at(root, cur) else { return false };
+    let start = (root.clone(), cur.clone());
+    while cur.path.len() > k + 1 && is_auto(cur) && !list_at(root, &cur.path).is_some_and(row_open) {
+        leave_auto(root, cur);
+    }
+    if cur.path.len() != k + 1 || list_at(root, &cur.path).is_some_and(row_open) {
+        (*root, *cur) = start;
+        return false;
+    }
+    let s = cur.path[k].1;
+    let Some(MNode::Mat { cols, cells, .. }) = parent(root, cur) else { return false };
+    let (cols, n) = (*cols, cells.len());
+    let to = if row { (s / cols + 1) * cols } else { s + 1 };
+    if if row { to < n } else { to % cols != 0 } {
+        cur.path[k].1 = to;
+        cur.pos = list_at(root, &cur.path).map(|l| l.len()).unwrap_or(0);
+    } else {
+        matrix_op(root, cur, if row { "row_below" } else { "col_right" });
+    }
+    true
+}
+
+/// Puts a sign; after a fresh `/` a relation is crossed out instead of starting a denominator.
+fn sign(root: &mut Row, cur: &mut Cursor, c: char) {
+    if let (Some(neg), Some(MNode::Frac(a, b))) = (negated(c), parent(root, cur)) {
+        if b.is_empty() && (is_auto(cur) || a.is_empty()) {
+            let mut a = a.clone();
+            if a.iter().any(|n| matches!(n, MNode::Ch(c) if is_operator(*c))) {
+                a = vec![MNode::Paren('(', ')', a)];
+            }
+            let depth = cur.path.len();
+            cur.auto.retain(|d| *d < depth);
+            let Some((i, _)) = cur.path.pop() else { return };
+            cur.pos = i + a.len();
+            splice_node(root, &cur.path.clone(), i, a);
+            leave_by_operator(root, cur, neg);
+            put(root, cur, MNode::Ch(neg));
+            return;
+        }
+    }
+    leave_by_operator(root, cur, c);
+    put(root, cur, MNode::Ch(c));
+}
+
+/// `\name` followed by `c`, the way OneNote's equation editor reads it.
+fn run_command(root: &mut Row, cur: &mut Cursor, name: &str, c: char) -> bool {
+    let Some(typed) = pending_command(root, cur) else { return false };
+    let before = (root.clone(), cur.clone());
+    if let Some(l) = list_mut(root, &cur.path) {
+        let n = typed.chars().count() + 1;
+        l.drain(cur.pos - n..cur.pos);
+        cur.pos -= n;
+    }
+    dissolve(root, cur);
+    if !command(root, cur, name, c) {
+        (*root, *cur) = before;
+        return false;
+    }
+    true
+}
+
+fn command(root: &mut Row, cur: &mut Cursor, name: &str, c: char) -> bool {
+    if let Some(m) = mathtex::matrix_kind(name) {
+        matrix(root, cur, m, c);
+        return true;
+    }
+    if let Some(d) = mathtex::accent(name) {
+        accent(root, cur, d);
+        return true;
+    }
+    let deco = |d| MNode::Acc(d, vec![]);
+    match name {
+        "sqrt" | "surd" | "wurzel" => prefix(root, cur, MNode::Sqrt(vec![])),
+        "cbrt" => prefix(root, cur, MNode::Root(vec![MNode::Ch('3')], vec![])),
+        "qdrt" => prefix(root, cur, MNode::Root(vec![MNode::Ch('4')], vec![])),
+        "root" => insert_row(root, cur, vec![MNode::Root(vec![], vec![])]),
+        "rect" | "boxed" | "boxit" => prefix(root, cur, deco(Deco::Box)),
+        "overbar" | "overline" => prefix(root, cur, deco(Deco::Bar)),
+        "underbar" | "underline" => prefix(root, cur, deco(Deco::Under)),
+        "cancel" => prefix(root, cur, deco(Deco::Cancel)),
+        "overbrace" => prefix(root, cur, deco(Deco::OverBrace)),
+        "underbrace" => prefix(root, cur, deco(Deco::UnderBrace)),
+        "of" | "naryand" | "funcapply" => operand_follows(root, cur),
+        "over" | "frac" if cur.pos > 0 => fraction(root, cur, Stack::Frac),
+        "atop" => fraction(root, cur, Stack::Plain),
+        "choose" => fraction(root, cur, Stack::Binom),
+        "sdiv" | "ldiv" | "sfrac" | "sdivide" => put(root, cur, MNode::Ch('/')),
+        "above" => above_below(root, cur, true),
+        "below" => above_below(root, cur, false),
+        "open" | "left" => put(root, cur, MNode::Ch('├')),
+        "close" | "right" => type_char(root, cur, '┤'),
+        "begin" => put(root, cur, MNode::Ch('〖')),
+        "end" => type_char(root, cur, '〗'),
+        "rbrace" | "rbrack" | "rfloor" | "rceil" | "ket" | "rangle" => {
+            type_char(root, cur, match name {
+                "rbrace" => '}',
+                "rbrack" => ']',
+                "rfloor" => '⌋',
+                "rceil" => '⌉',
+                _ => '⟩',
+            });
+        }
+        _ => {
+            let Some(tex) = mathtex::command_tex(name) else { return false };
+            let nodes = mathtex::parse(&tex);
+            match nodes.as_slice() {
+                [MNode::Ch(s)] => {
+                    cut_sel(root, cur);
+                    sign(root, cur, *s);
+                }
+                [MNode::Fun(_)] => {
+                    insert_row(root, cur, nodes);
+                    if c == ' ' {
+                        after_function(root, cur);
+                    }
+                }
+                _ => insert_row(root, cur, nodes),
+            }
+        }
+    }
+    true
+}
+
+/// `\of` and `▒`: the operand comes now.
+fn operand_follows(root: &mut Row, cur: &mut Cursor) {
+    if let (Some(MNode::Root(..)), Some((_, s @ 0))) = (parent(root, cur), cur.path.last_mut()) {
+        *s = 1;
+        cur.pos = 0;
+        cur.auto.push(cur.path.len());
+        cur.args.push(cur.path.len());
+        return;
+    }
+    while is_auto(cur) {
+        leave_auto(root, cur);
+    }
+    offer_hole(root, cur);
+}
+
+/// The space after a function name: `x_max ` is done, `sin ` waits for its argument.
+fn after_function(root: &mut Row, cur: &mut Cursor) {
+    let alone = list_at(root, &cur.path).is_some_and(|l| l.len() == 1);
+    if alone && is_auto(cur) && matches!(parent(root, cur), Some(MNode::Sub(_) | MNode::SubSup(..))) {
+        leave_auto(root, cur);
+    } else {
+        offer_hole(root, cur);
+    }
+}
+
+/// What the space bar does: it builds up, steps on to the next field, or is a space.
+fn space(root: &mut Row, cur: &mut Cursor) {
+    if matches!(parent(root, cur), Some(MNode::Hole(_))) {
+        return;
+    }
+    if empty_degree(root, cur).is_some() {
+        key(root, cur, MKey::Right);
+        return;
+    }
+    let Some(l) = list_at(root, &cur.path) else { return };
+    let (filled, at_end, open) = (!l.is_empty(), cur.pos == l.len(), row_open(l));
+    let has_script = matches!(l.get(cur.pos), Some(MNode::Pow(_) | MNode::Sub(_) | MNode::SubSup(..)));
+    // `∑ `, `∫ `, `∏ `: from, to, and what it is about.
+    if !has_script && prev_char(root, cur).is_some_and(is_nary) {
+        let last = at_end;
+        if let Some(l) = list_mut(root, &cur.path) {
+            l.insert(cur.pos, MNode::SubSup(vec![], vec![]));
+            if last {
+                l.push(MNode::Hole(vec![]));
+            }
+        }
+        cur.path.push((cur.pos, 0));
+        cur.pos = 0;
+        return;
+    }
+    if cur.path.is_empty() || open {
+        put(root, cur, MNode::Ch(' '));
+        return;
+    }
+    if is_auto(cur) {
+        if !filled {
+            // A second space after `√` keeps the field open for anything.
+            if cur.args.last() == Some(&cur.path.len()) {
+                cur.args.pop();
+                cur.auto.pop();
+            }
+            return;
+        }
+        // `x_1, x_2`: the comma ends the index.
+        let comma = filled && at_end && l.len() > 1 && l.last() == Some(&MNode::Ch(','));
+        if comma {
+            list_mut(root, &cur.path).map(|l| l.pop());
+        }
+        let upper = cur.path.last().is_some_and(|p| p.1 == 0) && matches!(parent(root, cur), Some(MNode::SubSup(_, b)) if b.is_empty());
+        leave_auto(root, cur);
+        if comma {
+            put(root, cur, MNode::Ch(','));
+        } else if upper {
+            cur.path.push((cur.pos - 1, 1));
+            cur.pos = 0;
+            return;
+        } else {
+            offer_hole(root, cur);
+        }
+        cur.stop = Some((cur.path.len(), cur.pos));
+        return;
+    }
+    match parent(root, cur) {
+        Some(MNode::Mat { .. } | MNode::Paren(..)) => {
+            if filled {
+                put(root, cur, MNode::Ch(' '));
+            }
+        }
+        Some(MNode::SubSup(..) | MNode::Under(..) | MNode::Over(..) | MNode::Arrow(..)) => {
+            ungroup(root, &cur.path.clone());
+            let depth = cur.path.len();
+            leave_slot(root, cur);
+            if cur.path.len() < depth {
+                offer_hole(root, cur);
+                cur.stop = Some((cur.path.len(), cur.pos));
+            }
+        }
+        _ if filled => {
+            ungroup(root, &cur.path.clone());
+            let depth = cur.path.len();
+            leave_slot(root, cur);
+            if cur.path.len() < depth {
+                offer_hole(root, cur);
+                cur.stop = Some((cur.path.len(), cur.pos));
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `²`, `₁` and the like as typed on some keyboards.
+fn small_digit(c: char) -> Option<(char, bool)> {
+    const UP: &str = "⁰0¹1²2³3⁴4⁵5⁶6⁷7⁸8⁹9⁺+⁻−⁼=⁽(⁾)ⁿnⁱi";
+    const DOWN: &str = "₀0₁1₂2₃3₄4₅5₆6₇7₈8₉9₊+₋−₌=₍(₎)";
+    for (t, sup) in [(UP, true), (DOWN, false)] {
+        let v: Vec<char> = t.chars().collect();
+        if let Some(p) = v.chunks(2).find(|p| p[0] == c) {
+            return Some((p[1], sup));
+        }
+    }
+    None
+}
+
 pub fn type_char(root: &mut Row, cur: &mut Cursor, c: char) {
+    let closed = std::mem::take(&mut cur.closed);
+    if closed && c == ' ' && cur.sel().is_none() {
+        // Elsewhere the space leaves the field anyway.
+        let stays = cur.path.is_empty() || list_at(root, &cur.path).is_some_and(row_open) || matches!(parent(root, cur), Some(MNode::Mat { .. } | MNode::Paren(..)));
+        if stays {
+            cur.stop = Some((cur.path.len(), cur.pos));
+            return;
+        }
+    }
+    type_one(root, cur, c);
+    cur.closed = matches!(c, ')' | ']' | '}' | '⟩' | '⌋' | '⌉' | '|' | '‖' | '┤' | '〗') && !in_text(root, cur) && prev_paren(root, cur);
+}
+
+/// Whether a finished structure, not a single sign, stands before the cursor.
+fn prev_paren(root: &Row, cur: &Cursor) -> bool {
+    cur.pos.checked_sub(1).and_then(|i| list_at(root, &cur.path)?.get(i)).is_some_and(|n| !matches!(n, MNode::Ch(_) | MNode::Fun(_) | MNode::Hole(_)))
+}
+
+fn type_one(root: &mut Row, cur: &mut Cursor, c: char) {
     fix(root, cur);
     let depth = cur.path.len();
-    cur.auto.retain(|d| *d <= depth);
+    for v in [&mut cur.auto, &mut cur.args, &mut cur.mats] {
+        v.retain(|d| *d <= depth);
+    }
     if c.is_control() {
         return;
     }
     if in_text(root, cur) {
-        put(root, cur, MNode::Ch(c));
+        if matches!(c, '"' | '“' | '”' | '„') && matches!(parent(root, cur), Some(MNode::Text(_))) {
+            if let Some((i, _)) = cur.path.pop() {
+                cur.pos = i + 1;
+            }
+        } else {
+            put(root, cur, MNode::Ch(c));
+        }
         return;
     }
     if !c.is_ascii_alphabetic() && cur.sel().is_none() {
         if let Some(name) = pending_command(root, cur) {
-            if !name.is_empty() && accept_command(root, cur, &name) {
+            if name.is_empty() {
+                // `\/`, `\{`, `\_`: the sign itself, without its meaning.
+                replace_prev(root, cur, if c == '-' { '−' } else { c });
+                return;
+            }
+            if run_command(root, cur, &name, c) {
+                let used = c == ' ' || mathtex::matrix_kind(&name).is_some() && matches!(c, '(' | '1'..='9');
+                if !used {
+                    type_char(root, cur, c);
+                }
+                return;
+            }
+        } else if c != '.' && c != ',' {
+            if function_word(root, cur) {
+                if c == ' ' {
+                    after_function(root, cur);
+                } else {
+                    type_char(root, cur, c);
+                }
+                return;
+            }
+            if plain_word(root, cur, c) {
                 if c != ' ' {
                     type_char(root, cur, c);
                 }
                 return;
             }
-            if name.is_empty() && matches!(c, '{' | '}' | '\\') {
-                replace_prev(root, cur, c);
-                return;
+        }
+    }
+    if c == ' ' {
+        cut_sel(root, cur);
+        space(root, cur);
+        return;
+    }
+    if cur.sel().is_none() {
+        dissolve(root, cur);
+    }
+    if cur.stop.is_some_and(|(d, p)| d == cur.path.len() && p > cur.pos) {
+        cur.stop = None;
+    }
+    if let Some((d, sup)) = small_digit(c) {
+        let Some(l) = list_mut(root, &cur.path) else { return };
+        match cur.pos.checked_sub(1).map(|i| &mut l[i]) {
+            Some(MNode::Pow(a) | MNode::SubSup(_, a)) if sup => a.push(MNode::Ch(d)),
+            Some(MNode::Sub(a)) if !sup => a.push(MNode::Ch(d)),
+            _ => {
+                script(root, cur, sup);
+                put(root, cur, MNode::Ch(d));
+                leave_auto(root, cur);
             }
-        } else if (c != '.' && c != ',') && function_word(root, cur) {
-            if c != ' ' {
-                type_char(root, cur, c);
+        }
+        return;
+    }
+    // `e^(−x)y`: an index or exponent in brackets is complete.
+    let bracketed = matches!(list_at(root, &cur.path).map(|l| l.as_slice()), Some([MNode::Paren('(' | ' ', ..)]));
+    if bracketed && cur.pos == 1 && is_auto(cur) && cur.sel().is_none() && (c.is_alphanumeric() || is_nary(c) || "\\√∛∜,\"".contains(c) || OPENERS.contains(c)) && matches!(parent(root, cur), Some(MNode::Pow(_) | MNode::Sub(_) | MNode::SubSup(..))) {
+        leave_auto(root, cur);
+    }
+    // Into the fields `∑ ` has opened `_` and `^` lead as well.
+    if matches!(c, '_' | '^') && list_at(root, &cur.path).is_some_and(|l| l.is_empty()) {
+        let to = match (parent(root, cur), c) {
+            (Some(MNode::SubSup(a, _)), '_') if a.is_empty() => Some(0),
+            (Some(MNode::SubSup(_, b)), '^') if b.is_empty() => Some(1),
+            (Some(MNode::Sub(_)), '_') | (Some(MNode::Pow(_)), '^') => Some(0),
+            _ => None,
+        };
+        if let Some(s) = to {
+            let d = cur.path.len();
+            cur.path[d - 1].1 = s;
+            if !is_auto(cur) {
+                cur.auto.push(d);
             }
             return;
         }
     }
-    leave_by_operator(root, cur, c);
+    if matches!(c, '&' | '@') && next_cell(root, cur, c == '@') {
+        return;
+    }
+    if c == '(' && cur.sel().is_none() && shrink(root, cur) {
+        return;
+    }
     let prev = if cur.sel().is_none() { prev_char(root, cur) } else { None };
     // Pairs typed one after the other become one sign.
     let joined = match (prev, c) {
@@ -566,11 +1326,17 @@ pub fn type_char(root: &mut Row, cur: &mut Cursor, c: char) {
         (Some('−'), '+') => Some('∓'),
         (Some('<'), '=') => Some('≤'),
         (Some('>'), '=') => Some('≥'),
-        (Some('!'), '=') => Some('≠'),
-        (Some('~'), '=') => Some('≈'),
-        (Some('='), '=') => Some('≡'),
+        (Some('≮'), '=') => Some('≰'),
+        (Some('≯'), '=') => Some('≱'),
+        (Some('∼'), '=') => Some('≅'),
+        (Some('≁'), '=') => Some('≇'),
+        (Some(':'), '=') => Some('≔'),
+        (Some(':'), ':') => Some('∷'),
+        (Some('!'), '!') => Some('‼'),
         (Some('<'), '<') => Some('≪'),
         (Some('>'), '>') => Some('≫'),
+        (Some('≪'), '<') => Some('⋘'),
+        (Some('≫'), '>') => Some('⋙'),
         (Some('−'), '>') => Some('→'),
         (Some('='), '>') => Some('⇒'),
         (Some('≤'), '>') => Some('⇔'),
@@ -580,18 +1346,64 @@ pub fn type_char(root: &mut Row, cur: &mut Cursor, c: char) {
         replace_prev(root, cur, j);
         return;
     }
+    if (is_operator(c) && negated(c).is_none()) || matches!(c, '^' | '_' | ')' | ']' | '}' | '⟩' | '⌋' | '⌉' | '┤' | '〗' | '|' | '‖') {
+        if leave_by_operator(root, cur, c) {
+            return;
+        }
+    }
+    let prev = if cur.sel().is_none() { prev_char(root, cur) } else { None };
     match c {
-        '/' => fraction(root, cur),
+        '/' => fraction(root, cur, Stack::Frac),
+        '¦' => fraction(root, cur, Stack::Plain),
         '^' => script(root, cur, true),
         '_' => script(root, cur, false),
-        '*' => put(root, cur, MNode::Ch('·')),
+        '√' => prefix(root, cur, MNode::Sqrt(vec![])),
+        '∛' => prefix(root, cur, MNode::Root(vec![MNode::Ch('3')], vec![])),
+        '∜' => prefix(root, cur, MNode::Root(vec![MNode::Ch('4')], vec![])),
+        '▭' => prefix(root, cur, MNode::Acc(Deco::Box, vec![])),
+        '¯' => prefix(root, cur, MNode::Acc(Deco::Bar, vec![])),
+        '▁' => prefix(root, cur, MNode::Acc(Deco::Under, vec![])),
+        '⏞' => prefix(root, cur, MNode::Acc(Deco::OverBrace, vec![])),
+        '⏟' => prefix(root, cur, MNode::Acc(Deco::UnderBrace, vec![])),
+        '┴' => above_below(root, cur, true),
+        '┬' => above_below(root, cur, false),
+        '■' => matrix(root, cur, (' ', ' ', MatAlign::Center), ' '),
+        '█' => matrix(root, cur, (' ', ' ', MatAlign::Eq), ' '),
+        '▒' => operand_follows(root, cur),
+        '½' | '¼' | '¾' => {
+            let (a, b) = match c {
+                '½' => ('1', '2'),
+                '¼' => ('1', '4'),
+                _ => ('3', '4'),
+            };
+            put(root, cur, MNode::Frac(vec![MNode::Ch(a)], vec![MNode::Ch(b)]));
+        }
+        '"' | '“' | '”' | '„' => {
+            let held = cut_sel(root, cur);
+            let n = held.len();
+            put(root, cur, MNode::Text(held));
+            if n == 0 {
+                cur.path.push((cur.pos - 1, 0));
+                cur.pos = 0;
+            }
+        }
+        '*' => put(root, cur, MNode::Ch('∗')),
         '-' => put(root, cur, MNode::Ch('−')),
+        '~' => sign(root, cur, '∼'),
         '\'' | '’' => put(root, cur, MNode::Ch('′')),
+        'µ' => put(root, cur, MNode::Ch('μ')),
+        '∆' => put(root, cur, MNode::Ch('Δ')),
+        '\u{2126}' => put(root, cur, MNode::Ch('Ω')),
         '(' | '[' | '{' if cur.sel().is_some() => {
             let body = cut_sel(root, cur);
             put(root, cur, MNode::Paren(c, closing(c), body));
         }
-        ')' | ']' | '}' | '⟩' | '⌋' | '⌉' | '|' | '‖' if close_paren(root, cur, c) => {}
+        ')' | ']' | '}' | '⟩' | '⌋' | '⌉' | '┤' | '〗' | '|' | '‖' if close_paren(root, cur, c) => {
+            // `√(a+b)` is complete with its bracket.
+            if cur.args.last() == Some(&cur.path.len()) && matches!(list_at(root, &cur.path).map(|l| l.as_slice()), Some([MNode::Paren('(' | ' ', ..)])) {
+                leave_auto(root, cur);
+            }
+        }
         '.' if prev == Some('.') && cur.pos >= 2 && list_at(root, &cur.path).and_then(|l| ch_at(l, cur.pos - 2)) == Some('.') => {
             if let Some(l) = list_mut(root, &cur.path) {
                 l.drain(cur.pos - 2..cur.pos);
@@ -599,19 +1411,7 @@ pub fn type_char(root: &mut Row, cur: &mut Cursor, c: char) {
             }
             put(root, cur, MNode::Ch('…'));
         }
-        ' ' => {
-            if plain_word(root, cur) {
-                return;
-            }
-            let filled = list_at(root, &cur.path).map(|l| !l.is_empty()).unwrap_or(false);
-            if cur.path.is_empty() {
-                put(root, cur, MNode::Ch(' '));
-            } else if filled && cur.auto.last() == Some(&cur.path.len()) {
-                leave_auto(root, cur);
-            } else if filled {
-                leave_slot(root, cur);
-            }
-        }
+        c if negated(c).is_some() => sign(root, cur, c),
         c => put(root, cur, MNode::Ch(c)),
     }
 }
@@ -716,6 +1516,7 @@ fn vertical(root: &Row, cur: &mut Cursor, up: bool) -> bool {
         let Some(n) = list_at(root, &cur.path[..k]).and_then(|l| l.get(i)) else { return false };
         let to = match n {
             MNode::Frac(..) | MNode::Binom(..) | MNode::Arrow(..) | MNode::Under(..) => if up { (s == 1).then_some(0) } else { (s == 0).then_some(1) },
+            MNode::Root(..) => if up { (s == 1).then_some(0) } else { (s == 0).then_some(1) },
             MNode::SubSup(..) | MNode::Over(..) => if up { (s == 0).then_some(1) } else { (s == 1).then_some(0) },
             MNode::Mat { cols, cells, .. } => if up { s.checked_sub(*cols) } else { Some(s + cols).filter(|x| *x < cells.len()) },
             MNode::Pow(_) if !up => None,
@@ -789,6 +1590,7 @@ fn backspace(root: &mut Row, cur: &mut Cursor) {
         MNode::SubSup(a, b) if s == 1 && b.is_empty() => (vec![MNode::Sub(a)], 1),
         MNode::SubSup(a, b) if s == 0 && a.is_empty() => (vec![MNode::Pow(b)], 0),
         MNode::Root(a, b) if s == 0 && a.is_empty() => (vec![MNode::Sqrt(b)], 0),
+        MNode::Root(a, b) if s == 1 && matches!(a.as_slice(), [MNode::Ch('3' | '4')]) => (b, 0),
         MNode::Paren(_, _, a) | MNode::Sqrt(a) | MNode::Acc(_, a) | MNode::Text(a) => (a, 0),
         MNode::Mat { l, r, cols, mut cells, align } if cells.len() > cols && s % cols == 0 && cells[s..(s + cols).min(cells.len())].iter().all(|c| c.is_empty()) => {
             cells.drain(s..s + cols);
@@ -807,15 +1609,41 @@ fn backspace(root: &mut Row, cur: &mut Cursor) {
     splice_node(root, &outer, i, with);
     cur.path = outer;
     cur.pos = i + off;
+    // With the operator's fields its box goes too.
+    if let Some(l) = list_mut(root, &cur.path) {
+        if matches!(l.get(cur.pos), Some(MNode::Hole(_))) {
+            l.remove(cur.pos);
+        }
+    }
 }
 
 pub fn key(root: &mut Row, cur: &mut Cursor, k: MKey) {
     fix(root, cur);
+    cur.closed = false;
     let sel = cur.sel();
     if k != MKey::Backspace && k != MKey::Delete {
-        cur.auto.clear();
         cur.anchor = None;
+        settle(root, cur);
+    } else {
+        cur.stop = None;
     }
+    // From the start of a square root to the field for its degree.
+    let in_sqrt = sel.is_none() && matches!(parent(root, cur), Some(MNode::Sqrt(_)));
+    if in_sqrt && (k == MKey::Up && (cur.pos == 0 || !vertical(root, &mut cur.clone(), true)) || k == MKey::Left && cur.pos == 0) {
+        if let Some(p) = cur.path.last_mut() {
+            p.1 = 1;
+        }
+        open_degree(root, cur);
+        return;
+    }
+    let degree = empty_degree(root, cur);
+    move_or_delete(root, cur, k, sel);
+    if degree.as_ref() != Some(&cur.path) {
+        close_degree(root, cur, degree);
+    }
+}
+
+fn move_or_delete(root: &mut Row, cur: &mut Cursor, k: MKey, sel: Option<(usize, usize)>) {
     match k {
         // Left/right first collapse a selection to its edge, as in any Mac text field.
         MKey::Left if sel.is_some() => cur.pos = sel.map(|s| s.0).unwrap_or(0),
@@ -899,15 +1727,15 @@ pub fn select_all(root: &Row, cur: &mut Cursor) {
 pub fn select_between(a: &Cursor, b: &Cursor) -> Cursor {
     let k = a.path.iter().zip(&b.path).take_while(|(x, y)| x == y).count();
     if a.path.len() == k && b.path.len() == k {
-        return Cursor { path: a.path.clone(), pos: b.pos, anchor: Some(a.pos), auto: vec![] };
+        return Cursor { path: a.path.clone(), pos: b.pos, anchor: Some(a.pos), ..Default::default() };
     }
     let span = |c: &Cursor| if c.path.len() > k { (c.path[k].0, c.path[k].0 + 1) } else { (c.pos, c.pos) };
     let ((a0, a1), (b0, b1)) = (span(a), span(b));
     let path = a.path[..k].to_vec();
     if b0 < a0 {
-        Cursor { path, anchor: Some(a1.max(b1)), pos: b0, auto: vec![] }
+        Cursor { path, anchor: Some(a1.max(b1)), pos: b0, ..Default::default() }
     } else {
-        Cursor { path, anchor: Some(a0.min(b0)), pos: b1.max(a1), auto: vec![] }
+        Cursor { path, anchor: Some(a0.min(b0)), pos: b1.max(a1), ..Default::default() }
     }
 }
 
@@ -980,6 +1808,7 @@ pub fn type_str(s: &str) -> Row {
             type_char(&mut root, &mut cur, c);
         }
     }
+    finish(&mut root, &mut cur);
     root
 }
 
@@ -1039,7 +1868,7 @@ impl Calc<'_> {
         let mut v = self.signed()?;
         loop {
             match self.peek() {
-                Some('·' | '×' | '*' | '⋅') => {
+                Some('·' | '×' | '*' | '∗' | '⋅') => {
                     self.i += 1;
                     v *= self.signed()?;
                 }
@@ -1343,7 +2172,7 @@ mod tests {
     fn build_up() {
         assert_eq!(run("x_1→^2").0, vec![MNode::Ch('x'), MNode::SubSup(vec![MNode::Ch('1')], vec![MNode::Ch('2')])]);
         assert_eq!(t("\\alpha+"), "α+");
-        assert_eq!(t("\\sum_i=1→^n→i"), "∑_(i=1)^(n)i");
+        assert_eq!(t("\\sum_i=1^n→i"), "∑_(i=1)^(n)i");
         assert_eq!(run("2sin(x)").0[1], MNode::Fun("sin".into()));
         assert_eq!(t("1/2 +3"), "(1)/(2)+3");
         assert_eq!(t("\\frac a⇥b⇥+c"), "(a)/(b)+c");
@@ -1354,9 +2183,117 @@ mod tests {
         assert_eq!(t("x_1^2+(a/b)c"), "x_(1)^(2)+((a)/(b))c");
         assert_eq!(t("2^(n+1)-1"), "2^(n+1)−1");
         assert_eq!(run("2^(n+1)-1").0.len(), 4);
-        assert_eq!(t("x=(-b+-\\sqrt b^2-4ac)/2a"), "x=(−b±√(b^(2)−4ac))/(2a)");
+        assert_eq!(t("x=(-b+-\\sqrt(b^2-4ac))/2a"), "x=(−b±√(b^(2)−4ac))/(2a)");
         assert_eq!(t("1/(1+x/2)+3"), "(1)/(1+(x)/(2))+3");
         assert_eq!(t("a=b⏎c"), "a ; =b | c ; ");
+    }
+
+    /// Key for key what OneNote's equation editor accepts.
+    #[test]
+    fn like_onenote() {
+        let mut wrong = String::new();
+        for (typed, want) in [
+            // Scripts
+            ("x^2 +1", "x^(2)+1"), ("x_1 y", "x_(1)y"), ("x_1^2 y", "x_(1)^(2)y"), ("x^2_1 y", "x_(1)^(2)y"), ("a_1 b_2 c", "a_(1)b_(2)c"),
+            ("x_(i+1) y", "x_(i+1)y"), ("a^b^c+1", "a^(b^(c))+1"), ("a^b^c  d", "a^(b^(c))d"), ("a^b^c d", "a^(b^(c)d)"), ("e^-x +1", "e^(−x)+1"), ("e^(-x^2/2)y", "e^(−(x^(2))/(2))y"),
+            ("R^+=", "R^(+)="), ("x²+y₁", "x^(2)+y_(1)"), ("x_1, x_2 ", "x_(1),x_(2)"), ("|x^2|", "|x^(2)|"), ("x_max +1", "x_(max)+1"),
+            ("(_1^2)F", "_(1)^(2)F"), ("f'(x)", "f′(x)"),
+            // Limits
+            ("lim_(n->\\infty) a_n ", "lim_(n→∞)a_(n)"), ("lim_(x->0)f(x)", "lim_(x→0)f(x)"), ("lim_x->0 f", "lim_(x→0)f"),
+            ("lim sup_(n→∞)", "lim sup_()"), ("max_(x in A)", "max_(x in A)"),
+            // ∑ ∫ ∏
+            ("∑ i=1 n i^2 ", "∑_(i=1)^(n)i^(2)"), ("∑_(i=1)^n i", "∑_(i=1)^(n)i"), ("∑_(i=1)^(n+1) i", "∑_(i=1)^(n+1)i"), ("∑ _(i=1)^n x", "∑_(i=1)^(n)x"),
+            ("∑ (i=1) n x", "∑_(i=1)^(n)x"), ("∫ 0 1 f(x)dx", "∫_(0)^(1)f(x)dx"), ("∫_a^b f(x)dx", "∫_(a)^(b)f(x)dx"), ("∫_-\\infty^\\infty  e^-x^2  dx", "∫_(−∞)^(∞)e^(−x^(2))dx"),
+            ("∏ k=1 n k", "∏_(k=1)^(n)k"), ("\\sum  k=0 ∞ q^k ", "∑_(k=0)^(∞)q^(k)"), ("sum  k=0 ∞ q", "∑_(k=0)^(∞)q"), ("\\sum_(k=1)^n\\of a_k ", "∑_(k=1)^(n)a_(k)"),
+            ("∑_i a/b", "∑_(i)(a)/(b)"), ("∬_D f", "∬_(D)f"), ("∮ C⇥⇥F", "∮_(C)^()F"),
+            // Fractions
+            ("a/b+c", "(a)/(b)+c"), ("(a+c)/d ", "(a+c)/(d)"), ("((a+c))/d ", "((a+c))/(d)"), ("f(x)/2 ", "(f(x))/(2)"), ("1+a/b/c/d ", "1+(((a)/(b))/(c))/(d)"),
+            ("dy/dx ", "(dy)/(dx)"), ("1/3,14 ", "(1)/(3,14)"), ("x^2 y/3 ", "x^(2)(y)/(3)"), ("1/(x+1)^2 +y", "(1)/((x+1)^(2))+y"), ("\\/", "/"), ("a\\/b", "a/b"),
+            ("sin(x)/cos(x) ", "(sin(x))/(cos(x))"), ("½x", "(1)/(2)x"), ("n\\choose k +1", "(n über k)+1"), ("(n¦k)x", "(n über k)x"),
+            // Functions
+            ("sin x+cos x", "sinx+cosx"), ("sin^2 x", "sin^(2)x"), ("log_2 x", "log_(2)x"), ("sin(x)", "sin(x)"), ("ln x", "lnx"),
+            // Roots
+            ("√2+1", "√(2)+1"), ("√(a+b)c", "√(a+b)c"), ("√(3&x+1)y", "√[3](x+1)y"), ("\\sqrt(x)+1", "√(x)+1"), ("\\sqrt 2 x", "√(2)x"), ("√x^2 +1", "√(x^(2))+1"),
+            ("\\root n\\of(a+b)c", "√[n](a+b)c"), ("\\cbrt(x)y", "√[3](x)y"), ("\\sqrt  a+b c", "√(a+b)c"), ("1/√2 +x", "(1)/(√(2))+x"), ("1/√2  +x", "(1)/(√(2))+x"), ("1/√2+x", "(1)/(√(2))+x"),
+            // Signs
+            ("a/=b", "a≠b"), ("x/\\in A", "x∉A"), ("x/∈A", "x∉A"), ("a/<b", "a≮b"), ("(a+b)/=c", "(a+b)≠c"), ("a~=b", "a≅b"), ("a:=b", "a≔b"), ("a->b", "a→b"),
+            ("n!=6", "n!=6"), ("a-+b", "a∓b"), ("a<=b", "a≤b"), ("a=>b", "a⇒b"), ("\\alpha\\beta ", "αβ"), ("\\{a\\}", "{a}"), ("\\doubleR ", "ℝ"),
+            // Accents and above/below
+            ("a\\hat +b", "a+b"), ("\\overbar(a+b)c", "a+bc"), ("lim\\below(n)x", "lim_(n)x"), ("x\\above y +1", "x^(y)+1"),
+            // Brackets
+            ("[a/b]", "[(a)/(b)]"), ("|x|-|y|", "|x|−|y|"), ("||x|-|y||", "||x|−|y||"), ("{a┤", "{a"), ("2^n)", "2^(n))"), ("(2^n)", "(2^(n))"), ("⟨a|b⟩", "⟨a|b⟩"),
+            // Matrices
+            ("\\matrix(a&b@c&d)x", "a ; b | c ; dx"), ("(\\matrix(a&b@c&d))x", "(a ; b | c ; d)x"), ("\\pmatrix(1&0@0&1)v", "(1 ; 0 | 0 ; 1)v"), ("\\pmatrix2", "(1 ; 0 | 0 ; 1)"),
+            ("\\pmatrix (a_1&b/2@c)", "(a_(1) ; (b)/(2) | c ; )"), ("■(a&b)", "a ; b"), ("f=\\cases(1&x@0&y)", "f={1 ; x | 0 ; y"), ("2×3\\matrix ", " ;  ;  |  ;  ; "),
+            // Text
+            ("x \"falls x\">0", "x falls x>0"), ("\"Weg\"/\"Zeit\" ", "(Weg)/(Zeit)"),
+        ] {
+            // Arrow characters are keys in these tests, so `→` inside a formula is typed as `->`.
+            if typed.contains('→') {
+                continue;
+            }
+            let (mut r, mut c) = run(typed);
+            finish(&mut r, &mut c);
+            if to_text(&r) != want {
+                wrong.push_str(&format!("\n{typed}\n   got  {}\n   want {want}", to_text(&r)));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong}");
+        let hole = MNode::Hole(vec![]);
+        assert_eq!(run("∑ ").0, vec![MNode::Ch('∑'), MNode::SubSup(vec![], vec![]), hole.clone()]);
+        assert_eq!(run("∑ ⇥⇥x").0, vec![MNode::Ch('∑'), MNode::SubSup(vec![], vec![]), MNode::Ch('x')]);
+        assert_eq!(run("sin ").0, vec![MNode::Fun("sin".into()), hole]);
+        assert_eq!(run("∑ ⌫").0, vec![MNode::Ch('∑')]);
+        assert_eq!(run("a\\hat ").0, vec![MNode::Acc(Deco::Hat, vec![MNode::Ch('a')])]);
+        assert_eq!(run("(a+b)\\vec ").0.len(), 1);
+    }
+
+    #[test]
+    fn degree_of_a_root() {
+        // `←` is the left arrow, `↑` the up arrow.
+        for s in ["√←n→x", "√↑n→x", "√←n x", "√←n⇥x", "√x↑n", "√x←←n", "√←n↓x"] {
+            assert_eq!(t(s), "√[n](x)", "{s}");
+        }
+        assert_eq!(t("√←n+1→x+1→+2"), "√[n+1](x+1)+2");
+        // Left empty, it stays a square root.
+        for s in ["√←→x", "√← x", "√x←←", "√x←←←", "√x↑⌫"] {
+            let (mut r, mut c) = run(s);
+            finish(&mut r, &mut c);
+            assert_eq!(to_text(&r), "√(x)", "{s}");
+        }
+        assert_eq!(t("1/√2↑3"), "(3)/(√(2))".replace("(3)", "(13)"));
+        // By mouse: into the degree and from there back to what is under the root.
+        let (mut r, mut c) = run("√x");
+        let mut n = Cursor::at(vec![(0, 1)], 0);
+        click(&mut r, Some(&mut c), &mut n);
+        assert_eq!(r, vec![MNode::Root(vec![], vec![MNode::Ch('x')])]);
+        let mut m = Cursor::at(vec![(0, 1)], 1);
+        click(&mut r, Some(&mut n), &mut m);
+        assert_eq!((to_text(&r).as_str(), m.path, m.pos), ("√(x)", vec![(0, 0)], 1));
+    }
+
+    /// Examples from Unicode Technical Note 28.
+    #[test]
+    fn like_the_specification() {
+        let mut wrong = String::new();
+        for (typed, want) in [
+            ("abc/d ", "(abc)/(d)"), ("(a + c)/d ", "(a + c)/(d)"), ("1/3.1416 ", "(1)/(3.1416)"),
+            ("(a+b)^n =∑_(k=0)^n (n¦k) a^k b^(n-k)", "(a+b)^(n)=∑_(k=0)^(n)(n über k)a^(k)b^(n−k)"),
+            ("W_δ1ρ1σ2^3β =", "W_(δ1ρ1σ2)^(3β)="), ("α₂³/(β₂³+γ₂³)", "(α_(2)^(3))/(β_(2)^(3)+γ_(2)^(3))"),
+            ("a^(b_c) ", "a^(b_(c))"), ("a^b_c ", "a_(c)^(b)"), ("a^b^c+", "a^(b^(c))+"), ("δ_(μ+ν) ", "δ_(μ+ν)"),
+            ("1/8π^2  ∫_0^1 x", "(1)/(8π^(2))∫_(0)^(1)x"), ("∫_0^a xⅆx/(x^2+a^2)", "∫_(0)^(a)(xⅆx)/(x^(2)+a^(2))"),
+            ("sin^2 x/2 ", "sin^(2)(x)/(2)"), ("√abc+1", "√(abc)+1"), ("√(a+b)+1", "√(a+b)+1"), ("∛(c+d)+1", "√[3](c+d)+1"), ("√(n&a+b)", "√[n](a+b)"),
+            ("\\root n+1\\of(b+c)", "√[n+1](b+c)"), ("lim┬(n->∞) a_n ", "lim_(n→∞)a_(n)"), ("_c^b a", "_(c)^(b)a"), ("|(|x|−|y|)|", "|(|x|−|y|)|"), ("\\[a", "[a"),
+            ("{a┤", "{a"), ("n\\choose k+1", "(n über k)+1"), ("▭(E=mc^2)", "E=mc^(2)"), ("⏞(x+⋯+x)^(k \"mal\")", "x+⋯+x^(k mal)"),
+            ("2×2\\matrix ", " ;  |  ; "), ("a/∈b", "a∉b"), ("lim sup_n x", "lim sup_(n)x"), ("\\sum_(i=1)^n\\of x", "∑_(i=1)^(n)x"),
+        ] {
+            let (mut r, mut c) = run(typed);
+            finish(&mut r, &mut c);
+            if to_text(&r) != want {
+                wrong.push_str(&format!("\n{typed}\n   got  {}\n   want {want}", to_text(&r)));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong}");
     }
 
     #[test]
@@ -1383,7 +2320,7 @@ mod tests {
     /// Random key presses must never panic or lose the cursor.
     #[test]
     fn survives_any_keys() {
-        let keys: Vec<char> = "ab1+/^_()[]|= \\→←↑↓⌫⇥⇐⏎".chars().collect();
+        let keys: Vec<char> = "ab1+/^_()[]|= \\&@∑∫√\"²¦┴▒├┤■lim→←↑↓⌫⇥⇐⏎".chars().collect();
         let mut seed = 7u64;
         for _ in 0..400 {
             let s: String = (0..60)
