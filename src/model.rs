@@ -363,6 +363,14 @@ pub enum InkKind {
     Highlighter,
 }
 
+/// Ein gemerkter Stift: Art, Farbe und Stärke.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct SavedPen {
+    pub kind: InkKind,
+    pub color: Rgb,
+    pub mm: f32,
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Stroke {
     pub kind: InkKind,
@@ -370,6 +378,11 @@ pub struct Stroke {
     /// Width in millimetres.
     pub mm: f32,
     pub pts: Vec<[f32; 2]>,
+    /// Füllfarbe einer geschlossenen Form.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<Rgb>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub dashed: bool,
 }
 
 // ---------------------------------------------------------------- formulas in text
@@ -725,6 +738,11 @@ pub struct Settings {
     /// Freihandstriche beim Absetzen glätten.
     #[serde(default = "yes")]
     pub smooth_ink: bool,
+    /// Sehr große Bilder beim Einsetzen verkleinern.
+    #[serde(default = "yes")]
+    pub shrink_images: bool,
+    #[serde(default)]
+    pub pens: Vec<SavedPen>,
     /// Read the text in pictures for the search.
     #[serde(default = "yes")]
     pub ocr: bool,
@@ -778,6 +796,8 @@ impl Default for Settings {
             auto_typography: true,
             shape_assist: false,
             smooth_ink: true,
+            shrink_images: true,
+            pens: vec![],
             ocr: true,
             reopen_last: true,
             last_page: 0,
@@ -959,6 +979,8 @@ impl Library {
             color: [0xFF, 0xFC, 0x00],
             mm: 5.0,
             pts: (0..30).map(|i| [640.0 + i as f32 * 6.0, 170.0 + (i as f32 * 0.3).sin()]).collect(),
+            fill: None,
+            dashed: false,
         });
         p.strokes.push(Stroke {
             kind: InkKind::Pen,
@@ -970,6 +992,8 @@ impl Library {
                     [760.0 + 70.0 * a.cos(), 430.0 + 34.0 * a.sin()]
                 })
                 .collect(),
+            fill: None,
+            dashed: false,
         });
         let mut p2 = Page::new(lib.new_id(), "Besprechungsnotizen");
         let c3 = lib.new_id();

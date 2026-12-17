@@ -12,6 +12,8 @@ pub const AUDIO: [&str; 4] = ["m4a", "mp3", "wav", "aac"];
 impl App {
     /// Saves a picture among the app's images and puts it on the page.
     fn add_image(&mut self, png: &[u8], w: f32, y: f32, text: String) -> Option<f32> {
+        let smaller = if self.lib.settings.shrink_images { shrink(png) } else { None };
+        let png = smaller.as_deref().unwrap_or(png);
         let (iw, ih) = image::load_from_memory(png).map(|i| (i.width(), i.height())).ok()?;
         let cid = self.lib.new_id();
         let dir = self.data_dir.join("bilder");
@@ -27,6 +29,34 @@ impl App {
             self.recognize(pid, cid, png.to_vec());
         }
         Some(h)
+    }
+
+    /// Dreht ein Bild um 90° nach rechts. Die alte Datei bleibt liegen, damit Rückgängig geht.
+    pub fn rotate_image(&mut self, cid: u64) {
+        let Some((file, w, h)) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == cid)).and_then(|c| match &c.body {
+            Body::Image { file, h, .. } => Some((file.clone(), c.w, *h)),
+            _ => None,
+        }) else {
+            return;
+        };
+        let turned = crate::store::read_file(&self.data_dir.join("bilder").join(&file), self.keys.values())
+            .and_then(|d| image::load_from_memory(&d).ok())
+            .and_then(|i| encode_png(&i.rotate90()));
+        let Some(png) = turned else {
+            self.status = "Das Bild lässt sich nicht lesen".into();
+            return;
+        };
+        let new = format!("bild-{}.png", self.lib.new_id());
+        if !self.no_save && std::fs::write(self.data_dir.join("bilder").join(&new), png).is_err() {
+            self.status = "Das gedrehte Bild ließ sich nicht speichern".into();
+            return;
+        }
+        if let Some(c) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|c| c.id == cid)) {
+            c.w = h;
+            if let Body::Image { file, h, .. } = &mut c.body {
+                (*file, *h) = (new, w);
+            }
+        }
     }
 
     /// Reads the words of a picture in the background.
@@ -213,4 +243,24 @@ mod tests {
         }
         println!("{bad:?}");
     }
+}
+
+fn encode_png(img: &image::DynamicImage) -> Option<Vec<u8>> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut out, image::ImageFormat::Png).ok()?;
+    Some(out.into_inner())
+}
+
+/// Größte Kantenlänge eingesetzter Bilder in Pixeln; reicht für die volle Seitenbreite in Retina.
+const MAX_PIXELS: u32 = 2400;
+
+/// Die verkleinerte Fassung eines zu großen Bildes; `None`, wenn nichts zu tun ist.
+fn shrink(data: &[u8]) -> Option<Vec<u8>> {
+    let img = image::load_from_memory(data).ok()?;
+    if img.width().max(img.height()) <= MAX_PIXELS {
+        return None;
+    }
+    let small = encode_png(&img.resize(MAX_PIXELS, MAX_PIXELS, image::imageops::FilterType::Lanczos3))?;
+    // Ein Foto wird als PNG manchmal größer als das Original; dann bleibt das Original.
+    (small.len() < data.len()).then_some(small)
 }

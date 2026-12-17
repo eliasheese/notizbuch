@@ -795,6 +795,52 @@ fn shape_button(ui: &mut Ui, kind: ShapeKind, on: bool, tip: &str) -> bool {
     resp.on_hover_text(format!("{tip} (⇧ für gleichmäßig)")).clicked()
 }
 
+fn current_pen(app: &App, kind: InkKind) -> (Rgb, f32) {
+    match kind {
+        InkKind::Pen => app.pen,
+        InkKind::Pencil => app.pencil,
+        InkKind::Highlighter => app.highlighter,
+    }
+}
+
+fn my_pens(app: &mut App, ui: &mut Ui) {
+    // Without a saved pen and without a pen in hand there is nothing to show.
+    if !app.lib.settings.pens.is_empty() || matches!(app.tool, Tool::Ink(_)) {
+    group(ui, "Meine Stifte", |ui| {
+        ui.set_min_width(72.0);
+        ui.set_max_width(160.0);
+        for pen in app.lib.settings.pens.clone() {
+            let kind = match pen.kind {
+                InkKind::Pen => "Stift",
+                InkKind::Pencil => "Bleistift",
+                InkKind::Highlighter => "Marker",
+            };
+            let on = app.tool == Tool::Ink(pen.kind) && current_pen(app, pen.kind) == (pen.color, pen.mm);
+            if swatch(ui, pen.color, on, &format!("{kind}, {} mm", pen.mm)) {
+                app.tool = Tool::Ink(pen.kind);
+                match pen.kind {
+                    InkKind::Pen => app.pen = (pen.color, pen.mm),
+                    InkKind::Pencil => app.pencil = (pen.color, pen.mm),
+                    InkKind::Highlighter => app.highlighter = (pen.color, pen.mm),
+                }
+            }
+        }
+        if let Tool::Ink(kind) = app.tool {
+            let (color, mm) = current_pen(app, kind);
+            let pen = crate::model::SavedPen { kind, color, mm };
+            let saved = app.lib.settings.pens.contains(&pen);
+            if toggle(ui, false, if saved { "−" } else { "+" }, if saved { "Diesen Stift vergessen" } else { "Diesen Stift merken" }) {
+                if saved {
+                    app.lib.settings.pens.retain(|p| *p != pen);
+                } else if app.lib.settings.pens.len() < 12 {
+                    app.lib.settings.pens.push(pen);
+                }
+            }
+        }
+    });
+    }
+}
+
 fn draw_tab(app: &mut App, ui: &mut Ui) {
     group(ui, "Werkzeuge", |ui| {
         ui.set_max_width(520.0);
@@ -823,6 +869,7 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
             app.tool = Tool::Laser;
         }
     });
+    my_pens(app, ui);
     group(ui, "Formen", |ui| {
         ui.set_max_width(200.0);
         for (k, name) in ShapeKind::ALL {

@@ -39,6 +39,34 @@ pub fn hits(s: &Stroke, at: [f32; 2], slack: f32) -> bool {
     }
 }
 
+/// Füllen lässt sich nur eine geschlossene Form ohne Einbuchtungen (Rechteck, Ellipse, Dreieck, Raute).
+pub fn can_fill(pts: &[[f32; 2]]) -> bool {
+    if pts.len() < 4 {
+        return false;
+    }
+    let (first, last) = (pts[0], pts[pts.len() - 1]);
+    if (first[0] - last[0]).hypot(first[1] - last[1]) > 1.0 {
+        return false;
+    }
+    let ring = &pts[..pts.len() - 1];
+    let n = ring.len();
+    let (mut turn, mut total) = (0.0f32, 0.0f32);
+    for i in 0..n {
+        let (a, b, c) = (ring[i], ring[(i + 1) % n], ring[(i + 2) % n]);
+        let (u, v) = ([b[0] - a[0], b[1] - a[1]], [c[0] - b[0], c[1] - b[1]]);
+        let cross = u[0] * v[1] - u[1] * v[0];
+        if cross.abs() > 1e-3 {
+            if turn * cross < 0.0 {
+                return false;
+            }
+            turn = cross;
+        }
+        total += cross.atan2(u[0] * v[0] + u[1] * v[1]);
+    }
+    // Genau eine Umdrehung: sonst überschneidet sich der Umriss.
+    (total.abs() - std::f32::consts::TAU).abs() < 0.1
+}
+
 const COLORS: [Rgb; 6] = [[0, 0, 0], [0xD1, 0x24, 0x2F], [0xF0, 0x8C, 0x00], [0x2F, 0x9E, 0x44], [0x1C, 0x6E, 0xD6], [0x7B, 0x3F, 0xC4]];
 
 fn thicker(mm: f32, factor: f32) -> f32 {
@@ -64,6 +92,24 @@ pub fn selection_bar(ctx: &egui::Context, around: Rect, page: &mut Page, sel: &[
                     }
                 }
                 ui.separator();
+                let picked = || sel.iter().filter_map(|&i| page.strokes.get(i));
+                let fillable = picked().any(|s| can_fill(&s.pts));
+                let filled = picked().any(|s| s.fill.is_some());
+                let dashed = picked().any(|s| s.dashed);
+                if ui.selectable_label(dashed, "Gestrichelt").clicked() {
+                    for &i in sel {
+                        if let Some(s) = page.strokes.get_mut(i) {
+                            s.dashed = !dashed;
+                        }
+                    }
+                }
+                if fillable && ui.selectable_label(filled, "Füllen").clicked() {
+                    for &i in sel {
+                        if let Some(s) = page.strokes.get_mut(i).filter(|s| can_fill(&s.pts)) {
+                            s.fill = (!filled).then_some(s.color);
+                        }
+                    }
+                }
                 for (label, factor) in [("Dünner", 0.75), ("Dicker", 4.0 / 3.0)] {
                     if ui.button(label).clicked() {
                         for &i in sel {
@@ -108,8 +154,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_simple_closed_shapes_can_be_filled() {
+        let square = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0], [0.0, 0.0]];
+        assert!(can_fill(&square));
+        assert!(can_fill(&crate::extras::ShapeKind::Ellipse.points([0.0, 0.0], [40.0, 20.0], false)));
+        assert!(!can_fill(&square[..4]));
+        assert!(!can_fill(&[[0.0, 0.0], [10.0, 0.0], [5.0, 3.0], [5.0, 10.0], [0.0, 0.0]]));
+    }
+
+    #[test]
     fn a_click_finds_the_stroke() {
-        let s = Stroke { kind: crate::model::InkKind::Pen, color: [0, 0, 0], mm: 0.5, pts: vec![[0.0, 0.0], [100.0, 0.0]] };
+        let s = Stroke { kind: crate::model::InkKind::Pen, color: [0, 0, 0], mm: 0.5, pts: vec![[0.0, 0.0], [100.0, 0.0]], fill: None, dashed: false };
         assert!(hits(&s, [50.0, 4.0], 5.0));
         assert!(!hits(&s, [50.0, 20.0], 5.0));
         assert!(!hits(&s, [120.0, 0.0], 5.0));
