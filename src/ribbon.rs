@@ -172,6 +172,10 @@ fn file_tab(app: &mut App, ui: &mut Ui) {
             app.toggle_pane(RightPanel::Versions);
         }
         ui.end_row();
+        if toggle(ui, app.right == RightPanel::Outline, "Gliederung", "Die Überschriften dieser Seite") {
+            app.toggle_pane(RightPanel::Outline);
+        }
+        ui.end_row();
         if toggle(ui, app.right == RightPanel::Recent, "Zuletzt bearbeitet", "Die zuletzt geänderten Seiten") {
             app.toggle_pane(RightPanel::Recent);
         }

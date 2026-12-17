@@ -31,6 +31,7 @@ mod ribbon;
 mod richtext;
 mod structure;
 mod style;
+mod tasks;
 mod typing;
 mod zip;
 

@@ -23,6 +23,9 @@ pub enum Cmd {
     /// Ganzes Notizbuch (sonst Abschnitt), als Webseite (sonst Markdown).
     ExportMany(bool, bool),
     ExportPng,
+    /// Fällig in so vielen Tagen; `None` entfernt das Datum.
+    Due(Option<u64>),
+    ExportIcs,
     FullBackup,
     ExportPdf,
     ExportMd,
@@ -229,6 +232,9 @@ impl App {
             item("Seitenversionen", Cmd::Pane(3)),
             item("Papierkorb", Cmd::Pane(4)),
             item("Favoriten", Cmd::Pane(5)),
+            item("Aufgaben", Cmd::Pane(6)),
+            item("Gliederung der Seite", Cmd::Pane(7)),
+            item("Aufgaben als Kalenderdatei …", Cmd::ExportIcs),
             MItem::Sep,
             keyed("Geschützte Abschnitte sperren", Cmd::LockAll, "l", CMD | ALT),
             MItem::Sep,
@@ -288,6 +294,7 @@ impl App {
             MItem::Sep,
             MItem::Sub("Formatvorlage".into(), styles),
             MItem::Sub("Tags".into(), tags),
+            MItem::Sub("Fälligkeit".into(), vec![item("Heute fällig", Cmd::Due(Some(0))), item("Morgen fällig", Cmd::Due(Some(1))), item("In einer Woche fällig", Cmd::Due(Some(7))), item("Fälligkeit entfernen", Cmd::Due(None))]),
         ];
         let window = vec![];
         let help = vec![item("Tastaturkurzbefehle und Eingabehilfen", Cmd::Help)];
@@ -327,6 +334,8 @@ impl App {
             Cmd::ImportMarkdownFolder => self.choose_markdown_folder(),
             Cmd::ExportMany(nb, html) => self.export_many(nb, html),
             Cmd::ExportPng => self.export_png(),
+            Cmd::Due(d) => self.set_due(d),
+            Cmd::ExportIcs => self.export_ics(),
             Cmd::FullBackup => self.full_backup(),
             Cmd::ExportPdf => self.export_pdf(),
             Cmd::ExportMd => crate::export::export_page(self, "md"),
@@ -367,7 +376,7 @@ impl App {
                 self.menu_dirty = true;
             }
             Cmd::Pane(n) => {
-                let p = [RightPanel::Search, RightPanel::Tags, RightPanel::Recent, RightPanel::Versions, RightPanel::Trash, RightPanel::Favorites][n.min(5) as usize];
+                let p = [RightPanel::Search, RightPanel::Tags, RightPanel::Recent, RightPanel::Versions, RightPanel::Trash, RightPanel::Favorites, RightPanel::Tasks, RightPanel::Outline][n.min(7) as usize];
                 self.toggle_pane(p);
                 self.focus_search = self.right == RightPanel::Search;
             }
