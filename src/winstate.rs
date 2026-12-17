@@ -40,19 +40,40 @@ pub struct Keeper {
     state: State,
     written: State,
     at: f64,
+    /// Gemerkter Stand, der dem offenen Fenster noch einmal gesetzt wird.
+    restore: Option<State>,
+    /// So viele Bilder lang nichts merken: die Verschiebung ist noch unterwegs.
+    wait: u8,
 }
 
 impl Keeper {
     pub fn load(&mut self, dir: &Path) -> Option<State> {
         let state = read(dir)?;
         (self.state, self.written) = (state, state);
+        self.restore = Some(state);
         Some(state)
     }
 
     pub fn track(&mut self, ctx: &egui::Context, dir: &Path, zoom: f32, nav_hidden: bool, force: bool) {
         let (now, view) = ctx.input(|i| (i.time, i.viewport().clone()));
-        // Vollbild, maximiert und minimiert überschreiben die normale Fenstergröße nicht.
-        if view.fullscreen != Some(true) && view.maximized != Some(true) && view.minimized != Some(true) {
+        // Beim Anlegen rechnet das Fenster mit dem Hauptbildschirm und kann verrutschen. Deshalb noch
+        // einmal setzen, sobald es offen ist.
+        if let Some(state) = self.restore.take() {
+            if let Some([w, h]) = state.size {
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(w, h)));
+            }
+            if let Some([x, y]) = state.pos {
+                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(x, y)));
+            }
+            self.wait = 10;
+            ctx.request_repaint();
+        }
+        // Vollbild und minimiert überschreiben die normale Fenstergröße nicht. „Maximiert“ wird nicht
+        // gefragt: macOS meldet das nur beim Start, der Wert bliebe die ganze Sitzung stehen.
+        if self.wait > 0 {
+            self.wait -= 1;
+            ctx.request_repaint();
+        } else if view.fullscreen != Some(true) && view.minimized != Some(true) {
             if let Some(r) = view.inner_rect {
                 self.state.size = Some([r.width().round(), r.height().round()]);
             }
