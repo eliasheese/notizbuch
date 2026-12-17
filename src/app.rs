@@ -226,6 +226,11 @@ pub struct App {
     /// Die Seite soll zum fokussierten Absatz rollen.
     pub scroll_to_focus: bool,
     pub help_search: String,
+    /// Verschiebungen und Löschungen, die sich zurücknehmen lassen.
+    pub moves: Vec<crate::structure::Undo>,
+    /// Zählt die Textänderungen, um ⌘Z in der richtigen Reihenfolge abzuarbeiten.
+    pub edits: u64,
+    pub show_archived: bool,
     pub started: std::time::Instant,
 }
 
@@ -407,6 +412,9 @@ impl App {
             confirm_replace: None,
             scroll_to_focus: false,
             help_search: String::new(),
+            moves: vec![],
+            edits: 0,
+            show_archived: false,
             started: std::time::Instant::now(),
         };
         app.zoom = app.lib.settings.default_zoom.clamp(0.25, 4.0);
@@ -474,7 +482,7 @@ impl App {
     pub fn clamp_nav(&mut self) {
         if self.lib.notebooks.is_empty() {
             let id = self.lib.new_id();
-            self.lib.notebooks.push(Notebook { id, name: "Notizbuch".into(), color: 0, sections: vec![], expanded: true });
+            self.lib.notebooks.push(Notebook { id, name: "Notizbuch".into(), color: 0, sections: vec![], expanded: true, archived: false });
         }
         self.nb = self.nb.min(self.lib.notebooks.len() - 1);
         let nb = &self.lib.notebooks[self.nb];
@@ -618,6 +626,7 @@ impl App {
             color,
             sections: vec![Section { id: sid, name: "Neuer Abschnitt 1".into(), color: (color + 1) % 16, pages: vec![Page::new(pid, "")], sealed: vec![] }],
             expanded: true,
+            archived: false,
         });
         let n = self.lib.notebooks.len() - 1;
         self.go(n, 0, 0);
@@ -628,15 +637,16 @@ impl App {
     /// A new page in the first notebook's "Schnelle Notizen" section.
     pub fn quick_note(&mut self) {
         self.clamp_nav();
-        let si = match self.lib.notebooks[0].sections.iter().position(|s| s.name == "Schnelle Notizen" && !self.is_locked(s.id)) {
+        let nb = self.lib.notebooks.iter().position(|n| !n.archived).unwrap_or(0);
+        let si = match self.lib.notebooks[nb].sections.iter().position(|s| s.name == "Schnelle Notizen" && !self.is_locked(s.id)) {
             Some(i) => i,
             None => {
                 let id = self.lib.new_id();
-                self.lib.notebooks[0].sections.push(Section { id, name: "Schnelle Notizen".into(), color: 0, pages: vec![], sealed: vec![] });
-                self.lib.notebooks[0].sections.len() - 1
+                self.lib.notebooks[nb].sections.push(Section { id, name: "Schnelle Notizen".into(), color: 0, pages: vec![], sealed: vec![] });
+                self.lib.notebooks[nb].sections.len() - 1
             }
         };
-        self.go(0, si, 0);
+        self.go(nb, si, 0);
         self.add_page(0, "");
         self.focus_title = false;
         let cid = self.lib.new_id();
@@ -652,6 +662,8 @@ impl App {
         if p >= sec.pages.len() {
             return;
         }
+        self.remember("Seite gelöscht");
+        let sec = &mut self.lib.notebooks[n].sections[s];
         let page = sec.pages.remove(p);
         let (sid, sname) = (sec.id, sec.name.clone());
         // Subpages move up one level.
@@ -674,6 +686,7 @@ impl App {
     }
 
     pub fn delete_section(&mut self, n: usize, s: usize) {
+        self.remember("Abschnitt gelöscht");
         let nb_id = self.lib.notebooks[n].id;
         let mut section = self.lib.notebooks[n].sections.remove(s);
         self.seal_for_trash(&mut section);
@@ -1186,9 +1199,23 @@ impl App {
 
     // ------------------------------------------------------------ undo
 
+    pub fn can_undo(&self) -> bool {
+        !self.undo.is_empty() || !self.moves.is_empty()
+    }
+
     pub fn undo(&mut self) {
-        let Some(cur) = self.cur_page().cloned() else { return };
-        if let Some(i) = self.undo.iter().rposition(|p| p.id == cur.id) {
+        let cur = self.cur_page().cloned();
+        let entry = cur.as_ref().and_then(|c| self.undo.iter().rposition(|p| p.id == c.id));
+        // Zuletzt Geschehenes zuerst: erst neuere Textänderungen, dann das Verschieben oder Löschen.
+        if let Some(m) = self.moves.last() {
+            if entry.is_none() || self.edits <= m.seq {
+                self.undo_move();
+                return;
+            }
+        }
+        let Some(cur) = cur else { return };
+        if let Some(i) = entry {
+            self.edits = self.edits.saturating_sub(1);
             let prev = self.undo.remove(i);
             self.redo.push(cur);
             if let Some(p) = self.cur_page_mut() {
@@ -1204,6 +1231,7 @@ impl App {
         if let Some(i) = self.redo.iter().rposition(|p| p.id == cur.id) {
             let next = self.redo.remove(i);
             self.undo.push(cur);
+            self.edits += 1;
             if let Some(p) = self.cur_page_mut() {
                 *p = Page { favorite: p.favorite, ..next };
             }
@@ -1609,6 +1637,21 @@ impl eframe::App for App {
                     if c == "help" {
                         self.run(ctx, Cmd::Help);
                     }
+                    if c == "delete-page" {
+                        if let Some((n, s, p)) = self.cur() {
+                            self.delete_page(n, s, p);
+                        }
+                    }
+                    if c == "undo" {
+                        self.undo();
+                    }
+                    if c == "duplicate-section" {
+                        self.duplicate_section(sid);
+                    }
+                    if c == "archive" {
+                        let id = self.lib.notebooks[self.nb].id;
+                        self.set_archived(id, true);
+                    }
                     if c == "lock" {
                         self.lock_section(sid);
                     }
@@ -1715,6 +1758,7 @@ impl eframe::App for App {
                 self.keep_version(&b, false);
                 if now - self.last_change > 1.0 {
                     self.undo.push(b);
+                    self.edits += 1;
                     if self.undo.len() > 200 {
                         self.undo.remove(0);
                     }
