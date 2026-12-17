@@ -139,6 +139,19 @@ fn contents(app: &mut App, ui: &mut Ui) {
                     }
                 });
             });
+            row(ui, "Zweiter Ordner", |ui| {
+                if mac::push_button(ui, "Wählen …", mac::ButtonKind::Normal).clicked() {
+                    if let Some(d) = rfd::FileDialog::new().pick_folder() {
+                        s.backup_dir = Some(d.display().to_string());
+                    }
+                }
+                if s.backup_dir.is_some() && mac::push_button(ui, "Entfernen", mac::ButtonKind::Normal).clicked() {
+                    s.backup_dir = None;
+                }
+            });
+            ui.label("");
+            note(ui, s.backup_dir.as_deref().unwrap_or("Die Tagessicherung kann zusätzlich woanders liegen."));
+            ui.end_row();
         }
     });
     if app.prefs_tab == 4 {

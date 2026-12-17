@@ -696,6 +696,9 @@ pub struct Settings {
     /// Geschützte Abschnitte nach so vielen Minuten ohne Eingabe sperren; 0 = nie.
     #[serde(default = "ten")]
     pub lock_minutes: u32,
+    /// Die Tagessicherung zusätzlich in diesen Ordner legen.
+    #[serde(default)]
+    pub backup_dir: Option<String>,
     #[serde(default)]
     pub new_page_color: Option<Rgb>,
     #[serde(default = "yes")]
@@ -738,6 +741,7 @@ impl Default for Settings {
             last_page: 0,
             backup_days: 14,
             lock_minutes: 10,
+            backup_dir: None,
             new_page_color: None,
             ribbon_labels: true,
         }
