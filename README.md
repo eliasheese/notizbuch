@@ -12,8 +12,21 @@ Eine lokale Notiz-App für den Mac, angelehnt an OneNote. Rust + egui, ohne Kont
 - Verschlüsselte Abschnitte, tägliche Sicherungen, Export nach PDF/Markdown/HTML/Text
 
 ## Installieren
-Fertige App unter [Releases](../../releases) herunterladen, entpacken, beim ersten Start Rechtsklick →
-Öffnen (die App ist nicht notarisiert). Oder selbst bauen (Rust über [rustup](https://rustup.rs)):
+**Neuester Stand** (Apple Silicon): einmalig `brew install gh` und `gh auth login`, dann im Ordner des Repos
+
+```sh
+sh scripts/update-mac.sh
+```
+
+Das Skript holt die zuletzt aus `main` gebaute App, legt sie nach „Programme“ und startet sie. Vorher
+die App beenden. Die Notizen bleiben unberührt.
+
+**Von Hand:** unter [Releases](../../releases) die `.zip` laden, entpacken, beim ersten Start Rechtsklick →
+Öffnen (die App ist nicht notarisiert). „latest“ ist der Stand von `main`, `v…` sind Versionen (Tag
+`vX.Y.Z` pushen). Einen Bau ohne Release startet man unter Actions → CI → „Run workflow“; die `.zip`
+hängt dann am Lauf.
+
+**Selbst bauen** (Rust über [rustup](https://rustup.rs)):
 
 ```sh
 sh scripts/build-mac.sh
