@@ -343,6 +343,20 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
                 }
             });
         });
+        ui.end_row();
+        ui.menu_button("Eigene ▾", |ui| {
+            let ctx = ui.ctx().clone();
+            for (i, s) in app.lib.settings.styles.clone().iter().enumerate() {
+                if ui.button(&s.name).on_hover_text(format!("⌃⌘{}", i + 1)).clicked() {
+                    app.apply_style(&ctx, i);
+                    ui.close_menu();
+                }
+            }
+            if ui.button("Aus der Auswahl sichern").clicked() {
+                app.save_style(&ctx);
+                ui.close_menu();
+            }
+        });
     });
 
     group(ui, "Tags", |ui| {

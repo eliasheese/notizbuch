@@ -130,6 +130,25 @@ fn contents(app: &mut App, ui: &mut Ui) {
                     }
                 });
             });
+            if !s.styles.is_empty() {
+                row(ui, "Eigene Formatvorlagen", |ui| {
+                    ui.vertical(|ui| {
+                        let mut gone = None;
+                        for (i, st) in s.styles.iter_mut().enumerate() {
+                            ui.horizontal(|ui| {
+                                if ui.small_button("−").on_hover_text("Löschen").clicked() {
+                                    gone = Some(i);
+                                }
+                                ui.add(egui::TextEdit::singleline(&mut st.name).desired_width(150.0));
+                                ui.label(format!("⌃⌘{}", i + 1));
+                            });
+                        }
+                        if let Some(i) = gone {
+                            s.styles.remove(i);
+                        }
+                    });
+                });
+            }
             row(ui, "Eigene Farben", |ui| colors(ui, "color", &mut s.own_colors));
             row(ui, "Eigene Markerfarben", |ui| colors(ui, "highlight", &mut s.own_highlights));
             row(ui, "Standard-Schriftgröße", |ui| {
@@ -233,6 +252,9 @@ fn contents(app: &mut App, ui: &mut Ui) {
         });
     }
     let s = &app.lib.settings;
+    if s.styles != old.styles {
+        app.menu_dirty = true;
+    }
     if s.default_zoom != old.default_zoom {
         app.zoom = s.default_zoom;
     }
