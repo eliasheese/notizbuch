@@ -9,6 +9,12 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 ## Seite
 - [ ] Hilfslinien (Ansicht › Linien, alle Arten) sind dezent genug, hell und dunkel, auch im PDF-Export
 
+## Vorlagen, Startseite, Erwähnungen
+- [ ] `{{datum}}`, `{{uhrzeit}}`, `{{wochentag}}`, `{{kw}}`, `{{jahr}}` in einer eigenen Vorlage (#187)
+- [ ] Ablage › „Wochennotiz“ (#191)
+- [ ] Rechtsklick auf eine Seite › „Als Startseite festlegen“, App neu starten (#191)
+- [ ] „Erwähnt in:“ unter dem Seitentitel, wenn eine andere Seite den Titel nennt (#192)
+
 ## Fenster und Start
 - [ ] Fenster verschieben und vergrößern, App neu starten: gleiche Position, Größe und Leistenbreiten (#161, #160)
 - [ ] `sh scripts/update-mac.sh` läuft durch, holt selbst den Repo-Stand und startet die neue App (#162, #165)

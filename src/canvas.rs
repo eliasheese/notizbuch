@@ -91,28 +91,50 @@ pub fn render_page(app: &mut App, ui: &mut Ui) {
     draw_page(app, ui, &mut page);
 }
 
-/// Titles of the pages that link to this one.
-fn backlinks(app: &App, page: &Page) -> Vec<(u64, String)> {
+/// Steht `title` als eigenes Wort (oder eigene Wortfolge) im Text?
+fn mentions(text: &str, title: &str) -> bool {
+    text.match_indices(title).any(|(i, _)| {
+        let before = text[..i].chars().next_back();
+        let after = text[i + title.len()..].chars().next();
+        !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+    })
+}
+
+/// Titles of the pages that link to this one, and of those that only name it.
+fn backlinks(app: &App, page: &Page) -> (Vec<(u64, String)>, Vec<(u64, String)>) {
+    let (mut out, mut named) = (vec![], vec![]);
     if page.title.trim().is_empty() {
-        return vec![];
+        return (out, named);
     }
-    let needle = format!("[[{}]]", page.title.trim().to_lowercase());
-    let mut out = vec![];
+    let title = page.title.trim().to_lowercase();
+    let needle = format!("[[{title}]]");
     for nb in &app.lib.notebooks {
         for s in &nb.sections {
             if app.is_locked(s.id) {
                 continue;
             }
             for p in &s.pages {
-                let hit = p.id != page.id
-                    && p.items.iter().any(|c| matches!(&c.body, Body::Text { paras } if paras.iter().any(|q| q.text.to_lowercase().contains(&needle))));
-                if hit {
+                if p.id == page.id {
+                    continue;
+                }
+                let mut mentioned = false;
+                let linked = p.items.iter().any(|c| {
+                    matches!(&c.body, Body::Text { paras } if paras.iter().any(|q| {
+                        let text = q.text.to_lowercase();
+                        // Sehr kurze Titel („A“, „To“) kämen überall vor.
+                        mentioned |= title.chars().count() >= 4 && mentions(&text, &title);
+                        text.contains(&needle)
+                    }))
+                });
+                if linked {
                     out.push((p.id, crate::app::page_title(p)));
+                } else if mentioned {
+                    named.push((p.id, crate::app::page_title(p)));
                 }
             }
         }
     }
-    out
+    (out, named)
 }
 
 fn luminance(col: Color32) -> f32 {
@@ -357,18 +379,22 @@ fn draw_title(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mut
     let meta = pal.secondary;
     let d = painter.text(pos2(r.left(), r.bottom() + 9.0 * z), egui::Align2::LEFT_TOP, date_text(page.created), small.clone(), meta);
     let t = painter.text(pos2(d.right() + 24.0 * z, d.top()), egui::Align2::LEFT_TOP, time_text(page.created), small.clone(), meta);
-    let links = if app.printing { vec![] } else { backlinks(app, page) };
-    if !links.is_empty() {
-        let mut x = t.right() + 24.0 * z;
-        x = painter.text(pos2(x, d.top()), egui::Align2::LEFT_TOP, "Verlinkt von:", small.clone(), meta).right() + 6.0 * z;
-        for (id, title) in links.into_iter().take(6) {
-            let r = painter.text(pos2(x, d.top()), egui::Align2::LEFT_TOP, &title, small.clone(), pal.accent);
+    let (links, named) = if app.printing { Default::default() } else { backlinks(app, page) };
+    let mut x = t.right() + 24.0 * z;
+    for (label, list, color) in [("Verlinkt von:", links, pal.accent), ("Erwähnt in:", named, meta)] {
+        if list.is_empty() {
+            continue;
+        }
+        x = painter.text(pos2(x, d.top()), egui::Align2::LEFT_TOP, label, small.clone(), meta).right() + 6.0 * z;
+        for (id, title) in list.into_iter().take(6) {
+            let r = painter.text(pos2(x, d.top()), egui::Align2::LEFT_TOP, &title, small.clone(), color);
             let resp = ui.interact(r, Id::new(("backlink", page.id, id)), Sense::click());
             if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
                 app.go_later = Some(id);
             }
             x = r.right() + 12.0 * z;
         }
+        x += 12.0 * z;
     }
 }
 
@@ -1949,5 +1975,16 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
             }
         }
         Tool::Type => {}
+    }
+}
+
+#[cfg(test)]
+mod mention_tests {
+    #[test]
+    fn only_whole_words_count_as_mentions() {
+        assert!(super::mentions("siehe plan.", "plan"));
+        assert!(!super::mentions("planung", "plan"));
+        assert!(!super::mentions("der bauplan", "plan"));
+        assert!(super::mentions("planung und plan", "plan"));
     }
 }
