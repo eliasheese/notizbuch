@@ -33,6 +33,7 @@ mod prefs;
 mod render;
 mod ribbon;
 mod richtext;
+mod safety;
 mod sheet;
 mod solve;
 mod structure;
@@ -82,6 +83,10 @@ fn main() -> eframe::Result<()> {
         }));
     }
     // Nur eine laufende App darf auf den Datenordner schreiben. Die Sperre gilt bis zum Ende.
+    if screenshot.is_none() {
+        let _ = std::fs::create_dir_all(app::data_dir());
+        safety::log_panics(app::data_dir());
+    }
     let _lock = if screenshot.is_none() {
         match store::claim(&app::data_dir()) {
             Ok(file) => file,

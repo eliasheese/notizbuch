@@ -216,9 +216,70 @@ pub fn build_job(text: &str, fmt: &[CharFmt], style: ParaStyle, jc: &JobCtx, wra
     job
 }
 
+/// Ab wie vielen Zeichen wie viele Tippfehler verziehen werden.
+fn slack(len: usize) -> usize {
+    match len {
+        0..=3 => 0,
+        4..=7 => 1,
+        _ => 2,
+    }
+}
+
+/// Höchstens `max` Einfügungen, Auslassungen, Ersetzungen oder Vertauschungen.
+fn close(a: &[char], b: &[char], max: usize) -> bool {
+    if a.len().abs_diff(b.len()) > max {
+        return false;
+    }
+    let mut two: Vec<usize> = vec![];
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut row = vec![i; b.len() + 1];
+        for j in 1..=b.len() {
+            row[j] = (prev[j] + 1).min(row[j - 1] + 1).min(prev[j - 1] + usize::from(a[i - 1] != b[j - 1]));
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                row[j] = row[j].min(two[j - 2] + 1);
+            }
+        }
+        two = std::mem::replace(&mut prev, row);
+    }
+    prev[b.len()] <= max
+}
+
+/// Unscharfe Suche: steht jedes Wort der Anfrage ungefähr im Text? Liefert die Stelle des ersten.
+pub fn fuzzy_at(text: &str, query: &str) -> Option<usize> {
+    let lower = |s: &str| s.chars().flat_map(|c| c.to_lowercase().take(1)).collect::<Vec<char>>();
+    let hay = lower(text);
+    let mut words: Vec<(usize, &[char])> = vec![];
+    let mut start = 0;
+    for i in 0..=hay.len() {
+        if i == hay.len() || !hay[i].is_alphanumeric() {
+            if i > start {
+                words.push((start, &hay[start..i]));
+            }
+            start = i + 1;
+        }
+    }
+    let mut first = None;
+    for q in query.split_whitespace() {
+        let q = lower(q);
+        let at = words.iter().find(|(_, w)| close(w, &q, slack(q.len())))?.0;
+        first.get_or_insert(at);
+    }
+    first
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typos_are_forgiven_in_long_words() {
+        let text = "Die Besprechung ist am Montag.";
+        assert_eq!(fuzzy_at(text, "Besprechnug"), Some(4));
+        assert_eq!(fuzzy_at(text, "montg besprechung"), Some(23));
+        assert_eq!(fuzzy_at(text, "amm"), None);
+        assert_eq!(fuzzy_at(text, "Dienstag"), None);
+    }
 
     #[test]
     fn links_end_before_punctuation() {
