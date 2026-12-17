@@ -183,7 +183,12 @@ pub struct App {
     pub status: String,
 
     pub data_dir: PathBuf,
-    pub saved_json: String,
+    pub store: crate::store::Store,
+    /// Keys of the sections unlocked in this session.
+    pub keys: crate::store::Keys,
+    /// Set when nothing may be written (the library could not be read or moved).
+    pub read_only: bool,
+    pub pw_repeat: String,
     pub last_save: f64,
     pub no_save: bool,
     pub screenshot: Option<PathBuf>,
@@ -260,14 +265,19 @@ impl App {
             .unwrap_or_else(|_| std::env::temp_dir());
         let data_dir = base.join("Notizbuch");
         let no_save = screenshot.is_some();
+        let mut store = crate::store::Store::default();
+        let mut read_only = false;
+        let mut notice: Option<String> = None;
         let lib = if no_save {
             // Screenshots show the sample, or a library given with --library, which is only read.
             let path = std::env::args().skip_while(|a| a != "--library").nth(1);
             path.and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(Library::sample)
         } else {
-            let read = std::fs::read_to_string(data_dir.join("library.json")).ok().and_then(|s| serde_json::from_str::<Library>(&s).ok());
-            crate::extras::safety_copy(&data_dir, read.is_some(), read.as_ref().map(|l| l.settings.backup_days).unwrap_or(14));
-            read.filter(|l| !l.notebooks.is_empty()).unwrap_or_else(Library::sample)
+            let opened = open_library(&data_dir);
+            store = opened.1;
+            read_only = opened.2;
+            notice = opened.3;
+            opened.0
         };
         let (ocr_tx, ocr_rx) = std::sync::mpsc::channel();
         let mut app = App {
@@ -346,7 +356,10 @@ impl App {
             textures: HashMap::new(),
             status: String::new(),
             data_dir,
-            saved_json: String::new(),
+            store,
+            keys: Default::default(),
+            read_only,
+            pw_repeat: String::new(),
             last_save: 0.0,
             no_save,
             screenshot,
@@ -398,7 +411,9 @@ impl App {
         }
         crate::mac::set_theme_mix(if app.lib.settings.dark { 1.0 } else { 0.0 });
         app.purge_trash();
-        app.saved_json = serde_json::to_string(&app.lib).unwrap_or_default();
+        if let Some(msg) = notice {
+            app.status = msg;
+        }
         app.apply_visuals(&cc.egui_ctx);
         app
     }
@@ -458,7 +473,7 @@ impl App {
     }
 
     pub fn is_locked(&self, sid: u64) -> bool {
-        self.lib.secmeta.get(&sid).map(|m| m.pw.is_some()).unwrap_or(false) && !self.unlocked.contains(&sid)
+        self.protected(sid) && !self.unlocked.contains(&sid)
     }
 
     pub fn cur_section(&self) -> Option<&Section> {
@@ -505,6 +520,10 @@ impl App {
         if self.lib.notebooks[self.nb].sections.is_empty() {
             self.add_section();
         }
+        if self.cur_section().is_some_and(|s| self.is_locked(s.id)) {
+            self.status = "Entsperre den Abschnitt zuerst".into();
+            return;
+        }
         let id = self.lib.new_id();
         let mut p = Page::new(id, title);
         p.level = level;
@@ -534,7 +553,7 @@ impl App {
         let nb = &mut self.lib.notebooks[self.nb];
         let color = (nb.sections.len() + 1) % 16;
         let name = format!("Neuer Abschnitt {}", nb.sections.len() + 1);
-        nb.sections.push(Section { id, name: name.clone(), color, pages: vec![Page::new(pid, "")] });
+        nb.sections.push(Section { id, name: name.clone(), color, pages: vec![Page::new(pid, "")], sealed: vec![] });
         let s = nb.sections.len() - 1;
         let n = self.nb;
         self.go(n, s, 0);
@@ -552,7 +571,7 @@ impl App {
             id,
             name: name.clone(),
             color,
-            sections: vec![Section { id: sid, name: "Neuer Abschnitt 1".into(), color: (color + 1) % 16, pages: vec![Page::new(pid, "")] }],
+            sections: vec![Section { id: sid, name: "Neuer Abschnitt 1".into(), color: (color + 1) % 16, pages: vec![Page::new(pid, "")], sealed: vec![] }],
             expanded: true,
         });
         let n = self.lib.notebooks.len() - 1;
@@ -564,11 +583,11 @@ impl App {
     /// A new page in the first notebook's "Schnelle Notizen" section.
     pub fn quick_note(&mut self) {
         self.clamp_nav();
-        let si = match self.lib.notebooks[0].sections.iter().position(|s| s.name == "Schnelle Notizen") {
+        let si = match self.lib.notebooks[0].sections.iter().position(|s| s.name == "Schnelle Notizen" && !self.is_locked(s.id)) {
             Some(i) => i,
             None => {
                 let id = self.lib.new_id();
-                self.lib.notebooks[0].sections.push(Section { id, name: "Schnelle Notizen".into(), color: 0, pages: vec![] });
+                self.lib.notebooks[0].sections.push(Section { id, name: "Schnelle Notizen".into(), color: 0, pages: vec![], sealed: vec![] });
                 self.lib.notebooks[0].sections.len() - 1
             }
         };
@@ -597,10 +616,13 @@ impl App {
             sec.pages[i].level -= 1;
             i += 1;
         }
-        self.lib.trash.push(TrashItem {
-            deleted: now_secs(),
-            what: Trashed::Page { page, notebook: nb_id, section: sid, section_name: sname },
-        });
+        let what = match self.keys.get(&sid) {
+            Some(key) if self.lib.secmeta.get(&sid).is_some_and(|m| m.lock.is_some()) => {
+                Trashed::SealedPage { page: crate::store::seal_page(key, &page), notebook: nb_id, section: sid, section_name: sname }
+            }
+            _ => Trashed::Page { page, notebook: nb_id, section: sid, section_name: sname },
+        };
+        self.lib.trash.push(TrashItem { deleted: now_secs(), what });
         self.reset_focus();
         self.clamp_nav();
         self.status = "Seite in den Papierkorb verschoben".into();
@@ -608,7 +630,8 @@ impl App {
 
     pub fn delete_section(&mut self, n: usize, s: usize) {
         let nb_id = self.lib.notebooks[n].id;
-        let section = self.lib.notebooks[n].sections.remove(s);
+        let mut section = self.lib.notebooks[n].sections.remove(s);
+        self.seal_for_trash(&mut section);
         self.lib.trash.push(TrashItem { deleted: now_secs(), what: Trashed::Section { section, notebook: nb_id } });
         self.reset_focus();
         self.clamp_nav();
@@ -616,6 +639,15 @@ impl App {
     }
 
     pub fn restore(&mut self, i: usize) {
+        // Nothing goes back into a locked section: it could not be encrypted.
+        let into = match &self.lib.trash[i].what {
+            Trashed::Page { section, .. } => Some(*section),
+            _ => None,
+        };
+        if into.is_some_and(|s| self.is_locked(s) && self.lib.notebooks.iter().any(|n| n.sections.iter().any(|x| x.id == s))) {
+            self.status = "Entsperre den Abschnitt zuerst, dann lässt sich die Seite wiederherstellen".into();
+            return;
+        }
         let item = self.lib.trash.remove(i);
         match item.what {
             Trashed::Page { page, notebook, section, section_name } => {
@@ -624,13 +656,28 @@ impl App {
                     Some(s) => s,
                     None => {
                         let id = self.lib.new_id();
-                        self.lib.notebooks[ni].sections.push(Section { id, name: section_name, color: 0, pages: vec![] });
+                        self.lib.notebooks[ni].sections.push(Section { id, name: section_name, color: 0, pages: vec![], sealed: vec![] });
                         self.lib.notebooks[ni].sections.len() - 1
                     }
                 };
                 let pid = page.id;
                 self.lib.notebooks[ni].sections[si].pages.push(page);
                 self.go_page_id(pid);
+            }
+            Trashed::SealedPage { page, notebook, section, section_name } => {
+                let ni = self.lib.notebooks.iter().position(|n| n.id == notebook).unwrap_or(0);
+                let found = self.lib.notebooks.iter().enumerate().find_map(|(n, nb)| nb.sections.iter().position(|s| s.id == section).map(|s| (n, s)));
+                // A section that is gone comes back under its old number, so its password still fits.
+                let (ni, si) = found.unwrap_or_else(|| {
+                    self.lib.notebooks[ni].sections.push(Section { id: section, name: section_name, color: 0, pages: vec![], sealed: vec![] });
+                    (ni, self.lib.notebooks[ni].sections.len() - 1)
+                });
+                let sec = &mut self.lib.notebooks[ni].sections[si];
+                match self.keys.get(&section).and_then(|k| crate::store::open_page(k, &page)) {
+                    Some(p) => sec.pages.push(p),
+                    None => sec.sealed.push(page),
+                }
+                self.go(ni, si, 0);
             }
             Trashed::Section { section, notebook } => {
                 let ni = self.lib.notebooks.iter().position(|n| n.id == notebook).unwrap_or(0);
@@ -1122,19 +1169,14 @@ impl App {
 
     // ------------------------------------------------------------ saving
 
-    fn autosave(&mut self, now: f64, force: bool) {
-        if self.no_save || (!force && now - self.last_save < 2.0) {
+    pub fn autosave(&mut self, now: f64, force: bool) {
+        if self.no_save || self.read_only || (!force && now - self.last_save < 2.0) {
             return;
         }
         self.last_save = now;
-        let Ok(json) = serde_json::to_string(&self.lib) else { return };
-        if json == self.saved_json {
-            return;
-        }
         let _ = std::fs::create_dir_all(&self.data_dir);
-        let tmp = self.data_dir.join("library.json.tmp");
-        if std::fs::write(&tmp, &json).is_ok() && std::fs::rename(&tmp, self.data_dir.join("library.json")).is_ok() {
-            self.saved_json = json;
+        if let Err(e) = self.store.save(&self.data_dir, &self.lib, &self.keys) {
+            self.status = format!("Speichern fehlgeschlagen: {e}");
         }
         self.save_versions();
     }
@@ -1323,6 +1365,43 @@ const MONTHS: [&str; 12] = [
     "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember",
 ];
 
+/// Reads the library, moving an old single-file one to the per-page layout. Returns the library, its
+/// store, whether writing is forbidden, and a message for the status bar.
+fn open_library(dir: &std::path::Path) -> (Library, crate::store::Store, bool, Option<String>) {
+    use crate::store::{self, Store};
+    let days = |l: &Library| l.settings.backup_days;
+    crate::lock::wipe_open_files(dir);
+    if store::exists(dir) {
+        return match Store::load(dir) {
+            Ok(Some((lib, st, broken))) => {
+                crate::extras::daily_backup(dir, &lib, days(&lib));
+                let note = (broken > 0).then(|| format!("{broken} Seite(n) ließen sich nicht lesen; die Dateien bleiben unangetastet."));
+                (lib, st, false, note)
+            }
+            _ => (Library::sample(), Store::default(), true, Some("Die Bibliothek ist nicht lesbar. Es wird nichts gespeichert.".into())),
+        };
+    }
+    let single = dir.join("library.json");
+    if !single.exists() {
+        return (Library::sample(), Store::default(), false, None);
+    }
+    let read = std::fs::read_to_string(&single).ok().and_then(|s| serde_json::from_str::<Library>(&s).ok());
+    match read.filter(|l| !l.notebooks.is_empty()) {
+        Some(lib) => {
+            crate::extras::daily_backup(dir, &lib, days(&lib));
+            match store::migrate(dir, &lib) {
+                Ok(st) => (lib, st, false, Some("Die Notizen werden jetzt Seite für Seite gespeichert.".into())),
+                Err(e) => (lib, Store::default(), true, Some(format!("Umstellung fehlgeschlagen, es wird nichts gespeichert: {e}"))),
+            }
+        }
+        None => {
+            let copy = dir.join(format!("library-unlesbar-{}.json", now_secs()));
+            let kept = std::fs::copy(&single, copy).is_ok();
+            (Library::sample(), Store::default(), !kept, Some("library.json war nicht lesbar; eine Kopie wurde aufgehoben.".into()))
+        }
+    }
+}
+
 pub fn date_text(t: i64) -> String {
     use chrono::{Datelike, TimeZone};
     match chrono::Local.timestamp_opt(t, 0).single() {
@@ -1404,6 +1483,13 @@ impl eframe::App for App {
                     }
                 }
                 _ => {
+                    let sid = self.cur_section().map(|s| s.id).unwrap_or(0);
+                    if let Some(pw) = c.strip_prefix("protect=") {
+                        self.set_password(sid, pw);
+                    }
+                    if c == "lock" {
+                        self.lock_section(sid);
+                    }
                     if let Some(p) = c.strip_prefix("insert-pdf=") {
                         self.data_dir = std::env::temp_dir().join("notizbuch-test");
                         self.insert_pdf(std::path::Path::new(p));
@@ -1522,6 +1608,12 @@ impl eframe::App for App {
             self.toggle_recording();
         }
         self.autosave(now, closing);
+        if closing {
+            crate::macos::stop_playing();
+            if !self.no_save {
+                crate::lock::wipe_open_files(&self.data_dir);
+            }
+        }
 
         if let Some(path) = self.screenshot.clone() {
             ctx.request_repaint();

@@ -1,0 +1,21 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - name: Version prüfen
+        run: test "v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" = "$GITHUB_REF_NAME"
+      - run: cargo test --locked --release --target aarch64-apple-darwin
+      - run: sh scripts/build-mac.sh
+      - run: ditto -c -k --keepParent Notizbuch.app "Notizbuch-$GITHUB_REF_NAME-arm64.zip"
+      - run: gh release create "$GITHUB_REF_NAME" Notizbuch-*.zip --title "Notizbuch $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

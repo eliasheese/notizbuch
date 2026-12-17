@@ -24,19 +24,19 @@ impl App {
         page.items.push(Container { id: cid, x: 48.0, y, w, body: Body::Image { file: file.clone(), h, text } });
         let pid = page.id;
         if needs_ocr {
-            self.recognize(pid, cid, dir.join(file));
+            self.recognize(pid, cid, png.to_vec());
         }
         Some(h)
     }
 
     /// Reads the words of a picture in the background.
-    pub fn recognize(&mut self, page: u64, cid: u64, path: PathBuf) {
+    pub fn recognize(&mut self, page: u64, cid: u64, picture: Vec<u8>) {
         if !self.lib.settings.ocr || self.no_save {
             return;
         }
         let tx = self.ocr_tx.clone();
         std::thread::spawn(move || {
-            let text = macos::ocr(&path);
+            let text = macos::ocr(&picture);
             if !text.is_empty() {
                 let _ = tx.send((page, cid, text));
             }
@@ -111,7 +111,8 @@ impl App {
         let Some(file) = file else { return };
         let ext = Path::new(&file).extension().and_then(|e| e.to_str()).unwrap_or("png").to_string();
         if let Some(to) = rfd::FileDialog::new().set_file_name(format!("Bild.{ext}")).save_file() {
-            self.status = match std::fs::copy(self.data_dir.join("bilder").join(&file), &to) {
+            let data = crate::store::read_file(&self.data_dir.join("bilder").join(&file), self.keys.values());
+            self.status = match data.ok_or_else(|| std::io::Error::other("Bild nicht lesbar")).and_then(|d| std::fs::write(&to, d)) {
                 Ok(_) => format!("Gesichert: {}", to.display()),
                 Err(e) => format!("Sichern fehlgeschlagen: {e}"),
             };
@@ -176,7 +177,10 @@ impl App {
     }
 
     pub fn print_page(&mut self) {
-        let path = std::env::temp_dir().join("notizbuch-druck.pdf");
+        // Inside the folder that is emptied on quitting: the page may be a protected one.
+        let dir = self.data_dir.join(".offen");
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("druck.pdf");
         match self.page_pdf() {
             Some(data) if std::fs::write(&path, &data).is_ok() => macos::print_pdf(&path),
             _ => self.status = "Die Seite konnte nicht zum Drucken vorbereitet werden".into(),

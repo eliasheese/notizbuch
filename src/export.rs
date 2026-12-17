@@ -223,7 +223,7 @@ pub fn export_page(app: &mut App, kind: &str) {
 
 pub fn backup(app: &mut App) {
     if let Some(path) = rfd::FileDialog::new().set_file_name("notizbuch-sicherung.json").add_filter("Sicherung", &["json"]).save_file() {
-        let json = serde_json::to_string_pretty(&app.lib).unwrap_or_default();
+        let json = serde_json::to_string_pretty(&crate::store::sealed_copy(&app.lib, &app.keys)).unwrap_or_default();
         app.status = match std::fs::write(&path, json) {
             Ok(_) => "Sicherung gespeichert".into(),
             Err(e) => format!("Sicherung fehlgeschlagen: {e}"),
@@ -244,7 +244,15 @@ pub fn restore_backup(app: &mut App) {
             for mut nb in other.notebooks {
                 nb.id = app.lib.new_id();
                 for s in nb.sections.iter_mut() {
+                    let old = s.id;
                     s.id = app.lib.new_id();
+                    // Password and group move with the section.
+                    if let Some(meta) = other.secmeta.get(&old) {
+                        app.lib.secmeta.insert(s.id, meta.clone());
+                    }
+                    for p in s.sealed.iter_mut() {
+                        p.id = app.lib.new_id();
+                    }
                     for p in s.pages.iter_mut() {
                         p.id = app.lib.new_id();
                         for c in p.items.iter_mut() {

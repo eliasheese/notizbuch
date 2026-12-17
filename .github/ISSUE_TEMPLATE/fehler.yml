@@ -1,0 +1,11 @@
+name: Fehler
+description: Etwas funktioniert nicht richtig
+labels: [fehler]
+body:
+  - type: textarea
+    attributes: { label: "Was passiert, und was sollte passieren?" }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: "Schritte zum Nachmachen" }
+  - type: input
+    attributes: { label: "Version der App und von macOS" }

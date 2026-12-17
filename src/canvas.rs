@@ -31,6 +31,35 @@ enum ContAct {
 pub fn page_area(app: &mut App, ui: &mut Ui) {
     let pal = crate::mac::pal();
     ui.painter().rect_filled(ui.max_rect(), 0.0, pal.page);
+    // A locked section holds no readable pages, so this comes before looking for one.
+    if let Some(sid) = app.cur_section().map(|s| s.id).filter(|s| app.is_locked(*s)) {
+        ui.vertical_centered(|ui| {
+            ui.add_space(120.0);
+            ui.label(egui::RichText::new("🔒").size(40.0).color(pal.tertiary));
+            ui.add_space(6.0);
+            ui.label(egui::RichText::new("Dieser Abschnitt ist geschützt").font(crate::mac::semibold(17.0)).color(pal.label));
+            ui.label(egui::RichText::new("Gib das Kennwort ein, um ihn zu öffnen.").color(pal.secondary));
+            ui.add_space(10.0);
+            let r = ui.add(TextEdit::singleline(&mut app.pw_entry).password(true).hint_text("Kennwort").desired_width(220.0));
+            // Asked before focus is handed back below, which would hide that Enter was pressed.
+            let entered = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+            // Ready for typing right away, unless something else has the keyboard.
+            if app.pw_dialog.is_none() && ui.memory(|m| m.focused().is_none()) {
+                r.request_focus();
+            }
+            ui.add_space(6.0);
+            let go = crate::mac::push_button(ui, "Entsperren", crate::mac::ButtonKind::Primary).clicked() || entered;
+            if go {
+                let entry = app.pw_entry.clone();
+                app.pw_error = !app.unlock(sid, &entry);
+                app.pw_entry.clear();
+            }
+            if app.pw_error {
+                ui.colored_label(Color32::from_rgb(0xD0, 0x30, 0x30), "Falsches Kennwort");
+            }
+        });
+        return;
+    }
     let Some((n, s, p)) = app.cur() else {
         ui.centered_and_justified(|ui| {
             ui.label(egui::RichText::new("Dieser Abschnitt hat noch keine Seiten.\n⌘N erstellt eine neue Seite.").size(15.0).color(pal.secondary));
@@ -50,33 +79,6 @@ pub fn page_area(app: &mut App, ui: &mut Ui) {
         ui.multiply_opacity(crate::mac::ease_out(t));
     }
 
-    let sid = app.lib.notebooks[n].sections[s].id;
-    if app.is_locked(sid) {
-        ui.vertical_centered(|ui| {
-            ui.add_space(120.0);
-            ui.label(egui::RichText::new("🔒").size(40.0).color(pal.tertiary));
-            ui.add_space(6.0);
-            ui.label(egui::RichText::new("Dieser Abschnitt ist geschützt").font(crate::mac::semibold(17.0)).color(pal.label));
-            ui.label(egui::RichText::new("Gib das Kennwort ein, um ihn zu öffnen.").color(pal.secondary));
-            ui.add_space(10.0);
-            let r = ui.add(TextEdit::singleline(&mut app.pw_entry).password(true).hint_text("Kennwort").desired_width(220.0));
-            ui.add_space(6.0);
-            let go = crate::mac::push_button(ui, "Entsperren", crate::mac::ButtonKind::Primary).clicked() || (r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)));
-            if go {
-                if app.lib.secmeta.get(&sid).and_then(|m| m.pw) == Some(pw_hash(&app.pw_entry)) {
-                    app.unlocked.insert(sid);
-                    app.pw_error = false;
-                } else {
-                    app.pw_error = true;
-                }
-                app.pw_entry.clear();
-            }
-            if app.pw_error {
-                ui.colored_label(Color32::from_rgb(0xD0, 0x30, 0x30), "Falsches Kennwort");
-            }
-        });
-        return;
-    }
     let mut page = std::mem::replace(&mut app.lib.notebooks[n].sections[s].pages[p], Page::new(0, ""));
     draw_page(app, ui, &mut page);
     app.lib.notebooks[n].sections[s].pages[p] = page;
@@ -1188,7 +1190,7 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
     let (r, _) = ui.allocate_exact_size(vec2(w, 46.0 * z), Sense::hover());
     let ext_low = std::path::Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
     let audio = crate::io::AUDIO.contains(&ext_low.as_str());
-    let path = app.data_dir.join("dateien").join(file);
+    let path = if audio { app.plain_path("dateien", file) } else { app.data_dir.join("dateien").join(file) };
     let playing = audio && crate::macos::playing(&path);
     let resp = ui.interact(r, Id::new(("file", cid)), Sense::click()).on_hover_text(if audio { "Klicken spielt die Aufnahme ab" } else { "Doppelklick öffnet die Datei" });
     let hv = crate::mac::anim(ui.ctx(), resp.id.with("hv"), resp.hovered(), 0.14);
@@ -1211,7 +1213,8 @@ fn image_body(app: &mut App, ui: &mut Ui, file: &str, w: f32, h: f32) {
     let (r, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
     if !app.textures.contains_key(file) {
         let path = app.data_dir.join("bilder").join(file);
-        if let Ok(img) = image::open(&path) {
+        let data = crate::store::read_file(&path, app.keys.values());
+        if let Some(Ok(img)) = data.map(|d| image::load_from_memory(&d)) {
             let rgba = img.to_rgba8();
             let ci = egui::ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw());
             let tex = ui.ctx().load_texture(file, ci, egui::TextureOptions::LINEAR);

@@ -164,6 +164,10 @@ impl App {
     }
 
     pub fn save_as_template(&mut self) {
+        if self.cur_section().is_some_and(|s| self.protected(s.id)) {
+            self.status = "Seiten aus geschützten Abschnitten werden nicht als Vorlage gespeichert".into();
+            return;
+        }
         let Some(mut p) = self.cur_page().cloned() else { return };
         if p.title.trim().is_empty() {
             p.title = format!("Vorlage {}", self.lib.templates.len() + 1);
@@ -223,6 +227,7 @@ impl App {
                     ids.insert(page.id);
                 }
                 Trashed::Section { section, .. } => ids.extend(section.pages.iter().map(|p| p.id)),
+                Trashed::SealedPage { .. } => {}
             }
         }
         self.versions.retain(|id, _| ids.contains(id));
@@ -233,7 +238,26 @@ impl App {
             return;
         }
         self.versions_dirty = false;
-        if let Ok(json) = serde_json::to_string(&self.versions) {
+        // Earlier states of protected pages stay in memory only.
+        let mut secret: std::collections::HashSet<u64> = self
+            .lib
+            .notebooks
+            .iter()
+            .flat_map(|n| &n.sections)
+            .filter(|s| self.lib.secmeta.get(&s.id).is_some_and(|m| m.lock.is_some()))
+            .flat_map(|s| s.pages.iter().map(|p| p.id).chain(s.sealed.iter().map(|p| p.id)))
+            .collect();
+        for t in &self.lib.trash {
+            match &t.what {
+                Trashed::SealedPage { page, .. } => {
+                    secret.insert(page.id);
+                }
+                Trashed::Section { section, .. } => secret.extend(section.sealed.iter().map(|p| p.id)),
+                Trashed::Page { .. } => {}
+            }
+        }
+        let shown: std::collections::BTreeMap<_, _> = self.versions.iter().filter(|(id, _)| !secret.contains(id)).collect();
+        if let Ok(json) = serde_json::to_string(&shown) {
             let tmp = self.data_dir.join("versions.json.tmp");
             if std::fs::write(&tmp, json).is_ok() {
                 let _ = std::fs::rename(&tmp, self.data_dir.join("versions.json"));
@@ -280,14 +304,16 @@ impl App {
             let pid = page.id;
             page.items.push(Container { id: cid, x: 48.0, y, w, body });
             if image {
-                let path = dir.join(format!("bild-{cid}.{ext}"));
-                self.recognize(pid, cid, path);
+                if let Ok(data) = std::fs::read(dir.join(format!("bild-{cid}.{ext}"))) {
+                    self.recognize(pid, cid, data);
+                }
             }
         }
     }
 
     pub fn open_file(&mut self, file: &str) {
-        if !open_path(&self.data_dir.join("dateien").join(file)) {
+        let path = self.plain_path("dateien", file);
+        if !open_path(&path) {
             self.status = "Die Datei lässt sich nicht öffnen".into();
         }
     }
@@ -359,21 +385,16 @@ pub fn size_text(n: u64) -> String {
     s.replace('.', ",")
 }
 
-/// Copies the library once a day before it is changed, and any file that cannot be read before it would
-/// be replaced.
-pub fn safety_copy(dir: &Path, readable: bool, keep: u32) {
-    let lib = dir.join("library.json");
-    if !lib.exists() {
-        return;
-    }
-    if !readable {
-        let _ = std::fs::copy(&lib, dir.join(format!("library-unlesbar-{}.json", now_secs())));
-        return;
-    }
+/// Writes the whole library as it was at the start of the day into `sicherungen`.
+pub fn daily_backup(dir: &Path, lib: &crate::model::Library, keep: u32) {
     let out = dir.join("sicherungen");
     let _ = std::fs::create_dir_all(&out);
     let today = out.join(format!("{}.json", chrono::Local::now().format("%Y-%m-%d")));
-    if today.exists() || std::fs::copy(&lib, &today).is_err() {
+    if today.exists() {
+        return;
+    }
+    let Ok(json) = serde_json::to_vec(lib) else { return };
+    if crate::store::write_atomic(&today, &json).is_err() {
         return;
     }
     // The last `keep` days are kept. Only files with a date for a name are ever touched.
@@ -389,8 +410,6 @@ pub fn safety_copy(dir: &Path, readable: bool, keep: u32) {
         let _ = std::fs::remove_file(old);
     }
 }
-
-// ---------------------------------------------------------------- tables
 
 fn tab_cells(text: &str) -> Option<Vec<Vec<String>>> {
     let lines: Vec<&str> = text.trim_end_matches(['\n', '\r']).lines().collect();

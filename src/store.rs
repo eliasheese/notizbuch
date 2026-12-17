@@ -1,0 +1,455 @@
+//! The library on disk: `bibliothek/index.json` with everything but the pages, and one file per page
+//! in `bibliothek/seiten`. Pages of protected sections are written encrypted, and so are the pictures
+//! and attachments on them. Only files that changed are written.
+
+use crate::crypto::{self, Key};
+use crate::model::*;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+pub type Keys = HashMap<u64, Key>;
+
+#[derive(Serialize, Deserialize)]
+struct PageRef {
+    id: u64,
+    #[serde(default)]
+    sealed: bool,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Index {
+    version: u32,
+    library: Library,
+    /// Pages of each section, in order.
+    pages: std::collections::BTreeMap<u64, Vec<PageRef>>,
+}
+
+enum Saved {
+    Plain(Page),
+    /// The encrypted bytes and, if it was encrypted here, what went into them.
+    Sealed(Vec<u8>, Option<([u8; 16], Page)>),
+    /// Could not be read; the file is left alone.
+    Broken,
+}
+
+#[derive(Default)]
+pub struct Store {
+    saved: HashMap<u64, Saved>,
+    index: String,
+    /// Files already known to be encrypted with the key of this salt.
+    checked: HashMap<PathBuf, [u8; 16]>,
+}
+
+fn root(dir: &Path) -> PathBuf {
+    dir.join("bibliothek")
+}
+fn page_file(dir: &Path, id: u64, sealed: bool) -> PathBuf {
+    root(dir).join("seiten").join(format!("{id}.{}", if sealed { "nbp" } else { "json" }))
+}
+
+pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = PathBuf::from(tmp);
+    let mut f = std::fs::File::create(&tmp)?;
+    f.write_all(data)?;
+    f.sync_all()?;
+    std::fs::rename(&tmp, path)
+}
+
+pub fn exists(dir: &Path) -> bool {
+    root(dir).join("index.json").exists()
+}
+
+/// Encrypts one page. The page number is taken from the list when it is opened again.
+pub fn seal_page(key: &Key, page: &Page) -> Sealed {
+    let json = serde_json::to_vec(page).unwrap_or_default();
+    Sealed { id: page.id, data: crypto::to_b64(&key.seal(&json)) }
+}
+
+pub fn open_page(key: &Key, sealed: &Sealed) -> Option<Page> {
+    let plain = key.open(&crypto::from_b64(&sealed.data))?;
+    let mut page: Page = serde_json::from_slice(&plain).ok()?;
+    page.id = sealed.id;
+    Some(page)
+}
+
+/// The files a page shows: (folder, name).
+fn files(page: &Page) -> impl Iterator<Item = (&'static str, &String)> {
+    page.items.iter().filter_map(|c| match &c.body {
+        Body::Image { file, .. } => Some(("bilder", file)),
+        Body::File { file, .. } => Some(("dateien", file)),
+        _ => None,
+    })
+}
+
+/// A picture or attachment, decrypted if it needs to be.
+pub fn read_file<'a>(path: &Path, keys: impl IntoIterator<Item = &'a Key>) -> Option<Vec<u8>> {
+    let data = std::fs::read(path).ok()?;
+    if !crypto::is_sealed(&data) {
+        return Some(data);
+    }
+    keys.into_iter().find_map(|k| k.open(&data))
+}
+
+impl Store {
+    /// Reads the per-page library. `Ok(None)` if there is none yet.
+    pub fn load(dir: &Path) -> Result<Option<(Library, Store, usize)>, String> {
+        if !exists(dir) {
+            return Ok(None);
+        }
+        let text = std::fs::read_to_string(root(dir).join("index.json")).map_err(|e| e.to_string())?;
+        let index: Index = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+        let mut lib = index.library;
+        let mut store = Store { index: text, ..Default::default() };
+        let mut broken = 0;
+        for nb in lib.notebooks.iter_mut() {
+            for sec in nb.sections.iter_mut() {
+                for r in index.pages.get(&sec.id).into_iter().flatten() {
+                    let file = page_file(dir, r.id, r.sealed);
+                    if r.sealed {
+                        match std::fs::read(&file) {
+                            Ok(data) if crypto::is_sealed(&data) => {
+                                sec.sealed.push(Sealed { id: r.id, data: crypto::to_b64(&data) });
+                                store.saved.insert(r.id, Saved::Sealed(data, None));
+                            }
+                            _ => {
+                                sec.sealed.push(Sealed { id: r.id, data: String::new() });
+                                store.saved.insert(r.id, Saved::Broken);
+                                broken += 1;
+                            }
+                        }
+                    } else {
+                        match std::fs::read(&file).ok().and_then(|d| serde_json::from_slice::<Page>(&d).ok()) {
+                            Some(page) => {
+                                store.saved.insert(r.id, Saved::Plain(page.clone()));
+                                sec.pages.push(page);
+                            }
+                            None => {
+                                sec.pages.push(Page::new(r.id, "Nicht lesbare Seite"));
+                                store.saved.insert(r.id, Saved::Broken);
+                                broken += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Ok(Some((lib, store, broken)))
+    }
+
+    /// Writes what changed since the last call.
+    pub fn save(&mut self, dir: &Path, lib: &Library, keys: &Keys) -> std::io::Result<()> {
+        std::fs::create_dir_all(root(dir).join("seiten"))?;
+        let protected = |sid: u64| lib.secmeta.get(&sid).is_some_and(|m| m.lock.is_some());
+        self.record_new_locks(dir, lib)?;
+        // Files that an unprotected page shows stay readable.
+        let mut open_files: HashSet<(&str, &String)> = HashSet::new();
+        for nb in &lib.notebooks {
+            for s in nb.sections.iter().filter(|s| !protected(s.id)) {
+                s.pages.iter().for_each(|p| open_files.extend(files(p)));
+            }
+        }
+        for t in &lib.trash {
+            match &t.what {
+                Trashed::Page { page, .. } => open_files.extend(files(page)),
+                Trashed::Section { section, .. } => section.pages.iter().for_each(|p| open_files.extend(files(p))),
+                Trashed::SealedPage { .. } => {}
+            }
+        }
+        lib.templates.iter().for_each(|p| open_files.extend(files(p)));
+
+        let mut refs = std::collections::BTreeMap::new();
+        let mut live: HashMap<u64, bool> = HashMap::new();
+        for nb in &lib.notebooks {
+            for sec in &nb.sections {
+                let key = if protected(sec.id) { keys.get(&sec.id) } else { None };
+                let mut list = vec![];
+                for page in &sec.pages {
+                    if matches!(self.saved.get(&page.id), Some(Saved::Broken)) {
+                        list.push(PageRef { id: page.id, sealed: false });
+                        live.insert(page.id, false);
+                        continue;
+                    }
+                    match key {
+                        Some(key) => {
+                            let same = matches!(self.saved.get(&page.id), Some(Saved::Sealed(_, Some((salt, p)))) if *salt == key.salt && p == page);
+                            if !same {
+                                for (folder, name) in files(page) {
+                                    if !open_files.contains(&(folder, name)) {
+                                        self.encrypt_file(&dir.join(folder).join(name), key, keys)?;
+                                    }
+                                }
+                                let data = key.seal(&serde_json::to_vec(page)?);
+                                write_atomic(&page_file(dir, page.id, true), &data)?;
+                                self.saved.insert(page.id, Saved::Sealed(data, Some((key.salt, page.clone()))));
+                            }
+                            list.push(PageRef { id: page.id, sealed: true });
+                            live.insert(page.id, true);
+                        }
+                        None => {
+                            let same = matches!(self.saved.get(&page.id), Some(Saved::Plain(p)) if p == page);
+                            if !same {
+                                for (folder, name) in files(page) {
+                                    self.decrypt_file(&dir.join(folder).join(name), keys)?;
+                                }
+                                write_atomic(&page_file(dir, page.id, false), &serde_json::to_vec(page)?)?;
+                                self.saved.insert(page.id, Saved::Plain(page.clone()));
+                            }
+                            list.push(PageRef { id: page.id, sealed: false });
+                            live.insert(page.id, false);
+                        }
+                    }
+                }
+                for s in &sec.sealed {
+                    if !s.data.is_empty() {
+                        let data = crypto::from_b64(&s.data);
+                        if !matches!(self.saved.get(&s.id), Some(Saved::Sealed(d, _)) if *d == data) {
+                            write_atomic(&page_file(dir, s.id, true), &data)?;
+                            self.saved.insert(s.id, Saved::Sealed(data, None));
+                        }
+                    }
+                    list.push(PageRef { id: s.id, sealed: true });
+                    live.insert(s.id, true);
+                }
+                refs.insert(sec.id, list);
+            }
+        }
+
+        let index = serde_json::to_string(&Index { version: 1, library: without_pages(lib), pages: refs })?;
+        if index != self.index {
+            write_atomic(&root(dir).join("index.json"), index.as_bytes())?;
+            self.index = index;
+        }
+
+        // Only now, with the new index in place, files that nothing refers to any more go.
+        let gone: Vec<u64> = self.saved.iter().filter(|(id, s)| !live.contains_key(id) && !matches!(s, Saved::Broken)).map(|(id, _)| *id).collect();
+        for id in gone {
+            self.saved.remove(&id);
+            let _ = std::fs::remove_file(page_file(dir, id, false));
+            let _ = std::fs::remove_file(page_file(dir, id, true));
+        }
+        // A page that changed between plain and encrypted leaves no copy of the other kind behind.
+        for (id, sealed) in live {
+            if !matches!(self.saved.get(&id), Some(Saved::Broken)) {
+                let other = page_file(dir, id, !sealed);
+                if other.exists() {
+                    let _ = std::fs::remove_file(other);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The salt of a new password must be on disk before anything is encrypted with it: otherwise a
+    /// crash in between would leave files that no password opens.
+    fn record_new_locks(&mut self, dir: &Path, lib: &Library) -> std::io::Result<()> {
+        if self.index.is_empty() {
+            let new = lib.secmeta.values().any(|m| m.lock.is_some());
+            if new {
+                let index = serde_json::to_string(&Index { version: 1, library: without_pages(lib), pages: Default::default() })?;
+                if !exists(dir) {
+                    write_atomic(&root(dir).join("index.json"), index.as_bytes())?;
+                }
+            }
+            return Ok(());
+        }
+        let mut on_disk: Index = serde_json::from_str(&self.index)?;
+        let mut changed = false;
+        for (sid, meta) in &lib.secmeta {
+            if let Some(lock) = &meta.lock {
+                let old = on_disk.library.secmeta.entry(*sid).or_default();
+                if old.lock.is_none() {
+                    old.lock = Some(lock.clone());
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            let index = serde_json::to_string(&on_disk)?;
+            write_atomic(&root(dir).join("index.json"), index.as_bytes())?;
+            self.index = index;
+        }
+        Ok(())
+    }
+
+    /// Encrypts or decrypts the files of a page outside the sections (in the trash).
+    pub fn convert_files(&mut self, dir: &Path, page: &Page, key: Option<&Key>, keys: &Keys) -> std::io::Result<()> {
+        for (folder, name) in files(page) {
+            let path = dir.join(folder).join(name);
+            match key {
+                Some(k) => self.encrypt_file(&path, k, keys)?,
+                None => self.decrypt_file(&path, keys)?,
+            }
+        }
+        Ok(())
+    }
+
+    fn encrypt_file(&mut self, path: &Path, key: &Key, keys: &Keys) -> std::io::Result<()> {
+        if self.checked.get(path) == Some(&key.salt) {
+            return Ok(());
+        }
+        let Ok(data) = std::fs::read(path) else { return Ok(()) };
+        if key.open(&data).is_none() {
+            let plain = if crypto::is_sealed(&data) {
+                match keys.values().find_map(|k| k.open(&data)) {
+                    Some(p) => p,
+                    None => return Ok(()), // Belongs to another password; leave it.
+                }
+            } else {
+                data
+            };
+            write_atomic(path, &key.seal(&plain))?;
+        }
+        self.checked.insert(path.to_path_buf(), key.salt);
+        Ok(())
+    }
+
+    fn decrypt_file(&mut self, path: &Path, keys: &Keys) -> std::io::Result<()> {
+        use std::io::Read;
+        let mut head = [0u8; 6];
+        if std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut head)).is_err() || !crypto::is_sealed(&head) {
+            return Ok(());
+        }
+        self.checked.remove(path);
+        match read_file(path, keys.values()) {
+            Some(plain) => write_atomic(path, &plain),
+            None => Ok(()),
+        }
+    }
+}
+
+/// Everything but the pages, without copying them first.
+fn without_pages(lib: &Library) -> Library {
+    Library {
+        notebooks: lib
+            .notebooks
+            .iter()
+            .map(|n| Notebook {
+                id: n.id,
+                name: n.name.clone(),
+                color: n.color,
+                expanded: n.expanded,
+                sections: n.sections.iter().map(|s| Section { id: s.id, name: s.name.clone(), color: s.color, pages: vec![], sealed: vec![] }).collect(),
+            })
+            .collect(),
+        trash: lib.trash.clone(),
+        secmeta: lib.secmeta.clone(),
+        next_id: lib.next_id,
+        settings: lib.settings.clone(),
+        templates: lib.templates.clone(),
+    }
+}
+
+/// The whole library in one file's worth, with protected sections encrypted: for backups.
+pub fn sealed_copy(lib: &Library, keys: &Keys) -> Library {
+    let mut copy = lib.clone();
+    for nb in copy.notebooks.iter_mut() {
+        for s in nb.sections.iter_mut() {
+            if let (Some(_), Some(key)) = (copy.secmeta.get(&s.id).and_then(|m| m.lock.as_ref()), keys.get(&s.id)) {
+                let mut sealed: Vec<Sealed> = s.pages.drain(..).map(|p| seal_page(key, &p)).collect();
+                sealed.append(&mut s.sealed);
+                s.sealed = sealed;
+            }
+        }
+    }
+    copy
+}
+
+/// Moves a single-file library to the per-page layout. The old file is renamed only after the new one
+/// has been read back and found equal.
+pub fn migrate(dir: &Path, lib: &Library) -> Result<Store, String> {
+    let mut store = Store::default();
+    store.save(dir, lib, &Keys::new()).map_err(|e| e.to_string())?;
+    let back = Store::load(dir)?.ok_or("nichts geschrieben")?;
+    if back.0 != *lib || back.2 != 0 {
+        let _ = std::fs::remove_file(root(dir).join("index.json"));
+        return Err("Die neue Ablage stimmt nicht mit der alten Datei überein".into());
+    }
+    let old = dir.join("library.json");
+    if old.exists() {
+        std::fs::rename(&old, dir.join("library-vor-seitenspeicher.json")).map_err(|e| e.to_string())?;
+    }
+    Ok(store)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("nb-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("bilder")).unwrap();
+        d
+    }
+
+    fn contains(dir: &Path, needle: &str) -> bool {
+        std::fs::read_dir(dir).unwrap().flatten().any(|e| {
+            let p = e.path();
+            if p.is_dir() {
+                contains(&p, needle)
+            } else {
+                std::fs::read(&p).unwrap().windows(needle.len()).any(|w| w == needle.as_bytes())
+            }
+        })
+    }
+
+    #[test]
+    fn migrates_and_reloads() {
+        let dir = temp("migrate");
+        // Set NB_LIBRARY to try a real library file (it is only read).
+        let lib = std::env::var("NB_LIBRARY").ok().map(|p| serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()).unwrap_or_else(Library::sample);
+        std::fs::write(dir.join("library.json"), serde_json::to_string(&lib).unwrap()).unwrap();
+        migrate(&dir, &lib).unwrap();
+        assert!(!dir.join("library.json").exists());
+        assert!(dir.join("library-vor-seitenspeicher.json").exists());
+        let (back, _, broken) = Store::load(&dir).unwrap().unwrap();
+        assert!(back == lib && broken == 0);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn protected_sections_are_unreadable_on_disk() {
+        let dir = temp("seal");
+        let mut lib = Library::sample();
+        std::fs::write(dir.join("bilder/x.png"), b"BILDGEHEIMNIS").unwrap();
+        let sid = lib.notebooks[0].sections[0].id;
+        let page = &mut lib.notebooks[0].sections[0].pages[0];
+        page.title = "Streng geheim".into();
+        page.items.push(Container { id: 9000, x: 0.0, y: 0.0, w: 10.0, body: Body::Image { file: "x.png".into(), h: 10.0, text: String::new() } });
+        let pid = page.id;
+        let mut store = Store::default();
+        let mut keys = Keys::new();
+        store.save(&dir, &lib, &keys).unwrap();
+        assert!(contains(&dir, "Streng geheim"));
+
+        let key = Key::derive("pw", crypto::new_salt());
+        keys.insert(sid, key.clone());
+        lib.secmeta.entry(sid).or_default().lock = Some(Lock::new(&key));
+        store.save(&dir, &lib, &keys).unwrap();
+        assert!(!contains(&dir, "Streng geheim"));
+        assert!(!contains(&dir, "BILDGEHEIMNIS"));
+        assert_eq!(read_file(&dir.join("bilder/x.png"), keys.values()).unwrap(), b"BILDGEHEIMNIS");
+
+        // Locked after a restart, and still the same after saving in that state.
+        let (mut back, mut store, _) = Store::load(&dir).unwrap().unwrap();
+        assert!(back.notebooks[0].sections[0].pages.is_empty());
+        back.settings.dark = true;
+        store.save(&dir, &back, &Keys::new()).unwrap();
+        let (again, mut store, _) = Store::load(&dir).unwrap().unwrap();
+        let sealed = &again.notebooks[0].sections[0].sealed;
+        let opened = open_page(&key, sealed.iter().find(|s| s.id == pid).unwrap()).unwrap();
+        assert_eq!(opened.title, "Streng geheim");
+
+        // Removing the password makes it readable again.
+        lib.secmeta.get_mut(&sid).unwrap().lock = None;
+        store.save(&dir, &lib, &keys).unwrap();
+        assert!(contains(&dir, "Streng geheim"));
+        assert_eq!(std::fs::read(dir.join("bilder/x.png")).unwrap(), b"BILDGEHEIMNIS");
+        assert!(!page_file(&dir, pid, true).exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}

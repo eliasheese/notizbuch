@@ -287,7 +287,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                                     let (gr, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
                                     mac::text_in(ui.painter(), gr, 26.0, &grp, mac::semibold(11.0), p.secondary);
                                 }
-                                let locked_mark = app.lib.secmeta.get(&sid).map(|m| m.pw.is_some()).unwrap_or(false);
+                                let locked_mark = app.protected(sid);
                                 let indent = if grp.is_empty() { 24.0 } else { 34.0 };
                                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
                                 let on = ni == app.nb && si == app.sec;
@@ -646,11 +646,10 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
         }
         if let Some((pi, tn, ts)) = move_to {
             if (tn, ts) != (n, s) {
-                let mut page = app.lib.notebooks[n].sections[s].pages.remove(pi);
-                page.level = 0;
-                let id = page.id;
-                app.lib.notebooks[tn].sections[ts].pages.push(page);
-                app.go_page_id(id);
+                let id = app.lib.notebooks[n].sections[s].pages[pi].id;
+                if app.move_page((n, s, pi), (tn, ts)) {
+                    app.go_page_id(id);
+                }
             }
         }
     });
@@ -937,6 +936,7 @@ fn trash_pane(app: &mut App, ui: &mut egui::Ui) {
             let (kind, name) = match &t.what {
                 Trashed::Page { page, section_name, .. } => ("Seite", format!("{} (aus {})", page_title(page), section_name)),
                 Trashed::Section { section, .. } => ("Abschnitt", section.name.clone()),
+                Trashed::SealedPage { section_name, .. } => ("Seite", format!("Geschützte Seite (aus {section_name})")),
             };
             card(ui, Id::new(("trash", i, t.deleted)), |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
@@ -1003,7 +1003,8 @@ fn alert<R>(ctx: &egui::Context, id: &str, title: &str, message: &str, add: impl
 fn alert_buttons(ui: &mut egui::Ui, ok: &str, kind: ButtonKind) -> Option<bool> {
     let mut out = None;
     ui.add_space(4.0);
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+    // Only one row high: otherwise the buttons claim all the room below the text.
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), 28.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
         if mac::push_button(ui, ok, kind).clicked() {
             out = Some(true);
@@ -1051,33 +1052,40 @@ pub fn dialogs(app: &mut App, ctx: &egui::Context) {
         }
     }
     if let Some((sid, _, _)) = app.pw_dialog.clone() {
-        let has = app.lib.secmeta.get(&sid).map(|m| m.pw.is_some()).unwrap_or(false);
+        let has = app.protected(sid);
         let msg = if has {
-            "Neues Kennwort eingeben oder leer lassen, um es zu entfernen. Das ist eine Sperre gegen Mitlesen, keine Verschlüsselung."
+            "Neues Kennwort zweimal eingeben, oder beide Felder leer lassen, um den Schutz zu entfernen."
         } else {
-            "Der Abschnitt wird beim Öffnen gesperrt. Das ist eine Sperre gegen Mitlesen, keine Verschlüsselung."
+            "Der Abschnitt wird verschlüsselt. Ohne das Kennwort kann niemand ihn wiederherstellen, auch nicht diese App. Ältere Sicherungen enthalten den Inhalt weiterhin unverschlüsselt."
         };
+        let mismatch = !app.pw_repeat.is_empty() && app.pw_entry != app.pw_repeat;
         let done = alert(ctx, "pw_dialog", "Kennwort für Abschnitt", msg, |ui| {
-            let r = ui.add(egui::TextEdit::singleline(&mut app.pw_entry).password(true).hint_text("Kennwort").margin(Margin::symmetric(8.0, 5.0)).desired_width(f32::INFINITY));
-            if !r.has_focus() && !r.lost_focus() {
-                r.request_focus();
+            let field = |ui: &mut egui::Ui, text: &mut String, hint: &str| ui.add(egui::TextEdit::singleline(text).password(true).hint_text(hint).margin(Margin::symmetric(8.0, 5.0)).desired_width(f32::INFINITY));
+            let first = field(ui, &mut app.pw_entry, "Kennwort");
+            if app.pw_entry.is_empty() && app.pw_repeat.is_empty() && ui.memory(|m| m.focused().is_none()) {
+                first.request_focus();
+            }
+            field(ui, &mut app.pw_repeat, "Kennwort wiederholen");
+            if mismatch {
+                ui.colored_label(mac::pal().destructive, "Die Eingaben stimmen nicht überein");
             }
             ui.add_space(8.0);
             alert_buttons(ui, "OK", ButtonKind::Primary)
         })
         .flatten();
-        if let Some(ok) = done {
-            if ok {
-                let e = app.lib.secmeta.entry(sid).or_default();
-                if app.pw_entry.is_empty() {
-                    e.pw = None;
-                } else {
-                    e.pw = Some(pw_hash(&app.pw_entry));
-                    app.unlocked.insert(sid);
-                }
+        let ok = done == Some(true) && app.pw_entry == app.pw_repeat && (has || !app.pw_entry.is_empty());
+        if ok {
+            let entry = app.pw_entry.clone();
+            if entry.is_empty() {
+                app.remove_password(sid);
+            } else {
+                app.set_password(sid, &entry);
             }
+        }
+        if ok || done == Some(false) {
             app.pw_dialog = None;
             app.pw_entry.clear();
+            app.pw_repeat.clear();
         }
     }
     if let Some(id) = app.confirm_delete_nb {
@@ -1091,6 +1099,8 @@ pub fn dialogs(app: &mut App, ctx: &egui::Context) {
                 if let Some(ni) = app.lib.notebooks.iter().position(|n| n.id == id) {
                     let nb = app.lib.notebooks.remove(ni);
                     for s in nb.sections {
+                        let mut s = s;
+                        app.seal_for_trash(&mut s);
                         app.lib.trash.push(TrashItem { deleted: now_secs(), what: Trashed::Section { section: s, notebook: nb.id } });
                     }
                     app.go(0, 0, 0);
