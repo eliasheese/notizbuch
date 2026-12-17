@@ -179,7 +179,7 @@ pub fn parse(source: &str) -> (Option<String>, Vec<Block>) {
             p.style = style;
             p.indent = (spaces / 2).min(8) as u8;
             if let Some(done) = done {
-                p.tags.push(Tag { kind: 0, done });
+                p.tags.push(Tag { kind: 0, done, due: None });
             }
             paras.push(p);
         }
@@ -380,7 +380,7 @@ mod tests {
         let Block::Text(p) = &blocks[0] else { panic!() };
         assert_eq!(p[0].style, ParaStyle::H2);
         assert_eq!((p[1].list, p[2].indent, p[3].list), (ListKind::Bullet, 1, ListKind::Number));
-        assert_eq!(p[4].tags, [Tag { kind: 0, done: true }]);
+        assert_eq!(p[4].tags, [Tag { kind: 0, done: true, due: None }]);
         assert_eq!(p[5].style, ParaStyle::Quote);
         assert_eq!(p.last().map(|p| (p.style, p.text.as_str())), Some((ParaStyle::Code, "let x = **1**;")));
         assert_eq!(blocks[1], Block::Table(vec![vec!["a".into(), "b".into()], vec!["1".into(), "x|y".into()]]));

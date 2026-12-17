@@ -431,6 +431,7 @@ pub enum Icon {
     Back,
     Forward,
     Star,
+    Check,
 }
 
 pub fn paint_icon(painter: &Painter, c: egui::Pos2, icon: Icon, color: Color32) {
@@ -499,6 +500,11 @@ pub fn paint_icon(painter: &Painter, c: egui::Pos2, icon: Icon, color: Color32) 
             let pts = vec![c + vec2(-6.0, -6.0), c + vec2(0.5, -6.0), c + vec2(6.5, 0.0), c + vec2(0.0, 6.5), c + vec2(-6.0, 0.5)];
             painter.add(Shape::closed_line(pts, s));
             painter.circle_filled(c + vec2(-2.8, -2.8), 1.3, color);
+        }
+        Icon::Check => {
+            painter.rect_stroke(egui::Rect::from_center_size(c, vec2(13.0, 13.0)), 3.0, s);
+            line(vec2(-3.0, 0.2), vec2(-0.8, 2.6));
+            line(vec2(-0.8, 2.6), vec2(3.4, -2.6));
         }
         Icon::Back | Icon::Forward => {
             let d = if icon == Icon::Back { 1.0 } else { -1.0 };

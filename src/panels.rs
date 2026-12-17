@@ -194,7 +194,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
             // Pinned rows at the bottom of the sidebar.
             ui.spacing_mut().item_spacing.y = 1.0;
             let trash_label = if app.lib.trash.is_empty() { "Papierkorb".to_string() } else { format!("Papierkorb  ·  {}", app.lib.trash.len()) };
-            for (pane, icon, label) in [(RightPanel::Trash, Icon::Trash, trash_label), (RightPanel::Tags, Icon::Tag, "Tags".to_string()), (RightPanel::Recent, Icon::Clock, "Zuletzt bearbeitet".to_string()), (RightPanel::Favorites, Icon::Star, "Favoriten".to_string())] {
+            for (pane, icon, label) in [(RightPanel::Trash, Icon::Trash, trash_label), (RightPanel::Tags, Icon::Tag, "Tags".to_string()), (RightPanel::Tasks, Icon::Check, "Aufgaben".to_string()), (RightPanel::Recent, Icon::Clock, "Zuletzt bearbeitet".to_string()), (RightPanel::Favorites, Icon::Star, "Favoriten".to_string())] {
                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
                 let on = app.right == pane;
                 let sel = mac::anim(ui.ctx(), resp.id.with("sel"), on, 0.2);
@@ -716,6 +716,8 @@ pub fn right_panel(app: &mut App, ctx: &egui::Context) {
                 RightPanel::Recent => "Zuletzt bearbeitet",
                 RightPanel::Versions => "Seitenversionen",
                 RightPanel::Favorites => "Favoriten",
+                RightPanel::Tasks => "Aufgaben",
+                RightPanel::Outline => "Gliederung",
                 RightPanel::None => "",
             };
             ui.label(RichText::new(title).font(mac::semibold(17.0)).color(p.label));
@@ -736,6 +738,8 @@ pub fn right_panel(app: &mut App, ctx: &egui::Context) {
             RightPanel::Recent => recent_pane(app, ui),
             RightPanel::Versions => versions_pane(app, ui),
             RightPanel::Favorites => favorites_pane(app, ui),
+            RightPanel::Tasks => crate::tasks::tasks_pane(app, ui),
+            RightPanel::Outline => crate::tasks::outline_pane(app, ui),
             RightPanel::None => {}
         }
     });
