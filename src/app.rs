@@ -136,6 +136,8 @@ pub struct App {
     pub pw_entry: String,
     pub pw_error: bool,
     pub group_edit: Option<(u64, String)>,
+    /// Ergebnis von „Bibliothek prüfen“, solange der Hinweis offen ist.
+    pub report: Option<String>,
     pub math: Option<(u64, crate::math::Cursor)>,
     pub want_math: Option<u64>,
     /// Formulas in the text of the page being drawn (on loan from the page).
@@ -361,6 +363,7 @@ impl App {
             pw_entry: String::new(),
             pw_error: false,
             group_edit: None,
+            report: None,
             math: None,
             want_math: None,
             maths: Maths::new(),
@@ -1666,7 +1669,18 @@ impl eframe::App for App {
         crate::mac::pal().window.to_normalized_gamma_f32()
     }
 
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        // Stürzt ein Bild ab, wird vorher noch eine Kopie des Stands geschrieben.
+        let shown = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.show_frame(ctx, frame)));
+        if let Err(panic) = shown {
+            self.rescue_copy();
+            std::panic::resume_unwind(panic);
+        }
+    }
+}
+
+impl App {
+    fn show_frame(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         #[cfg(target_os = "macos")]
         crate::mac::place_traffic_lights(_frame, 20.0, crate::panels::TOOLBAR_H as f64 / 2.0);
         #[cfg(target_os = "macos")]
@@ -1946,6 +1960,8 @@ impl eframe::App for App {
 /// Searches the scope for pages whose text contains `query`.
 pub fn search_hits(app: &App, query: &str, scope: Scope) -> Vec<(u64, String, String, String)> {
     let mut out = vec![];
+    // Treffer mit Tippfehlern stehen hinter den genauen.
+    let mut near = vec![];
     if query.trim().is_empty() {
         return out;
     }
@@ -1966,16 +1982,19 @@ pub fn search_hits(app: &App, query: &str, scope: Scope) -> Vec<(u64, String, St
                 }
                 let text = p.all_text();
                 let hits = richtext::find_ranges(&text, query);
-                if let Some(&(a, _)) = hits.first() {
+                let exact = hits.first().map(|&(a, _)| a);
+                if let Some(a) = exact.or_else(|| richtext::fuzzy_at(&text, query)) {
                     let chars: Vec<char> = text.chars().collect();
                     let from = a.saturating_sub(25);
                     let to = (a + 45).min(chars.len());
                     let snippet: String = chars[from..to].iter().collect::<String>().replace('\n', " · ");
-                    out.push((p.id, page_title(p), format!("{} › {}", nb.name, s.name), snippet));
+                    let list = if exact.is_some() { &mut out } else { &mut near };
+                    list.push((p.id, page_title(p), format!("{} › {}", nb.name, s.name), snippet));
                 }
             }
         }
     }
+    out.append(&mut near);
     out
 }
 

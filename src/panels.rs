@@ -1191,6 +1191,12 @@ fn alert_buttons(ui: &mut egui::Ui, ok: &str, kind: ButtonKind) -> Option<bool> 
 }
 
 pub fn dialogs(app: &mut App, ctx: &egui::Context) {
+    if let Some(text) = app.report.clone() {
+        let done = alert(ctx, "report", "Bibliothek geprüft", &text, |ui| mac::push_button(ui, "OK", ButtonKind::Primary).clicked().then_some(()));
+        if done.flatten().is_some() {
+            app.report = None;
+        }
+    }
     if let Some((hits, pages)) = app.confirm_replace {
         let title = format!("{hits} Treffer auf {pages} Seite(n) ersetzen?");
         let msg = format!("„{}“ wird durch „{}“ ersetzt. Titel und Formeln bleiben unverändert. Frühere Fassungen stehen in den Seitenversionen.", app.search, app.replacement);
