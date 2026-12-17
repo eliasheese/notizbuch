@@ -38,6 +38,18 @@ fn contents(app: &mut App, ui: &mut Ui) {
                     }
                 }
             });
+            row(ui, "Geschützte Abschnitte", |ui| {
+                let name = |m: u32| match m {
+                    0 => "Nur im Ruhezustand sperren".to_string(),
+                    1 => "Nach 1 Minute sperren".to_string(),
+                    m => format!("Nach {m} Minuten sperren"),
+                };
+                egui::ComboBox::from_id_salt("prefs_lock").icon(mac::combo_icon).width(220.0).selected_text(name(s.lock_minutes)).show_ui(ui, |ui| {
+                    for m in [1u32, 5, 10, 30, 60, 0] {
+                        ui.selectable_value(&mut s.lock_minutes, m, name(m));
+                    }
+                });
+            });
             row(ui, "Beim Start", |ui| {
                 mac::switch(ui, &mut s.reopen_last, "Zuletzt geöffnete Seite zeigen");
             });

@@ -9,6 +9,7 @@ mod commands;
 mod export;
 mod extras;
 mod graph;
+mod idle;
 mod io;
 mod mac;
 mod macos;
@@ -63,5 +64,20 @@ fn main() -> eframe::Result<()> {
             b.with_activate_ignoring_other_apps(false);
         }));
     }
+    // Nur eine laufende App darf auf den Datenordner schreiben. Die Sperre gilt bis zum Ende.
+    let _lock = if screenshot.is_none() {
+        match store::claim(&app::data_dir()) {
+            Ok(file) => file,
+            Err(()) => {
+                rfd::MessageDialog::new()
+                    .set_title("Notizbuch läuft bereits")
+                    .set_description("Ein anderes Notizbuch-Fenster arbeitet schon mit deinen Notizen. Damit nichts überschrieben wird, startet kein zweites.")
+                    .show();
+                return Ok(());
+            }
+        }
+    } else {
+        None
+    };
     eframe::run_native("Notizbuch", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, screenshot)))))
 }
