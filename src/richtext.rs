@@ -80,6 +80,15 @@ pub fn link_ranges(text: &str) -> Vec<(usize, usize, String)> {
             while j < chars.len() && !chars[j].is_whitespace() {
                 j += 1;
             }
+            // Satzzeichen am Ende gehören zum Satz; eine Klammer nur, wenn sie in der Adresse beginnt.
+            while j > i + 1 {
+                let open = |c| chars[i..j].iter().filter(|x| **x == c).count();
+                if ".,;:!?\"“".contains(chars[j - 1]) || chars[j - 1] == ')' && open(')') > open('(') {
+                    j -= 1;
+                } else {
+                    break;
+                }
+            }
             let url: String = chars[i..j].iter().collect();
             let url = if url.starts_with("www.") { format!("https://{url}") } else { url };
             out.push((i, j, url));
@@ -205,4 +214,16 @@ pub fn build_job(text: &str, fmt: &[CharFmt], style: ParaStyle, jc: &JobCtx, wra
         job.append(&seg, 0.0, sf);
     }
     job
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn links_end_before_punctuation() {
+        let url = |t: &str| link_ranges(t).pop().map(|l| l.2);
+        assert_eq!(url("siehe (https://a.de/x).").as_deref(), Some("https://a.de/x"));
+        assert_eq!(url("https://de.wikipedia.org/wiki/A_(B), und").as_deref(), Some("https://de.wikipedia.org/wiki/A_(B)"));
+    }
 }

@@ -1652,6 +1652,12 @@ impl eframe::App for App {
                         let id = self.lib.notebooks[self.nb].id;
                         self.set_archived(id, true);
                     }
+                    if let Some(p) = c.strip_prefix("import-md=") {
+                        self.import_markdown_folder(std::path::Path::new(p));
+                    }
+                    if let Some(p) = c.strip_prefix("png=") {
+                        self.write_png(std::path::Path::new(p));
+                    }
                     if c == "lock" {
                         self.lock_section(sid);
                     }

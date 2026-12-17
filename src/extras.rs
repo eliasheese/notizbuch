@@ -424,8 +424,19 @@ pub fn size_text(n: u64) -> String {
 
 /// Writes the whole library as it was at the start of the day into `sicherungen`.
 pub fn daily_backup(dir: &Path, lib: &crate::model::Library, keep: u32) {
-    let out = dir.join("sicherungen");
-    let _ = std::fs::create_dir_all(&out);
+    dated_backup(&dir.join("sicherungen"), lib, keep);
+    if let Some(second) = &lib.settings.backup_dir {
+        // Nur in einen vorhandenen Ordner: ein abgezogenes Laufwerk wird nicht nachgebaut.
+        let second = Path::new(second);
+        if second.is_dir() {
+            dated_backup(second, lib, keep);
+        }
+    }
+}
+
+/// Eine Sicherung je Tag in `out`.
+fn dated_backup(out: &Path, lib: &crate::model::Library, keep: u32) {
+    let _ = std::fs::create_dir_all(out);
     let today = out.join(format!("{}.json", chrono::Local::now().format("%Y-%m-%d")));
     if today.exists() {
         return;
@@ -435,7 +446,7 @@ pub fn daily_backup(dir: &Path, lib: &crate::model::Library, keep: u32) {
         return;
     }
     // The last `keep` days are kept. Only files with a date for a name are ever touched.
-    let mut days: Vec<_> = std::fs::read_dir(&out)
+    let mut days: Vec<_> = std::fs::read_dir(out)
         .into_iter()
         .flatten()
         .flatten()

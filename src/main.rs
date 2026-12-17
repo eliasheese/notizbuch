@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod bulk;
 mod crypto;
 mod csv;
 mod lock;
@@ -15,6 +16,7 @@ mod idle;
 mod io;
 mod mac;
 mod macos;
+mod markdown;
 mod math;
 mod mathsyms;
 mod mathtex;
@@ -30,6 +32,7 @@ mod richtext;
 mod structure;
 mod style;
 mod typing;
+mod zip;
 
 use eframe::egui;
 
