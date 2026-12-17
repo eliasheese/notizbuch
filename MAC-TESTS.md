@@ -15,6 +15,9 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 - [ ] Rechtsklick auf eine Seite › „Als Startseite festlegen“, App neu starten (#191)
 - [ ] „Erwähnt in:“ unter dem Seitentitel, wenn eine andere Seite den Titel nennt (#192)
 
+## Hilfe
+- [ ] Hilfe › „Anleitungen“: Fenster, Kapitelwechsel, Texte verständlich und richtig (#175)
+
 ## Fenster und Start
 - [ ] Fenster verschieben und vergrößern, App neu starten: gleiche Position, Größe und Leistenbreiten (#161, #160)
 - [ ] `sh scripts/update-mac.sh` läuft durch, holt selbst den Repo-Stand und startet die neue App (#162, #165)

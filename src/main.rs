@@ -16,6 +16,7 @@ mod find;
 mod flows;
 mod extras;
 mod graph;
+mod guide;
 mod idle;
 mod ink;
 mod winstate;

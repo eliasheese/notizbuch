@@ -236,6 +236,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
             }
         });
     }
+    crate::guide::window(app, ctx);
     if app.show_help {
         let mut open = true;
         let mut query = std::mem::take(&mut app.help_search);
