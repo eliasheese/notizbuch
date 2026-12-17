@@ -12,6 +12,8 @@ mod commands;
 mod complete;
 mod export;
 mod find;
+#[cfg(test)]
+mod flows;
 mod extras;
 mod graph;
 mod idle;
