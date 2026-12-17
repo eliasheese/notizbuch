@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 3
+    labels: [abhängigkeiten]
+    groups:
+      klein:
+        update-types: [minor, patch]
+    ignore:
+      # egui ist absichtlich festgeschrieben, objc2/winit müssen dazu passen.
+      - dependency-name: eframe
+      - dependency-name: winit
+      - dependency-name: 'objc2*'
+      - dependency-name: raw-window-handle
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    labels: [abhängigkeiten]
+    groups:
+      actions:
+        patterns: ['*']
