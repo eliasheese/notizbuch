@@ -40,6 +40,7 @@ sh scripts/build-mac.sh
 
 ## Entwickeln
 Aufbau, Regeln und Testwege stehen in [CLAUDE.md](CLAUDE.md). Aufgaben stehen in den
-[Issues](../../issues), eine Übersicht in [AUFGABEN.md](AUFGABEN.md).
+[Issues](../../issues), eine Übersicht in [AUFGABEN.md](AUFGABEN.md). Was noch am Mac zu
+testen ist, steht in [MAC-TESTS.md](MAC-TESTS.md).
 
 Lizenzen fremder Anteile: [LIZENZEN.txt](LIZENZEN.txt).
