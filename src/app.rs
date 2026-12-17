@@ -39,6 +39,8 @@ pub enum RightPanel {
     Recent,
     Versions,
     Favorites,
+    Tasks,
+    Outline,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -890,7 +892,7 @@ impl App {
             if let Some(i) = p.tags.iter().position(|t| t.kind == kind) {
                 p.tags.remove(i);
             } else {
-                p.tags.push(Tag { kind, done: false });
+                p.tags.push(Tag { kind, done: false, due: None });
             }
         });
     }
@@ -1658,6 +1660,12 @@ impl eframe::App for App {
                     if let Some(p) = c.strip_prefix("png=") {
                         self.write_png(std::path::Path::new(p));
                     }
+                    if c == "tasks" {
+                        self.toggle_pane(RightPanel::Tasks);
+                    }
+                    if c == "outline" {
+                        self.toggle_pane(RightPanel::Outline);
+                    }
                     if c == "lock" {
                         self.lock_section(sid);
                     }
@@ -1870,6 +1878,7 @@ pub struct TagHit {
     pub tag: usize,
     pub kind: usize,
     pub done: bool,
+    pub due: Option<i32>,
     pub text: String,
     pub page_title: String,
 }
@@ -1903,6 +1912,7 @@ pub fn tag_hits(app: &App, scope: Scope) -> Vec<TagHit> {
                                         tag: ti,
                                         kind: t.kind,
                                         done: t.done,
+                                        due: t.due,
                                         text: resolve(&para.text, &p.maths, |r| crate::math::to_text(r)),
                                         page_title: page_title(p),
                                     });

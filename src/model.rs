@@ -83,6 +83,9 @@ pub struct Tag {
     pub kind: usize,
     #[serde(default)]
     pub done: bool,
+    /// Fälligkeit als Tagesnummer ab dem 1.1. des Jahres 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due: Option<i32>,
 }
 
 #[derive(Clone, PartialEq, Debug, Default)]
@@ -194,7 +197,7 @@ impl Paragraph {
         self
     }
     pub fn with_tag(mut self, kind: usize, done: bool) -> Self {
-        self.tags.push(Tag { kind, done });
+        self.tags.push(Tag { kind, done, due: None });
         self
     }
     pub fn char_len(&self) -> usize {
@@ -226,7 +229,7 @@ impl Paragraph {
             style: self.style,
             indent: self.indent,
             list: self.list,
-            tags: self.tags.iter().map(|t| Tag { kind: t.kind, done: false }).collect(),
+            tags: self.tags.iter().map(|t| Tag { kind: t.kind, done: false, due: None }).collect(),
             align: self.align,
         }
     }

@@ -753,6 +753,13 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 }
                 resp.on_hover_text(def.name);
                 ui.add_space(3.0 * z);
+                if let Some(date) = t.due.and_then(crate::tasks::date_of) {
+                    let today = crate::tasks::today();
+                    let pal = crate::mac::pal();
+                    let col = if date < today && !t.done { pal.destructive } else { pal.secondary };
+                    ui.add(egui::Label::new(egui::RichText::new(crate::tasks::due_label(date, today)).font(crate::mac::font(10.0 * z)).color(col)).selectable(false)).on_hover_text("Fällig");
+                    ui.add_space(4.0 * z);
+                }
             }
             if para.list != ListKind::None {
                 let (r, _) = ui.allocate_exact_size(vec2(24.0 * z, line_h), Sense::hover());
@@ -848,8 +855,21 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                         para.text.drain(..len);
                         para.fmt.drain(..len.min(para.fmt.len()));
                         para.list = ListKind::None;
-                        para.tags.push(Tag { kind: 0, done });
+                        para.tags.push(Tag { kind: 0, done, due: None });
                         app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(0) });
+                        ui.ctx().request_repaint();
+                    }
+                }
+                // "@morgen " in einer Aufgabe setzt ihr Datum.
+                if let Some(c) = cur.filter(|_| para.tags.iter().any(|t| crate::tasks::is_task(t.kind))) {
+                    let typed = ui.input(|inp| inp.events.iter().any(|e| matches!(e, egui::Event::Text(t) if t == " ")));
+                    if let Some((a, b, date)) = crate::tasks::typed_due(&para.text, c, crate::tasks::today()).filter(|_| typed) {
+                        use chrono::Datelike;
+                        para.normalize();
+                        para.text.replace_range(char_to_byte(&para.text, a)..char_to_byte(&para.text, b), "");
+                        para.fmt.drain(a..b);
+                        para.tags.iter_mut().filter(|t| crate::tasks::is_task(t.kind)).for_each(|t| t.due = Some(date.num_days_from_ce()));
+                        app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(a) });
                         ui.ctx().request_repaint();
                     }
                 }
@@ -986,7 +1006,7 @@ fn split_lines(mut p: Paragraph, cursor: usize) -> (Vec<Paragraph>, usize, usize
                 if p.style.is_heading() {
                     q.style = ParaStyle::Normal;
                 }
-                q.tags.iter_mut().for_each(|t| t.done = false);
+                q.tags.iter_mut().for_each(|t| (t.done, t.due) = (false, None));
             }
             q.normalize();
             q
