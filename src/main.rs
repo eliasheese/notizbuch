@@ -8,6 +8,7 @@ mod lock;
 mod store;
 mod canvas;
 mod commands;
+mod complete;
 mod export;
 mod find;
 mod extras;

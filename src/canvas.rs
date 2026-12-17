@@ -578,6 +578,51 @@ fn delete_selection(app: &mut App, ui: &Ui, page: &mut Page) {
     }
 }
 
+/// Vorschläge zum gerade Getippten anzeigen und die Wahl einsetzen.
+fn suggest(app: &mut App, ctx: &egui::Context, key: (u64, usize), para: &mut Paragraph, out: &egui::text_edit::TextEditOutput) {
+    let mine = app.completion.as_ref().is_some_and(|o| o.key == key);
+    if out.response.has_focus() {
+        let cursor = out.cursor_range.filter(|r| r.primary.ccursor.index == r.secondary.ccursor.index).map(|r| r.primary.ccursor.index);
+        let found = cursor.and_then(|c| crate::complete::trigger(&para.text, c).map(|t| (t, c)));
+        match found {
+            Some(((start, query, kind), cursor)) if !app.printing && para.style != ParaStyle::Code => {
+                let same = app.completion.as_ref().filter(|o| mine && o.start == start && o.kind == kind);
+                let pick = same.filter(|o| o.query == query).map_or(0, |o| o.pick);
+                let (accept, dismissed, hovered) = same.map_or((false, false, false), |o| (o.accept, o.dismissed, o.hovered));
+                app.completion = Some(crate::complete::Open { key, start, cursor, kind, query, pick, accept, dismissed, hovered });
+            }
+            _ if mine => app.completion = None,
+            _ => {}
+        }
+    } else if mine && !app.completion.as_ref().is_some_and(|o| o.hovered || o.dismissed) {
+        app.completion = None;
+    }
+    let Some(mut open) = app.completion.take() else { return };
+    if open.key != key || open.dismissed {
+        app.completion = Some(open);
+        return;
+    }
+    let list = crate::complete::items(app, open.kind, &open.query);
+    if list.is_empty() {
+        open.accept = false;
+        app.completion = Some(open);
+        return;
+    }
+    open.pick = open.pick.min(list.len() - 1);
+    let at = out.cursor_range.map(|r| out.galley.pos_from_cursor(&r.primary).left_bottom()).unwrap_or_else(|| out.galley.rect.left_bottom());
+    let clicked = crate::complete::popup(ctx, &mut open, out.galley_pos + at.to_vec2() + vec2(0.0, 4.0), &list);
+    let chosen = clicked.or_else(|| std::mem::take(&mut open.accept).then_some(open.pick));
+    match chosen {
+        Some(n) => {
+            let (cursor, cmd) = crate::complete::apply(para, open.start, open.cursor, &list[n].2);
+            app.want_focus = Some(FocusReq { cid: key.0, para: key.1, cursor: Some(cursor) });
+            app.pending_cmd = cmd;
+            ctx.request_repaint();
+        }
+        None => app.completion = Some(open),
+    }
+}
+
 /// The set formulas of one piece of text.
 #[derive(Default)]
 struct Inline {
@@ -788,6 +833,27 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             ctx.request_repaint();
         }
 
+        // Offene Vorschläge nehmen Pfeile, Return, Tab und Esc.
+        if let Some(open) = app.completion.as_mut().filter(|o| o.key == (cid, i) && !o.dismissed) {
+            if ctx.input(|inp| inp.key_pressed(Key::Escape)) {
+                open.dismissed = true;
+                let cursor = open.cursor;
+                app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(cursor) });
+                ctx.request_repaint();
+            } else if focused {
+                let take = |k: Key| ctx.input_mut(|inp| inp.consume_key(Modifiers::NONE, k));
+                if take(Key::ArrowDown) {
+                    open.pick += 1;
+                }
+                if take(Key::ArrowUp) {
+                    open.pick = open.pick.saturating_sub(1);
+                }
+                if take(Key::Enter) || take(Key::Tab) {
+                    open.accept = true;
+                }
+            }
+        }
+
         // Keys that work across paragraphs.
         if focused && act.is_none() {
             let len = paras[i].char_len();
@@ -987,6 +1053,21 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                     app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(0) });
                     ui.ctx().request_repaint();
                 }
+                if app.lib.settings.auto_lists {
+                    let cur = out.cursor_range.map(|r| r.primary.ccursor.index).unwrap_or(0);
+                    if let Some((len, kind)) = typing::heading_marker(&para.text, cur).filter(|_| style == ParaStyle::Normal && para.list == ListKind::None) {
+                        para.text.drain(..len);
+                        para.fmt.drain(..len.min(para.fmt.len()));
+                        para.style = kind;
+                        app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(0) });
+                        ui.ctx().request_repaint();
+                    } else if let Some(m) = typing::inline_marker(&para.text, cur).filter(|_| style != ParaStyle::Code) {
+                        para.normalize();
+                        let cursor = m.apply(para);
+                        app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(cursor) });
+                        ui.ctx().request_repaint();
+                    }
+                }
                 // "* ", "- ", "+ " and "1. " at the start of a line begin a list.
                 if app.lib.settings.auto_lists && para.list == ListKind::None && style == ParaStyle::Normal {
                     let cur = out.cursor_range.map(|r| r.primary.ccursor.index);
@@ -1045,6 +1126,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                     act = Some(ParaAct::Split(i, cur));
                 }
             }
+            suggest(app, ui.ctx(), (cid, i), para, &out);
             if out.response.clicked() && ui.input(|inp| inp.modifiers.command) {
                 if let Some(r) = out.cursor_range {
                     let ci = r.primary.ccursor.index;
