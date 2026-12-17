@@ -47,6 +47,37 @@ macro_rules! color_page {
     };
 }
 
+impl Library {
+    /// Die Seite, die eine Vorlage (`o:Titel` oder `b:Name`) ergibt.
+    fn template_page(&mut self, key: &str) -> Option<Page> {
+        match key.split_once(':')? {
+            ("o", title) => self.templates.iter().find(|p| p.title == title).cloned(),
+            ("b", name) => {
+                let t = TEMPLATES.iter().find(|t| t.name == name)?;
+                let mut b = Builder { lib: self, page: Page::new(0, "") };
+                (t.build)(&mut b);
+                Some(b.page)
+            }
+            _ => None,
+        }
+    }
+
+    /// Füllt eine neue Seite mit der Vorlage ihres Abschnitts, falls er eine hat.
+    pub fn apply_section_template(&mut self, section: u64, page: &mut Page) {
+        let Some(key) = self.secmeta.get(&section).and_then(|m| m.template.clone()) else { return };
+        let Some(mut src) = self.template_page(&key) else { return };
+        for c in &mut src.items {
+            c.id = self.new_id();
+        }
+        page.items = src.items;
+        page.strokes = src.strokes;
+        page.maths = src.maths;
+        page.lines = src.lines;
+        page.line_color = src.line_color;
+        page.color = src.color.or(page.color);
+    }
+}
+
 pub const TEMPLATES: &[Template] = &[
     Template {
         group: "Studium",
@@ -724,5 +755,27 @@ mod tests {
         assert_eq!(csv(&[row("a;b|c\"d")]), "\"a;b\";\"c\"\"d\"\n");
         assert_eq!(tab_cells("a\tb\n1\t2\n").map(|c| c.len()), Some(2));
         assert!(tab_cells("fn x\n\tlet y").is_none());
+    }
+}
+
+#[cfg(test)]
+mod section_template_tests {
+    use crate::model::*;
+
+    #[test]
+    fn new_pages_start_with_the_sections_template() {
+        let mut lib = Library::sample();
+        let sid = lib.notebooks[0].sections[0].id;
+        let mut own = Page::new(lib.new_id(), "Protokoll");
+        own.items.push(Container { id: lib.new_id(), x: 1.0, y: 2.0, w: 300.0, body: Body::Text { paras: vec![Paragraph::new("Teilnehmer")] } });
+        let old = own.items[0].id;
+        lib.templates.push(own);
+        let mut page = Page::new(lib.new_id(), "");
+        lib.apply_section_template(sid, &mut page);
+        assert!(page.items.is_empty());
+        lib.secmeta.entry(sid).or_default().template = Some("o:Protokoll".into());
+        lib.apply_section_template(sid, &mut page);
+        assert_eq!(page.items.len(), 1);
+        assert_ne!(page.items[0].id, old);
     }
 }

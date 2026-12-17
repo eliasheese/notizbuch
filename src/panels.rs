@@ -186,6 +186,26 @@ fn color_items(current: usize, cmd: impl Fn(usize) -> crate::commands::Cmd) -> c
     MItem::Sub("Farbe".into(), entries)
 }
 
+/// „Vorlage für neue Seiten“ im Menü eines Abschnitts.
+fn template_items(lib: &Library, sid: u64) -> crate::macos::MItem {
+    use crate::commands::Cmd;
+    use crate::macos::MItem;
+    let current = lib.secmeta.get(&sid).and_then(|m| m.template.clone());
+    let entry = |title: &str, key: Option<String>| MItem::Item { title: title.into(), checked: key == current, cmd: Cmd::SectionTemplate(sid, key), key: "", mods: 0 };
+    let mut m = vec![entry("Keine", None)];
+    m.extend(lib.templates.iter().map(|p| entry(&p.title, Some(format!("o:{}", p.title)))));
+    m.push(MItem::Sep);
+    let mut groups: Vec<(&str, Vec<MItem>)> = vec![];
+    for t in crate::extras::TEMPLATES {
+        if groups.last().map(|g| g.0) != Some(t.group) {
+            groups.push((t.group, vec![]));
+        }
+        groups.last_mut().unwrap().1.push(entry(t.name, Some(format!("b:{}", t.name))));
+    }
+    m.extend(groups.into_iter().map(|(g, items)| MItem::Sub(g.into(), items)));
+    MItem::Sub("Vorlage für neue Seiten".into(), m)
+}
+
 const ROW_H: f32 = 28.0;
 
 pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
@@ -365,6 +385,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                                         item("Duplizieren", Cmd::DuplicateSection(sid)),
                                         color_items(scol, |c| Cmd::SectionColor(sid, c)),
                                         item("Abschnittsgruppe festlegen …", Cmd::SectionGroup(sid)),
+                                        template_items(&app.lib, sid),
                                         item("Kennwort festlegen / ändern / entfernen …", Cmd::SectionPassword(sid)),
                                     ];
                                     if locked_mark && app.unlocked.contains(&sid) {
@@ -776,6 +797,18 @@ fn search_pane(app: &mut App, ui: &mut egui::Ui) {
     let w = ui.available_width();
     mac::search_field(ui, &mut app.search, "Suchbegriff", w, Id::new("pane_search"));
     ui.add_space(4.0);
+    if !app.search.trim().is_empty() {
+        let term = app.search.trim().to_string();
+        let saved = app.lib.settings.saved_searches.contains(&term);
+        if mac::push_button(ui, if saved { "Suche vergessen" } else { "Suche merken" }, ButtonKind::Normal).clicked() {
+            if saved {
+                app.lib.settings.saved_searches.retain(|s| *s != term);
+            } else {
+                app.lib.settings.saved_searches.push(term);
+            }
+        }
+        ui.add_space(4.0);
+    }
     let mut scope = app.search_scope;
     scope_combo(ui, "search_scope", &mut scope);
     app.search_scope = scope;
@@ -810,6 +843,17 @@ fn search_pane(app: &mut App, ui: &mut egui::Ui) {
         ui.vertical_centered(|ui| {
             ui.label(RichText::new("Gib einen Suchbegriff ein.").color(p.secondary));
         });
+        if !app.lib.settings.saved_searches.is_empty() {
+            ui.add_space(16.0);
+            ui.label(RichText::new("Gemerkte Suchen").font(mac::font(11.0)).color(p.secondary));
+            ui.horizontal_wrapped(|ui| {
+                for term in app.lib.settings.saved_searches.clone() {
+                    if mac::push_button(ui, &term, ButtonKind::Normal).clicked() {
+                        app.search = term;
+                    }
+                }
+            });
+        }
         return;
     }
     let hits = search_hits(app, &app.search, app.search_scope);

@@ -1118,6 +1118,19 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                         ui.ctx().request_repaint();
                     }
                 }
+                if !app.lib.settings.replacements.is_empty() && style != ParaStyle::Code {
+                    if let Some(c) = cur.filter(|c| *c > 0) {
+                        let last = para.text.chars().nth(c - 1);
+                        let just_typed = ui.input(|inp| inp.events.iter().any(|e| matches!(e, egui::Event::Text(t) if t.chars().count() == 1 && t.chars().next() == last)));
+                        if let Some((a, b, with)) = typing::shortcut(&para.text, c, &app.lib.settings.replacements).filter(|_| just_typed) {
+                            let at = typing::replace(para, c, (a, b, &with));
+                            let mut st = egui::text_edit::TextEditState::load(ui.ctx(), id).unwrap_or_default();
+                            st.cursor.set_char_range(Some(CCursorRange::one(CCursor::new(at))));
+                            st.store(ui.ctx(), id);
+                            ui.ctx().request_repaint();
+                        }
+                    }
+                }
                 // Nur selbst Getipptes wird ersetzt, nichts Eingefügtes.
                 if app.lib.settings.auto_typography && style != ParaStyle::Code {
                     if let Some(c) = cur.filter(|c| *c > 0) {
