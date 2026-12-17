@@ -239,6 +239,8 @@ pub struct App {
     pub save_failed: bool,
     pub window: crate::winstate::Keeper,
     pub window_placed: bool,
+    /// Vorschläge zu „[[“ und „/“.
+    pub completion: Option<crate::complete::Open>,
     /// Die Maus steht über einem Graphen: Zoomgesten gelten ihm, nicht der Seite.
     pub over_graph: bool,
     pub started: std::time::Instant,
@@ -429,6 +431,7 @@ impl App {
             save_failed: false,
             window: Default::default(),
             window_placed: false,
+            completion: None,
             over_graph: false,
             started: std::time::Instant::now(),
         };
@@ -1442,7 +1445,7 @@ impl App {
         let typing = ctx.memory(|m| m.focused().is_some());
         // Escape wird nur gelesen, nicht verbraucht: Befehlspalette, Bildansicht und Dialoge brauchen es auch.
         // Die Suche verliert beim selben Tastendruck den Fokus, deshalb gilt sie hier schon als verlassen.
-        if ctx.input(|i| i.key_pressed(Key::Escape)) && self.palette.is_none() && self.viewer.is_none() && self.math.is_none() {
+        if ctx.input(|i| i.key_pressed(Key::Escape)) && self.palette.is_none() && self.viewer.is_none() && self.math.is_none() && self.completion.as_ref().map_or(true, |c| c.dismissed) {
             if self.right != RightPanel::None {
                 self.right = RightPanel::None;
             } else if !typing {
