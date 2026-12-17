@@ -233,6 +233,11 @@ pub struct App {
     /// Zählt die Textänderungen, um ⌘Z in der richtigen Reihenfolge abzuarbeiten.
     pub edits: u64,
     pub show_archived: bool,
+    /// Bild, das gerade groß angezeigt wird.
+    pub viewer: Option<String>,
+    /// Das letzte Speichern ist fehlgeschlagen.
+    pub save_failed: bool,
+    pub window: crate::winstate::Keeper,
     pub started: std::time::Instant,
 }
 
@@ -417,10 +422,19 @@ impl App {
             moves: vec![],
             edits: 0,
             show_archived: false,
+            viewer: None,
+            save_failed: false,
+            window: Default::default(),
             started: std::time::Instant::now(),
         };
         app.zoom = app.lib.settings.default_zoom.clamp(0.25, 4.0);
         app.shape_assist = app.lib.settings.shape_assist;
+        if !app.no_save {
+            if let Some(state) = app.window.load(&app.data_dir) {
+                app.zoom = state.zoom.clamp(0.25, 4.0);
+                app.nav_hidden = state.nav_hidden;
+            }
+        }
         if app.lib.settings.reopen_last {
             let last = app.lib.settings.last_page;
             app.go_page_id(last);
@@ -1250,7 +1264,9 @@ impl App {
         }
         self.last_save = now;
         let _ = std::fs::create_dir_all(&self.data_dir);
-        if let Err(e) = self.store.save(&self.data_dir, &self.lib, &self.keys) {
+        let saved = self.store.save(&self.data_dir, &self.lib, &self.keys);
+        self.save_failed = saved.is_err();
+        if let Err(e) = saved {
             self.status = format!("Speichern fehlgeschlagen: {e}");
         }
         self.save_versions();
@@ -1790,6 +1806,15 @@ impl eframe::App for App {
             self.toggle_recording();
         }
         self.autosave(now, closing);
+        // Ohne weitere Eingaben käme kein Bild mehr und das Speichern bliebe aus.
+        let input = ctx.input(|i| !i.raw.events.is_empty());
+        if !self.no_save && !self.read_only && (input || self.last_change > self.last_save) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(2100));
+        }
+        if !self.no_save {
+            self.window.track(ctx, &self.data_dir, self.zoom, self.nav_hidden, closing);
+        }
+        crate::ink::viewer(self, ctx);
         if closing {
             crate::macos::stop_playing();
             if !self.no_save {

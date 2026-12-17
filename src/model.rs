@@ -402,10 +402,15 @@ pub enum Lines {
     GridMedium,
     GridLarge,
     GridVeryLarge,
+    DotsSmall,
+    Dots,
+    DotsLarge,
+    Millimeter,
+    Music,
 }
 
 impl Lines {
-    pub const ALL: [Lines; 9] = [
+    pub const ALL: [Lines; 14] = [
         Lines::None,
         Lines::RuleNarrow,
         Lines::RuleCollege,
@@ -415,6 +420,11 @@ impl Lines {
         Lines::GridMedium,
         Lines::GridLarge,
         Lines::GridVeryLarge,
+        Lines::DotsSmall,
+        Lines::Dots,
+        Lines::DotsLarge,
+        Lines::Millimeter,
+        Lines::Music,
     ];
     pub fn label(self) -> &'static str {
         match self {
@@ -427,6 +437,11 @@ impl Lines {
             Lines::GridMedium => "Mittleres Raster",
             Lines::GridLarge => "Großes Raster",
             Lines::GridVeryLarge => "Sehr großes Raster",
+            Lines::DotsSmall => "Enges Punktraster",
+            Lines::Dots => "Punktraster",
+            Lines::DotsLarge => "Weites Punktraster",
+            Lines::Millimeter => "Millimeterpapier",
+            Lines::Music => "Notenlinien",
         }
     }
     /// Line spacing in pixels at 100 % zoom (estimated).
@@ -441,6 +456,12 @@ impl Lines {
             Lines::GridMedium => 18.0,
             Lines::GridLarge => 27.0,
             Lines::GridVeryLarge => 36.0,
+            Lines::DotsSmall => 9.0,
+            Lines::Dots => 18.0,
+            Lines::DotsLarge => 27.0,
+            Lines::Millimeter => crate::style::MM_TO_PX,
+            // Abstand von Notenzeile zu Notenzeile.
+            Lines::Music => 80.0,
         }
     }
     pub fn is_grid(self) -> bool {
@@ -687,6 +708,9 @@ pub struct Settings {
     pub auto_typography: bool,
     #[serde(default)]
     pub shape_assist: bool,
+    /// Freihandstriche beim Absetzen glätten.
+    #[serde(default = "yes")]
+    pub smooth_ink: bool,
     /// Read the text in pictures for the search.
     #[serde(default = "yes")]
     pub ocr: bool,
@@ -739,6 +763,7 @@ impl Default for Settings {
             auto_calc: true,
             auto_typography: true,
             shape_assist: false,
+            smooth_ink: true,
             ocr: true,
             reopen_last: true,
             last_page: 0,

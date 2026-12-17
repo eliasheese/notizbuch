@@ -241,6 +241,56 @@ fn draw_lines(painter: &egui::Painter, clip: Rect, origin: egui::Pos2, z: f32, p
     let sp = page.lines.spacing() * z;
     // Rule line colour (estimated light blue); grid lines a little lighter.
     let col = page.line_color.map(c).unwrap_or(Color32::from_rgb(0x9E, 0xC3, 0xE6));
+    // Erster Rasterpunkt im sichtbaren Bereich.
+    let first = |from: f32, start: f32, step: f32| start + ((from - start) / step).ceil().max(0.0) * step;
+    match page.lines {
+        Lines::DotsSmall | Lines::Dots | Lines::DotsLarge => {
+            // Stark verkleinert würde daraus eine graue Fläche.
+            if sp < 6.0 {
+                return;
+            }
+            let mut y = first(clip.top(), origin.y, sp);
+            while y < clip.bottom() {
+                let mut x = first(clip.left(), origin.x, sp);
+                while x < clip.right() {
+                    painter.circle_filled(pos2(x, y), (1.2 * z).clamp(0.8, 2.0), col);
+                    x += sp;
+                }
+                y += sp;
+            }
+            return;
+        }
+        Lines::Millimeter => {
+            // Jede 1-, 5- und 10-mm-Linie; die feinen nur, wenn sie noch zu sehen sind.
+            let step = if sp < 3.0 { 5 } else { 1 };
+            let weight = |i: i64| if i % 10 == 0 { 1.0 } else if i % 5 == 0 { 0.65 } else { 0.3 };
+            for (from, to, start, upright) in [(clip.top(), clip.bottom(), origin.y, false), (clip.left(), clip.right(), origin.x, true)] {
+                let mut i = ((from - start) / sp).ceil().max(0.0) as i64;
+                i += (step - i % step) % step;
+                while start + i as f32 * sp < to {
+                    let v = start + i as f32 * sp;
+                    let line = if upright { [pos2(v, clip.top()), pos2(v, clip.bottom())] } else { [pos2(clip.left(), v), pos2(clip.right(), v)] };
+                    painter.line_segment(line, EStroke::new(1.0, col.gamma_multiply(weight(i))));
+                    i += step;
+                }
+            }
+            return;
+        }
+        Lines::Music => {
+            let gap = 8.0 * z;
+            let start = origin.y + 120.0 * z;
+            let mut y = start + ((clip.top() - start) / sp).floor().max(0.0) * sp;
+            while y < clip.bottom() {
+                for k in 0..5 {
+                    let v = y + k as f32 * gap;
+                    painter.line_segment([pos2(clip.left(), v), pos2(clip.right(), v)], EStroke::new(1.0, col));
+                }
+                y += sp;
+            }
+            return;
+        }
+        _ => {}
+    }
     let stroke = EStroke::new(1.0, if page.lines.is_grid() { col.gamma_multiply(0.7) } else { col });
     let start_y = if page.lines.is_grid() { origin.y } else { origin.y + 120.0 * z };
     let mut y = start_y + ((clip.top() - start_y) / sp).ceil().max(0.0) * sp;
@@ -1265,7 +1315,10 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
 }
 
 fn image_body(app: &mut App, ui: &mut Ui, file: &str, w: f32, h: f32) {
-    let (r, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
+    let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
+    if resp.on_hover_text("Doppelklick zeigt das Bild groß").double_clicked() {
+        app.viewer = Some(file.to_string());
+    }
     if !app.textures.contains_key(file) {
         let path = app.data_dir.join("bilder").join(file);
         let data = crate::store::read_file(&path, app.keys.values());
@@ -1395,10 +1448,15 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
             }
             if ov.drag_stopped() {
                 if let Some(mut s) = app.drawing.take() {
+                    let mut shaped = false;
                     if app.shape_assist && kind != InkKind::Highlighter {
                         if let Some(neat) = crate::extras::recognize(&s.pts) {
                             s.pts = neat;
+                            shaped = true;
                         }
+                    }
+                    if !shaped && app.lib.settings.smooth_ink {
+                        s.pts = crate::ink::smooth(&s.pts);
                     }
                     if !s.pts.is_empty() {
                         page.strokes.push(s);
@@ -1555,6 +1613,7 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
             }
             if let Some(b) = bbox(page, &app.sel_strokes) {
                 ui.painter().rect_stroke(b, 6.0, EStroke::new(1.5, style::accent()));
+                crate::ink::selection_bar(ui.ctx(), b, page, &app.sel_strokes);
                 if ui.input(|i| i.key_pressed(Key::Delete) || i.key_pressed(Key::Backspace)) {
                     let sel = std::mem::take(&mut app.sel_strokes);
                     let mut idx = 0;
