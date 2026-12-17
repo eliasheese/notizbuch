@@ -239,6 +239,8 @@ pub struct App {
     pub save_failed: bool,
     pub window: crate::winstate::Keeper,
     pub window_placed: bool,
+    /// Laufende Sprachausgabe.
+    pub speech: Option<std::process::Child>,
     /// Vorschläge zu „[[“ und „/“.
     pub completion: Option<crate::complete::Open>,
     /// Die Maus steht über einem Graphen: Zoomgesten gelten ihm, nicht der Seite.
@@ -431,6 +433,7 @@ impl App {
             save_failed: false,
             window: Default::default(),
             window_placed: false,
+            speech: None,
             completion: None,
             over_graph: false,
             started: std::time::Instant::now(),
@@ -591,6 +594,57 @@ impl App {
         let page = &mut self.lib.notebooks[n].sections[s].pages[p];
         page.favorite = !page.favorite;
         self.status = if page.favorite { "Zu den Favoriten hinzugefügt" } else { "Aus den Favoriten entfernt" }.into();
+    }
+
+    /// Die Seite mit dem heutigen Datum als Titel; gibt es sie noch nicht, entsteht sie im offenen Abschnitt.
+    pub fn open_today(&mut self) {
+        let title = chrono::Local::now().format("%d.%m.%Y").to_string();
+        let found = self
+            .lib
+            .notebooks
+            .iter()
+            .flat_map(|n| &n.sections)
+            .filter(|s| !self.is_locked(s.id))
+            .flat_map(|s| &s.pages)
+            .find(|p| p.title == title)
+            .map(|p| p.id);
+        match found {
+            Some(id) => self.go_page_id(id),
+            None => self.add_page(0, &title),
+        }
+    }
+
+    /// Liest die Seite mit der Stimme von macOS vor; ein zweiter Aufruf hält an.
+    pub fn read_aloud(&mut self) {
+        if self.stop_speech() {
+            return;
+        }
+        let Some(page) = self.cur_page() else { return };
+        let mut items: Vec<_> = page.items.iter().collect();
+        items.sort_by(|a, b| a.y.total_cmp(&b.y));
+        let text = std::iter::once(page.title.clone()).chain(items.iter().map(|c| c.plain_text(&page.maths))).collect::<Vec<_>>().join("\n");
+        // Über die Standardeingabe: in der Prozessliste steht so nichts vom Inhalt.
+        let child = std::process::Command::new("say").stdin(std::process::Stdio::piped()).spawn();
+        match child {
+            Ok(mut child) => {
+                if let Some(mut input) = child.stdin.take() {
+                    // Lange Texte füllen die Leitung; das Schreiben darf die Oberfläche nicht anhalten.
+                    std::thread::spawn(move || std::io::Write::write_all(&mut input, text.as_bytes()));
+                }
+                self.speech = Some(child);
+                self.status = "Wird vorgelesen; derselbe Befehl hält an".into();
+            }
+            Err(_) => self.status = "Vorlesen ist hier nicht möglich".into(),
+        }
+    }
+
+    /// `true`, wenn gerade noch vorgelesen wurde.
+    pub fn stop_speech(&mut self) -> bool {
+        let Some(mut child) = self.speech.take() else { return false };
+        let running = matches!(child.try_wait(), Ok(None));
+        let _ = child.kill();
+        let _ = child.wait();
+        running
     }
 
     pub fn add_page(&mut self, level: u8, title: &str) {
@@ -1390,6 +1444,9 @@ impl App {
         if k(cmd, Key::N) {
             self.add_page(0, "");
         }
+        if k(cmd_shift, Key::T) {
+            self.open_today();
+        }
         if k(cmd, Key::T) {
             self.add_section();
         }
@@ -1843,6 +1900,7 @@ impl eframe::App for App {
         }
         crate::ink::viewer(self, ctx);
         if closing {
+            self.stop_speech();
             crate::macos::stop_playing();
             if !self.no_save {
                 crate::lock::wipe_open_files(&self.data_dir);

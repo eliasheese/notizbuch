@@ -60,6 +60,8 @@ pub enum Cmd {
     InsertGraph,
     InsertRule,
     Emoji,
+    Today,
+    ReadAloud,
     InsertFormula,
     Record,
     Date,
@@ -170,6 +172,7 @@ impl App {
         let app_menu = vec![item("Über Notizbuch", Cmd::About), MItem::Sep, keyed("Einstellungen …", Cmd::Prefs, ",", CMD)];
         let file = vec![
             keyed("Neue Seite", Cmd::NewPage, "n", CMD),
+            keyed("Tagesnotiz", Cmd::Today, "t", CMD | SHIFT),
             keyed("Neue Unterseite", Cmd::NewSubpage, "n", CMD | ALT),
             keyed("Neuer Abschnitt", Cmd::NewSection, "t", CMD),
             keyed("Neues Notizbuch", Cmd::NewNotebook, "n", CMD | SHIFT | ALT),
@@ -208,6 +211,7 @@ impl App {
             keyed("Suchen und Ersetzen …", Cmd::Find, "f", CMD),
             keyed("Weitersuchen", Cmd::FindNext, "g", CMD),
             keyed("Rückwärts suchen", Cmd::FindPrev, "g", CMD | SHIFT),
+            item("Seite vorlesen / anhalten", Cmd::ReadAloud),
             MItem::Item { title: "Rechtschreibung prüfen".into(), cmd: Cmd::ToggleSpell, key: "", mods: 0, checked: s.spellcheck },
         ];
         let theme = |n: u8, t: &str| {
@@ -397,6 +401,8 @@ impl App {
             Cmd::InsertGraph => self.insert_graph(),
             Cmd::InsertRule => self.insert_rule(),
             Cmd::Emoji => crate::macos::character_palette(),
+            Cmd::Today => self.open_today(),
+            Cmd::ReadAloud => self.read_aloud(),
             Cmd::InsertFormula => self.insert_formula(ctx),
             Cmd::Record => self.toggle_recording(),
             Cmd::Date => self.insert_text(ctx, &date_text(now_secs())),
