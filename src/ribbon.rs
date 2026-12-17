@@ -2,6 +2,7 @@
 
 use crate::app::{date_text, time_text, App, CharOp, RibbonTab, RightPanel, Tool};
 use crate::canvas::paint_tag;
+use crate::extras::ShapeKind;
 use crate::model::*;
 use crate::mac;
 use crate::style::{self, c, ERASER_MM, FONT_SIZES, HIGHLIGHTER_MM, PEN_MM, TAGS};
@@ -99,6 +100,7 @@ pub fn ribbon(app: &mut App, ctx: &egui::Context) {
                         RibbonTab::Insert => insert_tab(app, ui),
                         RibbonTab::Draw => draw_tab(app, ui),
                         RibbonTab::View => view_tab(app, ui),
+                        RibbonTab::Math => math_tab(app, ui),
                     }
                 });
             });
@@ -116,6 +118,7 @@ fn file_tab(app: &mut App, ui: &mut Ui) {
         if btn(ui, "Abschnitt", "Neuer Abschnitt (⌘T)") {
             app.add_section();
         }
+        ui.end_row();
         if btn(ui, "Seite", "Neue Seite (⌘N)") {
             app.add_page(0, "");
         }
@@ -130,6 +133,7 @@ fn file_tab(app: &mut App, ui: &mut Ui) {
         if btn(ui, "Seite als HTML", "Aktuelle Seite als Webseite speichern") {
             crate::export::export_page(app, "html");
         }
+        ui.end_row();
         if btn(ui, "Seite als Text", "Aktuelle Seite als reinen Text speichern") {
             crate::export::export_page(app, "txt");
         }
@@ -140,6 +144,19 @@ fn file_tab(app: &mut App, ui: &mut Ui) {
         }
         if btn(ui, "Sicherung öffnen …", "Notizbücher aus einer Sicherung hinzufügen") {
             crate::export::restore_backup(app);
+        }
+        ui.end_row();
+        if btn(ui, "Tagessicherungen", "Ordner mit den automatischen Sicherungen der letzten 14 Tage") {
+            app.open_backups();
+        }
+    });
+    group(ui, "Verlauf", |ui| {
+        if toggle(ui, app.right == RightPanel::Versions, "Seitenversionen", "Frühere Versionen dieser Seite ansehen und wiederherstellen") {
+            app.toggle_pane(RightPanel::Versions);
+        }
+        ui.end_row();
+        if toggle(ui, app.right == RightPanel::Recent, "Zuletzt bearbeitet", "Die zuletzt geänderten Seiten") {
+            app.toggle_pane(RightPanel::Recent);
         }
     });
     group(ui, "Papierkorb", |ui| {
@@ -157,6 +174,20 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
     group(ui, "Schriftart", |ui| {
         let size = cur_fmt.size.unwrap_or_else(|| cur_para.as_ref().map(|p| p.style.props().size_pt).unwrap_or(11.0));
         popup_combo(ui, |ui| {
+            let name = |i: Option<u8>| i.and_then(|i| style::FONTS.get(i as usize)).map(|f| f.0).unwrap_or("Standard");
+            egui::ComboBox::from_id_salt("fontname").icon(crate::mac::combo_icon).width(128.0).selected_text(name(cur_fmt.font)).show_ui(ui, |ui| {
+                for i in std::iter::once(None).chain((0..style::FONTS.len() as u8).map(Some)) {
+                    let mut t = RichText::new(name(i));
+                    if let Some(i) = i {
+                        t = t.family(style::font_family(i, false, false).0);
+                    }
+                    if ui.selectable_label(cur_fmt.font == i, t).clicked() {
+                        app.apply_char(&ctx, CharOp::Font(i));
+                    }
+                }
+            });
+        });
+        popup_combo(ui, |ui| {
             egui::ComboBox::from_id_salt("fontsize").icon(crate::mac::combo_icon).width(56.0).selected_text(format!("{size}")).show_ui(ui, |ui| {
                 for s in FONT_SIZES {
                     if ui.selectable_label((s - size).abs() < 0.01, format!("{s}")).clicked() {
@@ -170,6 +201,12 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
         }
         if btn(ui, "A⁻", "Schrift verkleinern") {
             app.apply_char(&ctx, CharOp::Grow(false));
+        }
+        if toggle(ui, app.painter.is_some(), "Format übertragen", "Format hier aufnehmen, dann anderen Text mit der Maus markieren") {
+            app.painter = if app.painter.is_some() { None } else { cur_para.as_ref().map(|p| (cur_fmt, p.style)) };
+            if app.painter.is_some() {
+                app.status = "Markiere den Text, der das Format bekommen soll".into();
+            }
         }
         ui.end_row();
         if toggle(ui, cur_fmt.bold, RichText::new("F").strong(), "Fett (⌘B)") {
@@ -252,13 +289,13 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
         }
         ui.end_row();
         let al = cur_para.as_ref().map(|p| p.align).unwrap_or_default();
-        if toggle(ui, al == Align::Left, "⯇≡", "Linksbündig (⌘L)") {
+        if align_button(ui, Align::Left, al == Align::Left, "Linksbündig (⌘L)") {
             app.apply_para(|p| p.align = Align::Left);
         }
-        if toggle(ui, al == Align::Center, "≡", "Zentriert") {
+        if align_button(ui, Align::Center, al == Align::Center, "Zentriert") {
             app.apply_para(|p| p.align = Align::Center);
         }
-        if toggle(ui, al == Align::Right, "≡⯈", "Rechtsbündig (⌘R)") {
+        if align_button(ui, Align::Right, al == Align::Right, "Rechtsbündig (⌘R)") {
             app.apply_para(|p| p.align = Align::Right);
         }
     });
@@ -348,63 +385,186 @@ fn current_state(app: &App, ctx: &egui::Context) -> (CharFmt, Option<Paragraph>)
     (f, Some(p.clone()))
 }
 
+/// Runs the LaTeX of a button at the cursor of the formula being edited.
+fn put_tex(app: &mut App, ctx: &egui::Context, tex: &str) {
+    app.math_edit(ctx, |r, c| crate::math::insert_tex(r, c, tex));
+}
+
 fn math_group(app: &mut App, ui: &mut Ui) {
-    use crate::math;
-    group(ui, "Formel (⌥=)", |ui| {
-        if btn(ui, "∑ Formel", "Neue Formel auf der Seite (⌥=)") {
-            app.new_math();
+    let ctx = ui.ctx().clone();
+    group(ui, "Symbole", |ui| {
+        if btn(ui, "∑ Formel", "Formel an der Einfügemarke oder auf der Seite (⌥= oder ⌥⌘M)") {
+            app.insert_formula(&ctx);
         }
-        if btn(ui, "a⁄b", "Bruch – oder „/“ tippen") {
-            app.math_edit(|r, c| math::insert_node(r, c, "frac"));
+        ui.menu_button("Vorlagen ▾", |ui| gallery_menu(app, ui));
+    });
+}
+
+fn gallery_menu(app: &mut App, ui: &mut Ui) {
+    let ctx = ui.ctx().clone();
+    ui.set_width(380.0);
+    egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+        for (name, tex) in crate::mathtex::GALLERY {
+            ui.label(RichText::new(*name).font(mac::font(11.0)).color(mac::pal().secondary));
+            if crate::mathview::formula_button(ui, tex, 15.0, vec2(364.0, 30.0), "").clicked() {
+                put_tex(app, &ctx, tex);
+                ui.close_menu();
+            }
         }
-        if btn(ui, "xⁿ", "Potenz – oder „^“ tippen") {
-            app.math_edit(|r, c| math::insert_node(r, c, "sup"));
-        }
-        if btn(ui, "xₙ", "Index – oder „_“ tippen") {
-            app.math_edit(|r, c| math::insert_node(r, c, "sub"));
-        }
-        if btn(ui, "√", "Wurzel – oder „sqrt“ tippen") {
-            app.math_edit(|r, c| math::insert_node(r, c, "sqrt"));
-        }
-        if btn(ui, "( )", "Klammer – oder „(“ tippen") {
-            app.math_edit(|r, c| math::insert_node(r, c, "paren"));
-        }
-        ui.menu_button("Symbole ▾", |ui| {
-            let sets: [(&str, &str); 4] = [
-                ("Zeichen", "±×÷·≤≥≠≈∞∑∏∫∂∇→←⇒∈∀∃°"),
-                ("Griechisch klein", "αβγδεζηθκλμνξπρστφχψω"),
-                ("Griechisch groß", "ΓΔΘΛΞΠΣΦΨΩ"),
-                ("Hinweis", "Auch: \\alpha + Leertaste"),
-            ];
-            for (name, chars) in sets {
-                ui.label(name);
-                if name == "Hinweis" {
-                    ui.label(chars);
-                    continue;
-                }
-                ui.horizontal_wrapped(|ui| {
-                    ui.set_max_width(260.0);
-                    for ch in chars.chars() {
-                        if ui.add(egui::Button::new(ch.to_string()).min_size(vec2(24.0, 24.0))).clicked() {
-                            app.math_edit(|r, c| {
-                                math::fix(r, c);
-                                math::insert_symbol(r, c, ch);
-                            });
+    });
+}
+
+/// Everything for formulas; this tab only shows while one is being edited.
+fn math_tab(app: &mut App, ui: &mut Ui) {
+    use crate::{math, mathtex, mathview};
+    let ctx = ui.ctx().clone();
+    group(ui, "Strukturen", |ui| {
+        ui.set_max_width(760.0);
+        for (name, items) in mathtex::STRUCTURES {
+            let face = match *name {
+                "Bruch" => "\\frac{x}{y}",
+                "Skript" => "e^{x}",
+                "Wurzel" => "\\sqrt[n]{x}",
+                "Integral" => "\\int_{a}^{b}",
+                "Summe" => "\\sum_{i=0}^{n}",
+                "Klammer" => "\\left\\{x\\right\\}",
+                "Funktion" => "\\lim_{n\\to\\infty}",
+                "Akzent" => "\\vec{a}",
+                _ => "\\begin{bmatrix}1&0\\\\0&1\\end{bmatrix}",
+            };
+            structure_menu(ui, name, face, |ui| {
+                let cols = 4;
+                egui::Grid::new(("struct", *name)).spacing(vec2(4.0, 4.0)).show(ui, |ui| {
+                    for (i, (label, tex)) in items.iter().enumerate() {
+                        if mathview::formula_button(ui, tex, 17.0, vec2(74.0, 52.0), label).clicked() {
+                            put_tex(app, &ctx, tex);
                             ui.close_menu();
                         }
+                        if i % cols == cols - 1 {
+                            ui.end_row();
+                        }
+                    }
+                });
+            });
+        }
+    });
+    group(ui, "Symbole", |ui| {
+        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+        ui.vertical(|ui| {
+            for line in ["±·×÷≠≈≤≥∞∂", "παβλμσφωΔ∈"] {
+                ui.horizontal(|ui| {
+                    for ch in line.chars() {
+                        symbol_button(app, ui, ch, "", 22.0);
                     }
                 });
             }
         });
-        if btn(ui, "Als Text kopieren", "Formel als Text in die Zwischenablage") {
-            let sel = app.math.as_ref().map(|m| m.0).or(app.selected);
-            let txt = sel.and_then(|id| app.cur_page().and_then(|p| p.items.iter().find(|c| c.id == id)).map(|c| c.plain_text()));
-            if let Some(t) = txt {
-                ui.ctx().copy_text(t);
-                app.status = "Formel kopiert".into();
+        ui.menu_button("Mehr ▾", |ui| {
+            ui.set_width(400.0);
+            ui.label(RichText::new("Auch per Tastatur: \\ und der Name, z. B. \\alpha").font(mac::font(11.0)).color(mac::pal().secondary));
+            egui::ScrollArea::vertical().max_height(430.0).show(ui, |ui| {
+                for (name, items) in mathtex::SYMBOLS {
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(*name).font(mac::semibold(12.0)));
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+                        ui.set_max_width(384.0);
+                        for (cmd, ch) in *items {
+                            symbol_button(app, ui, *ch, cmd, 29.0);
+                        }
+                    });
+                }
+            });
+        });
+    });
+    let in_matrix = app.math.clone().and_then(|(k, c)| app.cur_page_mut().and_then(|p| p.math_row(k)).and_then(|r| math::matrix_at(r, &c))).is_some();
+    if in_matrix {
+        group(ui, "Matrix", |ui| {
+            ui.set_max_width(250.0);
+            for (label, op) in [("+ Zeile", "row_below"), ("+ Spalte", "col_right"), ("− Zeile", "del_row"), ("− Spalte", "del_col")] {
+                if btn(ui, label, if op == "row_below" { "Neue Zeile darunter (↩)" } else { "" }) {
+                    app.math_edit(&ctx, |r, c| math::matrix_op(r, c, op));
+                }
+            }
+        });
+    }
+    group(ui, "Formel", |ui| {
+        ui.set_max_width(225.0);
+        ui.menu_button("Vorlagen ▾", |ui| gallery_menu(app, ui));
+        if btn(ui, "Ausrechnen", "Wert einsetzen – oder = tippen und ⇥ drücken") {
+            let mut ok = false;
+            app.math_edit(&ctx, |r, c| ok = math::append_result(r, c));
+            if !ok {
+                app.status = "Diese Formel lässt sich nicht ausrechnen".into();
+            }
+        }
+        if btn(ui, "LaTeX kopieren", "Formel als LaTeX in die Zwischenablage") {
+            if let Some(t) = formula_text(app, |r| mathtex::to_tex(r)) {
+                ctx.copy_text(t);
+                app.status = "Formel als LaTeX kopiert".into();
+            }
+        }
+        if btn(ui, "Fertig", "Formel beenden (esc)") {
+            if let Some((k, _)) = app.math.clone() {
+                app.leave_math(&ctx, k);
             }
         }
     });
+    group(ui, "LaTeX", |ui| {
+        ui.set_max_width(182.0);
+        tex_line(app, ui);
+    });
+}
+
+fn formula_text(app: &mut App, f: impl Fn(&crate::math::Row) -> String) -> Option<String> {
+    let key = app.math.as_ref().map(|m| m.0)?;
+    app.cur_page_mut().and_then(|p| p.math_row(key)).map(|r| f(r))
+}
+
+fn symbol_button(app: &mut App, ui: &mut Ui, ch: char, name: &str, side: f32) {
+    let tex = ch.to_string();
+    let tip = if name.is_empty() { String::new() } else { format!("\\{name}") };
+    let l = crate::mathview::formula_button(ui, &tex, side * 0.58, vec2(side, side), &tip);
+    if l.clicked() {
+        let ctx = ui.ctx().clone();
+        app.math_edit(&ctx, |r, c| crate::math::insert_row(r, c, vec![crate::math::MNode::Ch(ch)]));
+    }
+}
+
+/// A tall ribbon button with a set formula as its face, opening a menu.
+fn structure_menu(ui: &mut Ui, name: &str, face: &str, menu: impl FnOnce(&mut Ui)) {
+    let p = mac::pal();
+    let resp = egui::menu::menu_custom_button(ui, egui::Button::new("").min_size(vec2(50.0, 58.0)).rounding(7.0), menu).response;
+    let l = crate::mathview::layout(ui.ctx(), &crate::mathtex::parse(face), 14.0, true);
+    let r = resp.rect;
+    let k = ui.painter().with_clip_rect(r);
+    l.paint(&k, egui::pos2(r.center().x - l.w / 2.0, r.top() + 22.0 + (l.asc - l.desc) / 2.0), p.label);
+    k.text(egui::pos2(r.center().x, r.bottom() - 3.0), egui::Align2::CENTER_BOTTOM, name, mac::font(10.5), p.secondary);
+}
+
+/// The formula as LaTeX, editable; both sides follow each other.
+fn tex_line(app: &mut App, ui: &mut Ui) {
+    let Some((key, _)) = app.math.clone() else { return };
+    let id = egui::Id::new("tex_line");
+    let now = formula_text(app, |r| crate::mathtex::to_tex(r)).unwrap_or_default();
+    let mut buf = app.tex_buf.clone().unwrap_or(now);
+    let resp = ui.add(
+        egui::TextEdit::multiline(&mut buf)
+            .id(id)
+            .desired_width(162.0)
+            .desired_rows(2)
+            .font(egui::FontId::monospace(12.0))
+            .hint_text("LaTeX, z. B. \\frac{a}{b}")
+            .margin(egui::Margin::symmetric(8.0, 6.0)),
+    );
+    if resp.changed() {
+        let row = crate::mathtex::parse(&buf);
+        if let Some(r) = app.cur_page_mut().and_then(|p| p.math_row(key)) {
+            *r = row;
+            app.math = Some((key, crate::math::Cursor::end(r)));
+        }
+    }
+    app.tex_buf = resp.has_focus().then_some(buf);
 }
 
 fn insert_tab(app: &mut App, ui: &mut Ui) {
@@ -428,35 +588,23 @@ fn insert_tab(app: &mut App, ui: &mut Ui) {
                 }
             });
         });
+        ui.end_row();
         if btn(ui, "Bild …", "Bild aus einer Datei einfügen") {
             app.insert_image();
         }
+        if btn(ui, "Datei …", "Datei anhängen – oder einfach auf die Seite ziehen") {
+            app.attach_file();
+        }
     });
-    group(ui, "Tabelle", |ui| {
-        let enabled = app.last_cell.is_some();
-        ui.add_enabled_ui(enabled, |ui| {
-            if btn(ui, "Zeile oberhalb", "Zeile oberhalb einfügen") {
-                app.table_op("row_above");
-            }
-            if btn(ui, "Zeile unterhalb", "Zeile unterhalb einfügen") {
-                app.table_op("row_below");
-            }
-            if btn(ui, "Spalte links", "Spalte links einfügen") {
-                app.table_op("col_left");
-            }
-            if btn(ui, "Spalte rechts", "Spalte rechts einfügen") {
-                app.table_op("col_right");
-            }
-            if btn(ui, "Zeile löschen", "Zeile löschen") {
-                app.table_op("del_row");
-            }
-            if btn(ui, "Spalte löschen", "Spalte löschen") {
-                app.table_op("del_col");
-            }
-            if btn(ui, "Rahmen", "Rahmenlinien ein/aus") {
-                app.table_op("borders");
-            }
-        });
+    if app.cur_table().is_some() {
+        table_group(app, ui);
+    }
+    group(ui, "Seite", |ui| {
+        ui.menu_button("Seitenvorlagen ▾", |ui| template_menu(app, ui));
+        ui.end_row();
+        if btn(ui, "Als Vorlage sichern", "Diese Seite als Vorlage für neue Seiten aufheben") {
+            app.save_as_template();
+        }
     });
     group(ui, "Zeitstempel", |ui| {
         let t = now_secs();
@@ -466,6 +614,7 @@ fn insert_tab(app: &mut App, ui: &mut Ui) {
         if btn(ui, "Uhrzeit", "Uhrzeit einfügen (⌥⇧T)") {
             app.insert_text(&ctx, &time_text(t));
         }
+        ui.end_row();
         if btn(ui, "Datum & Uhrzeit", "Datum und Uhrzeit einfügen (⌥⇧F)") {
             app.insert_text(&ctx, &format!("{} {}", date_text(t), time_text(t)));
         }
@@ -492,9 +641,156 @@ fn insert_tab(app: &mut App, ui: &mut Ui) {
     });
 }
 
+/// Tools for the table the cursor is in.
+fn table_group(app: &mut App, ui: &mut Ui) {
+    group(ui, "Tabelle", |ui| {
+        ui.menu_button("Einfügen/Löschen ▾", |ui| {
+            for (label, op) in [
+                ("Zeile oberhalb", "row_above"), ("Zeile unterhalb", "row_below"), ("Spalte links", "col_left"), ("Spalte rechts", "col_right"), ("", ""),
+                ("Zeile löschen", "del_row"), ("Spalte löschen", "del_col"), ("", ""), ("Zeile nach oben", "row_up"), ("Zeile nach unten", "row_down"),
+                ("Spalte nach links", "move_left"), ("Spalte nach rechts", "move_right"),
+            ] {
+                if op.is_empty() {
+                    ui.separator();
+                } else if ui.button(label).clicked() {
+                    app.table_op(op);
+                    ui.close_menu();
+                }
+            }
+        });
+        ui.menu_button("Sortieren ▾", |ui| {
+            for (label, op) in [("Aufsteigend nach dieser Spalte", "sort_up"), ("Absteigend nach dieser Spalte", "sort_down")] {
+                if ui.button(label).clicked() {
+                    app.table_op(op);
+                    ui.close_menu();
+                }
+            }
+        });
+        for (al, op, tip) in [(Align::Left, "left", "Zelle linksbündig"), (Align::Center, "center", "Zelle zentriert"), (Align::Right, "right", "Zelle rechtsbündig")] {
+            if align_button(ui, al, false, tip) {
+                app.table_op(op);
+            }
+        }
+        ui.end_row();
+        if btn(ui, "Kopfzeile", "Erste Zeile hervorheben ein/aus") {
+            app.table_op("header");
+        }
+        if btn(ui, "Rahmen", "Rahmenlinien ein/aus") {
+            app.table_op("borders");
+        }
+        ui.menu_button("Schattierung ▾", |ui| {
+            for row in [false, true] {
+                ui.label(if row { "Ganze Zeile" } else { "Zelle" });
+                ui.horizontal_wrapped(|ui| {
+                    ui.set_max_width(210.0);
+                    for (i, col) in style::BASE_COLORS.iter().enumerate() {
+                        let light = col.map(|v| ((v as u16 + 2 * 255) / 3) as u8);
+                        if swatch(ui, light, false, style::COLOR_NAMES[i]) {
+                            app.table_shade(Some(light), row);
+                            ui.close_menu();
+                        }
+                    }
+                });
+                if ui.button("Keine").clicked() {
+                    app.table_shade(None, row);
+                    ui.close_menu();
+                }
+            }
+        });
+        ui.menu_button("CSV ▾", |ui| {
+            if ui.button("Als CSV kopieren").clicked() {
+                if let Some(t) = app.table_csv() {
+                    ui.ctx().copy_text(t);
+                    app.status = "Tabelle als CSV kopiert".into();
+                }
+                ui.close_menu();
+            }
+            if ui.button("Als CSV sichern …").clicked() {
+                ui.close_menu();
+                if let (Some(t), Some(path)) = (app.table_csv(), rfd::FileDialog::new().set_file_name("Tabelle.csv").add_filter("CSV", &["csv"]).save_file()) {
+                    // The mark at the start tells Excel that umlauts are UTF-8.
+                    app.status = match std::fs::write(&path, format!("\u{feff}{t}")) {
+                        Ok(_) => format!("Exportiert: {}", path.display()),
+                        Err(e) => format!("Export fehlgeschlagen: {e}"),
+                    };
+                }
+            }
+        });
+    });
+}
+
+pub fn template_menu(app: &mut App, ui: &mut Ui) {
+    ui.set_min_width(220.0);
+    let mut last = "";
+    egui::ScrollArea::vertical().max_height(460.0).show(ui, |ui| {
+        for t in crate::extras::TEMPLATES {
+            if t.group != last {
+                ui.add_space(3.0);
+                ui.label(RichText::new(t.group).font(mac::semibold(11.0)).color(mac::pal().secondary));
+                last = t.group;
+            }
+            if ui.button(t.name).clicked() {
+                app.add_from_template(t);
+                ui.close_menu();
+            }
+        }
+        let own: Vec<String> = app.lib.templates.iter().map(|t| t.title.clone()).collect();
+        if !own.is_empty() {
+            ui.add_space(3.0);
+            ui.label(RichText::new("Eigene Vorlagen").font(mac::semibold(11.0)).color(mac::pal().secondary));
+        }
+        for (i, name) in own.iter().enumerate() {
+            let r = ui.button(name).on_hover_text("Rechtsklick entfernt die Vorlage");
+            if r.clicked() {
+                app.add_from_own_template(i);
+                ui.close_menu();
+            }
+            if r.secondary_clicked() {
+                app.lib.templates.remove(i);
+                break;
+            }
+        }
+    });
+}
+
+/// Four text lines, set to one side.
+fn align_button(ui: &mut Ui, al: Align, on: bool, tip: &str) -> bool {
+    let p = mac::pal();
+    let (r, resp) = ui.allocate_exact_size(vec2(32.0, 28.0), Sense::click());
+    mac::row_hover(ui, &resp, r, on);
+    if on {
+        ui.painter().rect_filled(r, 6.0, style::accent_light());
+    }
+    let ink = egui::Stroke::new(1.4, if on { p.accent } else { p.label });
+    for (i, w) in [14.0f32, 9.0, 14.0, 7.0].into_iter().enumerate() {
+        let x = r.center().x - 7.0
+            + match al {
+                Align::Left => 0.0,
+                Align::Center => (14.0 - w) / 2.0,
+                Align::Right => 14.0 - w,
+            };
+        ui.painter().hline(x..=x + w, r.center().y - 5.25 + i as f32 * 3.5, ink);
+    }
+    resp.on_hover_text(tip).clicked()
+}
+
+fn shape_button(ui: &mut Ui, kind: ShapeKind, on: bool, tip: &str) -> bool {
+    let p = mac::pal();
+    let (r, resp) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::click());
+    mac::row_hover(ui, &resp, r, on);
+    if on {
+        ui.painter().rect_filled(r, 6.0, style::accent_light());
+    }
+    let (a, b) = (r.center() - vec2(8.0, 6.5), r.center() + vec2(8.0, 6.5));
+    let (a, b) = if matches!(kind, ShapeKind::Line | ShapeKind::Arrow) { (egui::pos2(a.x, b.y), egui::pos2(b.x, a.y)) } else { (a, b) };
+    let pts = kind.points([a.x, a.y], [b.x, b.y], false).iter().map(|q| egui::pos2(q[0], q[1])).collect();
+    ui.painter().add(egui::Shape::line(pts, egui::Stroke::new(1.4, if on { p.accent } else { p.label })));
+    resp.on_hover_text(format!("{tip} (⇧ für gleichmäßig)")).clicked()
+}
+
 fn draw_tab(app: &mut App, ui: &mut Ui) {
     group(ui, "Werkzeuge", |ui| {
-        if toggle(ui, app.tool == Tool::Type, "𝐈 Eingabe", "Text eingeben und auswählen (Esc)") {
+        if toggle(ui, app.tool == Tool::Type, "↖ Eingabe", "Text eingeben und auswählen (Esc)") {
             app.tool = Tool::Type;
         }
         if toggle(ui, app.tool == Tool::Eraser, "⌫ Radierer", "Striche löschen") {
@@ -506,18 +802,42 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
         if toggle(ui, app.tool == Tool::Ink(InkKind::Pencil), "✏ Bleistift", "Mit dem Bleistift zeichnen") {
             app.tool = Tool::Ink(InkKind::Pencil);
         }
-        if toggle(ui, app.tool == Tool::Ink(InkKind::Highlighter), "🖍 Textmarker", "Mit dem Textmarker markieren") {
+        if toggle(ui, app.tool == Tool::Ink(InkKind::Highlighter), "▰ Textmarker", "Mit dem Textmarker markieren") {
             app.tool = Tool::Ink(InkKind::Highlighter);
         }
         if toggle(ui, app.tool == Tool::Lasso, "⬚ Auswahl", "Striche mit einem Rahmen auswählen, verschieben, mit Entf löschen") {
             app.tool = Tool::Lasso;
         }
+        if toggle(ui, app.tool == Tool::Space, "↕ Platz schaffen", "Alles unterhalb nach unten oder oben schieben") {
+            app.tool = Tool::Space;
+        }
         if toggle(ui, app.tool == Tool::Laser, "● Laserpointer", "Roter Zeigepunkt, hinterlässt nichts auf der Seite") {
             app.tool = Tool::Laser;
         }
     });
+    group(ui, "Formen", |ui| {
+        ui.set_max_width(200.0);
+        for (k, name) in ShapeKind::ALL {
+            if shape_button(ui, k, app.tool == Tool::Shape(k), name) {
+                app.tool = Tool::Shape(k);
+            }
+        }
+        ui.end_row();
+        if toggle(ui, app.shape_assist, "Formen erkennen", "Grob gezeichnete Kreise, Rechtecke, Dreiecke und Linien werden sauber nachgezogen") {
+            app.shape_assist = !app.shape_assist;
+            if app.shape_assist && !matches!(app.tool, Tool::Ink(InkKind::Pen | InkKind::Pencil)) {
+                app.tool = Tool::Ink(InkKind::Pen);
+            }
+        }
+    });
+    let kind = match app.tool {
+        Tool::Ink(k) => Some(k),
+        Tool::Shape(_) => Some(InkKind::Pen),
+        _ => None,
+    };
     match app.tool {
-        Tool::Ink(kind) => {
+        Tool::Ink(_) | Tool::Shape(_) => {
+            let kind = kind.unwrap_or(InkKind::Pen);
             let (colors, sizes): (Vec<Rgb>, &[f32]) = match kind {
                 InkKind::Highlighter => (
                     vec![style::DEFAULT_HIGHLIGHTER.0, [0x00, 0xFF, 0x00], [0x00, 0xFF, 0xFF], [0xFF, 0x00, 0xFF], [0xFF, 0x80, 0x00], [0x00, 0x80, 0xFF]],
@@ -535,7 +855,10 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
                 InkKind::Highlighter => &mut app.highlighter,
             };
             group(ui, "Farbe", |ui| {
-                for col in colors {
+                for (i, col) in colors.into_iter().enumerate() {
+                    if i == 9 {
+                        ui.end_row();
+                    }
                     if swatch(ui, col, slot.0 == col, "Farbe") {
                         slot.0 = col;
                     }
@@ -564,9 +887,13 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
                 }
             });
         }
-        Tool::Type | Tool::Lasso | Tool::Laser => {}
+        Tool::Type | Tool::Lasso | Tool::Laser | Tool::Space => {}
     }
     group(ui, "Bearbeiten", |ui| {
+        if btn(ui, "▶ Wiedergeben", "Die Zeichnungen der Seite noch einmal entstehen lassen") {
+            app.replay = Some(ui.input(|i| i.time));
+        }
+        ui.end_row();
         if btn(ui, "Alle Freihandstriche löschen", "Entfernt alle Zeichnungen auf dieser Seite") {
             if let Some(p) = app.cur_page_mut() {
                 p.strokes.clear();

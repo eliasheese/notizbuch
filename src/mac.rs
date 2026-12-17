@@ -427,6 +427,7 @@ pub enum Icon {
     Trash,
     Tag,
     Book,
+    Clock,
 }
 
 pub fn paint_icon(painter: &Painter, c: egui::Pos2, icon: Icon, color: Color32) {
@@ -495,6 +496,11 @@ pub fn paint_icon(painter: &Painter, c: egui::Pos2, icon: Icon, color: Color32) 
             let pts = vec![c + vec2(-6.0, -6.0), c + vec2(0.5, -6.0), c + vec2(6.5, 0.0), c + vec2(0.0, 6.5), c + vec2(-6.0, 0.5)];
             painter.add(Shape::closed_line(pts, s));
             painter.circle_filled(c + vec2(-2.8, -2.8), 1.3, color);
+        }
+        Icon::Clock => {
+            painter.circle_stroke(c, 6.8, s);
+            line(vec2(0.0, 0.3), vec2(0.0, -4.0));
+            line(vec2(0.0, 0.3), vec2(3.0, 1.8));
         }
         Icon::Book => {
             let r = Rect::from_center_size(c, vec2(12.0, 15.0));

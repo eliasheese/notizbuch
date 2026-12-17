@@ -1,7 +1,8 @@
 ﻿//! The page canvas: title, date, free-floating note containers, paragraphs, tables, pictures and ink.
 
 use crate::app::{date_text, time_text, App, FocusReq, Tool};
-use crate::math::math_body;
+use crate::math;
+use crate::mathview::{self, math_body, Layout, Leave};
 use crate::model::*;
 use crate::richtext::{self, JobCtx};
 use crate::style::{self, c, family_for, Fam, TagIcon, MM_TO_PX, PT_TO_PX, TAGS};
@@ -86,6 +87,7 @@ fn luminance(col: Color32) -> f32 {
 }
 
 fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
+    app.maths = std::mem::take(&mut page.maths);
     let z = app.zoom;
     let _ctx = ui.ctx().clone();
 
@@ -177,6 +179,9 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
                 ink_input(app, ui, rect, origin, z, page);
             });
     });
+    page.maths = std::mem::take(&mut app.maths);
+    // Only now: a formula pasted in this frame has its placeholder in the text since the text was drawn.
+    page.tidy_maths();
 }
 
 fn draw_lines(painter: &egui::Painter, clip: Rect, origin: egui::Pos2, z: f32, page: &Page) {
@@ -277,7 +282,8 @@ fn container(
                     ui.set_min_width(w);
                     text_body(app, ui, cid, paras, z, text_color);
                 }
-                Body::Table { cells, widths, borders } => table_body(app, ui, cid, cells, widths, *borders, z),
+                Body::Table { cells, widths, borders, style } => table_body(app, ui, cid, cells, widths, *borders, style, z, text_color),
+                Body::File { file, name, size } => file_body(app, ui, cid, file, name, *size, w, z),
                 Body::Image { file, h } => image_body(app, ui, file, w, *h * z),
             }
         })
@@ -337,7 +343,7 @@ fn container(
         cont.w = new_w;
     }
     let id = cont.id;
-    let text = cont.plain_text();
+    let text = cont.plain_text(&app.maths);
     bar_resp.context_menu(|ui| {
         if ui.button("Notizfeld löschen").clicked() {
             acts.push(ContAct::Delete(id));
@@ -352,6 +358,93 @@ fn container(
             ui.close_menu();
         }
     });
+}
+
+/// The set formulas of one piece of text.
+#[derive(Default)]
+struct Inline {
+    set: std::collections::HashMap<char, (Layout, f32)>,
+    objs: richtext::Objs,
+}
+
+/// Sets the formulas in `text`, taking this frame's typing into the one being edited. Returns where
+/// the text caret goes (and whether the formula is empty) if typing leaves it.
+fn inline_begin(app: &mut App, ctx: &egui::Context, text: &str, font: FontId, size_of: impl Fn(usize) -> f32) -> (Inline, Option<(usize, bool)>) {
+    let mut inl = Inline::default();
+    let mut back = None;
+    let alone = text.trim().chars().count() == 1;
+    for (i, ch) in text.chars().enumerate() {
+        let Some(k) = obj_key(ch) else { continue };
+        let mut row = app.maths.remove(&k).unwrap_or_default();
+        let key = mathview::INLINE | k as u64;
+        if let Some((_, mut cur)) = app.math.clone().filter(|m| m.0 == key) {
+            match mathview::input(app, ctx, &mut row, &mut cur) {
+                Leave::Stay => app.math = Some((key, cur)),
+                l => {
+                    app.leave_math(ctx, key);
+                    back = Some((if l == Leave::Before || row.is_empty() { i } else { i + 1 }, row.is_empty()));
+                }
+            }
+        }
+        let size = size_of(i) * 1.08;
+        let lay = mathview::layout(ctx, &row, size, alone);
+        let w = (lay.w.max(0.5 * size) + 0.16 * size).ceil();
+        inl.objs.sizes.insert(ch, (w, lay.asc.max(0.75 * size) + 1.0, lay.desc.max(0.25 * size) + 1.0));
+        inl.set.insert(ch, (lay, size));
+        app.maths.insert(k, row);
+    }
+    if !inl.set.is_empty() {
+        inl.objs.mid = richtext::baseline_offset(ctx, font);
+    }
+    (inl, back)
+}
+
+/// Draws the formulas into the room the text left for them and handles the mouse in them.
+/// Returns whether one of them is being edited.
+fn inline_paint(app: &mut App, ui: &mut Ui, inl: &Inline, galley: &egui::Galley, at: egui::Pos2, color: impl Fn(u32) -> Color32) -> bool {
+    let ctx = ui.ctx().clone();
+    let pal = crate::mac::pal();
+    let mut editing = false;
+    if inl.set.is_empty() {
+        return false;
+    }
+    for r in &galley.rows {
+        for g in &r.glyphs {
+            let (Some(k), Some((lay, size)), Some((w, asc, desc))) = (obj_key(g.chr), inl.set.get(&g.chr), inl.objs.sizes.get(&g.chr)) else { continue };
+            let key = mathview::INLINE | k as u64;
+            let base = at + vec2(g.pos.x, r.rect.center().y + inl.objs.mid);
+            let frame = Rect::from_min_max(base - vec2(0.0, *asc), base + vec2(*w, *desc));
+            let pen = base + vec2((w - lay.w) / 2.0, 0.0);
+            let mut row = app.maths.remove(&k).unwrap_or_default();
+            let mut cur = app.math.as_ref().filter(|m| m.0 == key).map(|m| m.1.clone());
+            if app.tool == Tool::Type {
+                let resp = ui.interact(frame, mathview::math_id(key), Sense::click_and_drag());
+                if let Some(c) = mathview::pointer(ui, &resp, lay, pen, &row, cur.as_ref()) {
+                    if cur.is_none() {
+                        app.edit_inline(&ctx, g.chr, c.clone());
+                    }
+                    cur = Some(c);
+                }
+            }
+            if cur.is_some() || row.is_empty() {
+                let f = frame.expand2(vec2(2.0, 1.0));
+                ui.painter().rect_filled(f, 4.0, pal.accent.gamma_multiply(0.08));
+                ui.painter().rect_stroke(f, 4.0, EStroke::new(1.0, pal.accent.gamma_multiply(0.45)));
+            }
+            lay.paint(ui.painter(), pen, color(g.section_index));
+            if let Some(mut c) = cur {
+                if mathview::clicked_away(app, &ctx, frame.expand(3.0)) {
+                    app.leave_math(&ctx, key);
+                } else {
+                    mathview::edit_overlay(app, ui, key, &mut row, &mut c, lay, pen, frame, *size);
+                    app.math = Some((key, c));
+                    editing = true;
+                }
+            }
+            app.maths.insert(k, row);
+        }
+    }
+    editing
 }
 
 /// Bullet or number shown in front of each list paragraph.
@@ -454,11 +547,63 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
         }
         let focused = ctx.memory(|m| m.has_focus(id));
 
+        // Formulas standing in this paragraph.
+        let base_pt = paras[i].style.props().size_pt;
+        let jc0 = JobCtx { zoom: z, text_color, search: "", para_highlight: None, strike_all: false, objs: None };
+        let para_font = richtext::char_format(paras[i].style, &CharFmt::default(), &jc0).font_id;
+        let (inl, back) = {
+            let p = &paras[i];
+            inline_begin(app, &ctx, &p.text, para_font.clone(), |k| p.fmt.get(k).and_then(|f| f.size).unwrap_or(base_pt) * PT_TO_PX * z)
+        };
+        if let Some((at, empty)) = back {
+            if empty {
+                let mut tail = paras[i].split_off(at);
+                let tail = tail.split_off(1);
+                paras[i].text.push_str(&tail.text);
+                paras[i].fmt.extend(tail.fmt);
+            }
+            app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(at) });
+            ctx.request_repaint();
+        }
+
         // Keys that work across paragraphs.
         if focused && act.is_none() {
             let len = paras[i].char_len();
             let (a, b) = sel_of(&ctx, id, len);
             let take = |m: Modifiers, k: Key| ctx.input_mut(|inp| inp.consume_key(m, k));
+            let chars: Vec<char> = paras[i].text.chars().collect();
+            let obj_at = |k: Option<usize>| k.and_then(|k| chars.get(k)).copied().filter(|c| obj_key(*c).is_some());
+            if a == b {
+                // The arrow keys walk into a formula, backspace selects it first.
+                if let Some(ch) = obj_at(Some(a)) {
+                    if take(Modifiers::NONE, Key::ArrowRight) {
+                        app.edit_inline(&ctx, ch, math::Cursor::default());
+                    }
+                }
+                if let Some(ch) = obj_at(a.checked_sub(1)) {
+                    if take(Modifiers::NONE, Key::ArrowLeft) {
+                        let end = obj_key(ch).and_then(|k| app.maths.get(&k)).map(|r| math::Cursor::end(r)).unwrap_or_default();
+                        app.edit_inline(&ctx, ch, end);
+                    } else if take(Modifiers::NONE, Key::Backspace) {
+                        let mut st = egui::text_edit::TextEditState::load(&ctx, id).unwrap_or_default();
+                        st.cursor.set_char_range(Some(CCursorRange::two(CCursor::new(a - 1), CCursor::new(a))));
+                        st.store(&ctx, id);
+                    }
+                }
+                // `12*3=` and then space or return: the result is filled in.
+                let go = ctx.input(|inp| {
+                    inp.events.iter().any(|e| matches!(e, egui::Event::Text(t) if t == " ") || matches!(e, egui::Event::Key { key: Key::Enter, pressed: true, modifiers, .. } if modifiers.is_none()))
+                });
+                if go && a > 0 && chars[a - 1] == '=' {
+                    let head: String = chars[..a].iter().collect();
+                    if let Some(v) = math::eval_text_tail(&head) {
+                        paras[i].insert_text(a, &v);
+                        let mut st = egui::text_edit::TextEditState::load(&ctx, id).unwrap_or_default();
+                        st.cursor.set_char_range(Some(CCursorRange::one(CCursor::new(a + v.chars().count()))));
+                        st.store(&ctx, id);
+                    }
+                }
+            }
             if take(Modifiers::SHIFT, Key::Tab) {
                 paras[i].indent = paras[i].indent.saturating_sub(1);
             } else if take(Modifiers::NONE, Key::Tab) {
@@ -529,7 +674,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             if para.list != ListKind::None {
                 let (r, _) = ui.allocate_exact_size(vec2(24.0 * z, line_h), Sense::hover());
                 let f0 = para.fmt.first().copied().unwrap_or_default();
-                let jc = JobCtx { zoom: z, text_color, search: "", para_highlight: None, strike_all: false };
+                let jc = JobCtx { zoom: z, text_color, search: "", para_highlight: None, strike_all: false, objs: None };
                 let tf = richtext::char_format(para.style, &CharFmt { underline: false, strike: false, highlight: None, ..f0 }, &jc);
                 ui.painter().text(pos2(r.right() - 6.0 * z, r.top()), egui::Align2::RIGHT_TOP, &marker, tf.font_id, tf.color);
             }
@@ -537,7 +682,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             let old_text = para.text.clone();
             let old_fmt = para.fmt.clone();
             let style = para.style;
-            let jc = JobCtx { zoom: z, text_color, search: &search, para_highlight: tag_hl, strike_all: false };
+            let jc = JobCtx { zoom: z, text_color, search: &search, para_highlight: tag_hl, strike_all: false, objs: Some(&inl.objs) };
             let mut layouter = |ui: &Ui, s: &str, wrap: f32| {
                 let f = richtext::edit_fmt(&old_text, s, &old_fmt, pending);
                 let job = richtext::build_job(s, &f, style, &jc, wrap);
@@ -559,8 +704,16 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 .layouter(&mut layouter)
                 .show(ui);
 
+            let job = out.galley.job.clone();
+            let ink = |s: u32| job.sections.get(s as usize).map(|s| s.format.color).unwrap_or(text_color);
+            if inline_paint(app, ui, &inl, &out.galley, out.galley_pos, ink) {
+                app.focus = Some((cid, i));
+                app.last_focus = Some((cid, i));
+            }
             if out.response.has_focus() {
-                app.math = None;
+                if let Some((key, _)) = app.math {
+                    app.leave_math(ui.ctx(), key);
+                }
                 if app.last_focus != Some((cid, i)) {
                     app.pending_fmt = None;
                 }
@@ -685,7 +838,7 @@ fn split_lines(mut p: Paragraph, cursor: usize) -> (Vec<Paragraph>, usize, usize
     (out, k, off)
 }
 
-fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>, widths: &mut [f32], borders: bool, z: f32) {
+fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>, widths: &mut [f32], borders: bool, style: &TableStyle, z: f32, text_color: Color32) {
     let ctx = ui.ctx().clone();
     let font = FontId::new(11.0 * PT_TO_PX * z, style::fam_body());
     let rows = cells.len();
@@ -695,6 +848,8 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
     }
     let mut rects: Vec<Vec<Rect>> = vec![vec![Rect::NOTHING; cols]; rows];
     let mut add_row = false;
+    let shade_slot = ui.painter().add(Shape::Noop);
+    let (line_col, head_col) = if luminance(text_color) > 128.0 { (Color32::from_gray(0x5A), Color32::from_gray(0x33)) } else { (Color32::from_gray(0xB4), Color32::from_rgb(0xEE, 0xEF, 0xF3)) };
     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     ui.vertical(|ui| {
         for (r, row) in cells.iter_mut().enumerate() {
@@ -725,26 +880,64 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                     }
                 }
                 let w = widths[col] * z;
-                let resp = ui
+                let look = style.cell(r, col);
+                let head = style.header && r == 0;
+                let ink = match look.shade {
+                    Some(s) if luminance(c(s)) > 120.0 => Color32::BLACK,
+                    Some(_) => Color32::WHITE,
+                    None => text_color,
+                };
+                let cell_fmt = [CharFmt { bold: head, ..Default::default() }];
+                let (inl, back) = inline_begin(app, &ctx, cell, font.clone(), |_| font.size);
+                if let Some((at, empty)) = back {
+                    if empty {
+                        *cell = cell.chars().enumerate().filter(|(k, _)| *k != at).map(|x| x.1).collect();
+                    }
+                    let mut st = egui::text_edit::TextEditState::load(&ctx, id).unwrap_or_default();
+                    st.cursor.set_char_range(Some(CCursorRange::one(CCursor::new(at))));
+                    st.store(&ctx, id);
+                    app.want_cell = Some((cid, r, col));
+                    ctx.request_repaint();
+                }
+                let search = app.search.clone();
+                let jc = JobCtx { zoom: z, text_color: ink, search: &search, para_highlight: None, strike_all: false, objs: Some(&inl.objs) };
+                let mut layouter = |ui: &Ui, s: &str, wrap: f32| {
+                    let job = richtext::build_job(s, &cell_fmt, ParaStyle::Normal, &jc, wrap);
+                    ui.fonts(|f| f.layout_job(job))
+                };
+                let out = ui
                     .allocate_ui_with_layout(vec2(w, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
                         ui.set_width(w);
-                        ui.add(
-                            TextEdit::multiline(cell)
-                                .id(id)
-                                .frame(false)
-                                .font(font.clone())
-                                .desired_width(w - 10.0 * z)
-                                .desired_rows(1)
-                                .lock_focus(true)
-                                .margin(Margin::symmetric(5.0 * z, 3.0 * z)),
-                        )
+                        TextEdit::multiline(cell)
+                            .id(id)
+                            .frame(false)
+                            .font(font.clone())
+                            .desired_width(w - 10.0 * z)
+                            .desired_rows(1)
+                            .lock_focus(true)
+                            .margin(Margin::symmetric(5.0 * z, 3.0 * z))
+                            .horizontal_align(match look.align {
+                                Align::Left => egui::Align::LEFT,
+                                Align::Center => egui::Align::Center,
+                                Align::Right => egui::Align::RIGHT,
+                            })
+                            .layouter(&mut layouter)
+                            .show(ui)
                     })
                     .inner;
+                let resp = out.response;
+                if inline_paint(app, ui, &inl, &out.galley, out.galley_pos, |_| ink) {
+                    app.last_cell = Some((cid, r, col));
+                }
                 if resp.has_focus() {
+                    if let Some((key, _)) = app.math {
+                        app.leave_math(&ctx, key);
+                    }
                     app.focused_cell = Some((cid, r, col));
                     app.last_cell = Some((cid, r, col));
                 }
-                rects[r][col] = resp.rect;
+                // The response covers only the text, not the margin around it.
+                rects[r][col] = resp.rect.expand2(vec2(5.0, 3.0) * z);
             }
           });
         }
@@ -752,9 +945,24 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
     if add_row {
         cells.push(vec![String::new(); cols]);
     }
+    if rows > 0 && cols > 0 {
+        // Shading lies behind the text and fills the cell down to the end of its row.
+        let mut fills = vec![];
+        for (r, row) in rects.iter().enumerate() {
+            let bottom = row.iter().map(|x| x.bottom()).fold(f32::NEG_INFINITY, f32::max);
+            for (col, cell) in row.iter().enumerate() {
+                let fill = style.cell(r, col).shade.map(c).or((style.header && r == 0).then_some(head_col));
+                if let Some(f) = fill {
+                    let area = Rect::from_min_max(cell.min, pos2(cell.left() + widths[col] * z, bottom));
+                    fills.push(Shape::rect_filled(area, 0.0, f));
+                }
+            }
+        }
+        ui.painter().set(shade_slot, Shape::Vec(fills));
+    }
     if borders && rows > 0 && cols > 0 {
         let painter = ui.painter();
-        let stroke = EStroke::new(1.0, Color32::from_rgb(0xA6, 0xA6, 0xA6));
+        let stroke = EStroke::new(1.0, line_col);
         let mut ys = vec![];
         for row in &rects {
             ys.push(row.iter().map(|r| r.top()).fold(f32::INFINITY, f32::min));
@@ -773,7 +981,25 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
     }
 }
 
-/// A formula: drawn as typeset maths and edited in place.
+/// An attached file: its name and size next to a small sheet; a double click opens it.
+fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size: u64, w: f32, z: f32) {
+    let pal = crate::mac::pal();
+    let (r, _) = ui.allocate_exact_size(vec2(w, 46.0 * z), Sense::hover());
+    let resp = ui.interact(r, Id::new(("file", cid)), Sense::click()).on_hover_text("Doppelklick öffnet die Datei");
+    let hv = crate::mac::anim(ui.ctx(), resp.id.with("hv"), resp.hovered(), 0.14);
+    let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
+    p.rect_filled(r, 9.0 * z, crate::mac::mix_col(pal.group, pal.hover, hv));
+    let sheet = Rect::from_min_size(r.left_top() + vec2(10.0, 7.0) * z, vec2(26.0, 32.0) * z);
+    p.rect_filled(sheet, 4.0 * z, pal.accent);
+    let ext: String = std::path::Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or("").to_uppercase().chars().take(4).collect();
+    p.text(sheet.center(), egui::Align2::CENTER_CENTER, ext, FontId::new(8.5 * z, crate::mac::ui_semibold()), pal.on_accent);
+    p.text(r.left_top() + vec2(46.0, 8.0) * z, egui::Align2::LEFT_TOP, name, FontId::proportional(13.0 * z), pal.label);
+    p.text(r.left_top() + vec2(46.0, 25.0) * z, egui::Align2::LEFT_TOP, crate::extras::size_text(size), FontId::proportional(11.0 * z), pal.secondary);
+    if resp.double_clicked() {
+        app.open_file(file);
+    }
+}
+
 fn image_body(app: &mut App, ui: &mut Ui, file: &str, w: f32, h: f32) {
     let (r, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
     if !app.textures.contains_key(file) {
@@ -801,22 +1027,62 @@ fn stroke_shape(s: &Stroke, origin: egui::Pos2, z: f32, invert: bool) -> Shape {
     let rgb = if invert && s.color == [0, 0, 0] { [0xFF, 0xFF, 0xFF] } else { s.color };
     let col = style::ink_color(s.kind, rgb);
     let width = (s.mm * MM_TO_PX * z).max(1.0);
-    let pts: Vec<egui::Pos2> = s.pts.iter().map(|p| origin + vec2(p[0], p[1]) * z).collect();
+    let mut pts: Vec<egui::Pos2> = s.pts.iter().map(|p| origin + vec2(p[0], p[1]) * z).collect();
+    pts.dedup();
     if pts.len() == 1 {
         Shape::circle_filled(pts[0], width / 2.0, col)
     } else {
-        Shape::line(pts, EStroke::new(width, col))
+        // A line that doubles back on itself (arrow heads, zigzags) is drawn in parts: one path would be
+        // bent out of shape at such a point.
+        let turns = |i: &usize| {
+            let (a, b) = (pts[*i] - pts[*i - 1], pts[*i + 1] - pts[*i]);
+            a.dot(b) < -0.6 * a.length() * b.length()
+        };
+        let cuts: Vec<usize> = (1..pts.len() - 1).filter(turns).collect();
+        if cuts.is_empty() {
+            return Shape::line(pts, EStroke::new(width, col));
+        }
+        let mut parts = vec![];
+        let mut from = 0;
+        for &to in cuts.iter().chain(std::iter::once(&(pts.len() - 1))) {
+            parts.push(Shape::line(pts[from..=to].to_vec(), EStroke::new(width, col)));
+            if s.kind != InkKind::Highlighter && to + 1 < pts.len() {
+                parts.push(Shape::circle_filled(pts[to], width / 2.0, col));
+            }
+            from = to;
+        }
+        Shape::Vec(parts)
     }
 }
 
-fn draw_ink(app: &App, painter: &egui::Painter, origin: egui::Pos2, z: f32, page: &Page) {
+fn draw_ink(app: &mut App, painter: &egui::Painter, origin: egui::Pos2, z: f32, page: &Page) {
     let inv = app.lib.settings.dark && page.color.is_none();
-    for s in page.strokes.iter().filter(|s| s.kind == InkKind::Highlighter) {
-        painter.add(stroke_shape(s, origin, z, inv));
+    // Replay: the strokes appear point by point in the order they were drawn.
+    let total: usize = page.strokes.iter().map(|s| s.pts.len() + 6).sum();
+    let mut left = usize::MAX;
+    if let Some(t0) = app.replay {
+        let speed = (total as f64 / 12.0).max(90.0);
+        left = ((painter.ctx().input(|i| i.time) - t0) * speed) as usize;
+        if left >= total {
+            app.replay = None;
+        }
+        painter.ctx().request_repaint();
     }
-    for s in page.strokes.iter().filter(|s| s.kind != InkKind::Highlighter) {
-        painter.add(stroke_shape(s, origin, z, inv));
+    let mut shown = vec![];
+    for s in &page.strokes {
+        if left == 0 {
+            break;
+        }
+        if s.pts.len() <= left {
+            shown.push((s.kind, stroke_shape(s, origin, z, inv)));
+        } else {
+            let part = Stroke { pts: s.pts[..left].to_vec(), ..s.clone() };
+            shown.push((s.kind, stroke_shape(&part, origin, z, inv)));
+        }
+        left = left.saturating_sub(s.pts.len() + 6);
     }
+    let (under, over): (Vec<_>, Vec<_>) = shown.into_iter().partition(|s| s.0 == InkKind::Highlighter);
+    painter.extend(under.into_iter().chain(over).map(|s| s.1));
     if let Some(s) = &app.drawing {
         painter.add(stroke_shape(s, origin, z, inv));
     }
@@ -836,7 +1102,7 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
     }
     let ov = ui.interact(rect, Id::new(("ink", page.id)), Sense::click_and_drag());
     if ov.hovered() {
-        ui.ctx().set_cursor_icon(match app.tool { Tool::Eraser => CursorIcon::Cell, Tool::Laser => CursorIcon::None, Tool::Lasso => CursorIcon::Default, _ => CursorIcon::Crosshair });
+        ui.ctx().set_cursor_icon(match app.tool { Tool::Eraser => CursorIcon::Cell, Tool::Laser => CursorIcon::None, Tool::Lasso => CursorIcon::Default, Tool::Space => CursorIcon::ResizeVertical, _ => CursorIcon::Crosshair });
     }
     let to_page = |p: egui::Pos2| {
         let v = (p - origin) / z;
@@ -863,7 +1129,12 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
                 }
             }
             if ov.drag_stopped() {
-                if let Some(s) = app.drawing.take() {
+                if let Some(mut s) = app.drawing.take() {
+                    if app.shape_assist && kind != InkKind::Highlighter {
+                        if let Some(neat) = crate::extras::recognize(&s.pts) {
+                            s.pts = neat;
+                        }
+                    }
                     if !s.pts.is_empty() {
                         page.strokes.push(s);
                     }
@@ -873,6 +1144,57 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
                 if let Some(p) = ov.interact_pointer_pos() {
                     page.strokes.push(Stroke { kind, color, mm, pts: vec![to_page(p)] });
                 }
+            }
+        }
+        Tool::Shape(kind) => {
+            let (color, mm) = app.pen;
+            if ov.drag_started() {
+                let start = ui.input(|i| i.pointer.press_origin()).map(to_page);
+                app.drawing = Some(Stroke { kind: InkKind::Pen, color, mm, pts: start.into_iter().collect() });
+            }
+            if let (Some(s), Some(p)) = (app.drawing.as_mut(), ov.interact_pointer_pos().filter(|_| ov.dragged())) {
+                let even = ui.input(|i| i.modifiers.shift);
+                // The first point stays the corner the drag began at.
+                let a = app.shape_from.unwrap_or(s.pts[0]);
+                app.shape_from = Some(a);
+                s.pts = kind.points(a, to_page(p), even);
+            }
+            if ov.drag_stopped() {
+                app.shape_from = None;
+                page.strokes.extend(app.drawing.take().filter(|s| s.pts.len() > 1));
+            }
+        }
+        Tool::Space => {
+            if let Some(p) = ov.hover_pos().or(ov.interact_pointer_pos()) {
+                let col = style::accent();
+                let x = ui.clip_rect().x_range();
+                let y = app.space.as_ref().map(|s| origin.y + s.0 * z);
+                if let Some(y) = y {
+                    ui.painter().rect_filled(Rect::from_x_y_ranges(x, y.min(p.y)..=y.max(p.y)), 0.0, col.gamma_multiply(0.1));
+                    ui.painter().hline(x, y, EStroke::new(1.0, col.gamma_multiply(0.6)));
+                }
+                ui.painter().hline(x, p.y, EStroke::new(1.5, col));
+            }
+            if ov.drag_started() {
+                if let Some(y) = ui.input(|i| i.pointer.press_origin()).map(|p| to_page(p)[1]) {
+                    let items = page.items.iter().filter(|c| c.y + 12.0 >= y).map(|c| c.id).collect();
+                    let ink = (0..page.strokes.len()).filter(|i| page.strokes[*i].pts.iter().all(|p| p[1] >= y)).collect();
+                    app.space = Some((y, 0.0, items, ink));
+                }
+            }
+            if let (Some((y, done, items, ink)), Some(p)) = (app.space.as_mut(), ov.interact_pointer_pos().filter(|_| ov.dragged())) {
+                // Upwards there is only as much room as lies over the topmost thing.
+                let top = page.items.iter().filter(|c| items.contains(&c.id)).map(|c| c.y - *done).fold(f32::MAX, f32::min);
+                let want = (to_page(p)[1] - *y).max((110.0 - top).min(0.0));
+                let d = want - *done;
+                *done = want;
+                page.items.iter_mut().filter(|c| items.contains(&c.id)).for_each(|c| c.y += d);
+                for i in ink.iter() {
+                    page.strokes[*i].pts.iter_mut().for_each(|p| p[1] += d);
+                }
+            }
+            if ov.drag_stopped() {
+                app.space = None;
             }
         }
         Tool::Eraser => {

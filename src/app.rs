@@ -14,6 +14,8 @@ pub enum RibbonTab {
     Insert,
     Draw,
     View,
+    /// Only there while a formula is being edited.
+    Math,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -23,6 +25,9 @@ pub enum Tool {
     Type,
     Eraser,
     Ink(InkKind),
+    Shape(crate::extras::ShapeKind),
+    /// Moves everything below the pointer up or down.
+    Space,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -31,6 +36,8 @@ pub enum RightPanel {
     Search,
     Tags,
     Trash,
+    Recent,
+    Versions,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -76,6 +83,9 @@ pub enum CharOp {
     Color(Option<Rgb>),
     Highlight(Option<Rgb>),
     Size(f32),
+    Font(Option<u8>),
+    /// Replaces the whole formatting (format painter).
+    All(CharFmt),
     Grow(bool),
     Clear,
 }
@@ -123,6 +133,29 @@ pub struct App {
     pub group_edit: Option<(u64, String)>,
     pub math: Option<(u64, crate::math::Cursor)>,
     pub want_math: Option<u64>,
+    /// Formulas in the text of the page being drawn (on loan from the page).
+    pub maths: Maths,
+    /// Highlighted entry of the suggestions for a half-typed `\name`.
+    pub math_pick: usize,
+    pub math_popup: egui::Rect,
+    /// A `^` typed as dead key has already opened an exponent.
+    pub math_dead: bool,
+    pub copied_tex: String,
+    /// Earlier states of pages, by page id.
+    pub versions: std::collections::BTreeMap<u64, Vec<crate::extras::Version>>,
+    pub versions_dirty: bool,
+    /// Format waiting to be painted onto the next selection.
+    pub painter: Option<(CharFmt, ParaStyle)>,
+    pub shape_assist: bool,
+    /// While making room: where the drag began and what it moves.
+    pub space: Option<(f32, f32, Vec<u64>, Vec<usize>)>,
+    pub shape_from: Option<[f32; 2]>,
+    /// When replaying the ink of the page began.
+    pub replay: Option<f64>,
+    /// The LaTeX line of the formula tab while it is being edited.
+    pub tex_buf: Option<String>,
+    /// Tab to return to when the formula is finished.
+    pub tab_before: Option<RibbonTab>,
     pub ribbon_rect: egui::Rect,
     pub want_cell: Option<(u64, usize, usize)>,
 
@@ -156,6 +189,44 @@ pub struct App {
     pub screenshot: Option<PathBuf>,
     pub frame: u64,
     pub shot_requested: bool,
+    /// With `--screenshot`: `--do "click:300,200|text:abc|key:alt+Equals"`, one step every few frames.
+    pub script: std::collections::VecDeque<String>,
+}
+
+fn script_events(step: &str) -> Vec<egui::Event> {
+    let (kind, arg) = step.split_once(':').unwrap_or((step, ""));
+    let mut m = Modifiers::NONE;
+    let mut name = arg;
+    while let Some((a, b)) = name.split_once('+').filter(|x| kind != "text" && !x.1.is_empty()) {
+        match a {
+            "cmd" => m = m | Modifiers { command: true, mac_cmd: true, ..Default::default() },
+            "shift" => m.shift = true,
+            "ctrl" => m.ctrl = true,
+            _ => m.alt = true,
+        }
+        name = b;
+    }
+    match kind {
+        "text" => arg.chars().map(|c| egui::Event::Text(c.to_string())).collect(),
+        "paste" => vec![egui::Event::Paste(arg.to_string())],
+        "copy" => vec![egui::Event::Copy],
+        "key" => Key::from_name(name)
+            .map(|key| [true, false].map(|pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: m }).to_vec())
+            .unwrap_or_default(),
+        "click" | "down" | "move" | "up" | "right" => {
+            let mut p = name.split(',').filter_map(|v| v.trim().parse::<f32>().ok());
+            let pos = egui::pos2(p.next().unwrap_or(0.0), p.next().unwrap_or(0.0));
+            let button = if kind == "right" { egui::PointerButton::Secondary } else { egui::PointerButton::Primary };
+            let b = |pressed| egui::Event::PointerButton { pos, button, pressed, modifiers: m };
+            match kind {
+                "down" => vec![egui::Event::PointerMoved(pos), b(true)],
+                "up" => vec![egui::Event::PointerMoved(pos), b(false)],
+                "move" => vec![egui::Event::PointerMoved(pos)],
+                _ => vec![egui::Event::PointerMoved(pos), b(true), b(false)],
+            }
+        }
+        _ => vec![],
+    }
 }
 
 impl App {
@@ -169,13 +240,13 @@ impl App {
         let data_dir = base.join("Notizbuch");
         let no_save = screenshot.is_some();
         let lib = if no_save {
-            Library::sample()
+            // Screenshots show the sample, or a library given with --library, which is only read.
+            let path = std::env::args().skip_while(|a| a != "--library").nth(1);
+            path.and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(Library::sample)
         } else {
-            std::fs::read_to_string(data_dir.join("library.json"))
-                .ok()
-                .and_then(|s| serde_json::from_str::<Library>(&s).ok())
-                .filter(|l| !l.notebooks.is_empty())
-                .unwrap_or_else(Library::sample)
+            let read = std::fs::read_to_string(data_dir.join("library.json")).ok().and_then(|s| serde_json::from_str::<Library>(&s).ok());
+            crate::extras::safety_copy(&data_dir, read.is_some());
+            read.filter(|l| !l.notebooks.is_empty()).unwrap_or_else(Library::sample)
         };
         let mut app = App {
             lib,
@@ -218,11 +289,25 @@ impl App {
             group_edit: None,
             math: None,
             want_math: None,
+            maths: Maths::new(),
+            math_pick: 0,
+            math_popup: egui::Rect::NOTHING,
+            math_dead: false,
+            copied_tex: String::new(),
+            versions: Default::default(),
+            versions_dirty: false,
+            painter: None,
+            shape_assist: false,
+            space: None,
+            shape_from: None,
+            replay: None,
+            tex_buf: None,
+            tab_before: None,
             ribbon_rect: egui::Rect::NOTHING,
             want_cell: None,
             undo: vec![],
             redo: vec![],
-            last_change: 0.0,
+            last_change: -10.0,
             search: String::new(),
             search_scope: Scope::All,
             focus_search: false,
@@ -245,7 +330,23 @@ impl App {
             screenshot,
             frame: 0,
             shot_requested: false,
+            script: Default::default(),
         };
+        if !app.no_save {
+            app.load_versions();
+        }
+        if app.no_save {
+            let args: Vec<String> = std::env::args().collect();
+            let arg = |n: &str| args.iter().position(|a| a == n).and_then(|i| args.get(i + 1));
+            app.script = arg("--do").map(|s| s.split('|').map(String::from).collect()).unwrap_or_default();
+            if let Some(title) = arg("--page") {
+                for (si, s) in app.lib.notebooks[0].sections.iter().enumerate() {
+                    if let Some(i) = s.pages.iter().position(|p| p.title == *title) {
+                        (app.sec, app.page) = (si, i);
+                    }
+                }
+            }
+        }
         if std::env::args().any(|a| a == "--dark") {
             app.lib.settings.dark = true;
             app.lib.settings.follow_system = false;
@@ -334,6 +435,7 @@ impl App {
         self.pending_fmt = None;
         self.drawing = None;
         self.math = None;
+        self.tex_buf = None;
         self.sel_strokes.clear();
         self.lasso_rect = None;
     }
@@ -496,6 +598,22 @@ impl App {
             }
         }
         self.status = "Wiederhergestellt".into();
+    }
+
+    /// The formula tab comes with a formula and goes with it, like the one in OneNote.
+    fn formula_tab(&mut self, now: f64) {
+        let on = self.math.is_some();
+        if on == self.tab_before.is_some() {
+            return;
+        }
+        if on {
+            self.tab_before = Some(self.tab);
+            self.tab = RibbonTab::Math;
+        } else if let Some(t) = self.tab_before.take().filter(|_| self.tab == RibbonTab::Math) {
+            self.tab = t;
+        }
+        self.tab_dir = if on { 1.0 } else { -1.0 };
+        self.tab_switched = now;
     }
 
     /// Items stay 60 days in the recycle bin (estimated).
@@ -676,40 +794,114 @@ impl App {
     }
 
     /// Runs an action on the formula being edited (creating a formula if there is none).
-    pub fn math_edit(&mut self, f: impl FnOnce(&mut Vec<crate::math::MNode>, &mut crate::math::Cursor)) {
-        let exists = self
-            .math
-            .as_ref()
-            .map(|(cid, _)| self.cur_page().map(|p| p.items.iter().any(|c| c.id == *cid && matches!(c.body, Body::Math { .. }))).unwrap_or(false))
-            .unwrap_or(false);
-        if !exists {
+    pub fn math_edit(&mut self, ctx: &egui::Context, f: impl FnOnce(&mut Vec<crate::math::MNode>, &mut crate::math::Cursor)) {
+        let open = self.math.as_ref().map(|m| m.0).filter(|k| self.cur_page_mut().and_then(|p| p.math_row(*k)).is_some());
+        if open.is_none() {
             // A selected formula container is edited too.
-            let sel = self.selected.filter(|s| {
-                self.cur_page().map(|p| p.items.iter().any(|c| c.id == *s && matches!(c.body, Body::Math { .. }))).unwrap_or(false)
-            });
+            let sel = self.selected.and_then(|s| self.cur_page_mut().and_then(|p| p.math_row(s)).map(|r| (s, crate::math::Cursor::end(r))));
             match sel {
-                Some(s) => {
-                    self.math = Some((s, crate::math::Cursor::default()));
-                    if let Some(Body::Math { row }) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == s)).map(|c| &c.body) {
-                        let end = crate::math::Cursor::end(row);
-                        self.math = Some((s, end));
-                    }
-                }
-                None => {
-                    if self.new_math().is_none() {
-                        return;
-                    }
-                }
+                Some(m) => self.math = Some(m),
+                None => self.insert_formula(ctx),
             }
         }
-        let Some((cid, mut cur)) = self.math.clone() else { return };
-        if let Some(page) = self.cur_page_mut() {
-            if let Some(Body::Math { row }) = page.items.iter_mut().find(|c| c.id == cid).map(|c| &mut c.body) {
-                f(row, &mut cur);
-            }
+        let Some((key, mut cur)) = self.math.clone() else { return };
+        if let Some(row) = self.cur_page_mut().and_then(|p| p.math_row(key)) {
+            crate::math::fix(row, &mut cur);
+            f(row, &mut cur);
         }
-        self.math = Some((cid, cur));
-        self.want_math = Some(cid);
+        self.math = Some((key, cur));
+        self.want_math = Some(key);
+    }
+
+    /// ⌥=: a formula at the caret (selected text becomes one), or on its own if no text is active.
+    pub fn insert_formula(&mut self, ctx: &egui::Context) {
+        if let Some((key, _)) = self.math {
+            self.leave_math(ctx, key);
+            self.refocus();
+            return;
+        }
+        if let Some((cid, r, c)) = self.last_cell.filter(|_| self.focus.or(self.prev_focus).is_none()) {
+            let id = egui::Id::new(("cell", cid, r, c));
+            let Some(page) = self.cur_page_mut() else { return };
+            let Some(Body::Table { cells, .. }) = page.items.iter_mut().find(|x| x.id == cid).map(|x| &mut x.body) else { return };
+            let Some(text) = cells.get_mut(r).and_then(|row| row.get_mut(c)).map(std::mem::take) else { return };
+            let at = egui::text_edit::TextEditState::load(ctx, id).and_then(|s| s.cursor.char_range()).map(|r| r.primary.index).unwrap_or(usize::MAX);
+            let ch = page.add_math(vec![]);
+            let mut t: Vec<char> = text.chars().collect();
+            if let Some(ch) = ch {
+                t.insert(at.min(t.len()), ch);
+                self.edit_inline(ctx, ch, crate::math::Cursor::default());
+            }
+            if let Some(Body::Table { cells, .. }) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|x| x.id == cid)).map(|x| &mut x.body) {
+                cells[r][c] = t.into_iter().collect();
+            }
+            return;
+        }
+        let Some((cid, pi)) = self.target_para().filter(|_| self.selected.is_none()) else {
+            self.new_math();
+            return;
+        };
+        let len = self.with_para(cid, pi, |p| p.char_len()).unwrap_or(0);
+        let (a, b) = self.selection(ctx, cid, pi, len);
+        let picked: String = self.with_para(cid, pi, |p| p.text.chars().skip(a).take(b - a).filter(|c| obj_key(*c).is_none()).collect()).unwrap_or_default();
+        let row = if picked.contains('\\') { crate::mathtex::parse(&picked) } else { crate::math::type_str(&picked) };
+        let cur = crate::math::Cursor::end(&row);
+        let Some(ch) = self.cur_page_mut().and_then(|p| p.add_math(row)) else { return };
+        self.with_para(cid, pi, |p| {
+            p.normalize();
+            let tail = p.split_off(b);
+            let _ = p.split_off(a);
+            p.insert_text(a, &ch.to_string());
+            p.text.push_str(&tail.text);
+            p.fmt.extend(tail.fmt);
+            p.normalize();
+        });
+        self.edit_inline(ctx, ch, cur);
+    }
+
+    /// Moves typing into a formula that stands in text.
+    pub fn edit_inline(&mut self, ctx: &egui::Context, ch: char, cur: crate::math::Cursor) {
+        ctx.memory_mut(|m| {
+            if let Some(f) = m.focused() {
+                m.surrender_focus(f);
+            }
+        });
+        self.math = obj_key(ch).map(|k| (crate::mathview::INLINE | k as u64, cur));
+        self.math_pick = 0;
+        self.selected = None;
+        self.want_focus = None;
+    }
+
+    pub fn leave_math(&mut self, ctx: &egui::Context, key: u64) {
+        self.math = None;
+        self.math_popup = egui::Rect::NOTHING;
+        self.math_dead = false;
+        self.tex_buf = None;
+        ctx.memory_mut(|m| m.surrender_focus(crate::mathview::math_id(key)));
+    }
+
+    /// Turns `$LaTeX$` in pasted text into formulas. Amounts of money stay as they are.
+    pub fn formulas_from_tex(&mut self, text: &str) -> String {
+        let parts: Vec<&str> = text.split('$').collect();
+        let mut out = parts[0].to_string();
+        let mut i = 1;
+        while i < parts.len() {
+            let inner = parts[i];
+            let ours = self.copied_tex.contains(&format!("${inner}$"));
+            let mathy = inner.contains(['\\', '^', '_', '{', '=']) && !inner.contains('\n') && !inner.starts_with(' ') && !inner.ends_with(' ');
+            if i + 1 < parts.len() && !inner.is_empty() && (ours || mathy) {
+                if let Some(ch) = self.cur_page_mut().and_then(|p| p.add_math(crate::mathtex::parse(inner))) {
+                    out.push(ch);
+                    out.push_str(parts[i + 1]);
+                    i += 2;
+                    continue;
+                }
+            }
+            out.push('$');
+            out.push_str(inner);
+            i += 1;
+        }
+        out
     }
 
     pub fn insert_table(&mut self, rows: usize, cols: usize) {
@@ -722,64 +914,89 @@ impl App {
                 x: 48.0,
                 y,
                 w: 120.0 * cols as f32,
-                body: Body::Table { cells: vec![vec![String::new(); cols]; rows], widths: vec![120.0; cols], borders: true },
+                body: Body::Table { cells: vec![vec![String::new(); cols]; rows], widths: vec![120.0; cols], borders: true, style: TableStyle { header: rows > 1, cells: vec![] } },
             });
             self.selected = Some(cid);
         }
     }
 
     pub fn insert_image(&mut self) {
-        let Some(path) = rfd::FileDialog::new().add_filter("Bilder", &["png", "jpg", "jpeg"]).pick_file() else {
-            return;
-        };
-        let dims = image::image_dimensions(&path).unwrap_or((400, 300));
-        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("png").to_lowercase();
-        let cid = self.lib.new_id();
-        let file = format!("bild-{cid}.{ext}");
-        let dir = self.data_dir.join("bilder");
-        let _ = std::fs::create_dir_all(&dir);
-        if std::fs::copy(&path, dir.join(&file)).is_err() {
-            self.status = "Bild konnte nicht kopiert werden".into();
-            return;
+        if let Some(path) = rfd::FileDialog::new().add_filter("Bilder", &["png", "jpg", "jpeg"]).pick_file() {
+            self.insert_file(&path);
         }
-        let w = (dims.0 as f32).min(600.0);
-        let h = w * dims.1 as f32 / dims.0.max(1) as f32;
-        let heights = self.heights.clone();
-        if let Some(page) = self.cur_page_mut() {
-            let y = page.items.iter().map(|c| c.y + heights.get(&c.id).copied().unwrap_or(30.0)).fold(140.0f32, f32::max) + 20.0;
-            page.items.push(Container { id: cid, x: 48.0, y, w, body: Body::Image { file, h } });
+    }
+
+    pub fn attach_file(&mut self) {
+        for path in rfd::FileDialog::new().pick_files().unwrap_or_default() {
+            self.insert_file(&path);
         }
     }
 
     pub fn table_op(&mut self, op: &str) {
-        let Some((cid, r, c)) = self.focused_cell.or(self.last_cell) else {
+        let Some((cid, r, c)) = self.cur_table() else {
             self.status = "Klicke zuerst in eine Tabellenzelle".into();
             return;
         };
         let Some(page) = self.cur_page_mut() else { return };
         let Some(cont) = page.items.iter_mut().find(|x| x.id == cid) else { return };
         let mut width = None;
-        if let Body::Table { cells, widths, borders } = &mut cont.body {
+        let mut to = (r, c);
+        if let Body::Table { cells, widths, borders, style } = &mut cont.body {
             let cols = widths.len();
+            style.fit(cells.len(), cols);
             match op {
-                "row_above" => cells.insert(r, vec![String::new(); cols]),
-                "row_below" => cells.insert(r + 1, vec![String::new(); cols]),
+                "row_above" | "row_below" => {
+                    let at = if op == "row_above" { r } else { r + 1 };
+                    cells.insert(at, vec![String::new(); cols]);
+                    let look = if style.header && r == 0 { vec![CellStyle::default(); cols] } else { style.cells[r].clone() };
+                    style.cells.insert(at, look);
+                }
                 "col_left" | "col_right" => {
                     let at = if op == "col_left" { c } else { c + 1 };
                     for row in cells.iter_mut() {
                         row.insert(at, String::new());
                     }
+                    for row in style.cells.iter_mut() {
+                        let look = row[c];
+                        row.insert(at, look);
+                    }
                     widths.insert(at, 120.0);
                 }
                 "del_row" if cells.len() > 1 => {
                     cells.remove(r);
+                    style.cells.remove(r);
                 }
                 "del_col" if cols > 1 => {
                     for row in cells.iter_mut() {
                         row.remove(c);
                     }
+                    style.cells.iter_mut().for_each(|row| {
+                        row.remove(c);
+                    });
                     widths.remove(c);
                 }
+                "row_up" if r > 0 => {
+                    cells.swap(r, r - 1);
+                    style.cells.swap(r, r - 1);
+                    to = (r - 1, c);
+                }
+                "row_down" if r + 1 < cells.len() => {
+                    cells.swap(r, r + 1);
+                    style.cells.swap(r, r + 1);
+                    to = (r + 1, c);
+                }
+                "move_left" | "move_right" if (op == "move_left" && c > 0) || (op == "move_right" && c + 1 < cols) => {
+                    let d = if op == "move_left" { c - 1 } else { c + 1 };
+                    cells.iter_mut().for_each(|row| row.swap(c, d));
+                    style.cells.iter_mut().for_each(|row| row.swap(c, d));
+                    widths.swap(c, d);
+                    to = (r, d);
+                }
+                "sort_up" | "sort_down" => crate::extras::sort_rows(cells, style, c, op == "sort_down"),
+                "header" => style.header = !style.header,
+                "left" => style.cells[r][c].align = Align::Left,
+                "center" => style.cells[r][c].align = Align::Center,
+                "right" => style.cells[r][c].align = Align::Right,
                 "borders" => *borders = !*borders,
                 _ => {}
             }
@@ -788,8 +1005,41 @@ impl App {
         if let Some(w) = width {
             cont.w = w;
         }
-        self.last_cell = None;
         self.focused_cell = None;
+        self.last_cell = Some((cid, to.0, to.1));
+        self.last_cell = self.cur_table();
+        self.want_cell = self.last_cell;
+    }
+
+    pub fn table_shade(&mut self, color: Option<Rgb>, whole_row: bool) {
+        let Some((cid, r, c)) = self.cur_table() else { return };
+        if let Some(Body::Table { cells, widths, style, .. }) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|x| x.id == cid)).map(|x| &mut x.body) {
+            style.fit(cells.len(), widths.len());
+            for (i, s) in style.cells[r].iter_mut().enumerate() {
+                if whole_row || i == c {
+                    s.shade = color;
+                }
+            }
+        }
+    }
+
+    /// Paints the copied format onto the text selected with the mouse.
+    fn paint_format(&mut self, ctx: &egui::Context) {
+        let Some((f, st)) = self.painter else { return };
+        if !ctx.input(|i| i.pointer.any_released()) {
+            return;
+        }
+        let Some((cid, pi)) = self.focus else { return };
+        let len = self.with_para(cid, pi, |p| p.char_len()).unwrap_or(0);
+        let (a, b) = self.selection(ctx, cid, pi, len);
+        if a == b {
+            return;
+        }
+        self.apply_char(ctx, CharOp::All(f));
+        if b - a == len {
+            self.with_para(cid, pi, |p| p.style = st);
+        }
+        self.painter = None;
     }
 
     pub fn delete_selected_container(&mut self) {
@@ -844,6 +1094,7 @@ impl App {
         if std::fs::write(&tmp, &json).is_ok() && std::fs::rename(&tmp, self.data_dir.join("library.json")).is_ok() {
             self.saved_json = json;
         }
+        self.save_versions();
     }
 
     // ------------------------------------------------------------ shortcuts
@@ -902,8 +1153,9 @@ impl App {
             let t = now_secs();
             self.insert_text(ctx, &format!("{} {}", date_text(t), time_text(t)));
         }
-        if k(Modifiers::ALT, Key::Equals) {
-            self.new_math();
+        // ⌥⌘M as well: on a German keyboard = needs the shift key, so ⌥= is no shortcut there.
+        if k(Modifiers::ALT, Key::Equals) || k(cmd_alt, Key::M) {
+            self.insert_formula(ctx);
         }
         if k(cmd, Key::N) {
             self.add_page(0, "");
@@ -1005,6 +1257,11 @@ fn mutate(f: &mut CharFmt, op: CharOp, all_on: bool, style: ParaStyle) {
         CharOp::Color(c) => f.color = c,
         CharOp::Highlight(h) => f.highlight = h,
         CharOp::Size(s) => f.size = Some(s),
+        CharOp::Font(i) => {
+            f.font = i;
+            f.mono = false;
+        }
+        CharOp::All(g) => *f = g,
         CharOp::Grow(up) => {
             let cur = f.size.unwrap_or(style.props().size_pt);
             let sizes = style::FONT_SIZES;
@@ -1049,6 +1306,22 @@ pub fn time_text(t: i64) -> String {
 }
 
 impl eframe::App for App {
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
+        if self.no_save {
+            // Screenshots must not depend on where the real mouse happens to be.
+            input.events.retain(|e| matches!(e, egui::Event::Screenshot { .. }));
+            input.focused = true;
+            if self.frame > 30 && self.frame % 4 == 0 {
+                if let Some(step) = self.script.pop_front() {
+                    input.events.extend(script_events(&step));
+                    if self.script.is_empty() {
+                        self.frame = self.frame.max(90);
+                    }
+                }
+            }
+        }
+    }
+
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
         crate::mac::pal().window.to_normalized_gamma_f32()
     }
@@ -1063,8 +1336,28 @@ impl eframe::App for App {
         if self.focused_cell.is_some() {
             self.last_cell = self.focused_cell;
         }
+        // Only notes and cells can hold formulas, not titles or the search field.
+        let takes_formulas = self.prev_focus.is_some() || self.focused_cell.is_some();
         self.focused_cell = None;
         self.shortcuts(ctx);
+        self.formula_tab(now);
+        if self.math.is_none() && takes_formulas && ctx.memory(|m| m.focused().is_some()) {
+            let pasted = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(t) if t.contains('$'))));
+            // Cells copied from a spreadsheet become a table of their own.
+            let table = self.focus.or(self.prev_focus).and(ctx.input(|i| i.events.iter().find_map(|e| if let egui::Event::Paste(t) = e { Some(t.clone()) } else { None })));
+            if table.is_some_and(|t| self.paste_table(&t)) {
+                ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Paste(_))));
+            }
+            if pasted {
+                let mut events = ctx.input_mut(|i| std::mem::take(&mut i.events));
+                for e in &mut events {
+                    if let egui::Event::Paste(t) = e {
+                        *t = self.formulas_from_tex(t);
+                    }
+                }
+                ctx.input_mut(|i| i.events = events);
+            }
+        }
 
         self.update_appearance(ctx);
         if self.right != RightPanel::None {
@@ -1090,6 +1383,22 @@ impl eframe::App for App {
         });
         crate::panels::dialogs(self, ctx);
 
+        self.paint_format(ctx);
+        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
+        for path in dropped {
+            self.insert_file(&path);
+        }
+
+        // Formulas leave the app as LaTeX.
+        let copied = ctx.output(|o| o.copied_text.clone());
+        if copied.chars().any(|c| obj_key(c).is_some()) {
+            if let Some(p) = self.cur_page() {
+                let t = resolve(&copied, &p.maths, |r| format!("${}$", crate::mathtex::to_tex(r)));
+                self.copied_tex = t.clone();
+                ctx.output_mut(|o| o.copied_text = t);
+            }
+        }
+
         if let Some(link) = self.open_link.take() {
             if let Some(name) = link.strip_prefix("page:") {
                 let hit = self.lib.notebooks.iter().enumerate().find_map(|(n, nb)| {
@@ -1109,6 +1418,7 @@ impl eframe::App for App {
         // Undo history: one step per editing burst (pause of 1 s).
         if let (Some(b), Some(cur)) = (before, self.cur_page()) {
             if b.id == cur.id && *cur != b {
+                self.keep_version(&b, false);
                 if now - self.last_change > 1.0 {
                     self.undo.push(b);
                     if self.undo.len() > 200 {
@@ -1128,7 +1438,7 @@ impl eframe::App for App {
 
         if let Some(path) = self.screenshot.clone() {
             ctx.request_repaint();
-            if self.frame >= 120 && !self.shot_requested {
+            if self.frame >= 120 && self.script.is_empty() && !self.shot_requested {
                 self.shot_requested = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot);
             }
@@ -1240,7 +1550,7 @@ pub fn tag_hits(app: &App, scope: Scope) -> Vec<TagHit> {
                                         tag: ti,
                                         kind: t.kind,
                                         done: t.done,
-                                        text: para.text.clone(),
+                                        text: resolve(&para.text, &p.maths, |r| crate::math::to_text(r)),
                                         page_title: page_title(p),
                                     });
                                 }

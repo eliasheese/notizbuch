@@ -1,7 +1,7 @@
 //! Unified toolbar with search, floating sidebar (notebooks and sections), page list, inspector panes
 //! (search, tags, recycle bin), status bar and alerts – laid out and animated like a modern Mac app.
 
-use crate::app::{page_title, search_hits, short_date, tag_hits, App, FocusReq, RenameTarget, RibbonTab, RightPanel, Scope};
+use crate::app::{date_text, time_text, page_title, search_hits, short_date, tag_hits, App, FocusReq, RenameTarget, RibbonTab, RightPanel, Scope};
 use crate::canvas::paint_tag;
 use crate::mac::{self, ButtonKind, Icon};
 use crate::model::*;
@@ -44,9 +44,14 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                     }
                 }
                 ui.add_space(8.0);
-                let tabs = [RibbonTab::File, RibbonTab::Home, RibbonTab::Insert, RibbonTab::Draw, RibbonTab::View];
+                let mut tabs = vec![RibbonTab::File, RibbonTab::Home, RibbonTab::Insert, RibbonTab::Draw, RibbonTab::View];
+                let mut labels = vec!["Datei", "Start", "Einfügen", "Zeichnen", "Ansicht"];
+                if app.math.is_some() || app.tab == RibbonTab::Math {
+                    tabs.push(RibbonTab::Math);
+                    labels.push("Formel");
+                }
                 let cur = tabs.iter().position(|t| *t == app.tab).unwrap_or(1);
-                if let Some(i) = mac::segmented(ui, Id::new("ribbon_tabs"), &["Datei", "Start", "Einfügen", "Zeichnen", "Ansicht"], cur, 28.0) {
+                if let Some(i) = mac::segmented(ui, Id::new("ribbon_tabs"), &labels, cur, 28.0) {
                     app.tab_dir = if i > cur { 1.0 } else { -1.0 };
                     app.tab = tabs[i];
                     app.tab_switched = ctx.input(|i| i.time);
@@ -181,7 +186,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
             // Pinned rows at the bottom of the sidebar.
             ui.spacing_mut().item_spacing.y = 1.0;
             let trash_label = if app.lib.trash.is_empty() { "Papierkorb".to_string() } else { format!("Papierkorb  ·  {}", app.lib.trash.len()) };
-            for (pane, icon, label) in [(RightPanel::Trash, Icon::Trash, trash_label), (RightPanel::Tags, Icon::Tag, "Tags".to_string())] {
+            for (pane, icon, label) in [(RightPanel::Trash, Icon::Trash, trash_label), (RightPanel::Tags, Icon::Tag, "Tags".to_string()), (RightPanel::Recent, Icon::Clock, "Zuletzt bearbeitet".to_string())] {
                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
                 let on = app.right == pane;
                 let sel = mac::anim(ui.ctx(), resp.id.with("sel"), on, 0.2);
@@ -529,9 +534,11 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                 ui.label(RichText::new(if n == 1 { "1 Seite".to_string() } else { format!("{n} Seiten") }).font(mac::font(11.0)).color(p.secondary));
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if mac::icon_button(ui, Icon::Plus, false).on_hover_text("Neue Seite (⌘N)").clicked() {
+                let plus = mac::icon_button(ui, Icon::Plus, false).on_hover_text("Neue Seite (⌘N), Rechtsklick für Vorlagen");
+                if plus.clicked() {
                     app.add_page(0, "");
                 }
+                plus.context_menu(|ui| crate::ribbon::template_menu(app, ui));
                 let resp = mac::icon_button(ui, Icon::Sort, false).on_hover_text("Seiten sortieren");
                 let pop = ui.make_persistent_id("sort_popup");
                 if resp.clicked() {
@@ -718,6 +725,8 @@ pub fn right_panel(app: &mut App, ctx: &egui::Context) {
                 RightPanel::Search => "Suche",
                 RightPanel::Tags => "Tags",
                 RightPanel::Trash => "Papierkorb",
+                RightPanel::Recent => "Zuletzt bearbeitet",
+                RightPanel::Versions => "Seitenversionen",
                 RightPanel::None => "",
             };
             ui.label(RichText::new(title).font(mac::semibold(17.0)).color(p.label));
@@ -735,6 +744,8 @@ pub fn right_panel(app: &mut App, ctx: &egui::Context) {
             RightPanel::Search => search_pane(app, ui),
             RightPanel::Tags => tags_pane(app, ui),
             RightPanel::Trash => trash_pane(app, ui),
+            RightPanel::Recent => recent_pane(app, ui),
+            RightPanel::Versions => versions_pane(app, ui),
             RightPanel::None => {}
         }
     });
@@ -870,6 +881,93 @@ fn tags_pane(app: &mut App, ui: &mut egui::Ui) {
     if let Some((pid, cid, para)) = go {
         app.go_page_id(pid);
         app.want_focus = Some(FocusReq { cid, para, cursor: Some(0) });
+    }
+}
+
+/// The pages changed last, across all notebooks.
+fn recent_pane(app: &mut App, ui: &mut egui::Ui) {
+    let p = mac::pal();
+    let mut pages: Vec<(i64, u64, String, String, String)> = vec![];
+    for nb in &app.lib.notebooks {
+        for s in nb.sections.iter().filter(|s| !app.is_locked(s.id)) {
+            for pg in &s.pages {
+                pages.push((pg.modified.max(pg.created), pg.id, page_title(pg), format!("{} › {}", nb.name, s.name), pg.preview()));
+            }
+        }
+    }
+    pages.sort_by(|a, b| b.0.cmp(&a.0));
+    let here = app.cur_page().map(|p| p.id);
+    let mut go = None;
+    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        let mut day = String::new();
+        for (t, id, title, path, preview) in pages.iter().take(40) {
+            let d = date_text(*t);
+            if d != day {
+                ui.add_space(2.0);
+                ui.label(RichText::new(&d).font(mac::semibold(11.0)).color(p.secondary));
+                day = d;
+            }
+            let r = card(ui, Id::new(("recent", *id)), |ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.label(RichText::new(title).font(mac::semibold(13.0)).color(if here == Some(*id) { p.accent } else { p.label }));
+                if !preview.is_empty() {
+                    ui.add(egui::Label::new(RichText::new(preview).font(mac::font(12.0)).color(p.label)).truncate());
+                }
+                ui.add(egui::Label::new(RichText::new(format!("{path} · {}", time_text(*t))).font(mac::font(11.0)).color(p.secondary)).truncate());
+            });
+            if r.clicked() {
+                go = Some(*id);
+            }
+        }
+    });
+    if let Some(id) = go {
+        app.go_page_id(id);
+    }
+}
+
+/// Earlier states of the open page.
+fn versions_pane(app: &mut App, ui: &mut egui::Ui) {
+    let p = mac::pal();
+    ui.label(RichText::new("Während du schreibst, wird etwa alle zehn Minuten eine Version der Seite aufgehoben, höchstens 20.").font(mac::font(12.0)).color(p.secondary));
+    ui.add_space(8.0);
+    let list: Vec<(usize, i64, String)> = app
+        .cur_page()
+        .filter(|_| !app.cur_section().is_some_and(|s| app.is_locked(s.id)))
+        .and_then(|pg| app.versions.get(&pg.id))
+        .map(|l| l.iter().enumerate().rev().map(|(i, v)| (i, v.at, v.page.all_text())).collect())
+        .unwrap_or_default();
+    if list.is_empty() {
+        ui.add_space(30.0);
+        ui.vertical_centered(|ui| {
+            ui.label(RichText::new("Noch keine früheren Versionen.").color(p.secondary));
+        });
+        return;
+    }
+    let mut act = None;
+    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        for (i, at, text) in &list {
+            card(ui, Id::new(("version", *i, *at)), |ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.label(RichText::new(format!("{}, {}", date_text(*at), time_text(*at))).font(mac::semibold(12.0)).color(p.label));
+                let short: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(160).collect();
+                ui.add(egui::Label::new(RichText::new(short).font(mac::font(11.5)).color(p.secondary)).wrap());
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    if mac::tool_button(ui, RichText::new("Wiederherstellen").color(p.accent), false).clicked() {
+                        act = Some((*i, false));
+                    }
+                    if mac::tool_button(ui, RichText::new("Als neue Seite").color(p.accent), false).clicked() {
+                        act = Some((*i, true));
+                    }
+                });
+            });
+        }
+    });
+    if let Some((i, as_new)) = act {
+        app.restore_version(i, as_new);
     }
 }
 

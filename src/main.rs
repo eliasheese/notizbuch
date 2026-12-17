@@ -3,8 +3,11 @@
 mod app;
 mod canvas;
 mod export;
+mod extras;
 mod mac;
 mod math;
+mod mathtex;
+mod mathview;
 mod model;
 mod panels;
 mod ribbon;
