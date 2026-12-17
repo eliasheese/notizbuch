@@ -138,6 +138,8 @@ pub struct App {
     pub group_edit: Option<(u64, String)>,
     /// Ergebnis von „Bibliothek prüfen“, solange der Hinweis offen ist.
     pub report: Option<String>,
+    /// Gezeigtes Kapitel der Anleitungen, solange das Fenster offen ist.
+    pub guide: Option<usize>,
     pub math: Option<(u64, crate::math::Cursor)>,
     pub want_math: Option<u64>,
     /// Formulas in the text of the page being drawn (on loan from the page).
@@ -344,6 +346,7 @@ impl App {
             pw_error: false,
             group_edit: None,
             report: None,
+            guide: None,
             math: None,
             want_math: None,
             maths: Maths::new(),
@@ -1737,6 +1740,7 @@ impl App {
             use crate::commands::Cmd;
             match c.as_str() {
                 "prefs" => self.run(ctx, Cmd::Prefs),
+                "guide" => self.run(ctx, Cmd::Guide),
                 "graph" => self.run(ctx, Cmd::InsertGraph),
                 "pdf" => {
                     let out = std::env::var("NB_PDF").unwrap_or_default();
