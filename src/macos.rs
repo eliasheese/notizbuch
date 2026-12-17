@@ -1,0 +1,725 @@
+//! Everything that talks to macOS directly: the menu bar, native context menus, SF Symbols,
+//! the pasteboard, PDF in and out, printing, spell checking, text recognition and audio.
+
+use crate::commands::Cmd;
+use eframe::egui;
+use std::path::Path;
+
+/// One entry of a native menu.
+pub enum MItem {
+    Item { title: String, cmd: Cmd, key: &'static str, mods: u8, checked: bool },
+    Sep,
+    Sub(String, Vec<MItem>),
+    /// A greyed-out line used as a heading.
+    Label(String),
+}
+
+pub const CMD: u8 = 1;
+pub const SHIFT: u8 = 2;
+pub const ALT: u8 = 4;
+pub const CTRL: u8 = 8;
+
+pub fn item(title: impl Into<String>, cmd: Cmd) -> MItem {
+    MItem::Item { title: title.into(), cmd, key: "", mods: 0, checked: false }
+}
+pub fn keyed(title: impl Into<String>, cmd: Cmd, key: &'static str, mods: u8) -> MItem {
+    MItem::Item { title: title.into(), cmd, key, mods, checked: false }
+}
+
+#[cfg(target_os = "macos")]
+pub use imp::*;
+
+#[cfg(target_os = "macos")]
+mod imp {
+    use super::*;
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyObject, NSObject, Sel};
+    use objc2::{class, declare_class, msg_send, msg_send_id, mutability, sel, ClassType, DeclaredClass};
+    use objc2_foundation::{NSPoint, NSRange, NSString};
+    use std::ffi::c_void;
+    use std::sync::Mutex;
+
+    #[link(name = "Vision", kind = "framework")]
+    extern "C" {}
+    #[link(name = "AVFoundation", kind = "framework")]
+    extern "C" {}
+    #[link(name = "PDFKit", kind = "framework")]
+    extern "C" {}
+    #[link(name = "AppKit", kind = "framework")]
+    extern "C" {}
+
+    type CGFloat = f64;
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct CGRect {
+        x: CGFloat,
+        y: CGFloat,
+        w: CGFloat,
+        h: CGFloat,
+    }
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        fn CGPDFDocumentCreateWithURL(url: *const c_void) -> *const c_void;
+        fn CGPDFDocumentRelease(doc: *const c_void);
+        fn CGPDFDocumentGetNumberOfPages(doc: *const c_void) -> usize;
+        fn CGPDFDocumentGetPage(doc: *const c_void, n: usize) -> *const c_void;
+        fn CGPDFPageGetBoxRect(page: *const c_void, the_box: i32) -> CGRect;
+        fn CGPDFPageGetRotationAngle(page: *const c_void) -> i32;
+        fn CGPDFPageGetDrawingTransform(page: *const c_void, the_box: i32, rect: CGRect, rotate: i32, keep: bool) -> [CGFloat; 6];
+        fn CGColorSpaceCreateDeviceRGB() -> *const c_void;
+        fn CGColorSpaceRelease(cs: *const c_void);
+        fn CGBitmapContextCreate(data: *mut u8, w: usize, h: usize, bits: usize, row: usize, cs: *const c_void, info: u32) -> *mut c_void;
+        fn CGContextRelease(c: *mut c_void);
+        fn CGContextSetRGBFillColor(c: *mut c_void, r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat);
+        fn CGContextFillRect(c: *mut c_void, r: CGRect);
+        fn CGContextScaleCTM(c: *mut c_void, x: CGFloat, y: CGFloat);
+        fn CGContextConcatCTM(c: *mut c_void, t: [CGFloat; 6]);
+        fn CGContextDrawPDFPage(c: *mut c_void, page: *const c_void);
+    }
+
+    static QUEUE: Mutex<Vec<Cmd>> = Mutex::new(Vec::new());
+    static TAGS: Mutex<Vec<Cmd>> = Mutex::new(Vec::new());
+    static WAKE: Mutex<Option<egui::Context>> = Mutex::new(None);
+    static POPUP: Mutex<Option<Vec<MItem>>> = Mutex::new(None);
+    static PRINT: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+
+    fn push(c: Cmd) {
+        QUEUE.lock().unwrap().push(c);
+        if let Some(ctx) = WAKE.lock().unwrap().as_ref() {
+            ctx.request_repaint();
+        }
+    }
+
+    pub fn take_commands() -> Vec<Cmd> {
+        std::mem::take(&mut *QUEUE.lock().unwrap())
+    }
+
+    declare_class!(
+        struct Target;
+
+        unsafe impl ClassType for Target {
+            type Super = NSObject;
+            type Mutability = mutability::InteriorMutable;
+            const NAME: &'static str = "NotizbuchMenuTarget";
+        }
+
+        impl DeclaredClass for Target {}
+
+        unsafe impl Target {
+            #[method(menuAction:)]
+            fn menu_action(&self, sender: &AnyObject) {
+                let tag: isize = unsafe { msg_send![sender, tag] };
+                let cmd = TAGS.lock().unwrap().get(tag as usize).cloned();
+                if let Some(c) = cmd {
+                    // In a file panel the editing commands belong to the panel, not the page.
+                    if let Some(s) = c.native_selector() {
+                        if !main_is_key() {
+                            unsafe {
+                                let app = shared_app();
+                                let nil: *const AnyObject = std::ptr::null();
+                                let _: bool = msg_send![&app, sendAction: s, to: nil, from: nil];
+                            }
+                            return;
+                        }
+                    }
+                    push(c);
+                }
+            }
+
+            #[method(showPopup:)]
+            fn show_popup(&self, _arg: *const AnyObject) {
+                let spec = POPUP.lock().unwrap().take();
+                if let Some(spec) = spec {
+                    unsafe {
+                        let menu = build(&spec, "");
+                        let loc: NSPoint = msg_send![class!(NSEvent), mouseLocation];
+                        let nil: *const AnyObject = std::ptr::null();
+                        let _: bool = msg_send![&menu, popUpMenuPositioningItem: nil, atLocation: loc, inView: nil];
+                    }
+                }
+            }
+
+            #[method(runPrint:)]
+            fn run_print(&self, _arg: *const AnyObject) {
+                let path = PRINT.lock().unwrap().take();
+                if let Some(p) = path {
+                    unsafe { print_now(&p) }
+                }
+            }
+        }
+    );
+
+    fn target() -> &'static Target {
+        static T: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        let p = *T.get_or_init(|| {
+            let t: Retained<Target> = unsafe { msg_send_id![Target::alloc(), init] };
+            Retained::into_raw(t) as usize
+        });
+        // SAFETY: the object is retained for the life of the program.
+        unsafe { &*(p as *const Target) }
+    }
+
+    unsafe fn shared_app() -> Retained<AnyObject> {
+        msg_send_id![class!(NSApplication), sharedApplication]
+    }
+
+    fn main_is_key() -> bool {
+        unsafe {
+            let app = shared_app();
+            let key: Option<Retained<AnyObject>> = msg_send_id![&app, keyWindow];
+            let Some(key) = key else { return true };
+            let panel: bool = msg_send![&key, isKindOfClass: class!(NSPanel)];
+            !panel
+        }
+    }
+
+    fn later(selector: Sel) {
+        unsafe {
+            let nil: *const AnyObject = std::ptr::null();
+            let _: () = msg_send![target(), performSelector: selector, withObject: nil, afterDelay: 0.0f64];
+        }
+    }
+
+    unsafe fn new_menu(title: &str) -> Retained<AnyObject> {
+        let m: objc2::rc::Allocated<AnyObject> = msg_send_id![class!(NSMenu), alloc];
+        msg_send_id![m, initWithTitle: &*NSString::from_str(title)]
+    }
+
+    unsafe fn new_item(title: &str, action: Option<Sel>, key: &str) -> Retained<AnyObject> {
+        let m: objc2::rc::Allocated<AnyObject> = msg_send_id![class!(NSMenuItem), alloc];
+        let action = action.unwrap_or(sel!(noAction:));
+        msg_send_id![m, initWithTitle: &*NSString::from_str(title), action: action, keyEquivalent: &*NSString::from_str(key)]
+    }
+
+    unsafe fn separator() -> Retained<AnyObject> {
+        msg_send_id![class!(NSMenuItem), separatorItem]
+    }
+
+    unsafe fn add(menu: &AnyObject, item: &AnyObject) {
+        let _: () = msg_send![menu, addItem: item];
+    }
+
+    unsafe fn build(items: &[MItem], title: &str) -> Retained<AnyObject> {
+        let menu = new_menu(title);
+        for it in items {
+            match it {
+                MItem::Sep => add(&menu, &separator()),
+                MItem::Label(t) => {
+                    let i = new_item(t, None, "");
+                    let _: () = msg_send![&i, setEnabled: false];
+                    add(&menu, &i);
+                }
+                MItem::Sub(t, sub) => {
+                    let i = new_item(t, None, "");
+                    let s = build(sub, t);
+                    let _: () = msg_send![&i, setSubmenu: &*s];
+                    add(&menu, &i);
+                }
+                MItem::Item { title, cmd, key, mods, checked } => {
+                    let tag = {
+                        let mut t = TAGS.lock().unwrap();
+                        match t.iter().position(|c| c == cmd) {
+                            Some(i) => i,
+                            None => {
+                                t.push(cmd.clone());
+                                t.len() - 1
+                            }
+                        }
+                    } as isize;
+                    let i = new_item(title, Some(sel!(menuAction:)), key);
+                    let _: () = msg_send![&i, setTarget: target()];
+                    let _: () = msg_send![&i, setTag: tag];
+                    let mut mask = 0usize;
+                    if mods & CMD != 0 {
+                        mask |= 1 << 20;
+                    }
+                    if mods & SHIFT != 0 {
+                        mask |= 1 << 17;
+                    }
+                    if mods & ALT != 0 {
+                        mask |= 1 << 19;
+                    }
+                    if mods & CTRL != 0 {
+                        mask |= 1 << 18;
+                    }
+                    let _: () = msg_send![&i, setKeyEquivalentModifierMask: mask];
+                    if *checked {
+                        let _: () = msg_send![&i, setState: 1isize];
+                    }
+                    add(&menu, &i);
+                }
+            }
+        }
+        menu
+    }
+
+    /// Shows a native context menu at the pointer, after the current frame.
+    pub fn popup(items: Vec<MItem>) {
+        *POPUP.lock().unwrap() = Some(items);
+        later(sel!(showPopup:));
+    }
+
+    /// Replaces the menu bar. `menus` are (title, entries); the application menu is added here.
+    pub fn set_menu_bar(ctx: &egui::Context, app_menu: Vec<MItem>, menus: Vec<(&str, Vec<MItem>)>) {
+        *WAKE.lock().unwrap() = Some(ctx.clone());
+        unsafe {
+            let app = shared_app();
+            let bar = new_menu("");
+            let attach = |title: &str, menu: &AnyObject| {
+                let i = new_item(title, None, "");
+                let _: () = msg_send![&i, setSubmenu: menu];
+                add(&bar, &i);
+            };
+            let system = |menu: &AnyObject, title: &str, action: Sel, key: &str, mask: usize| {
+                let i = new_item(title, Some(action), key);
+                if !key.is_empty() {
+                    let _: () = msg_send![&i, setKeyEquivalentModifierMask: mask];
+                }
+                add(menu, &i);
+            };
+
+            let am = build(&app_menu, "Notizbuch");
+            add(&am, &separator());
+            let services = new_item("Dienste", None, "");
+            let sm = new_menu("Dienste");
+            let _: () = msg_send![&services, setSubmenu: &*sm];
+            add(&am, &services);
+            let _: () = msg_send![&app, setServicesMenu: &*sm];
+            add(&am, &separator());
+            system(&am, "Notizbuch ausblenden", sel!(hide:), "h", 1 << 20);
+            system(&am, "Andere ausblenden", sel!(hideOtherApplications:), "h", (1 << 20) | (1 << 19));
+            system(&am, "Alle einblenden", sel!(unhideAllApplications:), "", 0);
+            add(&am, &separator());
+            let quit = build(&[keyed("Notizbuch beenden", Cmd::Quit, "q", CMD)], "");
+            let q: Retained<AnyObject> = msg_send_id![&quit, itemAtIndex: 0isize];
+            let _: () = msg_send![&quit, removeItem: &*q];
+            add(&am, &q);
+            attach("Notizbuch", &am);
+
+            for (title, entries) in menus {
+                let m = build(&entries, title);
+                if title == "Fenster" {
+                    system(&m, "Im Dock ablegen", sel!(performMiniaturize:), "m", 1 << 20);
+                    system(&m, "Zoomen", sel!(performZoom:), "", 0);
+                    add(&m, &separator());
+                    system(&m, "Alle nach vorne bringen", sel!(arrangeInFront:), "", 0);
+                    let _: () = msg_send![&app, setWindowsMenu: &*m];
+                }
+                if title == "Hilfe" {
+                    let _: () = msg_send![&app, setHelpMenu: &*m];
+                }
+                attach(title, &m);
+            }
+            let _: () = msg_send![&app, setMainMenu: &*bar];
+        }
+    }
+
+    pub fn about_panel() {
+        unsafe {
+            let app = shared_app();
+            let nil: *const AnyObject = std::ptr::null();
+            let _: () = msg_send![&app, orderFrontStandardAboutPanel: nil];
+        }
+    }
+
+    pub fn set_app_icon(png: &[u8]) {
+        unsafe {
+            let data = ns_data(png);
+            let img: objc2::rc::Allocated<AnyObject> = msg_send_id![class!(NSImage), alloc];
+            let img: Option<Retained<AnyObject>> = msg_send_id![img, initWithData: &*data];
+            if let Some(img) = img {
+                let app = shared_app();
+                let _: () = msg_send![&app, setApplicationIconImage: &*img];
+            }
+        }
+    }
+
+    unsafe fn ns_data(b: &[u8]) -> Retained<AnyObject> {
+        let p = b.as_ptr() as *const c_void;
+        msg_send_id![class!(NSData), dataWithBytes: p, length: b.len()]
+    }
+
+    unsafe fn data_bytes(d: &AnyObject) -> Vec<u8> {
+        let p: *const c_void = msg_send![d, bytes];
+        let n: usize = msg_send![d, length];
+        if p.is_null() {
+            return vec![];
+        }
+        std::slice::from_raw_parts(p as *const u8, n).to_vec()
+    }
+
+    unsafe fn png_of_rep(rep: &AnyObject) -> Option<Vec<u8>> {
+        let dict: Retained<AnyObject> = msg_send_id![class!(NSDictionary), dictionary];
+        let d: Option<Retained<AnyObject>> = msg_send_id![rep, representationUsingType: 4usize, properties: &*dict];
+        d.map(|d| data_bytes(&d))
+    }
+
+    /// An SF Symbol as a white mask with alpha, `px` points high, at twice the resolution.
+    pub fn symbol(name: &str, pt: f64) -> Option<egui::ColorImage> {
+        unsafe {
+            let img: Option<Retained<AnyObject>> = msg_send_id![class!(NSImage), imageWithSystemSymbolName: &*NSString::from_str(name), accessibilityDescription: &*NSString::from_str(name)];
+            let img = img?;
+            let cfg: Retained<AnyObject> = msg_send_id![class!(NSImageSymbolConfiguration), configurationWithPointSize: pt * 2.0, weight: 0.0f64];
+            let img: Option<Retained<AnyObject>> = msg_send_id![&img, imageWithSymbolConfiguration: &*cfg];
+            let img = img?;
+            let tiff: Option<Retained<AnyObject>> = msg_send_id![&img, TIFFRepresentation];
+            let rep: Option<Retained<AnyObject>> = msg_send_id![class!(NSBitmapImageRep), imageRepWithData: &*tiff?];
+            let png = { let rep = rep?; png_of_rep(&rep)? };
+            let rgba = image::load_from_memory(&png).ok()?.to_rgba8();
+            let pixels = rgba.pixels().map(|p| egui::Color32::from_white_alpha(p.0[3])).collect();
+            Some(egui::ColorImage { size: [rgba.width() as usize, rgba.height() as usize], pixels })
+        }
+    }
+
+    // ------------------------------------------------------------ pasteboard
+
+    unsafe fn pasteboard() -> Retained<AnyObject> {
+        msg_send_id![class!(NSPasteboard), generalPasteboard]
+    }
+
+    pub fn clipboard_string() -> Option<String> {
+        unsafe {
+            let pb = pasteboard();
+            let s: Option<Retained<NSString>> = msg_send_id![&pb, stringForType: &*NSString::from_str("public.utf8-plain-text")];
+            s.map(|s| s.to_string().replace("\r\n", "\n"))
+        }
+    }
+
+    /// A picture on the pasteboard (a screenshot, a copied image), as PNG.
+    pub fn clipboard_image() -> Option<Vec<u8>> {
+        unsafe {
+            let pb = pasteboard();
+            for kind in ["public.png", "public.tiff"] {
+                let d: Option<Retained<AnyObject>> = msg_send_id![&pb, dataForType: &*NSString::from_str(kind)];
+                if let Some(d) = d {
+                    if kind == "public.png" {
+                        return Some(data_bytes(&d));
+                    }
+                    let rep: Option<Retained<AnyObject>> = msg_send_id![class!(NSBitmapImageRep), imageRepWithData: &*d];
+                    return rep.and_then(|r| png_of_rep(&r));
+                }
+            }
+            None
+        }
+    }
+
+    // ------------------------------------------------------------ PDF
+
+    unsafe fn file_url(path: &Path) -> Retained<AnyObject> {
+        msg_send_id![class!(NSURL), fileURLWithPath: &*NSString::from_str(&path.to_string_lossy())]
+    }
+
+    /// Renders every page of a PDF (at most `max`) at `scale` times its size in points.
+    pub fn pdf_pages(path: &Path, scale: f64, max: usize) -> Vec<(image::RgbaImage, f32, f32)> {
+        let mut out = vec![];
+        unsafe {
+            let url = file_url(path);
+            let doc = CGPDFDocumentCreateWithURL(Retained::as_ptr(&url) as *const c_void);
+            if doc.is_null() {
+                return out;
+            }
+            let cs = CGColorSpaceCreateDeviceRGB();
+            for n in 1..=CGPDFDocumentGetNumberOfPages(doc).min(max) {
+                let page = CGPDFDocumentGetPage(doc, n);
+                if page.is_null() {
+                    continue;
+                }
+                let mut b = CGPDFPageGetBoxRect(page, 1); // crop box
+                if CGPDFPageGetRotationAngle(page).rem_euclid(180) == 90 {
+                    std::mem::swap(&mut b.w, &mut b.h);
+                }
+                let (w, h) = ((b.w * scale).round() as usize, (b.h * scale).round() as usize);
+                if w == 0 || h == 0 || w > 6000 || h > 6000 {
+                    continue;
+                }
+                let mut buf = vec![255u8; w * h * 4];
+                let c = CGBitmapContextCreate(buf.as_mut_ptr(), w, h, 8, w * 4, cs, 1); // premultiplied last
+                if c.is_null() {
+                    continue;
+                }
+                CGContextSetRGBFillColor(c, 1.0, 1.0, 1.0, 1.0);
+                CGContextFillRect(c, CGRect { x: 0.0, y: 0.0, w: w as f64, h: h as f64 });
+                CGContextScaleCTM(c, scale, scale);
+                let t = CGPDFPageGetDrawingTransform(page, 1, CGRect { x: 0.0, y: 0.0, w: b.w, h: b.h }, 0, true);
+                CGContextConcatCTM(c, t);
+                CGContextDrawPDFPage(c, page);
+                CGContextRelease(c);
+                if let Some(img) = image::RgbaImage::from_raw(w as u32, h as u32, buf) {
+                    out.push((img, b.w as f32, b.h as f32));
+                }
+            }
+            CGColorSpaceRelease(cs);
+            CGPDFDocumentRelease(doc);
+        }
+        out
+    }
+
+    unsafe fn pdf_document(path: &Path) -> Option<Retained<AnyObject>> {
+        let url = file_url(path);
+        let d: objc2::rc::Allocated<AnyObject> = msg_send_id![class!(PDFDocument), alloc];
+        msg_send_id![d, initWithURL: &*url]
+    }
+
+    /// The text of every page of a PDF, for the search.
+    pub fn pdf_text(path: &Path) -> Vec<String> {
+        unsafe {
+            let Some(doc) = pdf_document(path) else { return vec![] };
+            let n: usize = msg_send![&doc, pageCount];
+            (0..n)
+                .map(|i| {
+                    let page: Option<Retained<AnyObject>> = msg_send_id![&doc, pageAtIndex: i];
+                    let s: Option<Retained<NSString>> = page.and_then(|p| msg_send_id![&p, string]);
+                    s.map(|s| s.to_string()).unwrap_or_default()
+                })
+                .collect()
+        }
+    }
+
+    /// Opens the print panel for a PDF file.
+    pub fn print_pdf(path: &Path) {
+        *PRINT.lock().unwrap() = Some(path.to_path_buf());
+        later(sel!(runPrint:));
+    }
+
+    unsafe fn print_now(path: &Path) {
+        let Some(doc) = pdf_document(path) else { return };
+        let info: Retained<AnyObject> = msg_send_id![class!(NSPrintInfo), sharedPrintInfo];
+        let op: Option<Retained<AnyObject>> = msg_send_id![&doc, printOperationForPrintInfo: &*info, scalingMode: 1isize, autoRotate: true];
+        if let Some(op) = op {
+            let _: bool = msg_send![&op, runOperation];
+        }
+    }
+
+    // ------------------------------------------------------------ spelling
+
+    /// Misspelled words of `text` as character ranges.
+    pub fn spell(text: &str) -> Vec<(usize, usize)> {
+        let mut out = vec![];
+        if text.trim().is_empty() {
+            return out;
+        }
+        // UTF-16 offsets (AppKit) to character offsets.
+        let mut at16 = Vec::with_capacity(text.len() + 1);
+        for (i, c) in text.chars().enumerate() {
+            for _ in 0..c.len_utf16() {
+                at16.push(i);
+            }
+        }
+        at16.push(text.chars().count());
+        unsafe {
+            let checker: Retained<AnyObject> = msg_send_id![class!(NSSpellChecker), sharedSpellChecker];
+            // The system's language, not the guessed one: guessing lets many capitalised typos pass.
+            let lang: Retained<NSString> = msg_send_id![&checker, language];
+            let s = NSString::from_str(text);
+            let chars: Vec<char> = text.chars().collect();
+            let mut from = 0isize;
+            while out.len() < 60 {
+                let r = check(&checker, &s, from, &lang);
+                if r.length == 0 || r.location >= at16.len() - 1 || (r.location as isize) < from {
+                    break;
+                }
+                let (a, b) = (at16[r.location], at16[(r.location + r.length).min(at16.len() - 1)]);
+                // English words in German notes are fine.
+                let word: String = chars[a..b].iter().collect();
+                if check(&checker, &NSString::from_str(&word), 0, &NSString::from_str("en")).length != 0 {
+                    out.push((a, b));
+                }
+                from = (r.location + r.length) as isize;
+            }
+        }
+        out
+    }
+
+    unsafe fn check(checker: &AnyObject, text: &NSString, from: isize, lang: &NSString) -> NSRange {
+        let nil: *mut isize = std::ptr::null_mut();
+        msg_send![checker, checkSpellingOfString: text, startingAt: from, language: lang, wrap: false, inSpellDocumentWithTag: 0isize, wordCount: nil]
+    }
+
+    pub fn guesses(word: &str) -> Vec<String> {
+        unsafe {
+            let checker: Retained<AnyObject> = msg_send_id![class!(NSSpellChecker), sharedSpellChecker];
+            let s = NSString::from_str(word);
+            let range = NSRange { location: 0, length: word.encode_utf16().count() };
+            let lang: Retained<NSString> = msg_send_id![&checker, language];
+            let arr: Option<Retained<AnyObject>> = msg_send_id![&checker, guessesForWordRange: range, inString: &*s, language: &*lang, inSpellDocumentWithTag: 0isize];
+            let Some(arr) = arr else { return vec![] };
+            let n: usize = msg_send![&arr, count];
+            (0..n.min(6))
+                .map(|i| {
+                    let g: Retained<NSString> = msg_send_id![&arr, objectAtIndex: i];
+                    g.to_string()
+                })
+                .collect()
+        }
+    }
+
+    pub fn learn_word(word: &str) {
+        unsafe {
+            let checker: Retained<AnyObject> = msg_send_id![class!(NSSpellChecker), sharedSpellChecker];
+            let _: () = msg_send![&checker, learnWord: &*NSString::from_str(word)];
+        }
+    }
+
+    // ------------------------------------------------------------ text in pictures
+
+    /// The words in a picture, read by the Vision framework. Slow; call off the main thread.
+    pub fn ocr(path: &Path) -> String {
+        objc2::rc::autoreleasepool(|_| unsafe {
+            let url = file_url(path);
+            let dict: Retained<AnyObject> = msg_send_id![class!(NSDictionary), dictionary];
+            let h: objc2::rc::Allocated<AnyObject> = msg_send_id![class!(VNImageRequestHandler), alloc];
+            let handler: Retained<AnyObject> = msg_send_id![h, initWithURL: &*url, options: &*dict];
+            let request: Retained<AnyObject> = msg_send_id![class!(VNRecognizeTextRequest), new];
+            let langs: Retained<AnyObject> = msg_send_id![class!(NSMutableArray), array];
+            for l in ["de-DE", "en-US"] {
+                let _: () = msg_send![&langs, addObject: &*NSString::from_str(l)];
+            }
+            let _: () = msg_send![&request, setRecognitionLanguages: &*langs];
+            let reqs: Retained<AnyObject> = msg_send_id![class!(NSArray), arrayWithObject: &*request];
+            let mut err: *const AnyObject = std::ptr::null();
+            let ok: bool = msg_send![&handler, performRequests: &*reqs, error: &mut err as *mut *const AnyObject];
+            if !ok {
+                return String::new();
+            }
+            let results: Option<Retained<AnyObject>> = msg_send_id![&request, results];
+            let Some(results) = results else { return String::new() };
+            let n: usize = msg_send![&results, count];
+            let mut lines = vec![];
+            for i in 0..n {
+                let obs: Retained<AnyObject> = msg_send_id![&results, objectAtIndex: i];
+                let top: Retained<AnyObject> = msg_send_id![&obs, topCandidates: 1usize];
+                let count: usize = msg_send![&top, count];
+                if count > 0 {
+                    let cand: Retained<AnyObject> = msg_send_id![&top, objectAtIndex: 0usize];
+                    let s: Retained<NSString> = msg_send_id![&cand, string];
+                    lines.push(s.to_string());
+                }
+            }
+            lines.join("\n")
+        })
+    }
+
+    // ------------------------------------------------------------ audio
+
+    static RECORDER: Mutex<Option<usize>> = Mutex::new(None);
+    static PLAYER: Mutex<Option<(usize, String)>> = Mutex::new(None);
+
+    pub fn record_start(path: &Path) -> bool {
+        unsafe {
+            let settings: Retained<AnyObject> = msg_send_id![class!(NSMutableDictionary), dictionary];
+            for (k, v) in [("AVFormatIDKey", u32::from_be_bytes(*b"aac ") as f64), ("AVSampleRateKey", 44100.0), ("AVNumberOfChannelsKey", 1.0)] {
+                let n: Retained<AnyObject> = if k == "AVSampleRateKey" {
+                    msg_send_id![class!(NSNumber), numberWithDouble: v]
+                } else {
+                    msg_send_id![class!(NSNumber), numberWithUnsignedInt: v as u32]
+                };
+                let key = NSString::from_str(k);
+                let _: () = msg_send![&settings, setObject: &*n, forKey: &*key];
+            }
+            let url = file_url(path);
+            let r: objc2::rc::Allocated<AnyObject> = msg_send_id![class!(AVAudioRecorder), alloc];
+            let mut err: *const AnyObject = std::ptr::null();
+            let rec: Option<Retained<AnyObject>> = msg_send_id![r, initWithURL: &*url, settings: &*settings, error: &mut err as *mut *const AnyObject];
+            let Some(rec) = rec else { return false };
+            let ok: bool = msg_send![&rec, record];
+            if ok {
+                *RECORDER.lock().unwrap() = Some(Retained::into_raw(rec) as usize);
+            }
+            ok
+        }
+    }
+
+    pub fn record_stop() {
+        if let Some(p) = RECORDER.lock().unwrap().take() {
+            unsafe {
+                if let Some(rec) = Retained::from_raw(p as *mut AnyObject) {
+                    let _: () = msg_send![&rec, stop];
+                }
+            }
+        }
+    }
+
+    /// Starts playing a file, or stops it if it is the one playing.
+    pub fn play_toggle(path: &Path) {
+        let key = path.to_string_lossy().into_owned();
+        let old = PLAYER.lock().unwrap().take();
+        if let Some((p, name)) = old {
+            unsafe {
+                if let Some(pl) = Retained::from_raw(p as *mut AnyObject) {
+                    let was: bool = msg_send![&pl, isPlaying];
+                    let _: () = msg_send![&pl, stop];
+                    if was && name == key {
+                        return;
+                    }
+                }
+            }
+        }
+        unsafe {
+            let url = file_url(path);
+            let a: objc2::rc::Allocated<AnyObject> = msg_send_id![class!(AVAudioPlayer), alloc];
+            let mut err: *const AnyObject = std::ptr::null();
+            let pl: Option<Retained<AnyObject>> = msg_send_id![a, initWithContentsOfURL: &*url, error: &mut err as *mut *const AnyObject];
+            if let Some(pl) = pl {
+                let _: bool = msg_send![&pl, play];
+                *PLAYER.lock().unwrap() = Some((Retained::into_raw(pl) as usize, key));
+            }
+        }
+    }
+
+    pub fn playing(path: &Path) -> bool {
+        let g = PLAYER.lock().unwrap();
+        let Some((p, name)) = g.as_ref() else { return false };
+        if *name != path.to_string_lossy() {
+            return false;
+        }
+        unsafe { msg_send![*p as *const AnyObject, isPlaying] }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+mod other {
+    use super::*;
+    pub fn take_commands() -> Vec<Cmd> {
+        vec![]
+    }
+    pub fn popup(_: Vec<MItem>) {}
+    pub fn set_menu_bar(_: &egui::Context, _: Vec<MItem>, _: Vec<(&str, Vec<MItem>)>) {}
+    pub fn about_panel() {}
+    pub fn set_app_icon(_: &[u8]) {}
+    pub fn symbol(_: &str, _: f64) -> Option<egui::ColorImage> {
+        None
+    }
+    pub fn clipboard_string() -> Option<String> {
+        None
+    }
+    pub fn clipboard_image() -> Option<Vec<u8>> {
+        None
+    }
+    pub fn pdf_pages(_: &Path, _: f64, _: usize) -> Vec<(image::RgbaImage, f32, f32)> {
+        vec![]
+    }
+    pub fn pdf_text(_: &Path) -> Vec<String> {
+        vec![]
+    }
+    pub fn print_pdf(_: &Path) {}
+    pub fn spell(_: &str) -> Vec<(usize, usize)> {
+        vec![]
+    }
+    pub fn guesses(_: &str) -> Vec<String> {
+        vec![]
+    }
+    pub fn learn_word(_: &str) {}
+    pub fn ocr(_: &Path) -> String {
+        String::new()
+    }
+    pub fn record_start(_: &Path) -> bool {
+        false
+    }
+    pub fn record_stop() {}
+    pub fn play_toggle(_: &Path) {}
+    pub fn playing(_: &Path) -> bool {
+        false
+    }
+}
+#[cfg(not(target_os = "macos"))]
+pub use other::*;

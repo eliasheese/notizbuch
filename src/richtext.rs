@@ -121,7 +121,8 @@ pub fn char_format(style: ParaStyle, f: &CharFmt, jc: &JobCtx) -> TextFormat {
     let fam = if f.mono { style::Fam::Mono } else { p.fam };
     let bold = f.bold ^ p.bold;
     let italic = f.italic ^ p.italic;
-    let (family, synth) = match f.font {
+    let chosen = f.font.or_else(|| (fam == style::Fam::Body).then(style::default_font).flatten());
+    let (family, synth) = match chosen {
         Some(i) if !f.mono => style::font_family(i, bold, italic),
         _ => family_for(fam, bold, italic),
     };

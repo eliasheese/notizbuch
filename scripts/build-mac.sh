@@ -10,7 +10,7 @@ APP="Notizbuch.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp target/aarch64-apple-darwin/release/notizbuch "$APP/Contents/MacOS/Notizbuch"
-cp LIZENZEN.txt "$APP/Contents/Resources/"
+cp LIZENZEN.txt assets/AppIcon.icns "$APP/Contents/Resources/"
 chmod +x "$APP/Contents/MacOS/Notizbuch"
 cat > "$APP/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -22,6 +22,9 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
   <key>CFBundleIdentifier</key><string>de.example.notizbuch</string>
   <key>CFBundleExecutable</key><string>Notizbuch</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleDevelopmentRegion</key><string>de</string>
+  <key>NSMicrophoneUsageDescription</key><string>Notizbuch nimmt Ton auf, wenn du „Tonaufnahme“ startest.</string>
   <key>CFBundleVersion</key><string>0.1.0</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>

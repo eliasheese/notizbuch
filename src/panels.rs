@@ -150,23 +150,14 @@ fn rename_field_at(app: &mut App, ui: &mut egui::Ui, rect: Rect) -> Option<bool>
     None
 }
 
-fn color_menu(ui: &mut egui::Ui, current: usize) -> Option<usize> {
-    let mut pick = None;
-    ui.menu_button("Farbe", |ui| {
-        ui.set_min_width(170.0);
-        for (i, name) in COLOR_NAMES.iter().enumerate() {
-            let resp = ui.horizontal(|ui| {
-                let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
-                ui.painter().circle_filled(r.center(), 6.0, c(NAV_COLORS[i]));
-                ui.selectable_label(i == current, *name)
-            });
-            if resp.inner.clicked() {
-                pick = Some(i);
-                ui.close_menu();
-            }
-        }
-    });
-    pick
+fn color_items(current: usize, cmd: impl Fn(usize) -> crate::commands::Cmd) -> crate::macos::MItem {
+    use crate::macos::MItem;
+    let entries = COLOR_NAMES
+        .iter()
+        .enumerate()
+        .map(|(i, n)| MItem::Item { title: n.to_string(), cmd: cmd(i), key: "", mods: 0, checked: i == current })
+        .collect();
+    MItem::Sub("Farbe".into(), entries)
 }
 
 const ROW_H: f32 = 28.0;
@@ -262,33 +253,20 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                             app.renaming = Some(RenameTarget::Notebook(id));
                             app.rename_buf = name.clone();
                         }
-                        resp.context_menu(|ui| {
-                            if ui.button("Umbenennen").clicked() {
-                                app.renaming = Some(RenameTarget::Notebook(id));
-                                app.rename_buf = name.clone();
-                                ui.close_menu();
-                            }
-                            if let Some(col) = color_menu(ui, color) {
-                                set_color = Some((ni, None, col));
-                            }
-                            if ui.button("Neuer Abschnitt").clicked() {
-                                cmd = Some(("new_section", ni, 0));
-                                ui.close_menu();
-                            }
-                            if ui.button("Nach oben").clicked() {
-                                cmd = Some(("nb_up", ni, 0));
-                                ui.close_menu();
-                            }
-                            if ui.button("Nach unten").clicked() {
-                                cmd = Some(("nb_down", ni, 0));
-                                ui.close_menu();
-                            }
-                            ui.separator();
-                            if ui.button(RichText::new("Notizbuch löschen …").color(mac::pal().destructive)).clicked() {
-                                app.confirm_delete_nb = Some(id);
-                                ui.close_menu();
-                            }
-                        });
+                        if resp.secondary_clicked() {
+                            use crate::commands::Cmd;
+                            use crate::macos::{item, MItem};
+                            crate::macos::popup(vec![
+                                item("Umbenennen", Cmd::RenameNotebook(id)),
+                                color_items(color, |c| Cmd::NotebookColor(id, c)),
+                                item("Neuer Abschnitt", Cmd::NewSectionIn(id)),
+                                MItem::Sep,
+                                item("Nach oben", Cmd::NotebookMove(id, -1)),
+                                item("Nach unten", Cmd::NotebookMove(id, 1)),
+                                MItem::Sep,
+                                item("Notizbuch löschen …", Cmd::DeleteNotebook(id)),
+                            ]);
+                        }
 
                         // Sections fold in and out with an animated height.
                         let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), Id::new(("nbbody", id)), expanded);
@@ -346,61 +324,26 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                                     app.renaming = Some(RenameTarget::Section(sid));
                                     app.rename_buf = sname.clone();
                                 }
-                                resp.context_menu(|ui| {
-                                    if ui.button("Umbenennen").clicked() {
-                                        app.renaming = Some(RenameTarget::Section(sid));
-                                        app.rename_buf = sname.clone();
-                                        ui.close_menu();
+                                if resp.secondary_clicked() {
+                                    use crate::commands::Cmd;
+                                    use crate::macos::{item, MItem};
+                                    let mut m = vec![
+                                        item("Umbenennen", Cmd::RenameSection(sid)),
+                                        color_items(scol, |c| Cmd::SectionColor(sid, c)),
+                                        item("Abschnittsgruppe festlegen …", Cmd::SectionGroup(sid)),
+                                        item("Kennwort festlegen / ändern / entfernen …", Cmd::SectionPassword(sid)),
+                                    ];
+                                    if locked_mark && app.unlocked.contains(&sid) {
+                                        m.push(item("Jetzt sperren", Cmd::SectionLock(sid)));
                                     }
-                                    if let Some(col) = color_menu(ui, scol) {
-                                        set_color = Some((ni, Some(si), col));
-                                    }
-                                    if ui.button("Abschnittsgruppe festlegen …").clicked() {
-                                        app.group_edit = Some((sid, grp.clone()));
-                                        ui.close_menu();
-                                    }
-                                    if ui.button("Kennwort festlegen / ändern / entfernen …").clicked() {
-                                        app.pw_dialog = Some((sid, String::new(), false));
-                                        app.pw_entry.clear();
-                                        app.pw_error = false;
-                                        ui.close_menu();
-                                    }
-                                    if locked_mark && app.unlocked.contains(&sid) && ui.button("Jetzt sperren").clicked() {
-                                        app.unlocked.remove(&sid);
-                                        ui.close_menu();
-                                    }
-                                    if ui.button("Nach oben").clicked() {
-                                        cmd = Some(("sec_up", ni, si));
-                                        ui.close_menu();
-                                    }
-                                    if ui.button("Nach unten").clicked() {
-                                        cmd = Some(("sec_down", ni, si));
-                                        ui.close_menu();
-                                    }
-                                    let others: Vec<(usize, String)> = app
-                                        .lib
-                                        .notebooks
-                                        .iter()
-                                        .enumerate()
-                                        .filter(|(i, _)| *i != ni)
-                                        .map(|(i, n)| (i, n.name.clone()))
-                                        .collect();
+                                    m.extend([MItem::Sep, item("Nach oben", Cmd::SectionMove(sid, -1)), item("Nach unten", Cmd::SectionMove(sid, 1))]);
+                                    let others: Vec<MItem> = app.lib.notebooks.iter().enumerate().filter(|(i, _)| *i != ni).map(|(_, n)| item(n.name.clone(), Cmd::SectionTo(sid, n.id))).collect();
                                     if !others.is_empty() {
-                                        ui.menu_button("Verschieben nach", |ui| {
-                                            for (i, n) in others {
-                                                if ui.button(n).clicked() {
-                                                    cmd = Some(("sec_move", ni, si * 1000 + i));
-                                                    ui.close_menu();
-                                                }
-                                            }
-                                        });
+                                        m.push(MItem::Sub("Verschieben nach".into(), others));
                                     }
-                                    ui.separator();
-                                    if ui.button(RichText::new("Abschnitt löschen").color(mac::pal().destructive)).clicked() {
-                                        cmd = Some(("sec_del", ni, si));
-                                        ui.close_menu();
-                                    }
-                                });
+                                    m.extend([MItem::Sep, item("Abschnitt löschen", Cmd::DeleteSection(sid))]);
+                                    crate::macos::popup(m);
+                                }
                             }
                             let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
                             mac::row_hover(ui, &resp, r, false);
@@ -538,7 +481,24 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                 if plus.clicked() {
                     app.add_page(0, "");
                 }
-                plus.context_menu(|ui| crate::ribbon::template_menu(app, ui));
+                if plus.secondary_clicked() {
+                use crate::commands::Cmd;
+                use crate::macos::{item, MItem};
+                let mut m = vec![];
+                let mut last = "";
+                for (i, t) in crate::extras::TEMPLATES.iter().enumerate() {
+                    if t.group != last {
+                        m.push(MItem::Label(t.group.into()));
+                        last = t.group;
+                    }
+                    m.push(item(t.name, Cmd::Template(i)));
+                }
+                if !app.lib.templates.is_empty() {
+                    m.push(MItem::Label("Eigene Vorlagen".into()));
+                    m.extend(app.lib.templates.iter().enumerate().map(|(i, t)| item(t.title.clone(), Cmd::OwnTemplate(i))));
+                }
+                crate::macos::popup(m);
+            }
                 let resp = mac::icon_button(ui, Icon::Sort, false).on_hover_text("Seiten sortieren");
                 let pop = ui.make_persistent_id("sort_popup");
                 if resp.clicked() {
@@ -617,35 +577,25 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                 if resp.clicked() && act.is_none() {
                     act = Some(("open", pi));
                 }
-                resp.context_menu(|ui| {
-                    for (k, label) in [
-                        ("sub", "Unterseite erstellen (tiefer stufen)"),
-                        ("promote", "Höher stufen"),
-                        ("up", "Nach oben"),
-                        ("down", "Nach unten"),
-                        ("newsub", "Neue Unterseite darunter"),
-                        ("dup", "Seite duplizieren"),
-                        ("link", "Link zur Seite kopieren"),
-                    ] {
-                        if ui.button(label).clicked() {
-                            act = Some((k, pi));
-                            ui.close_menu();
-                        }
-                    }
-                    ui.menu_button("Verschieben nach", |ui| {
-                        for (n, s, name) in &targets {
-                            if ui.button(name).clicked() {
-                                move_to = Some((pi, *n, *s));
-                                ui.close_menu();
-                            }
-                        }
-                    });
-                    ui.separator();
-                    if ui.button(RichText::new("Seite löschen").color(mac::pal().destructive)).clicked() {
-                        act = Some(("del", pi));
-                        ui.close_menu();
-                    }
-                });
+                if resp.secondary_clicked() {
+                    use crate::commands::Cmd;
+                    use crate::macos::{item, MItem};
+                    let id = sec.pages[pi].id;
+                    let moves = targets.iter().map(|(n, s, name)| item(name.clone(), Cmd::PageMoveTo(id, app.lib.notebooks[*n].sections[*s].id))).collect();
+                    crate::macos::popup(vec![
+                        item("Unterseite erstellen (tiefer stufen)", Cmd::PageDemote(id)),
+                        item("Höher stufen", Cmd::PageLevel(id, -1)),
+                        item("Nach oben", Cmd::PageMove(id, -1)),
+                        item("Nach unten", Cmd::PageMove(id, 1)),
+                        MItem::Sep,
+                        item("Neue Unterseite darunter", Cmd::PageNewSub(id)),
+                        item("Seite duplizieren", Cmd::PageDuplicate(id)),
+                        item("Link zur Seite kopieren", Cmd::PageCopyLink(id)),
+                        MItem::Sub("Verschieben nach".into(), moves),
+                        MItem::Sep,
+                        item("Seite löschen", Cmd::PageDelete(id)),
+                    ]);
+                }
             }
             mac::sliding_pill(ui, pill, Id::new(("pg_pill", sec.id)), origin, sel_rect, p.accent);
         });

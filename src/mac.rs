@@ -819,3 +819,73 @@ pub fn place_traffic_lights(frame: &eframe::Frame, x: f64, center_y: f64) {
         }
     }
 }
+
+// ------------------------------------------------------------------ SF Symbols
+
+/// An SF Symbol as a texture, `pt` points high (rendered once, then remembered).
+fn symbol_texture(ctx: &egui::Context, name: &str, pt: f32) -> Option<egui::TextureHandle> {
+    let id = Id::new(("sf", name, (pt * 10.0) as i32));
+    if let Some(t) = ctx.data(|d| d.get_temp::<Option<egui::TextureHandle>>(id)) {
+        return t;
+    }
+    let tex = crate::macos::symbol(name, pt as f64).map(|img| ctx.load_texture(name, img, egui::TextureOptions::LINEAR));
+    ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
+    tex
+}
+
+fn paint_symbol(ui: &Ui, center: egui::Pos2, name: &str, pt: f32, color: Color32) {
+    if let Some(t) = symbol_texture(ui.ctx(), name, pt) {
+        let size = t.size_vec2() / 2.0;
+        let min = center - size / 2.0;
+        // Whole half points keep the edges sharp on Retina displays.
+        let min = pos2((min.x * 2.0).round() / 2.0, (min.y * 2.0).round() / 2.0);
+        ui.painter().image(t.id(), Rect::from_min_size(min, size), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), color);
+    }
+}
+
+fn button_back(ui: &Ui, rect: Rect, resp: &Response, selected: bool) -> Color32 {
+    let p = pal();
+    let ctx = ui.ctx();
+    let hv = anim(ctx, resp.id.with("hv"), resp.hovered(), 0.14);
+    let sel = anim(ctx, resp.id.with("sel"), selected, 0.2);
+    let down = anim(ctx, resp.id.with("down"), resp.is_pointer_button_down_on(), 0.08);
+    let r = rect.shrink(down * 0.8);
+    if hv > 0.0 {
+        ui.painter().rect_filled(r, 7.0, p.hover.gamma_multiply(hv));
+    }
+    if sel > 0.0 {
+        ui.painter().rect_filled(r, 7.0, p.accent.gamma_multiply(0.16 * sel));
+    }
+    if down > 0.0 {
+        ui.painter().rect_filled(r, 7.0, p.press.gamma_multiply(down));
+    }
+    mix(p.label, p.accent, sel)
+}
+
+/// A square toolbar button showing only a symbol; `tint` colours the symbol.
+pub fn sym_button(ui: &mut Ui, name: &str, selected: bool, tint: Option<Color32>) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(30.0, 28.0), Sense::click());
+    if ui.is_rect_visible(rect) {
+        let col = button_back(ui, rect, &resp, selected);
+        paint_symbol(ui, rect.center(), name, 15.0, tint.unwrap_or(col));
+    }
+    resp
+}
+
+/// A large button: symbol above its name.
+pub fn big_button(ui: &mut Ui, name: &str, label: &str, selected: bool, labels: bool) -> Response {
+    let galley = ui.painter().layout_no_wrap(label.to_string(), font(11.0), Color32::PLACEHOLDER);
+    let size = if labels { vec2((galley.size().x + 14.0).max(52.0), 56.0) } else { vec2(40.0, 40.0) };
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    if ui.is_rect_visible(rect) {
+        let col = button_back(ui, rect, &resp, selected);
+        let tint = if selected { col } else { accent() };
+        if labels {
+            paint_symbol(ui, pos2(rect.center().x, rect.top() + 21.0), name, 20.0, tint);
+            ui.painter().galley(pos2(rect.center().x - galley.size().x / 2.0, rect.bottom() - 17.0), galley, col);
+        } else {
+            paint_symbol(ui, rect.center(), name, 20.0, tint);
+        }
+    }
+    resp
+}

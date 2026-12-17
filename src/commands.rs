@@ -1,0 +1,669 @@
+//! Every action of the menu bar and the context menus, and the menus themselves.
+
+use crate::app::{date_text, time_text, App, CharOp, RibbonTab, RightPanel, Tool};
+use crate::macos::{self, item, keyed, MItem, ALT, CMD, CTRL, SHIFT};
+use crate::model::*;
+use eframe::egui::{self, Event, Key, Modifiers};
+
+#[derive(Clone, PartialEq, Debug)]
+pub enum Cmd {
+    Quit,
+    About,
+    Prefs,
+    NewNotebook,
+    NewSection,
+    NewPage,
+    NewSubpage,
+    QuickNote,
+    ImportPdf,
+    ImportBackup,
+    ExportPdf,
+    ExportMd,
+    ExportHtml,
+    ExportTxt,
+    Backup,
+    OpenBackups,
+    Print,
+    Undo,
+    Redo,
+    Cut,
+    Copy,
+    Paste,
+    PastePlain,
+    SelectAll,
+    Find,
+    ToggleSpell,
+    Sidebar,
+    FullPage,
+    ZoomIn,
+    ZoomOut,
+    ZoomReset,
+    PagesLeft,
+    Theme(u8),
+    Pane(u8),
+    PageLines(u8),
+    Tab(u8),
+    InsertNote,
+    InsertTable,
+    InsertImage,
+    InsertFile,
+    InsertGraph,
+    InsertFormula,
+    Record,
+    Date,
+    Time,
+    DateTime,
+    Bold,
+    Italic,
+    Underline,
+    Strike,
+    Sub,
+    Sup,
+    Highlight,
+    ClearFormat,
+    Bullets,
+    Numbers,
+    Indent,
+    Outdent,
+    AlignLeft,
+    AlignCenter,
+    AlignRight,
+    Style(u8),
+    TagToggle(u8),
+    TagClear,
+    Help,
+    // Context menus.
+    CardDelete(u64),
+    CardCopy(u64),
+    CardFront(u64),
+    CardBack(u64),
+    CopyImageText(u64),
+    SaveImage(u64),
+    OpenAttachment(u64),
+    Replace(u64, usize, usize, usize, String),
+    Learn(String),
+    RenameNotebook(u64),
+    DeleteNotebook(u64),
+    NotebookColor(u64, usize),
+    NewSectionIn(u64),
+    RenameSection(u64),
+    DeleteSection(u64),
+    SectionColor(u64, usize),
+    SectionPassword(u64),
+    SectionLock(u64),
+    SectionGroup(u64),
+    OpenPage(u64),
+    PageLevel(u64, i8),
+    PageDuplicate(u64),
+    PageDelete(u64),
+    PageCopyLink(u64),
+    PageMoveTo(u64, u64),
+    PageMove(u64, i8),
+    PageDemote(u64),
+    PageNewSub(u64),
+    NotebookMove(u64, i8),
+    SectionMove(u64, i8),
+    SectionTo(u64, u64),
+    Template(usize),
+    OwnTemplate(usize),
+    InsertLink(u64),
+    RemoveTemplate(usize),
+}
+
+impl Cmd {
+    #[cfg(target_os = "macos")]
+    /// The AppKit action for the same job, used while a system panel has the keyboard.
+    pub fn native_selector(&self) -> Option<objc2::runtime::Sel> {
+        use objc2::sel;
+        Some(match self {
+            Cmd::Cut => sel!(cut:),
+            Cmd::Copy => sel!(copy:),
+            Cmd::Paste | Cmd::PastePlain => sel!(paste:),
+            Cmd::SelectAll => sel!(selectAll:),
+            Cmd::Undo => sel!(undo:),
+            Cmd::Redo => sel!(redo:),
+            _ => return None,
+        })
+    }
+}
+
+/// The key event winit would have sent, so the text fields do their usual work.
+fn key_events(key: Key, shift: bool) -> [Event; 2] {
+    let modifiers = Modifiers { command: true, mac_cmd: true, shift, ..Default::default() };
+    [true, false].map(|pressed| Event::Key { key, physical_key: None, pressed, repeat: false, modifiers })
+}
+
+impl App {
+    pub fn install_menu_bar(&self, ctx: &egui::Context) {
+        let s = &self.lib.settings;
+        let app_menu = vec![item("Über Notizbuch", Cmd::About), MItem::Sep, keyed("Einstellungen …", Cmd::Prefs, ",", CMD)];
+        let file = vec![
+            keyed("Neue Seite", Cmd::NewPage, "n", CMD),
+            keyed("Neue Unterseite", Cmd::NewSubpage, "n", CMD | ALT),
+            keyed("Neuer Abschnitt", Cmd::NewSection, "t", CMD),
+            keyed("Neues Notizbuch", Cmd::NewNotebook, "n", CMD | SHIFT | ALT),
+            keyed("Schnelle Notiz", Cmd::QuickNote, "n", CMD | CTRL),
+            MItem::Sep,
+            item("PDF als Ausdruck einfügen …", Cmd::ImportPdf),
+            item("Sicherung importieren …", Cmd::ImportBackup),
+            MItem::Sep,
+            MItem::Sub(
+                "Exportieren".into(),
+                vec![keyed("Als PDF …", Cmd::ExportPdf, "e", CMD | SHIFT), item("Als Markdown …", Cmd::ExportMd), item("Als Webseite …", Cmd::ExportHtml), item("Als Text …", Cmd::ExportTxt)],
+            ),
+            item("Sicherung speichern …", Cmd::Backup),
+            item("Automatische Sicherungen zeigen", Cmd::OpenBackups),
+            MItem::Sep,
+            keyed("Drucken …", Cmd::Print, "p", CMD),
+        ];
+        let edit = vec![
+            keyed("Widerrufen", Cmd::Undo, "z", CMD),
+            keyed("Wiederholen", Cmd::Redo, "z", CMD | SHIFT),
+            MItem::Sep,
+            keyed("Ausschneiden", Cmd::Cut, "x", CMD),
+            keyed("Kopieren", Cmd::Copy, "c", CMD),
+            keyed("Einsetzen", Cmd::Paste, "v", CMD),
+            keyed("Einsetzen und Stil anpassen", Cmd::PastePlain, "v", CMD | SHIFT | ALT),
+            keyed("Alles auswählen", Cmd::SelectAll, "a", CMD),
+            MItem::Sep,
+            keyed("Suchen …", Cmd::Find, "f", CMD),
+            MItem::Item { title: "Rechtschreibung prüfen".into(), cmd: Cmd::ToggleSpell, key: "", mods: 0, checked: s.spellcheck },
+        ];
+        let theme = |n: u8, t: &str| {
+            let cur = if s.follow_system { 0 } else if s.dark { 2 } else { 1 };
+            MItem::Item { title: t.into(), cmd: Cmd::Theme(n), key: "", mods: 0, checked: cur == n }
+        };
+        let view = vec![
+            keyed("Seitenleiste ein-/ausblenden", Cmd::Sidebar, "s", CMD | CTRL),
+            keyed("Ganze Seite", Cmd::FullPage, "f", CMD | CTRL),
+            item("Seitenliste links/rechts", Cmd::PagesLeft),
+            MItem::Sep,
+            keyed("Vergrößern", Cmd::ZoomIn, "+", CMD | ALT),
+            keyed("Verkleinern", Cmd::ZoomOut, "-", CMD | ALT),
+            keyed("Standardgröße", Cmd::ZoomReset, "0", CMD | ALT),
+            MItem::Sep,
+            item("Suche", Cmd::Pane(0)),
+            item("Tags", Cmd::Pane(1)),
+            item("Zuletzt bearbeitet", Cmd::Pane(2)),
+            item("Seitenversionen", Cmd::Pane(3)),
+            item("Papierkorb", Cmd::Pane(4)),
+            MItem::Sep,
+            MItem::Sub("Linien".into(), Lines::ALL.iter().enumerate().map(|(i, l)| item(l.label(), Cmd::PageLines(i as u8))).collect()),
+            MItem::Sub("Erscheinungsbild".into(), vec![theme(0, "Wie System"), theme(1, "Hell"), theme(2, "Dunkel")]),
+        ];
+        let insert = vec![
+            item("Notizfeld", Cmd::InsertNote),
+            item("Tabelle", Cmd::InsertTable),
+            item("Bild …", Cmd::InsertImage),
+            item("Datei anhängen …", Cmd::InsertFile),
+            item("PDF als Ausdruck …", Cmd::ImportPdf),
+            MItem::Sep,
+            keyed("Formel", Cmd::InsertFormula, "m", CMD | ALT),
+            item("Funktionsgraph", Cmd::InsertGraph),
+            item("Tonaufnahme starten/stoppen", Cmd::Record),
+            MItem::Sep,
+            item("Datum", Cmd::Date),
+            item("Uhrzeit", Cmd::Time),
+            item("Datum und Uhrzeit", Cmd::DateTime),
+        ];
+        let mut styles: Vec<MItem> = ParaStyle::ALL.iter().enumerate().map(|(i, st)| item(st.label(), Cmd::Style(i as u8))).collect();
+        styles.insert(0, MItem::Label("⌥⌘1 … ⌥⌘6 für Überschriften".into()));
+        let mut tags: Vec<MItem> = crate::style::TAGS
+            .iter()
+            .enumerate()
+            .map(|(i, t)| {
+                const DIGITS: [&str; 9] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+                if i < 9 {
+                    keyed(t.name, Cmd::TagToggle(i as u8), DIGITS[i], CMD)
+                } else {
+                    item(t.name, Cmd::TagToggle(i as u8))
+                }
+            })
+            .collect();
+        tags.push(MItem::Sep);
+        tags.push(keyed("Alle Tags entfernen", Cmd::TagClear, "0", CMD));
+        let format = vec![
+            keyed("Fett", Cmd::Bold, "b", CMD),
+            keyed("Kursiv", Cmd::Italic, "i", CMD),
+            keyed("Unterstrichen", Cmd::Underline, "u", CMD),
+            keyed("Durchgestrichen", Cmd::Strike, "-", CMD),
+            keyed("Tiefgestellt", Cmd::Sub, "=", CMD),
+            keyed("Hochgestellt", Cmd::Sup, "+", CMD),
+            keyed("Hervorheben", Cmd::Highlight, "h", CMD | ALT),
+            keyed("Formatierung löschen", Cmd::ClearFormat, "n", CMD | SHIFT),
+            MItem::Sep,
+            keyed("Aufzählungszeichen", Cmd::Bullets, ".", CMD),
+            keyed("Nummerierung", Cmd::Numbers, "/", CMD),
+            item("Einzug vergrößern", Cmd::Indent),
+            item("Einzug verkleinern", Cmd::Outdent),
+            MItem::Sep,
+            keyed("Linksbündig", Cmd::AlignLeft, "l", CMD),
+            item("Zentriert", Cmd::AlignCenter),
+            keyed("Rechtsbündig", Cmd::AlignRight, "r", CMD),
+            MItem::Sep,
+            MItem::Sub("Formatvorlage".into(), styles),
+            MItem::Sub("Tags".into(), tags),
+        ];
+        let window = vec![];
+        let help = vec![item("Tastaturkurzbefehle und Eingabehilfen", Cmd::Help)];
+        macos::set_menu_bar(ctx, app_menu, vec![("Ablage", file), ("Bearbeiten", edit), ("Darstellung", view), ("Einfügen", insert), ("Format", format), ("Fenster", window), ("Hilfe", help)]);
+    }
+
+    /// Carries out the menu choices made since the last frame.
+    pub fn run_menu_commands(&mut self, ctx: &egui::Context) {
+        for c in macos::take_commands() {
+            self.run(ctx, c);
+        }
+    }
+
+    fn page_loc(&self, id: u64) -> Option<(usize, usize, usize)> {
+        self.lib.find_page(id)
+    }
+
+    fn section_loc(&self, id: u64) -> Option<(usize, usize)> {
+        self.lib.notebooks.iter().enumerate().find_map(|(n, nb)| nb.sections.iter().position(|s| s.id == id).map(|s| (n, s)))
+    }
+
+    pub fn run(&mut self, ctx: &egui::Context, cmd: Cmd) {
+        match cmd {
+            Cmd::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Cmd::About => macos::about_panel(),
+            Cmd::Prefs => self.show_prefs = true,
+            Cmd::Help => self.show_help = true,
+            Cmd::NewNotebook => self.add_notebook(),
+            Cmd::NewSection => self.add_section(),
+            Cmd::NewPage => self.add_page(0, ""),
+            Cmd::NewSubpage => self.add_page(1, ""),
+            Cmd::QuickNote => self.quick_note(),
+            Cmd::ImportPdf => self.import_pdf(),
+            Cmd::ImportBackup => crate::export::restore_backup(self),
+            Cmd::ExportPdf => self.export_pdf(),
+            Cmd::ExportMd => crate::export::export_page(self, "md"),
+            Cmd::ExportHtml => crate::export::export_page(self, "html"),
+            Cmd::ExportTxt => crate::export::export_page(self, "txt"),
+            Cmd::Backup => crate::export::backup(self),
+            Cmd::OpenBackups => self.open_backups(),
+            Cmd::Print => self.print_page(),
+            Cmd::Undo => {
+                if !self.text_undo(ctx) {
+                    self.undo();
+                }
+            }
+            Cmd::Redo => self.redo(),
+            Cmd::Cut => self.inject.push(Event::Cut),
+            Cmd::Copy => self.inject.push(Event::Copy),
+            Cmd::Paste | Cmd::PastePlain => self.paste(ctx),
+            Cmd::SelectAll => self.inject.extend(key_events(Key::A, false)),
+            Cmd::Find => {
+                self.focus_search = true;
+                self.right = RightPanel::Search;
+            }
+            Cmd::ToggleSpell => {
+                self.lib.settings.spellcheck = !self.lib.settings.spellcheck;
+                self.menu_dirty = true;
+            }
+            Cmd::Sidebar => self.nav_hidden = !self.nav_hidden,
+            Cmd::FullPage => self.full_page = !self.full_page,
+            Cmd::ZoomIn => self.zoom = (self.zoom * 1.1).min(4.0),
+            Cmd::ZoomOut => self.zoom = (self.zoom / 1.1).max(0.25),
+            Cmd::ZoomReset => self.zoom = self.lib.settings.default_zoom,
+            Cmd::PagesLeft => self.lib.settings.pages_left = !self.lib.settings.pages_left,
+            Cmd::Theme(n) => {
+                self.lib.settings.follow_system = n == 0;
+                if n > 0 {
+                    self.lib.settings.dark = n == 2;
+                }
+                self.menu_dirty = true;
+            }
+            Cmd::Pane(n) => {
+                let p = [RightPanel::Search, RightPanel::Tags, RightPanel::Recent, RightPanel::Versions, RightPanel::Trash][n.min(4) as usize];
+                self.toggle_pane(p);
+                self.focus_search = self.right == RightPanel::Search;
+            }
+            Cmd::PageLines(i) => {
+                if let Some(p) = self.cur_page_mut() {
+                    p.lines = Lines::ALL[i as usize % Lines::ALL.len()];
+                }
+            }
+            Cmd::Tab(_) => self.tab = RibbonTab::Home,
+            Cmd::InsertNote => self.new_container_with(Paragraph::new("")),
+            Cmd::InsertTable => self.insert_table(3, 3),
+            Cmd::InsertImage => self.insert_image(),
+            Cmd::InsertFile => self.attach_file(),
+            Cmd::InsertGraph => self.insert_graph(),
+            Cmd::InsertFormula => self.insert_formula(ctx),
+            Cmd::Record => self.toggle_recording(),
+            Cmd::Date => self.insert_text(ctx, &date_text(now_secs())),
+            Cmd::Time => self.insert_text(ctx, &time_text(now_secs())),
+            Cmd::DateTime => {
+                let t = now_secs();
+                self.insert_text(ctx, &format!("{} {}", date_text(t), time_text(t)));
+            }
+            Cmd::Bold => self.apply_char(ctx, CharOp::Bold),
+            Cmd::Italic => self.apply_char(ctx, CharOp::Italic),
+            Cmd::Underline => self.apply_char(ctx, CharOp::Underline),
+            Cmd::Strike => self.apply_char(ctx, CharOp::Strike),
+            Cmd::Sub => self.apply_char(ctx, CharOp::Sub),
+            Cmd::Sup => self.apply_char(ctx, CharOp::Sup),
+            Cmd::Highlight => {
+                let h = self.last_highlight;
+                self.apply_char(ctx, CharOp::Highlight(Some(h)));
+            }
+            Cmd::ClearFormat => self.apply_para(|p| {
+                p.style = ParaStyle::Normal;
+                p.fmt.iter_mut().for_each(|f| *f = CharFmt::default());
+            }),
+            Cmd::Bullets => self.set_list(ListKind::Bullet),
+            Cmd::Numbers => self.set_list(ListKind::Number),
+            Cmd::Indent => self.apply_para(|p| p.indent = (p.indent + 1).min(8)),
+            Cmd::Outdent => self.apply_para(|p| p.indent = p.indent.saturating_sub(1)),
+            Cmd::AlignLeft => self.apply_para(|p| p.align = Align::Left),
+            Cmd::AlignCenter => self.apply_para(|p| p.align = Align::Center),
+            Cmd::AlignRight => self.apply_para(|p| p.align = Align::Right),
+            Cmd::Style(i) => {
+                let st = ParaStyle::ALL[i as usize % ParaStyle::ALL.len()];
+                self.apply_para(move |p| p.style = st);
+            }
+            Cmd::TagToggle(i) => self.toggle_tag(i as usize),
+            Cmd::TagClear => self.apply_para(|p| p.tags.clear()),
+
+            Cmd::CardDelete(id) => {
+                if let Some(p) = self.cur_page_mut() {
+                    p.items.retain(|c| c.id != id);
+                }
+            }
+            Cmd::CardCopy(id) => {
+                let maths = self.cur_page().map(|p| p.maths.clone()).unwrap_or_default();
+                if let Some(c) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == id)) {
+                    ctx.copy_text(c.plain_text(&maths));
+                }
+            }
+            Cmd::CardFront(id) | Cmd::CardBack(id) => {
+                let back = matches!(cmd, Cmd::CardBack(_));
+                if let Some(p) = self.cur_page_mut() {
+                    if let Some(i) = p.items.iter().position(|c| c.id == id) {
+                        let it = p.items.remove(i);
+                        if back {
+                            p.items.insert(0, it);
+                        } else {
+                            p.items.push(it);
+                        }
+                    }
+                }
+            }
+            Cmd::CopyImageText(id) => {
+                let text = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == id)).and_then(|c| match &c.body {
+                    Body::Image { text, .. } => Some(text.clone()),
+                    _ => None,
+                });
+                match text {
+                    Some(t) if !t.trim().is_empty() => {
+                        ctx.copy_text(t);
+                        self.status = "Text aus dem Bild kopiert".into();
+                    }
+                    _ => self.status = "In diesem Bild wurde (noch) kein Text erkannt".into(),
+                }
+            }
+            Cmd::SaveImage(id) => self.save_image(id),
+            Cmd::OpenAttachment(id) => {
+                let file = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == id)).and_then(|c| match &c.body {
+                    Body::File { file, .. } => Some(file.clone()),
+                    _ => None,
+                });
+                if let Some(f) = file {
+                    self.open_file(&f);
+                }
+            }
+            Cmd::Replace(cid, pi, a, b, word) => {
+                if let Some(p) = self.cur_page_mut() {
+                    if let Some(Container { body: Body::Text { paras }, .. }) = p.items.iter_mut().find(|c| c.id == cid) {
+                        if let Some(para) = paras.get_mut(pi) {
+                            replace_chars(para, a, b, &word);
+                        }
+                    }
+                }
+            }
+            Cmd::Learn(word) => {
+                macos::learn_word(&word);
+                self.spell_cache.clear();
+            }
+            Cmd::RenameNotebook(id) => {
+                if let Some(nb) = self.lib.notebooks.iter().find(|n| n.id == id) {
+                    self.rename_buf = nb.name.clone();
+                    self.renaming = Some(crate::app::RenameTarget::Notebook(id));
+                }
+            }
+            Cmd::DeleteNotebook(id) => self.confirm_delete_nb = Some(id),
+            Cmd::NotebookColor(id, col) => {
+                if let Some(nb) = self.lib.notebooks.iter_mut().find(|n| n.id == id) {
+                    nb.color = col;
+                }
+            }
+            Cmd::NewSectionIn(id) => {
+                if let Some(n) = self.lib.notebooks.iter().position(|n| n.id == id) {
+                    let pg = self.lib.notebooks[n].sections.len().saturating_sub(1);
+                    self.go(n, pg, 0);
+                    self.add_section();
+                }
+            }
+            Cmd::RenameSection(id) => {
+                if let Some((n, s)) = self.section_loc(id) {
+                    self.rename_buf = self.lib.notebooks[n].sections[s].name.clone();
+                    self.renaming = Some(crate::app::RenameTarget::Section(id));
+                }
+            }
+            Cmd::DeleteSection(id) => {
+                if let Some((n, s)) = self.section_loc(id) {
+                    self.delete_section(n, s);
+                }
+            }
+            Cmd::SectionColor(id, col) => {
+                if let Some((n, s)) = self.section_loc(id) {
+                    self.lib.notebooks[n].sections[s].color = col;
+                }
+            }
+            Cmd::SectionPassword(id) => {
+                self.pw_entry.clear();
+                self.pw_dialog = Some((id, String::new(), false));
+            }
+            Cmd::SectionLock(id) => {
+                self.unlocked.remove(&id);
+                self.reset_focus();
+            }
+            Cmd::SectionGroup(id) => {
+                let cur = self.lib.secmeta.get(&id).map(|m| m.group.clone()).unwrap_or_default();
+                self.group_edit = Some((id, cur));
+            }
+            Cmd::OpenPage(id) => self.go_page_id(id),
+            Cmd::PageLevel(id, d) => {
+                if let Some((n, s, p)) = self.page_loc(id) {
+                    let pg = &mut self.lib.notebooks[n].sections[s].pages[p];
+                    pg.level = (pg.level as i8 + d).clamp(0, 2) as u8;
+                }
+            }
+            Cmd::PageDuplicate(id) => {
+                if let Some((n, s, p)) = self.page_loc(id) {
+                    let mut copy = self.lib.notebooks[n].sections[s].pages[p].clone();
+                    copy.id = self.lib.new_id();
+                    for c in copy.items.iter_mut() {
+                        c.id = self.lib.new_id();
+                    }
+                    copy.title = format!("{} (Kopie)", copy.title);
+                    self.lib.notebooks[n].sections[s].pages.insert(p + 1, copy);
+                    self.go(n, s, p + 1);
+                }
+            }
+            Cmd::PageDelete(id) => {
+                if let Some((n, s, p)) = self.page_loc(id) {
+                    self.delete_page(n, s, p);
+                }
+            }
+            Cmd::PageCopyLink(id) => {
+                if let Some((n, s, p)) = self.page_loc(id) {
+                    ctx.copy_text(format!("[[{}]]", self.lib.notebooks[n].sections[s].pages[p].title));
+                    self.status = "Link zur Seite kopiert".into();
+                }
+            }
+            Cmd::PageMoveTo(id, sid) => {
+                if let (Some((n, s, p)), Some((tn, ts))) = (self.page_loc(id), self.section_loc(sid)) {
+                    let mut page = self.lib.notebooks[n].sections[s].pages.remove(p);
+                    page.level = 0;
+                    let name = self.lib.notebooks[tn].sections[ts].name.clone();
+                    self.lib.notebooks[tn].sections[ts].pages.push(page);
+                    self.reset_focus();
+                    self.clamp_nav();
+                    self.status = format!("Seite nach „{name}“ verschoben");
+                }
+            }
+            Cmd::PageMove(id, d) => {
+                if let Some((n, s, p)) = self.page_loc(id) {
+                    let pages = &mut self.lib.notebooks[n].sections[s].pages;
+                    let to = p as isize + d as isize;
+                    if to >= 0 && (to as usize) < pages.len() {
+                        pages.swap(p, to as usize);
+                        self.go(n, s, to as usize);
+                    }
+                }
+            }
+            Cmd::PageDemote(id) => {
+                if let Some((n, s, p)) = self.page_loc(id) {
+                    let pages = &mut self.lib.notebooks[n].sections[s].pages;
+                    // At most two levels below a page, and only below a page of the level above.
+                    let max = if p > 0 { pages[p - 1].level + 1 } else { 0 };
+                    pages[p].level = (pages[p].level + 1).min(max).min(2);
+                }
+            }
+            Cmd::PageNewSub(id) => {
+                if let Some((n, s, p)) = self.page_loc(id) {
+                    let level = (self.lib.notebooks[n].sections[s].pages[p].level + 1).min(2);
+                    self.go(n, s, p);
+                    self.add_page(level, "");
+                }
+            }
+            Cmd::NotebookMove(id, d) => {
+                if let Some(n) = self.lib.notebooks.iter().position(|x| x.id == id) {
+                    let to = n as isize + d as isize;
+                    if to >= 0 && (to as usize) < self.lib.notebooks.len() {
+                        self.lib.notebooks.swap(n, to as usize);
+                        self.nb = to as usize;
+                        self.reset_focus();
+                        self.clamp_nav();
+                    }
+                }
+            }
+            Cmd::SectionMove(id, d) => {
+                if let Some((n, s)) = self.section_loc(id) {
+                    let secs = &mut self.lib.notebooks[n].sections;
+                    let to = s as isize + d as isize;
+                    if to >= 0 && (to as usize) < secs.len() {
+                        secs.swap(s, to as usize);
+                        self.go(n, to as usize, 0);
+                    }
+                }
+            }
+            Cmd::SectionTo(id, nb) => {
+                if let (Some((n, s)), Some(t)) = (self.section_loc(id), self.lib.notebooks.iter().position(|x| x.id == nb)) {
+                    let sec = self.lib.notebooks[n].sections.remove(s);
+                    self.lib.notebooks[t].sections.push(sec);
+                    self.reset_focus();
+                    self.clamp_nav();
+                }
+            }
+            Cmd::Template(i) => {
+                if let Some(t) = crate::extras::TEMPLATES.get(i) {
+                    self.add_from_template(t);
+                }
+            }
+            Cmd::OwnTemplate(i) => self.add_from_own_template(i),
+            Cmd::InsertLink(id) => {
+                if let Some((n, s, p)) = self.page_loc(id) {
+                    let link = format!("[[{}]]", self.lib.notebooks[n].sections[s].pages[p].title);
+                    self.insert_text(ctx, &link);
+                }
+            }
+            Cmd::RemoveTemplate(i) => {
+                if i < self.lib.templates.len() {
+                    self.lib.templates.remove(i);
+                }
+            }
+        }
+        ctx.request_repaint();
+    }
+
+    /// While text is being written, ⌘Z belongs to the text field.
+    fn text_undo(&mut self, ctx: &egui::Context) -> bool {
+        if self.math.is_none() && ctx.memory(|m| m.focused().is_some()) {
+            self.inject.extend(key_events(Key::Z, false));
+            true
+        } else {
+            false
+        }
+    }
+
+    fn paste(&mut self, ctx: &egui::Context) {
+        let text = macos::clipboard_string().filter(|t| !t.is_empty());
+        match text {
+            Some(t) => self.inject.push(Event::Paste(t)),
+            None => match macos::clipboard_image() {
+                Some(png) => self.paste_image(ctx, &png),
+                None => self.status = "Die Zwischenablage ist leer".into(),
+            },
+        }
+    }
+
+    /// The context menu of a note container.
+    pub fn card_menu_for(&self, id: u64, body: &Body) -> Vec<MItem> {
+        let mut m = vec![];
+        match body {
+            Body::Image { .. } => {
+                m.push(item("Text aus Bild kopieren", Cmd::CopyImageText(id)));
+                m.push(item("Bild sichern unter …", Cmd::SaveImage(id)));
+                m.push(MItem::Sep);
+            }
+            Body::File { .. } => {
+                m.push(item("Datei öffnen", Cmd::OpenAttachment(id)));
+                m.push(MItem::Sep);
+            }
+            _ => m.push(item("Text kopieren", Cmd::CardCopy(id))),
+        }
+        m.push(item("In den Vordergrund", Cmd::CardFront(id)));
+        m.push(item("In den Hintergrund", Cmd::CardBack(id)));
+        m.push(MItem::Sep);
+        m.push(item("Löschen", Cmd::CardDelete(id)));
+        m
+    }
+
+    /// The context menu inside a paragraph: spelling first, then editing.
+    pub fn text_menu(&mut self, cid: u64, pi: usize, text: &str, at: usize) -> Vec<MItem> {
+        let mut m = vec![];
+        if self.lib.settings.spellcheck {
+            if let Some((a, b)) = self.misspelled(text).into_iter().find(|(a, b)| at >= *a && at <= *b) {
+                let word: String = text.chars().skip(a).take(b - a).collect();
+                let guesses = macos::guesses(&word);
+                if guesses.is_empty() {
+                    m.push(MItem::Label("Keine Vorschläge".into()));
+                }
+                for g in guesses {
+                    m.push(item(g.clone(), Cmd::Replace(cid, pi, a, b, g)));
+                }
+                m.push(item(format!("„{word}“ lernen"), Cmd::Learn(word)));
+                m.push(MItem::Sep);
+            }
+        }
+        m.extend([item("Ausschneiden", Cmd::Cut), item("Kopieren", Cmd::Copy), item("Einsetzen", Cmd::Paste), item("Alles auswählen", Cmd::SelectAll), MItem::Sep]);
+        m.push(MItem::Sub("Schrift".into(), vec![item("Fett", Cmd::Bold), item("Kursiv", Cmd::Italic), item("Unterstrichen", Cmd::Underline), item("Durchgestrichen", Cmd::Strike), item("Hervorheben", Cmd::Highlight), item("Formatierung löschen", Cmd::ClearFormat)]));
+        m.push(MItem::Sub("Absatz".into(), vec![item("Aufzählungszeichen", Cmd::Bullets), item("Nummerierung", Cmd::Numbers), item("Aufgabe", Cmd::TagToggle(0))]));
+        m
+    }
+}
+
+fn replace_chars(p: &mut Paragraph, a: usize, b: usize, word: &str) {
+    p.normalize();
+    let chars: Vec<char> = p.text.chars().collect();
+    if a > b || b > chars.len() {
+        return;
+    }
+    let f = p.fmt.get(a).copied().unwrap_or_default();
+    p.text = chars[..a].iter().copied().chain(word.chars()).chain(chars[b..].iter().copied()).collect();
+    p.fmt.splice(a..b, std::iter::repeat(f).take(word.chars().count()));
+}

@@ -3,7 +3,25 @@
 
 use crate::model::{InkKind, ParaStyle, Rgb};
 use eframe::egui::{self, Color32, FontData, FontDefinitions, FontFamily};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+static DEFAULT_SIZE: AtomicU32 = AtomicU32::new(0);
+static DEFAULT_FONT: AtomicU32 = AtomicU32::new(0); // index + 1, 0 = standard
+
+/// The font and size chosen in the settings for ordinary text.
+pub fn set_default_font(font: Option<u8>, size: f32) {
+    DEFAULT_FONT.store(font.map(|f| f as u32 + 1).unwrap_or(0), Ordering::Relaxed);
+    DEFAULT_SIZE.store(size.to_bits(), Ordering::Relaxed);
+}
+
+pub fn default_font() -> Option<u8> {
+    DEFAULT_FONT.load(Ordering::Relaxed).checked_sub(1).map(|f| f as u8)
+}
+
+pub fn default_size() -> f32 {
+    let v = f32::from_bits(DEFAULT_SIZE.load(Ordering::Relaxed));
+    if v > 0.0 { v } else { 11.0 }
+}
 
 pub fn c(rgb: Rgb) -> Color32 {
     Color32::from_rgb(rgb[0], rgb[1], rgb[2])
@@ -164,7 +182,7 @@ impl ParaStyle {
             space_before,
         };
         match self {
-            ParaStyle::Normal => p(11.0, None, Fam::Body, false, false, 0.0),
+            ParaStyle::Normal => p(default_size(), None, Fam::Body, false, false, 0.0),
             ParaStyle::H1 => p(16.0, Some([0x1E, 0x4E, 0x79]), Fam::Body, false, false, 6.0),
             ParaStyle::H2 => p(14.0, Some([0x2E, 0x75, 0xB5]), Fam::Body, false, false, 5.0),
             ParaStyle::H3 => p(12.0, Some([0x1F, 0x37, 0x63]), Fam::Body, false, false, 4.0),
