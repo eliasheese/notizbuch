@@ -22,3 +22,33 @@ jobs:
       - run: cargo test --locked --release --target aarch64-apple-darwin
       - run: sh scripts/build-mac.sh
       - run: codesign --verify Notizbuch.app
+      - run: ditto -c -k --keepParent Notizbuch.app Notizbuch-arm64.zip
+      # Von Hand gestartete Läufe und main stellen die fertige App zum Herunterladen bereit.
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Notizbuch-arm64
+          path: Notizbuch-arm64.zip
+          retention-days: 14
+
+  # Ein einziges Release „latest“, das jeder Stand auf main ersetzt (scripts/update-mac.sh).
+  bereitstellen:
+    name: Release „latest“ erneuern
+    needs: mac
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Notizbuch-arm64
+      - name: Release ersetzen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest Notizbuch-arm64.zip --target "$GITHUB_SHA" --prerelease \
+            --title "Neuester Stand" --notes "Automatisch gebaut aus $GITHUB_SHA. Holen mit: sh scripts/update-mac.sh"
