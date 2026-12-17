@@ -73,6 +73,67 @@ pub fn count(page: &Page) -> Counts {
     n
 }
 
+/// „# “, „## “, „> “ und „``` “ am Zeilenanfang: Länge des Zeichens und Vorlage.
+pub fn heading_marker(text: &str, cursor: usize) -> Option<(usize, ParaStyle)> {
+    [("# ", ParaStyle::H1), ("## ", ParaStyle::H2), ("### ", ParaStyle::H3), ("> ", ParaStyle::Quote), ("``` ", ParaStyle::Code)]
+        .into_iter()
+        .find(|(m, _)| text.starts_with(m) && cursor == m.chars().count())
+        .map(|(m, s)| (m.chars().count(), s))
+}
+
+/// Ein gerade geschlossenes `**fett**`, `*kursiv*`, `~~durch~~` oder `` `Code` ``.
+#[derive(PartialEq, Debug)]
+pub struct Inline {
+    pub start: usize,
+    /// Ende des schließenden Zeichens = Schreibmarke.
+    pub end: usize,
+    pub marker: &'static str,
+}
+
+pub fn inline_marker(text: &str, cursor: usize) -> Option<Inline> {
+    let head: Vec<char> = text.chars().take(cursor).collect();
+    for marker in ["**", "~~", "`", "*"] {
+        let m: Vec<char> = marker.chars().collect();
+        let n = m.len();
+        if head.len() < 2 * n + 1 || head[head.len() - n..] != m[..] {
+            continue;
+        }
+        let close = head.len() - n;
+        // Inhalt darf nicht mit Leerzeichen enden.
+        if head[close - 1] == ' ' || head[close - 1] == m[0] {
+            continue;
+        }
+        let Some(start) = (0..close - n).rev().find(|&i| head[i..i + n] == m[..]) else { continue };
+        let inner = start + n;
+        // Vor dem Anfang steht nichts oder ein Leerzeichen bzw. eine Klammer: „2*3*4“ bleibt Rechnung.
+        let free = start == 0 || " („\"".contains(head[start - 1]);
+        if free && head[inner] != ' ' && head[inner] != m[0] {
+            return Some(Inline { start, end: cursor, marker });
+        }
+    }
+    None
+}
+
+impl Inline {
+    /// Entfernt die Zeichen und formatiert dazwischen; gibt die neue Schreibmarke zurück.
+    pub fn apply(&self, para: &mut Paragraph) -> usize {
+        let n = self.marker.len();
+        let (from, to) = (self.start, self.end - 2 * n);
+        for at in [self.end - n, self.start] {
+            let (a, b) = (char_to_byte(&para.text, at), char_to_byte(&para.text, at + n));
+            para.text.replace_range(a..b, "");
+            para.fmt.drain(at..at + n);
+        }
+        para.format_range(from, to, |f| match self.marker {
+            "**" => f.bold = true,
+            "~~" => f.strike = true,
+            "`" => f.mono = true,
+            _ => f.italic = true,
+        });
+        to
+    }
+}
+
 /// Eine Zeile nur aus drei Strichen, auch wenn die Typografie zwei davon schon zusammengezogen hat.
 pub fn is_rule(text: &str) -> bool {
     matches!(text, "---" | "–-" | "-–" | "—-" | "—")
@@ -114,6 +175,21 @@ mod tests {
     fn three_dashes_make_a_rule() {
         assert!(is_rule(&typed("---")));
         assert!(!is_rule(&typed("--")) && !is_rule("a---"));
+    }
+
+    #[test]
+    fn markdown_while_typing() {
+        assert_eq!(heading_marker("## ", 3), Some((3, ParaStyle::H2)));
+        assert_eq!(heading_marker("# Text", 6), None);
+        let mut p = Paragraph::new("ein **fettes** Wort");
+        let m = inline_marker(&p.text, 14).unwrap();
+        assert_eq!(m.apply(&mut p), 10);
+        assert_eq!(p.text, "ein fettes Wort");
+        assert!(p.fmt[4].bold && p.fmt[9].bold && !p.fmt[3].bold && !p.fmt[10].bold);
+        for plain in ["2*3*", "**fett*", "a * b *", "* Punkt*"] {
+            assert_eq!(inline_marker(plain, plain.chars().count()), None, "{plain}");
+        }
+        assert_eq!(inline_marker("`x`", 3).map(|m| m.marker), Some("`"));
     }
 
     #[test]

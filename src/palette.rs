@@ -89,6 +89,11 @@ impl App {
         out
     }
 
+    /// Seiten, die zu `query` passen: Titel und Ort. Gesperrte Abschnitte bleiben außen vor.
+    pub fn page_titles(&self, query: &str) -> Vec<(String, String)> {
+        self.entries(Kind::Pages, query).into_iter().map(|e| (e.title, e.detail)).collect()
+    }
+
     fn entries(&self, kind: Kind, query: &str) -> Vec<Entry> {
         let mut found: Vec<(u32, Entry)> = vec![];
         let mut add = |title: String, detail: String, target| {

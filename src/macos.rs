@@ -322,6 +322,14 @@ mod imp {
         }
     }
 
+    /// Die Zeichenauswahl von macOS (wie ⌃⌘Leertaste); die Wahl landet im Textfeld.
+    pub fn character_palette() {
+        unsafe {
+            let app = shared_app();
+            let _: () = msg_send![&app, orderFrontCharacterPalette: std::ptr::null::<AnyObject>()];
+        }
+    }
+
     pub fn set_app_icon(png: &[u8]) {
         unsafe {
             let data = ns_data(png);
@@ -696,6 +704,7 @@ mod other {
     pub fn set_menu_bar(_: &egui::Context, _: Vec<MItem>, _: Vec<(&str, Vec<MItem>)>) {}
     pub fn about_panel() {}
     pub fn set_app_icon(_: &[u8]) {}
+    pub fn character_palette() {}
     pub fn symbol(_: &str, _: f64) -> Option<egui::ColorImage> {
         None
     }
