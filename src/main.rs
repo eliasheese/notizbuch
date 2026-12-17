@@ -6,6 +6,7 @@ mod export;
 mod extras;
 mod mac;
 mod math;
+mod mathsyms;
 mod mathtex;
 mod mathview;
 mod model;

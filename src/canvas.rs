@@ -419,7 +419,8 @@ fn inline_paint(app: &mut App, ui: &mut Ui, inl: &Inline, galley: &egui::Galley,
             let mut cur = app.math.as_ref().filter(|m| m.0 == key).map(|m| m.1.clone());
             if app.tool == Tool::Type {
                 let resp = ui.interact(frame, mathview::math_id(key), Sense::click_and_drag());
-                if let Some(c) = mathview::pointer(ui, &resp, lay, pen, &row, cur.as_ref()) {
+                if let Some(mut c) = mathview::pointer(ui, &resp, lay, pen, &row, cur.as_ref()) {
+                    math::click(&mut row, cur.as_mut(), &mut c);
                     if cur.is_none() {
                         app.edit_inline(&ctx, g.chr, c.clone());
                     }
@@ -434,6 +435,7 @@ fn inline_paint(app: &mut App, ui: &mut Ui, inl: &Inline, galley: &egui::Galley,
             lay.paint(ui.painter(), pen, color(g.section_index));
             if let Some(mut c) = cur {
                 if mathview::clicked_away(app, &ctx, frame.expand(3.0)) {
+                    math::finish(&mut row, &mut c);
                     app.leave_math(&ctx, key);
                 } else {
                     mathview::edit_overlay(app, ui, key, &mut row, &mut c, lay, pen, frame, *size);

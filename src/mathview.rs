@@ -32,11 +32,13 @@ fn class_of(c: char) -> Class {
         | '⊇' | '⊥' | '⊢' | '⊨' | '∣' | '∤' | '∥' | '∴' | '∵' => Class::Rel,
         '\u{2190}'..='\u{21FF}' => Class::Rel,
         '+' | '−' | '-' | '±' | '∓' | '·' | '×' | '÷' | '∗' | '*' | '∪' | '∩' | '∖' | '∧' | '∨' | '⊕' | '⊖' | '⊗' | '⊘' | '⊙' | '∘' | '∙' | '⋆' | '†' => Class::Bin,
-        '∑' | '∏' | '∐' | '∫' | '∬' | '∭' | '∮' | '⋃' | '⋂' | '⋁' | '⋀' | '⨁' | '⨂' => Class::Op,
         '(' | '[' | '{' | '⟨' | '⌊' | '⌈' => Class::Open,
         ')' | ']' | '}' | '⟩' | '⌋' | '⌉' | '!' => Class::Close,
         ',' | ';' => Class::Punct,
         ' ' | '\u{2003}' => Class::Space,
+        c if math::is_nary(c) => Class::Op,
+        c if crate::mathsyms::RELATIONS.contains(c) => Class::Rel,
+        c if crate::mathsyms::BINARY.contains(c) => Class::Bin,
         _ => Class::Ord,
     }
 }
@@ -85,6 +87,8 @@ pub struct Layout {
     pub desc: f32,
     draws: Vec<Draw>,
     slots: Vec<Slot>,
+    /// Where the degree of a square root would go.
+    spots: Vec<(Vec<(usize, usize)>, Rect)>,
     /// A single character: scripts sit at fixed heights, and slanted ones overhang by `over`.
     single: bool,
     over: f32,
@@ -108,6 +112,7 @@ impl Layout {
         }
         self.draws.append(&mut o.draws);
         self.slots.append(&mut o.slots);
+        self.spots.extend(o.spots.into_iter().map(|(p, r)| (p, r.translate(m))));
         self.asc = self.asc.max(o.asc - dy);
         self.desc = self.desc.max(o.desc + dy);
     }
@@ -152,6 +157,9 @@ impl Layout {
 
     /// The cursor position nearest to a point; inner rows win where rows overlap.
     pub fn hit(&self, p: Pos2) -> Cursor {
+        if let Some((path, _)) = self.spots.iter().find(|s| s.1.expand(1.5).contains(p)) {
+            return Cursor::at(path.clone(), 0);
+        }
         let mut best = (f32::INFINITY, Cursor::default());
         for s in &self.slots {
             let (l, r) = (s.xs[0], *s.xs.last().unwrap_or(&0.0));
@@ -227,7 +235,7 @@ impl Setter<'_> {
 
     fn glyph(&self, c: char, family: &str, size: f32) -> Layout {
         let k = self.ink(c, family, size);
-        Layout { w: k.adv, asc: k.up, desc: k.down, draws: vec![Draw::Text(k.galley, vec2(0.0, -k.base))], single: true, over: (k.right - k.adv).max(0.0), slots: vec![] }
+        Layout { w: k.adv, asc: k.up, desc: k.down, draws: vec![Draw::Text(k.galley, vec2(0.0, -k.base))], spots: vec![], single: true, over: (k.right - k.adv).max(0.0), slots: vec![] }
     }
 
     fn char(&self, c: char, s: Sty, upright: bool) -> Layout {
@@ -261,6 +269,9 @@ impl Setter<'_> {
             }
             _ => {}
         }
+        if matches!(c, 'ⅆ' | 'ⅅ' | 'ⅇ' | 'ⅈ' | 'ⅉ') {
+            return self.glyph(math::plain_letter(c), "main", em);
+        }
         if let Some((alphabet, plain)) = mathtex::unstyle(c) {
             let family = match alphabet {
                 "mathbb" if plain.is_ascii_uppercase() => "ams",
@@ -278,7 +289,9 @@ impl Setter<'_> {
     /// A large operator, centred on the axis.
     fn big_op(&self, c: char, s: Sty) -> Layout {
         let em = s.em();
-        let k = self.ink(c, if s.lvl == 0 { "size2" } else { "size1" }, em);
+        // The rarer ones come from a text font and are drawn larger instead.
+        let scale = if matches!(c, '∯'..='∳' | '⨌' | '⨅') { if s.lvl == 0 { 2.0 } else { 1.4 } } else { 1.0 };
+        let k = self.ink(c, if s.lvl == 0 { "size2" } else { "size1" }, em * scale);
         let dy = (k.up - k.down) / 2.0 - AXIS * em;
         Layout {
             w: k.adv,
@@ -493,15 +506,25 @@ impl Setter<'_> {
                 b.draws.push(Draw::Line(vec![pos2(l, y), pos2(r, y)], t));
                 extra = 0.18;
             }
-            Deco::Vec => {
+            Deco::Acute | Deco::Grave => {
+                let k = if d == Deco::Acute { 1.0 } else { -1.0 };
+                b.draws.push(Draw::Line(vec![pos2(mid - k * 0.07 * em, y), pos2(mid + k * 0.1 * em, y - 0.17 * em)], t * 1.3));
+                extra = 0.29;
+            }
+            Deco::Vec | Deco::LVec => {
                 let (l, r) = if b.single { (mid - 0.24 * em, mid + 0.26 * em) } else { (0.0, w) };
                 let y = y - 0.07 * em;
                 b.draws.push(Draw::Line(vec![pos2(l, y), pos2(r, y)], t));
-                b.draws.push(Draw::Line(vec![pos2(r - 0.13 * em, y - 0.09 * em), pos2(r, y), pos2(r - 0.13 * em, y + 0.09 * em)], t));
+                let (tip, back) = if d == Deco::Vec { (r, r - 0.13 * em) } else { (l, l + 0.13 * em) };
+                b.draws.push(Draw::Line(vec![pos2(back, y - 0.09 * em), pos2(tip, y), pos2(back, y + 0.09 * em)], t));
                 extra = 0.28;
             }
-            Deco::Dot | Deco::DDot => {
-                let o: &[f32] = if d == Deco::Dot { &[0.0] } else { &[-0.13, 0.13] };
+            Deco::Dot | Deco::DDot | Deco::DDDot => {
+                let o: &[f32] = match d {
+                    Deco::Dot => &[0.0],
+                    Deco::DDot => &[-0.13, 0.13],
+                    _ => &[-0.19, 0.0, 0.19],
+                };
                 for x in o {
                     b.draws.push(Draw::Dot(pos2(mid + x * em, y - 0.06 * em), 0.06 * em));
                 }
@@ -679,12 +702,20 @@ impl Setter<'_> {
                 let (a, b) = (slot(0, s.frac()), slot(1, s.frac()));
                 (self.around('(', ')', self.stack(a, b, s, false), s), Class::Inner)
             }
-            MNode::Sqrt(_) => (self.root(None, slot(0, s), s), Class::Ord),
+            MNode::Sqrt(_) => {
+                let mut out = self.root(None, slot(0, s), s);
+                let em = s.em();
+                let y = out.desc - 0.55 * (out.asc + out.desc);
+                path[last].1 = 1;
+                out.spots.push((path.clone(), Rect::from_min_max(pos2(0.02 * em, y - 0.42 * em), pos2(0.34 * em, y))));
+                (out, Class::Ord)
+            }
             MNode::Root(..) => {
                 let d = slot(0, Sty { lvl: 3, ..s });
                 (self.root(Some(d), slot(1, s), s), Class::Ord)
             }
             MNode::Paren(l, r, _) => (self.around(*l, *r, slot(0, s), s), Class::Close),
+            MNode::Hole(_) => (slot(0, s), Class::Ord),
             MNode::Acc(d, _) => (self.deco(*d, slot(0, s), s), Class::Ord),
             MNode::Over(..) => {
                 let (a, b) = (slot(0, s), slot(1, s.script()));
@@ -805,8 +836,8 @@ impl Setter<'_> {
             };
             let (lo, hi) = (set(lo), set(hi));
             let stacked = match n {
-                MNode::Ch(c) => s.lvl == 0 && class == Class::Op && !matches!(c, '∫' | '∬' | '∭' | '∮'),
-                MNode::Fun(f) => s.lvl == 0 && mathtex::LIMIT_FUNCTIONS.contains(&f.as_str()),
+                MNode::Ch(c) => class == Class::Op && !math::is_integral(*c),
+                MNode::Fun(f) => mathtex::LIMIT_FUNCTIONS.contains(&f.as_str()),
                 MNode::Acc(Deco::OverBrace | Deco::UnderBrace, _) => true,
                 _ => false,
             };
@@ -969,12 +1000,14 @@ pub fn input(app: &mut App, ctx: &egui::Context, root: &mut Row, cur: &mut Curso
                             if math::matrix_at(root, cur).is_some() {
                                 math::matrix_op(root, cur, "row_below");
                             } else {
+                                math::finish(root, cur);
                                 leave = Leave::Done;
                             }
                         }
                         continue;
                     }
                     Key::Escape => {
+                        math::finish(root, cur);
                         leave = Leave::After;
                         continue;
                     }
@@ -1050,6 +1083,13 @@ pub fn edit_overlay(app: &mut App, ui: &mut Ui, key: u64, root: &mut Row, cur: &
         if let Some(r) = math::pending_result(root) {
             let hint = format!(" {}   ⇥", r.replace('-', "−"));
             ui.painter().text(at + vec2(lay.w, 0.28 * size), egui::Align2::LEFT_BOTTOM, hint, FontId::new(size, fam("main")), pal.tertiary);
+        }
+    }
+    // In a square root the field for its degree shows: arrow left or up, or a click, leads there.
+    if let Some(&(i, 0)) = cur.path.last() {
+        let k = cur.path.len() - 1;
+        if let Some((_, r)) = lay.spots.iter().find(|(p, _)| p.len() == k + 1 && p[..k] == cur.path[..k] && p[k].0 == i) {
+            ui.painter().rect_stroke(r.translate(at.to_vec2()), 1.5, Stroke::new(1.0, pal.tertiary));
         }
     }
     let Some(r) = lay.caret(cur) else { return };
@@ -1128,11 +1168,11 @@ pub fn pointer(ui: &Ui, resp: &egui::Response, lay: &Layout, at: Pos2, root: &Ro
     }
     let here = resp.interact_pointer_pos().map(|p| lay.hit((p - at).to_pos2()))?;
     if resp.triple_clicked() {
-        return Some(Cursor { path: vec![], pos: root.len(), anchor: Some(0), auto: vec![] });
+        return Some(Cursor { path: vec![], pos: root.len(), anchor: Some(0), ..Default::default() });
     }
     if resp.double_clicked() {
         let len = math::list_at(root, &here.path).map(|l| l.len()).unwrap_or(0);
-        return Some(Cursor { path: here.path, pos: len, anchor: Some(0), auto: vec![] });
+        return Some(Cursor { path: here.path, pos: len, anchor: Some(0), ..Default::default() });
     }
     if resp.dragged() {
         let start = ui.input(|i| i.pointer.press_origin()).map(|p| lay.hit((p - at).to_pos2()))?;
@@ -1175,6 +1215,8 @@ pub fn math_body(app: &mut App, ui: &mut Ui, cid: u64, root: &mut Row, z: f32, t
         ui.painter().text(at + vec2(4.0, 0.28 * size), egui::Align2::LEFT_BOTTOM, "Formel hier eingeben", FontId::new(size * 0.85, FontFamily::Proportional), pal.tertiary);
     }
     if let Some(c) = pointer(ui, &resp, &lay, at, root, cur.as_ref()) {
+        let mut c = c;
+        math::click(root, cur.as_mut(), &mut c);
         if cur.is_none() {
             app.selected = None;
             app.last_focus = None;
@@ -1184,6 +1226,7 @@ pub fn math_body(app: &mut App, ui: &mut Ui, cid: u64, root: &mut Row, z: f32, t
     lay.paint(ui.painter(), at, text_color);
     if let Some(mut c) = cur {
         if leave != Leave::Stay || clicked_away(app, &ctx, rect) {
+            math::finish(root, &mut c);
             app.leave_math(&ctx, cid);
         } else {
             edit_overlay(app, ui, cid, root, &mut c, &lay, at, rect, size);

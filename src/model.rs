@@ -794,7 +794,7 @@ impl Library {
             x: 520.0,
             y: 520.0,
             w: 300.0,
-            body: Body::Math { row: crate::math::type_str("x=(-b+-sqrt b^2→-4ac→)/2a") },
+            body: Body::Math { row: crate::math::type_str("x=(-b+-√(b^2-4ac))/2a") },
         });
         p.strokes.push(Stroke {
             kind: InkKind::Highlighter,

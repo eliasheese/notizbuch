@@ -282,6 +282,12 @@ fn add_math_fonts(fonts: &mut FontDefinitions) {
         ("size4", include_bytes!("../assets/fonts/KaTeX_Size4-Regular.ttf")),
     ];
     let body = fonts.families.get(&fam_body()).cloned().unwrap_or_default();
+    // macOS brings a font with every mathematical sign there is; it fills the gaps of KaTeX.
+    let stix = std::fs::read("/System/Library/Fonts/Supplemental/STIXTwoMath.otf").ok();
+    let has_stix = stix.is_some();
+    if let Some(b) = stix {
+        fonts.font_data.insert("km-stix".into(), FontData::from_owned(b));
+    }
     for (name, bytes) in FILES {
         fonts.font_data.insert(format!("km-{name}"), FontData::from_static(bytes));
         let mut chain = vec![format!("km-{name}")];
@@ -289,6 +295,9 @@ fn add_math_fonts(fonts: &mut FontDefinitions) {
             if !chain.iter().any(|c| c == fallback) {
                 chain.push(fallback.into());
             }
+        }
+        if has_stix {
+            chain.push("km-stix".into());
         }
         chain.extend(body.iter().cloned());
         fonts.families.insert(FontFamily::Name(format!("km-{name}").into()), chain);

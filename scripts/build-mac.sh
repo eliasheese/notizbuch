@@ -10,6 +10,7 @@ APP="Notizbuch.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp target/aarch64-apple-darwin/release/notizbuch "$APP/Contents/MacOS/Notizbuch"
+cp LIZENZEN.txt "$APP/Contents/Resources/"
 chmod +x "$APP/Contents/MacOS/Notizbuch"
 cat > "$APP/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>

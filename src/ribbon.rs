@@ -463,7 +463,7 @@ fn math_tab(app: &mut App, ui: &mut Ui) {
             ui.set_width(400.0);
             ui.label(RichText::new("Auch per Tastatur: \\ und der Name, z. B. \\alpha").font(mac::font(11.0)).color(mac::pal().secondary));
             egui::ScrollArea::vertical().max_height(430.0).show(ui, |ui| {
-                for (name, items) in mathtex::SYMBOLS {
+                for (name, items) in mathtex::SYMBOLS.iter().chain(&[("Weitere", crate::mathsyms::MORE)]) {
                     ui.add_space(4.0);
                     ui.label(RichText::new(*name).font(mac::semibold(12.0)));
                     ui.horizontal_wrapped(|ui| {
