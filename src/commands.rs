@@ -62,6 +62,7 @@ pub enum Cmd {
     Emoji,
     Today,
     ReadAloud,
+    RotateImage(u64),
     InsertFormula,
     Record,
     Date,
@@ -477,6 +478,7 @@ impl App {
                 }
             }
             Cmd::SaveImage(id) => self.save_image(id),
+            Cmd::RotateImage(id) => self.rotate_image(id),
             Cmd::OpenAttachment(id) => {
                 let file = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == id)).and_then(|c| match &c.body {
                     Body::File { file, .. } => Some(file.clone()),
@@ -716,6 +718,7 @@ impl App {
             Body::Image { .. } => {
                 m.push(item("Text aus Bild kopieren", Cmd::CopyImageText(id)));
                 m.push(item("Bild sichern unter …", Cmd::SaveImage(id)));
+                m.push(item("Nach rechts drehen", Cmd::RotateImage(id)));
                 m.push(MItem::Sep);
             }
             Body::File { .. } => {

@@ -1654,6 +1654,18 @@ fn stroke_shape(s: &Stroke, origin: egui::Pos2, z: f32, invert: bool) -> Shape {
     let width = (s.mm * MM_TO_PX * z).max(1.0);
     let mut pts: Vec<egui::Pos2> = s.pts.iter().map(|p| origin + vec2(p[0], p[1]) * z).collect();
     pts.dedup();
+    let fill = s.fill.filter(|_| crate::ink::can_fill(&s.pts)).map(|rgb| c(rgb).gamma_multiply(0.3));
+    if s.dashed && pts.len() > 1 {
+        let mut parts = Shape::dashed_line(&pts, EStroke::new(width, col), width * 3.0 + 4.0, width * 2.0 + 3.0);
+        if let Some(f) = fill {
+            parts.insert(0, Shape::convex_polygon(pts[1..].to_vec(), f, EStroke::NONE));
+        }
+        return Shape::Vec(parts);
+    }
+    if let Some(f) = fill {
+        let outline = Shape::line(pts.clone(), EStroke::new(width, col));
+        return Shape::Vec(vec![Shape::convex_polygon(pts[1..].to_vec(), f, EStroke::NONE), outline]);
+    }
     if pts.len() == 1 {
         Shape::circle_filled(pts[0], width / 2.0, col)
     } else {
@@ -1742,7 +1754,7 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
             };
             if ov.drag_started() {
                 let start = ui.input(|i| i.pointer.press_origin()).map(to_page);
-                app.drawing = Some(Stroke { kind, color, mm, pts: start.into_iter().collect() });
+                app.drawing = Some(Stroke { kind, color, mm, pts: start.into_iter().collect(), fill: None, dashed: false });
             }
             if ov.dragged() {
                 if let (Some(s), Some(p)) = (&mut app.drawing, ov.interact_pointer_pos()) {
@@ -1772,7 +1784,7 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
             }
             if ov.clicked() {
                 if let Some(p) = ov.interact_pointer_pos() {
-                    page.strokes.push(Stroke { kind, color, mm, pts: vec![to_page(p)] });
+                    page.strokes.push(Stroke { kind, color, mm, pts: vec![to_page(p)], fill: None, dashed: false });
                 }
             }
         }
@@ -1780,7 +1792,7 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
             let (color, mm) = app.pen;
             if ov.drag_started() {
                 let start = ui.input(|i| i.pointer.press_origin()).map(to_page);
-                app.drawing = Some(Stroke { kind: InkKind::Pen, color, mm, pts: start.into_iter().collect() });
+                app.drawing = Some(Stroke { kind: InkKind::Pen, color, mm, pts: start.into_iter().collect(), fill: None, dashed: false });
             }
             if let (Some(s), Some(p)) = (app.drawing.as_mut(), ov.interact_pointer_pos().filter(|_| ov.dragged())) {
                 let even = ui.input(|i| i.modifiers.shift);

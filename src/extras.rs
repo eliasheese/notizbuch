@@ -66,8 +66,8 @@ pub const TEMPLATES: &[Template] = &[
             b.text(48.0, 130.0, 220.0, vec![head("Stichworte & Fragen"), item()]);
             b.text(300.0, 130.0, 560.0, vec![head("Notizen"), item()]);
             b.text(48.0, 560.0, 812.0, vec![head("Zusammenfassung"), Paragraph::new("")]);
-            b.page.strokes.push(Stroke { kind: InkKind::Pencil, color: [0xA6, 0xA6, 0xA6], mm: 0.25, pts: vec![[282.0, 130.0], [282.0, 540.0]] });
-            b.page.strokes.push(Stroke { kind: InkKind::Pencil, color: [0xA6, 0xA6, 0xA6], mm: 0.25, pts: vec![[48.0, 545.0], [860.0, 545.0]] });
+            b.page.strokes.push(Stroke { kind: InkKind::Pencil, color: [0xA6, 0xA6, 0xA6], mm: 0.25, pts: vec![[282.0, 130.0], [282.0, 540.0]], fill: None, dashed: false });
+            b.page.strokes.push(Stroke { kind: InkKind::Pencil, color: [0xA6, 0xA6, 0xA6], mm: 0.25, pts: vec![[48.0, 545.0], [860.0, 545.0]], fill: None, dashed: false });
         },
     },
     Template {
