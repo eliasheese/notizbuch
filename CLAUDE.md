@@ -99,3 +99,8 @@ PBKDF2-SHA256, AES-256-CBC + HMAC. Kein Zurücksetzen möglich.
 ## Fertig heißt
 `cargo test` grün, `sh scripts/build-mac.sh` baut, Änderung an der Oberfläche per Bildschirmfoto
 angesehen, und ehrlich gesagt, was nicht ausprobiert wurde.
+
+**Mac-Testliste:** `MAC-TESTS.md` führt alles, was noch auf keinem Mac bestätigt ist. Jede Änderung, die
+sich nur am Mac prüfen lässt oder dort noch niemand gesehen hat, bekommt im selben Pull Request einen Eintrag
+mit Issue- oder PR-Nummer. Bestätigt der Nutzer etwas, wird der Eintrag gelöscht. Wer um einen Test bittet,
+verweist auf die Datei.
