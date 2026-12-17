@@ -743,6 +743,12 @@ pub struct Settings {
     pub shrink_images: bool,
     #[serde(default)]
     pub pens: Vec<SavedPen>,
+    /// Eigene Kürzel: getipptes Wort und sein Ersatz.
+    #[serde(default)]
+    pub replacements: Vec<(String, String)>,
+    /// Gemerkte Suchbegriffe.
+    #[serde(default)]
+    pub saved_searches: Vec<String>,
     /// Read the text in pictures for the search.
     #[serde(default = "yes")]
     pub ocr: bool,
@@ -798,6 +804,8 @@ impl Default for Settings {
             smooth_ink: true,
             shrink_images: true,
             pens: vec![],
+            replacements: vec![],
+            saved_searches: vec![],
             ocr: true,
             reopen_last: true,
             last_page: 0,
@@ -814,6 +822,9 @@ impl Default for Settings {
 pub struct SecMeta {
     #[serde(default)]
     pub group: String,
+    /// Vorlage für neue Seiten: `o:` + Titel der eigenen oder `b:` + Name der mitgelieferten.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<String>,
     /// Hash of the password (a lock against casual opening, not encryption).
     /// Only in libraries from before encryption; replaced on the first unlock.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -193,6 +193,9 @@ impl App {
         }
         let mut copy = self.copy_section(self.lib.notebooks[n].sections[s].clone());
         copy.name = format!("{} (Kopie)", copy.name);
+        if let Some(t) = self.lib.secmeta.get(&sid).and_then(|m| m.template.clone()) {
+            self.lib.secmeta.entry(copy.id).or_default().template = Some(t);
+        }
         if let Some(group) = self.lib.secmeta.get(&sid).map(|m| m.group.clone()).filter(|g| !g.is_empty()) {
             self.lib.secmeta.entry(copy.id).or_default().group = group;
         }
@@ -216,6 +219,9 @@ impl App {
             }
             let old = s.id;
             let s = self.copy_section(s);
+            if let Some(t) = self.lib.secmeta.get(&old).and_then(|m| m.template.clone()) {
+                self.lib.secmeta.entry(s.id).or_default().template = Some(t);
+            }
             if let Some(group) = self.lib.secmeta.get(&old).map(|m| m.group.clone()).filter(|g| !g.is_empty()) {
                 self.lib.secmeta.entry(s.id).or_default().group = group;
             }

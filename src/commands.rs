@@ -23,6 +23,7 @@ pub enum Cmd {
     /// Ganzes Notizbuch (sonst Abschnitt), als Webseite (sonst Markdown).
     ExportMany(bool, bool),
     ExportPng,
+    ExportManyPdf(bool),
     /// Fällig in so vielen Tagen; `None` entfernt das Datum.
     Due(Option<u64>),
     ExportIcs,
@@ -107,6 +108,7 @@ pub enum Cmd {
     SectionPassword(u64),
     SectionLock(u64),
     SectionGroup(u64),
+    SectionTemplate(u64, Option<String>),
     OpenPage(u64),
     PageLevel(u64, i8),
     PageDuplicate(u64),
@@ -189,7 +191,7 @@ impl App {
             MItem::Sep,
             MItem::Sub(
                 "Exportieren".into(),
-                vec![keyed("Als PDF …", Cmd::ExportPdf, "e", CMD | SHIFT), item("Als Markdown …", Cmd::ExportMd), item("Als Webseite …", Cmd::ExportHtml), item("Als Text …", Cmd::ExportTxt), item("Als Bild (PNG) …", Cmd::ExportPng), MItem::Sep, item("Abschnitt als Markdown …", Cmd::ExportMany(false, false)), item("Abschnitt als Webseite …", Cmd::ExportMany(false, true)), item("Notizbuch als Markdown …", Cmd::ExportMany(true, false)), item("Notizbuch als Webseite …", Cmd::ExportMany(true, true))],
+                vec![keyed("Als PDF …", Cmd::ExportPdf, "e", CMD | SHIFT), item("Als Markdown …", Cmd::ExportMd), item("Als Webseite …", Cmd::ExportHtml), item("Als Text …", Cmd::ExportTxt), item("Als Bild (PNG) …", Cmd::ExportPng), MItem::Sep, item("Abschnitt als PDF …", Cmd::ExportManyPdf(false)), item("Notizbuch als PDF …", Cmd::ExportManyPdf(true)), item("Abschnitt als Markdown …", Cmd::ExportMany(false, false)), item("Abschnitt als Webseite …", Cmd::ExportMany(false, true)), item("Notizbuch als Markdown …", Cmd::ExportMany(true, false)), item("Notizbuch als Webseite …", Cmd::ExportMany(true, true))],
             ),
             item("Sicherung speichern …", Cmd::Backup),
             item("Sicherung mit Bildern und Anhängen (ZIP) …", Cmd::FullBackup),
@@ -342,6 +344,7 @@ impl App {
             Cmd::ImportMarkdown => self.choose_markdown(),
             Cmd::ImportMarkdownFolder => self.choose_markdown_folder(),
             Cmd::ExportMany(nb, html) => self.export_many(nb, html),
+            Cmd::ExportManyPdf(nb) => self.export_many_pdf(nb),
             Cmd::ExportPng => self.export_png(),
             Cmd::Due(d) => self.set_due(d),
             Cmd::ExportIcs => self.export_ics(),
@@ -546,6 +549,10 @@ impl App {
                 self.pw_repeat.clear();
                 self.pw_entry.clear();
                 self.pw_dialog = Some((id, String::new(), false));
+            }
+            Cmd::SectionTemplate(id, key) => {
+                self.status = if key.is_some() { "Neue Seiten dieses Abschnitts beginnen mit der Vorlage".into() } else { "Neue Seiten bleiben leer".into() };
+                self.lib.secmeta.entry(id).or_default().template = key;
             }
             Cmd::SectionLock(id) => self.lock_section(id),
             Cmd::LockAll => self.lock_all(),

@@ -14,6 +14,36 @@ fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
     ui.end_row();
 }
 
+/// Liste der Kürzel mit einer Zeile zum Hinzufügen.
+fn shortcuts(ui: &mut Ui, list: &mut Vec<(String, String)>) {
+    let mut gone = None;
+    egui::ScrollArea::vertical().id_salt("shortcuts").max_height(66.0).show(ui, |ui| {
+        for (i, (from, to)) in list.iter().enumerate() {
+            ui.horizontal(|ui| {
+                if ui.small_button("−").clicked() {
+                    gone = Some(i);
+                }
+                ui.label(format!("{from} = {to}"));
+            });
+        }
+    });
+    if let Some(i) = gone {
+        list.remove(i);
+    }
+    let key = egui::Id::new("new_shortcut");
+    let (mut from, mut to): (String, String) = ui.data(|d| d.get_temp(key)).unwrap_or_default();
+    ui.horizontal(|ui| {
+        ui.add(egui::TextEdit::singleline(&mut from).hint_text("Kürzel").desired_width(64.0));
+        ui.add(egui::TextEdit::singleline(&mut to).hint_text("wird zu").desired_width(150.0));
+        let ok = !from.trim().is_empty() && !from.contains(char::is_whitespace) && !to.is_empty();
+        if ui.add_enabled(ok, egui::Button::new("+")).clicked() {
+            list.retain(|(f, _)| *f != from);
+            list.push((std::mem::take(&mut from), std::mem::take(&mut to)));
+        }
+    });
+    ui.data_mut(|d| d.insert_temp(key, (from, to)));
+}
+
 fn note(ui: &mut Ui, text: &str) {
     ui.label(RichText::new(text).font(mac::font(11.0)).color(mac::pal().secondary));
 }
@@ -127,6 +157,9 @@ fn contents(app: &mut App, ui: &mut Ui) {
             row(ui, "Typografie", |ui| {
                 mac::switch(ui, &mut s.auto_typography, "„Anführung“, – und → beim Tippen");
             });
+            row(ui, "Eigene Kürzel", |ui| {
+                ui.vertical(|ui| shortcuts(ui, &mut s.replacements));
+            });
             row(ui, "Rechnen", |ui| {
                 mac::switch(ui, &mut s.auto_calc, "Ergebnis nach = einsetzen");
             });
@@ -186,7 +219,7 @@ fn contents(app: &mut App, ui: &mut Ui) {
 
 pub fn windows(app: &mut App, ctx: &egui::Context) {
     if app.show_prefs {
-        let builder = egui::ViewportBuilder::default().with_title("Einstellungen").with_inner_size([600.0, 420.0]).with_resizable(false);
+        let builder = egui::ViewportBuilder::default().with_title("Einstellungen").with_inner_size([600.0, 540.0]).with_resizable(false);
         ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("prefs"), builder, |ctx, class| {
             if class == egui::ViewportClass::Embedded {
                 // Screenshots and tests: an ordinary window inside the app.
