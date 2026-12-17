@@ -6,6 +6,7 @@ mod crypto;
 mod csv;
 mod lock;
 mod store;
+mod calc;
 mod canvas;
 mod commands;
 mod complete;
