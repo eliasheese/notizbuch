@@ -620,6 +620,9 @@ pub struct Notebook {
     pub sections: Vec<Section>,
     #[serde(default = "yes")]
     pub expanded: bool,
+    /// Ausgeblendet, aber nicht gelöscht.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub archived: bool,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -981,7 +984,7 @@ impl Library {
         let pi = Page::new(lib.new_id(), "Ideensammlung");
         sections.push(Section { id: s3, name: "Ideen".into(), color: 2, pages: vec![pi], sealed: vec![] });
 
-        lib.notebooks.push(Notebook { id: nb_id, name: "Mein Notizbuch".into(), color: 0, sections, expanded: true });
+        lib.notebooks.push(Notebook { id: nb_id, name: "Mein Notizbuch".into(), color: 0, sections, expanded: true, archived: false });
 
         let nb2 = lib.new_id();
         let s4 = lib.new_id();
@@ -992,6 +995,7 @@ impl Library {
             color: 6,
             sections: vec![Section { id: s4, name: "Allgemein".into(), color: 5, pages: vec![pr], sealed: vec![] }],
             expanded: false,
+            archived: false,
         });
         lib
     }
