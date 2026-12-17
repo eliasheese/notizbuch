@@ -554,7 +554,7 @@ fn pick_stroke(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mu
     }
     if let Some(b) = stroke_bounds(page, &app.sel_strokes, origin, z) {
         ui.painter().rect_stroke(b, 6.0, EStroke::new(1.5, style::accent()));
-        crate::ink::selection_bar(ui.ctx(), b, page, &app.sel_strokes);
+        crate::ink::selection_bar(ui.ctx(), b, page, &mut app.sel_strokes);
     }
 }
 
@@ -1857,7 +1857,17 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
                 if let Some(p) = ov.interact_pointer_pos() {
                     let q = to_page(p);
                     let r = app.eraser_mm * MM_TO_PX / 2.0;
+                    let partial = app.eraser_partial;
+                    if partial {
+                        page.strokes = std::mem::take(&mut page.strokes)
+                            .into_iter()
+                            .flat_map(|s| crate::ink::erase_part(&s, q, r + s.mm * MM_TO_PX / 2.0).unwrap_or_else(|| vec![s]))
+                            .collect();
+                    }
                     page.strokes.retain(|s| {
+                        if partial {
+                            return true;
+                        }
                         let reach = r + s.mm * MM_TO_PX / 2.0;
                         if s.pts.len() == 1 {
                             return seg_dist(q, s.pts[0], s.pts[0]) > reach;
@@ -1934,7 +1944,7 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
             }
             if let Some(b) = stroke_bounds(page, &app.sel_strokes, origin, z) {
                 ui.painter().rect_stroke(b, 6.0, EStroke::new(1.5, style::accent()));
-                crate::ink::selection_bar(ui.ctx(), b, page, &app.sel_strokes);
+                crate::ink::selection_bar(ui.ctx(), b, page, &mut app.sel_strokes);
             }
         }
         Tool::Type => {}

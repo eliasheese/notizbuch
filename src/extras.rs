@@ -547,17 +547,25 @@ pub enum ShapeKind {
     Ellipse,
     Triangle,
     Diamond,
+    Rounded,
+    Pentagon,
+    Hexagon,
+    Star,
     Axes,
 }
 
 impl ShapeKind {
-    pub const ALL: [(ShapeKind, &'static str); 7] = [
+    pub const ALL: [(ShapeKind, &'static str); 11] = [
         (ShapeKind::Line, "Linie"),
         (ShapeKind::Arrow, "Pfeil"),
         (ShapeKind::Rect, "Rechteck"),
         (ShapeKind::Ellipse, "Ellipse"),
         (ShapeKind::Triangle, "Dreieck"),
         (ShapeKind::Diamond, "Raute"),
+        (ShapeKind::Rounded, "Abgerundetes Rechteck"),
+        (ShapeKind::Pentagon, "Fünfeck"),
+        (ShapeKind::Hexagon, "Sechseck"),
+        (ShapeKind::Star, "Stern"),
         (ShapeKind::Axes, "Koordinatensystem"),
     ];
 
@@ -588,6 +596,32 @@ impl ShapeKind {
                     [cx + (x1 - x0) / 2.0 * t.cos(), cy + (y1 - y0) / 2.0 * t.sin()]
                 })
                 .collect(),
+            ShapeKind::Rounded => {
+                let r = ((x1 - x0).min(y1 - y0) * 0.22).min(24.0);
+                // Vier Viertelkreise; die Geraden ergeben sich dazwischen.
+                let mut v: Vec<[f32; 2]> = [(x1 - r, y0 + r, -90.0f32), (x1 - r, y1 - r, 0.0), (x0 + r, y1 - r, 90.0), (x0 + r, y0 + r, 180.0)]
+                    .into_iter()
+                    .flat_map(|(x, y, from)| (0..=8).map(move |i| (from + i as f32 * 11.25).to_radians()).map(move |t| [x + r * t.cos(), y + r * t.sin()]))
+                    .collect();
+                v.push(v[0]);
+                v
+            }
+            ShapeKind::Pentagon | ShapeKind::Hexagon | ShapeKind::Star => {
+                let (n, inner) = match self {
+                    ShapeKind::Pentagon => (5, 1.0),
+                    ShapeKind::Hexagon => (6, 1.0),
+                    _ => (10, 0.42),
+                };
+                // Die Spitze zeigt nach oben, beim Sechseck liegt eine zur Seite.
+                let turn = if self == ShapeKind::Hexagon { 0.0 } else { -std::f32::consts::FRAC_PI_2 };
+                (0..=n)
+                    .map(|i| {
+                        let t = turn + (i % n) as f32 / n as f32 * std::f32::consts::TAU;
+                        let k = if i % n % 2 == 1 { inner } else { 1.0 };
+                        [cx + (x1 - x0) / 2.0 * k * t.cos(), cy + (y1 - y0) / 2.0 * k * t.sin()]
+                    })
+                    .collect()
+            }
             ShapeKind::Axes => {
                 let mut v = arrow([x0, cy], [x1, cy]);
                 v.extend([[x1, cy], [cx, cy], [cx, y1]]);

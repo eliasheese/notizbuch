@@ -67,6 +67,46 @@ pub fn can_fill(pts: &[[f32; 2]]) -> bool {
     (total.abs() - std::f32::consts::TAU).abs() < 0.1
 }
 
+/// Nimmt aus einem Strich nur das heraus, was im Kreis um `q` liegt. `None`: nicht berührt.
+pub fn erase_part(s: &Stroke, q: [f32; 2], reach: f32) -> Option<Vec<Stroke>> {
+    let inside = |p: [f32; 2]| (p[0] - q[0]).hypot(p[1] - q[1]) <= reach;
+    let mut parts: Vec<Vec<[f32; 2]>> = vec![vec![]];
+    let mut hit = false;
+    let at = |a: [f32; 2], b: [f32; 2], t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    if let Some(&first) = s.pts.first() {
+        if inside(first) {
+            hit = true;
+        } else {
+            parts[0].push(first);
+        }
+    }
+    for w in s.pts.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let (d, f) = ([b[0] - a[0], b[1] - a[1]], [a[0] - q[0], a[1] - q[1]]);
+        let (aa, bb, cc) = (d[0] * d[0] + d[1] * d[1], 2.0 * (f[0] * d[0] + f[1] * d[1]), f[0] * f[0] + f[1] * f[1] - reach * reach);
+        let disc = bb * bb - 4.0 * aa * cc;
+        if aa > 0.0 && disc > 0.0 {
+            // Eintritt und Austritt entlang der Strecke (0 = a, 1 = b).
+            let (t0, t1) = ((-bb - disc.sqrt()) / (2.0 * aa), (-bb + disc.sqrt()) / (2.0 * aa));
+            if t0 < 1.0 && t1 > 0.0 {
+                hit = true;
+                if t0 > 0.0 {
+                    parts.last_mut().unwrap().push(at(a, b, t0));
+                }
+                parts.push(vec![]);
+                if t1 < 1.0 {
+                    parts.last_mut().unwrap().extend([at(a, b, t1), b]);
+                }
+                continue;
+            }
+        }
+        if !inside(b) {
+            parts.last_mut().unwrap().push(b);
+        }
+    }
+    hit.then(|| parts.into_iter().filter(|p| p.len() > 1).map(|pts| Stroke { pts, fill: None, ..s.clone() }).collect())
+}
+
 const COLORS: [Rgb; 6] = [[0, 0, 0], [0xD1, 0x24, 0x2F], [0xF0, 0x8C, 0x00], [0x2F, 0x9E, 0x44], [0x1C, 0x6E, 0xD6], [0x7B, 0x3F, 0xC4]];
 
 fn thicker(mm: f32, factor: f32) -> f32 {
@@ -74,7 +114,35 @@ fn thicker(mm: f32, factor: f32) -> f32 {
 }
 
 /// Kleine Leiste über der Lasso-Auswahl: Farbe und Strichstärke der ausgewählten Striche.
-pub fn selection_bar(ctx: &egui::Context, around: Rect, page: &mut Page, sel: &[usize]) {
+/// Vergrößert (`factor`) oder dreht (um 90° im Uhrzeigersinn) die Striche um ihre gemeinsame Mitte.
+pub fn transform(strokes: &mut [Stroke], sel: &[usize], factor: f32, turn: bool) {
+    let points = || sel.iter().filter_map(|&i| strokes.get(i)).flat_map(|s| s.pts.iter().copied());
+    let Some(first) = points().next() else { return };
+    let (min, max) = points().fold((first, first), |(a, b), p| ([a[0].min(p[0]), a[1].min(p[1])], [b[0].max(p[0]), b[1].max(p[1])]));
+    let c = [(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0];
+    for &i in sel {
+        if let Some(s) = strokes.get_mut(i) {
+            for p in &mut s.pts {
+                let (mut x, mut y) = ((p[0] - c[0]) * factor, (p[1] - c[1]) * factor);
+                if turn {
+                    (x, y) = (-y, x);
+                }
+                *p = [c[0] + x, c[1] + y];
+            }
+        }
+    }
+}
+
+/// Hängt Kopien der Striche leicht versetzt an und gibt ihre Nummern zurück.
+pub fn duplicate(strokes: &mut Vec<Stroke>, sel: &[usize]) -> Vec<usize> {
+    let mut copies: Vec<Stroke> = sel.iter().filter_map(|&i| strokes.get(i).cloned()).collect();
+    copies.iter_mut().flat_map(|s| s.pts.iter_mut()).for_each(|p| *p = [p[0] + 16.0, p[1] + 16.0]);
+    let start = strokes.len();
+    strokes.extend(copies);
+    (start..strokes.len()).collect()
+}
+
+pub fn selection_bar(ctx: &egui::Context, around: Rect, page: &mut Page, sel: &mut Vec<usize>) {
     let pos = pos2(around.left(), (around.top() - 40.0).max(ctx.screen_rect().top() + 8.0));
     egui::Area::new(Id::new("lasso_bar")).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
         egui::Frame::popup(ui.style()).show(ui, |ui| {
@@ -84,7 +152,7 @@ pub fn selection_bar(ctx: &egui::Context, around: Rect, page: &mut Page, sel: &[
                     ui.painter().circle_filled(r.center(), if resp.hovered() { 9.0 } else { 8.0 }, Color32::from_rgb(rgb[0], rgb[1], rgb[2]));
                     ui.painter().circle_stroke(r.center(), 9.0, egui::Stroke::new(0.5, Color32::GRAY));
                     if resp.clicked() {
-                        for &i in sel {
+                        for &i in sel.iter() {
                             if let Some(s) = page.strokes.get_mut(i) {
                                 s.color = rgb;
                             }
@@ -97,14 +165,14 @@ pub fn selection_bar(ctx: &egui::Context, around: Rect, page: &mut Page, sel: &[
                 let filled = picked().any(|s| s.fill.is_some());
                 let dashed = picked().any(|s| s.dashed);
                 if ui.selectable_label(dashed, "Gestrichelt").clicked() {
-                    for &i in sel {
+                    for &i in sel.iter() {
                         if let Some(s) = page.strokes.get_mut(i) {
                             s.dashed = !dashed;
                         }
                     }
                 }
                 if fillable && ui.selectable_label(filled, "Füllen").clicked() {
-                    for &i in sel {
+                    for &i in sel.iter() {
                         if let Some(s) = page.strokes.get_mut(i).filter(|s| can_fill(&s.pts)) {
                             s.fill = (!filled).then_some(s.color);
                         }
@@ -112,12 +180,25 @@ pub fn selection_bar(ctx: &egui::Context, around: Rect, page: &mut Page, sel: &[
                 }
                 for (label, factor) in [("Dünner", 0.75), ("Dicker", 4.0 / 3.0)] {
                     if ui.button(label).clicked() {
-                        for &i in sel {
+                        for &i in sel.iter() {
                             if let Some(s) = page.strokes.get_mut(i) {
                                 s.mm = thicker(s.mm, factor);
                             }
                         }
                     }
+                }
+                ui.separator();
+                if ui.button("Größer").clicked() {
+                    transform(&mut page.strokes, sel, 1.25, false);
+                }
+                if ui.button("Kleiner").clicked() {
+                    transform(&mut page.strokes, sel, 0.8, false);
+                }
+                if ui.button("Drehen").on_hover_text("Um 90° nach rechts").clicked() {
+                    transform(&mut page.strokes, sel, 1.0, true);
+                }
+                if ui.button("Duplizieren").clicked() {
+                    *sel = duplicate(&mut page.strokes, sel);
                 }
             });
         });
@@ -160,6 +241,29 @@ mod tests {
         assert!(can_fill(&crate::extras::ShapeKind::Ellipse.points([0.0, 0.0], [40.0, 20.0], false)));
         assert!(!can_fill(&square[..4]));
         assert!(!can_fill(&[[0.0, 0.0], [10.0, 0.0], [5.0, 3.0], [5.0, 10.0], [0.0, 0.0]]));
+    }
+
+    #[test]
+    fn selection_scales_turns_and_duplicates() {
+        let s = Stroke { kind: crate::model::InkKind::Pen, color: [0, 0, 0], mm: 0.5, pts: vec![[0.0, 0.0], [10.0, 0.0]], fill: None, dashed: false };
+        let mut all = vec![s];
+        transform(&mut all, &[0], 2.0, false);
+        assert_eq!(all[0].pts, [[-5.0, 0.0], [15.0, 0.0]]);
+        transform(&mut all, &[0], 1.0, true);
+        assert_eq!(all[0].pts, [[5.0, -10.0], [5.0, 10.0]]);
+        assert_eq!(duplicate(&mut all, &[0]), [1]);
+        assert_eq!(all[1].pts[0], [21.0, 6.0]);
+    }
+
+    #[test]
+    fn the_partial_eraser_cuts_a_gap() {
+        let s = Stroke { kind: crate::model::InkKind::Pen, color: [0, 0, 0], mm: 0.5, pts: vec![[0.0, 0.0], [100.0, 0.0]], fill: None, dashed: false };
+        let parts = erase_part(&s, [50.0, 0.0], 10.0).unwrap();
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0].pts, [[0.0, 0.0], [40.0, 0.0]]);
+        assert!((parts[1].pts[0][0] - 60.0).abs() < 0.01 && parts[1].pts[1] == [100.0, 0.0]);
+        assert!(erase_part(&s, [50.0, 20.0], 10.0).is_none());
+        assert_eq!(erase_part(&s, [0.0, 0.0], 200.0).unwrap().len(), 0);
     }
 
     #[test]

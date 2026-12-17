@@ -109,6 +109,8 @@ pub struct App {
     pub pencil: (Rgb, f32),
     pub highlighter: (Rgb, f32),
     pub eraser_mm: f32,
+    /// Radierer nimmt nur das Berührte weg statt ganzer Striche.
+    pub eraser_partial: bool,
     pub last_highlight: Rgb,
     pub last_font_color: Rgb,
 
@@ -334,6 +336,7 @@ impl App {
             pencil: DEFAULT_PENCIL,
             highlighter: DEFAULT_HIGHLIGHTER,
             eraser_mm: ERASER_MM[2],
+            eraser_partial: false,
             last_highlight: style::HIGHLIGHTS[0],
             last_font_color: style::NAV_COLORS[3],
             focus: None,
