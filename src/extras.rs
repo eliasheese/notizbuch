@@ -432,6 +432,52 @@ impl App {
     }
 }
 
+/// Jede Zeile wird ein Absatz, die Zellen durch Tabulatoren getrennt.
+pub fn table_to_paras(cells: &[Vec<String>]) -> Vec<Paragraph> {
+    cells.iter().map(|r| Paragraph::new(&r.join("\t"))).collect()
+}
+
+/// Zeilen mit Tabulator, Semikolon oder Komma als Trenner werden Zellen.
+pub fn paras_to_cells(paras: &[Paragraph]) -> Option<Vec<Vec<String>>> {
+    let lines: Vec<&str> = paras.iter().map(|p| p.text.as_str()).filter(|t| !t.trim().is_empty()).collect();
+    let sep = ['\t', ';', ','].into_iter().find(|s| lines.iter().any(|l| l.contains(*s)))?;
+    let mut rows: Vec<Vec<String>> = lines.iter().map(|l| l.split(sep).map(|c| c.trim().to_string()).collect()).collect();
+    let cols = rows.iter().map(Vec::len).max()?;
+    rows.iter_mut().for_each(|r| r.resize(cols, String::new()));
+    Some(rows)
+}
+
+impl App {
+    pub fn table_to_text(&mut self) {
+        let Some((cid, ..)) = self.cur_table() else {
+            self.status = "Klicke zuerst in eine Tabellenzelle".into();
+            return;
+        };
+        let Some(c) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|c| c.id == cid)) else { return };
+        if let Body::Table { cells, .. } = &c.body {
+            c.body = Body::Text { paras: table_to_paras(cells) };
+            self.reset_focus();
+        }
+    }
+
+    pub fn text_to_table(&mut self) {
+        let cid = self.target_para().map(|t| t.0).or(self.selected);
+        let Some(c) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|c| Some(c.id) == cid)) else {
+            self.status = "Klicke zuerst in den Text".into();
+            return;
+        };
+        let Body::Text { paras } = &c.body else { return };
+        let Some(cells) = paras_to_cells(paras) else {
+            self.status = "Trenne die Spalten mit Tabulator, Semikolon oder Komma".into();
+            return;
+        };
+        let widths = vec![120.0; cells[0].len()];
+        c.w = widths.iter().sum();
+        c.body = Body::Table { cells, widths, borders: true, style: Default::default() };
+        self.reset_focus();
+    }
+}
+
 pub fn open_path(p: &Path) -> bool {
     if !p.exists() {
         return false;
@@ -813,5 +859,18 @@ mod section_template_tests {
         lib.apply_section_template(sid, &mut page);
         assert_eq!(page.items.len(), 1);
         assert_ne!(page.items[0].id, old);
+    }
+}
+
+#[cfg(test)]
+mod table_text_tests {
+    use super::*;
+
+    #[test]
+    fn text_and_tables_convert_both_ways() {
+        let cells = paras_to_cells(&[Paragraph::new("a; b"), Paragraph::new(""), Paragraph::new("c")]).unwrap();
+        assert_eq!(cells, [["a", "b"], ["c", ""]]);
+        assert_eq!(table_to_paras(&cells)[0].text, "a\tb");
+        assert!(paras_to_cells(&[Paragraph::new("nur ein Satz")]).is_none());
     }
 }

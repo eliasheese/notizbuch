@@ -255,7 +255,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
         ui.menu_button("▾", |ui| {
             ui.label("Hervorhebung");
             ui.horizontal(|ui| {
-                for h in style::HIGHLIGHTS {
+                for h in style::HIGHLIGHTS.into_iter().chain(app.lib.settings.own_highlights.clone()) {
                     if swatch(ui, h, h == app.last_highlight, "Hervorheben") {
                         app.last_highlight = h;
                         app.apply_char(&ctx, CharOp::Highlight(Some(h)));
@@ -276,7 +276,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
             ui.label("Schriftfarbe");
             ui.horizontal_wrapped(|ui| {
                 ui.set_max_width(200.0);
-                for col in style::font_colors() {
+                for col in style::font_colors().into_iter().chain(app.lib.settings.own_colors.clone()) {
                     if swatch(ui, col, col == app.last_font_color, "Schriftfarbe") {
                         app.last_font_color = col;
                         app.apply_char(&ctx, CharOp::Color(Some(col)));
@@ -734,6 +734,9 @@ fn table_group(app: &mut App, ui: &mut Ui) {
             }
         }
         ui.end_row();
+        if btn(ui, "In Text", "Tabelle in Text umwandeln") {
+            app.table_to_text();
+        }
         if btn(ui, "Kopfzeile", "Erste Zeile hervorheben ein/aus") {
             app.table_op("header");
         }
@@ -893,7 +896,7 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
     match app.tool {
         Tool::Ink(_) | Tool::Shape(_) => {
             let kind = kind.unwrap_or(InkKind::Pen);
-            let (colors, sizes): (Vec<Rgb>, &[f32]) = match kind {
+            let (mut colors, sizes): (Vec<Rgb>, &[f32]) = match kind {
                 InkKind::Highlighter => (
                     vec![style::DEFAULT_HIGHLIGHTER.0, [0x00, 0xFF, 0x00], [0x00, 0xFF, 0xFF], [0xFF, 0x00, 0xFF], [0xFF, 0x80, 0x00], [0x00, 0x80, 0xFF]],
                     &HIGHLIGHTER_MM,
@@ -904,6 +907,7 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
                     (v, &PEN_MM)
                 }
             };
+            colors.extend(if kind == InkKind::Highlighter { &app.lib.settings.own_highlights } else { &app.lib.settings.own_colors });
             let slot = match kind {
                 InkKind::Pen => &mut app.pen,
                 InkKind::Pencil => &mut app.pencil,
@@ -911,7 +915,7 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
             };
             group(ui, "Farbe", |ui| {
                 for (i, col) in colors.into_iter().enumerate() {
-                    if i == 9 {
+                    if i > 0 && i % 9 == 0 {
                         ui.end_row();
                     }
                     if swatch(ui, col, slot.0 == col, "Farbe") {

@@ -14,6 +14,31 @@ fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
     ui.end_row();
 }
 
+/// Eigene Farben: ein Klick entfernt, rechts daneben kommt eine neue dazu.
+fn colors(ui: &mut Ui, key: &str, list: &mut Vec<crate::model::Rgb>) {
+    ui.horizontal_wrapped(|ui| {
+        ui.set_max_width(300.0);
+        let mut gone = None;
+        for (i, c) in list.iter().enumerate() {
+            let (r, resp) = ui.allocate_exact_size(vec2(20.0, 20.0), egui::Sense::click());
+            ui.painter().circle_filled(r.center(), if resp.hovered() { 9.0 } else { 8.0 }, egui::Color32::from_rgb(c[0], c[1], c[2]));
+            if resp.on_hover_text("Entfernen").clicked() {
+                gone = Some(i);
+            }
+        }
+        if let Some(i) = gone {
+            list.remove(i);
+        }
+        let id = egui::Id::new(("new_color", key));
+        let mut new: crate::model::Rgb = ui.data(|d| d.get_temp(id)).unwrap_or([0x8E, 0x44, 0xAD]);
+        ui.color_edit_button_srgb(&mut new);
+        if ui.button("+").on_hover_text("Farbe merken").clicked() && !list.contains(&new) && list.len() < 16 {
+            list.push(new);
+        }
+        ui.data_mut(|d| d.insert_temp(id, new));
+    });
+}
+
 /// Liste der Kürzel mit einer Zeile zum Hinzufügen.
 fn shortcuts(ui: &mut Ui, list: &mut Vec<(String, String)>) {
     let mut gone = None;
@@ -105,6 +130,8 @@ fn contents(app: &mut App, ui: &mut Ui) {
                     }
                 });
             });
+            row(ui, "Eigene Farben", |ui| colors(ui, "color", &mut s.own_colors));
+            row(ui, "Eigene Markerfarben", |ui| colors(ui, "highlight", &mut s.own_highlights));
             row(ui, "Standard-Schriftgröße", |ui| {
                 egui::ComboBox::from_id_salt("prefs_size").icon(mac::combo_icon).width(80.0).selected_text(format!("{}", s.default_size)).show_ui(ui, |ui| {
                     for v in style::FONT_SIZES {
