@@ -139,6 +139,15 @@ pub fn status_bar(app: &mut App, ctx: &egui::Context) {
                         app.zoom = (app.zoom - 0.1).max(0.25);
                     }
                     ui.add_space(10.0);
+                    if app.save_failed {
+                        ui.label(RichText::new("Nicht gespeichert").font(small.clone()).color(egui::Color32::from_rgb(0xD1, 0x24, 0x2F)))
+                            .on_hover_text("Das letzte Speichern ist fehlgeschlagen. Die App versucht es weiter.");
+                        ui.add_space(14.0);
+                    } else if !app.read_only {
+                        let pending = app.last_change > app.last_save;
+                        ui.label(RichText::new(if pending { "Speichert …" } else { "Gespeichert" }).font(small.clone()).color(p.tertiary));
+                        ui.add_space(14.0);
+                    }
                     if let Some(pg) = app.cur_page() {
                         ui.label(RichText::new(format!("Geändert {}", short_date(pg.modified.max(pg.created)))).font(small.clone()).color(p.tertiary));
                         let n = crate::typing::count(pg);
