@@ -150,6 +150,10 @@ pub fn parse(source: &str) -> (Option<String>, Vec<Block>) {
         } else if let Some(target) = image(t) {
             flush(&mut paras, &mut blocks);
             blocks.push(Block::Image(target));
+        } else if matches!(t, "---" | "***" | "___") {
+            let mut p = Paragraph::new("");
+            p.rule = true;
+            paras.push(p);
         } else if t.is_empty() {
             if paras.last().is_some_and(|p| !p.text.is_empty()) {
                 paras.push(Paragraph::new(""));

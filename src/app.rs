@@ -433,6 +433,7 @@ impl App {
             if let Some(state) = app.window.load(&app.data_dir) {
                 app.zoom = state.zoom.clamp(0.25, 4.0);
                 app.nav_hidden = state.nav_hidden;
+                state.apply_panels(&cc.egui_ctx);
             }
         }
         if app.lib.settings.reopen_last {
@@ -792,6 +793,23 @@ impl App {
     }
 
     /// The paragraph the formatting commands act on.
+    /// Trennlinie über dem Absatz, in dem gerade geschrieben wird; sonst ein neues Notizfeld mit Linie.
+    pub fn insert_rule(&mut self) {
+        if let Some((cid, pi)) = self.target_para() {
+            let para = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|c| c.id == cid)).and_then(|c| match &mut c.body {
+                crate::model::Body::Text { paras } => paras.get_mut(pi),
+                _ => None,
+            });
+            if let Some(p) = para {
+                p.rule = true;
+                return;
+            }
+        }
+        let mut p = crate::model::Paragraph::new("");
+        p.rule = true;
+        self.new_container_with(p);
+    }
+
     pub fn target_para(&self) -> Option<(u64, usize)> {
         let (cid, pi) = self.focus.or(self.last_focus)?;
         let page = self.cur_page()?;
