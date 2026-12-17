@@ -29,6 +29,7 @@ pub enum Cmd {
     ExportIcs,
     FullBackup,
     CheckLibrary,
+    Guide,
     ExportPdf,
     ExportMd,
     ExportHtml,
@@ -313,7 +314,7 @@ impl App {
             MItem::Sub("Fälligkeit".into(), vec![item("Heute fällig", Cmd::Due(Some(0))), item("Morgen fällig", Cmd::Due(Some(1))), item("In einer Woche fällig", Cmd::Due(Some(7))), item("Fälligkeit entfernen", Cmd::Due(None))]),
         ];
         let window = vec![];
-        let help = vec![item("Tastaturkurzbefehle und Eingabehilfen", Cmd::Help)];
+        let help = vec![item("Anleitungen", Cmd::Guide), item("Tastaturkurzbefehle und Eingabehilfen", Cmd::Help)];
         vec![("Notizbuch", app_menu), ("Ablage", file), ("Bearbeiten", edit), ("Darstellung", view), ("Einfügen", insert), ("Format", format), ("Fenster", window), ("Hilfe", help)]
     }
 
@@ -338,6 +339,7 @@ impl App {
             Cmd::About => macos::about_panel(),
             Cmd::Prefs => self.show_prefs = true,
             Cmd::Help => self.show_help = true,
+            Cmd::Guide => self.guide = Some(self.guide.unwrap_or(0)),
             Cmd::NewNotebook => self.add_notebook(),
             Cmd::NewSection => self.add_section(),
             Cmd::NewPage => self.add_page(0, ""),

@@ -1,0 +1,55 @@
+# Erste Schritte
+Ein Notizbuch enthält Abschnitte, ein Abschnitt enthält Seiten. Links stehen Notizbücher und Abschnitte, daneben die Seiten.
+
+- Neue Seite: ⌘N. Neue Unterseite: ⌥⌘N. Neuer Abschnitt: ⌘T.
+- Klicke irgendwo auf die Seite und schreibe los. Jedes Notizfeld lässt sich am oberen Rand verschieben.
+- Alles wird von selbst gespeichert.
+- ⌘O öffnet eine Seite über ihren Namen, ⇧⌘P zeigt alle Befehle.
+
+# Schreiben
+- „- “ oder „* “ beginnt eine Aufzählung, „1. “ eine Nummerierung, „[ ] “ eine Aufgabe.
+- „# “, „## “ und „### “ machen Überschriften, „> “ ein Zitat.
+- **fett**, *kursiv*, ~~durchgestrichen~~ werden beim Tippen übernommen.
+- Ein „/“ öffnet das Menü zum Einfügen.
+- „---“ in einer leeren Zeile zieht eine Trennlinie.
+- Eigene Kürzel („mfg“) legst du unter Einstellungen › Schreiben an.
+
+# Seiten verbinden
+- Tippe „[[“ und wähle eine Seite. Ein ⌘-Klick auf den Link öffnet sie.
+- Unter dem Titel steht, welche Seiten hierher verlinken oder den Titel erwähnen.
+- ⌘[ und ⌘] gehen zurück und wieder vor.
+- Ablage › Tagesnotiz (⇧⌘T) und Wochennotiz öffnen die Seite für heute oder diese Woche.
+
+# Formeln und Rechnen
+- ⌥⌘M oder ⌥= beginnt eine Formel. LaTeX-Kenntnisse brauchst du nicht; die Zeichen stehen im Ribbon.
+- „12*3= “ und ein Leerzeichen setzen das Ergebnis ein. „a = 5“ gilt in späteren Zeilen desselben Felds.
+- „5 km in m= “ rechnet Einheiten um.
+- „2x+3=7 => “ löst die Gleichung.
+- In Tabellen rechnen Zellen mit „=“, etwa =SUMME(A1:A3).
+
+# Zeichnen
+- Im Reiter „Zeichnen“ wählst du Stift, Bleistift, Marker, Radierer oder eine Form.
+- Mit dem Lasso umkreist du Striche und kannst sie färben, vergrößern, drehen oder duplizieren.
+- Stifte, die du oft brauchst, merkst du dir unter „Meine Stifte“.
+
+# Ordnen und Finden
+- ⌘F sucht in allen Notizen, auch bei kleinen Tippfehlern. Suchen lassen sich merken.
+- ⌘1 bis ⌘9 setzen Tags, ⌘0 entfernt sie. Offene Aufgaben findest du unten links.
+- Gelöschte Seiten liegen 60 Tage im Papierkorb.
+- Rechtsklick auf einen Abschnitt legt Farbe, Vorlage für neue Seiten und Kennwort fest.
+
+# Vorlagen
+- Eine Seite lässt sich als eigene Vorlage speichern.
+- In Vorlagen werden {{datum}}, {{uhrzeit}}, {{wochentag}}, {{kw}} und {{jahr}} beim Anlegen ersetzt.
+
+# Geschützte Abschnitte
+- Rechtsklick auf den Abschnitt › „Kennwort festlegen“. Der Inhalt wird verschlüsselt.
+- Ein vergessenes Kennwort lässt sich nicht zurücksetzen.
+- ⌥⌘L sperrt sofort, sonst sperrt die App nach einiger Zeit von selbst.
+- Ältere Sicherungen enthalten den Inhalt weiterhin unverschlüsselt.
+
+# Sichern und Weitergeben
+- Ablage › Exportieren: PDF, Markdown, Webseite, Text oder Bild, für eine Seite, einen Abschnitt oder das Notizbuch.
+- Jeden Tag entsteht eine Sicherung. Ablage › „Automatische Sicherungen zeigen“.
+- Ablage › „Sicherung mit Bildern und Anhängen (ZIP)“ nimmt alles mit.
+- Ablage › „Bibliothek prüfen“ meldet fehlende Dateien.
