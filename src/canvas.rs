@@ -191,6 +191,16 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
                     ]);
                 }
 
+                // Jeder Klick auf die Seite hebt die Auswahl auf; das getroffene Element wählt sich beim
+                // Loslassen selbst. Klicks in Menüs und Leisten darüber zählen nicht.
+                let pressed = ui.input(|i| i.pointer.primary_pressed().then(|| i.pointer.interact_pos()).flatten());
+                if pressed.is_some_and(|p| ui.clip_rect().contains(p) && ui.ctx().layer_id_at(p).map_or(true, |l| l == ui.layer_id())) {
+                    app.selected = None;
+                    if app.tool == Tool::Type {
+                        app.sel_strokes.clear();
+                    }
+                }
+
                 // Click on empty paper: new note container there.
                 if app.tool == Tool::Type && bg_resp.clicked() {
                     app.selected = None;
@@ -227,6 +237,10 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
 
                 draw_ink(app, &painter, origin, z, page);
                 ink_input(app, ui, rect, origin, z, page);
+                if app.tool == Tool::Type {
+                    pick_stroke(app, ui, origin, z, page);
+                }
+                delete_selection(app, ui, page);
             });
     });
     page.maths = std::mem::take(&mut app.maths);
@@ -418,7 +432,7 @@ fn container(
                 }
                 Body::Table { cells, widths, borders, style } => table_body(app, ui, cid, cells, widths, *borders, style, z, text_color),
                 Body::File { file, name, size } => file_body(app, ui, cid, file, name, *size, w, z),
-                Body::Image { file, h, .. } => image_body(app, ui, file, w, *h * z),
+                Body::Image { file, h, .. } => image_body(app, ui, cid, file, w, *h * z),
                 Body::Graph { expr, h, range } => graph_body(app, ui, cid, expr, range, w, *h * z, z, text_color),
             }
         })
@@ -464,8 +478,7 @@ fn container(
         cont.y = (cont.y + d.y).max(0.0);
     }
     if bar_resp.clicked() || bar_resp.drag_started() {
-        app.selected = Some(cont.id);
-        ui.memory_mut(|m| m.request_focus(Id::new(("cbar", cont.id))));
+        select(app, ui, cont.id);
     }
     if edge_resp.dragged() {
         let new_w = (cont.w + edge_resp.drag_delta().x / z).max(60.0);
@@ -486,6 +499,77 @@ fn container(
         let id = cont.id;
         let menu = app.card_menu_for(id, &cont.body);
         crate::macos::popup(menu);
+    }
+}
+
+/// Wählt ein Notizfeld aus und nimmt dem Text den Fokus, damit die Rücktaste das Feld löscht.
+fn select(app: &mut App, ui: &Ui, cid: u64) {
+    app.selected = Some(cid);
+    app.math = None;
+    ui.memory_mut(|m| {
+        if let Some(f) = m.focused() {
+            m.surrender_focus(f);
+        }
+    });
+}
+
+fn stroke_bounds(page: &Page, sel: &[usize], origin: egui::Pos2, z: f32) -> Option<Rect> {
+    let mut r: Option<Rect> = None;
+    for &i in sel {
+        for p in page.strokes.get(i).map(|s| s.pts.as_slice()).unwrap_or(&[]) {
+            let pt = origin + vec2(p[0], p[1]) * z;
+            let one = Rect::from_min_max(pt, pt);
+            r = Some(r.map(|x| x.union(one)).unwrap_or(one));
+        }
+    }
+    r.map(|x| x.expand(8.0))
+}
+
+/// Im Schreibmodus wählt ein einfacher Klick auf einen Strich diesen aus.
+fn pick_stroke(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mut Page) {
+    let over = ui.input(|i| i.pointer.interact_pos()).filter(|p| ui.clip_rect().contains(*p));
+    if let Some(p) = over {
+        let at = (p - origin) / z;
+        // Der oberste Strich zuerst.
+        let hit = page.strokes.iter().rposition(|s| crate::ink::hits(s, [at.x, at.y], 5.0 / z));
+        if let Some(hit) = hit {
+            // Zuletzt angelegt und damit oben: Notizfelder und Papier darunter bekommen den Klick nicht.
+            let r = ui.interact(Rect::from_center_size(p, vec2(6.0, 6.0)), Id::new("stroke_pick"), Sense::click());
+            if r.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                app.selected = None;
+                app.math = None;
+                app.sel_strokes = vec![hit];
+                ui.memory_mut(|m| {
+                    if let Some(f) = m.focused() {
+                        m.surrender_focus(f);
+                    }
+                });
+            }
+        }
+    }
+    if let Some(b) = stroke_bounds(page, &app.sel_strokes, origin, z) {
+        ui.painter().rect_stroke(b, 6.0, EStroke::new(1.5, style::accent()));
+        crate::ink::selection_bar(ui.ctx(), b, page, &app.sel_strokes);
+    }
+}
+
+/// Rücktaste und Entf löschen die Auswahl, solange kein Text bearbeitet wird.
+/// Hier und nicht bei den Kurzbefehlen, damit sich das Löschen rückgängig machen lässt.
+fn delete_selection(app: &mut App, ui: &Ui, page: &mut Page) {
+    let typing = ui.memory(|m| m.focused().is_some());
+    if typing || app.math.is_some() || !ui.input(|i| i.key_pressed(Key::Delete) || i.key_pressed(Key::Backspace)) {
+        return;
+    }
+    if !app.sel_strokes.is_empty() {
+        let sel = std::mem::take(&mut app.sel_strokes);
+        let mut idx = 0;
+        page.strokes.retain(|_| {
+            let keep = !sel.contains(&idx);
+            idx += 1;
+            keep
+        });
+    } else if let Some(id) = app.selected.take() {
+        page.items.retain(|c| c.id != id);
     }
 }
 
@@ -1307,6 +1391,9 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
     p.text(sheet.center(), egui::Align2::CENTER_CENTER, if playing { "■".into() } else if audio { "▶".into() } else { ext }, FontId::new(8.5 * z, crate::mac::ui_semibold()), pal.on_accent);
     p.text(r.left_top() + vec2(46.0, 8.0) * z, egui::Align2::LEFT_TOP, name, FontId::proportional(13.0 * z), pal.label);
     p.text(r.left_top() + vec2(46.0, 25.0) * z, egui::Align2::LEFT_TOP, crate::extras::size_text(size), FontId::proportional(11.0 * z), pal.secondary);
+    if resp.clicked() {
+        select(app, ui, cid);
+    }
     if audio && resp.clicked() {
         crate::macos::play_toggle(&path);
     } else if !audio && resp.double_clicked() {
@@ -1314,9 +1401,12 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
     }
 }
 
-fn image_body(app: &mut App, ui: &mut Ui, file: &str, w: f32, h: f32) {
+fn image_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, w: f32, h: f32) {
     let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
-    if resp.on_hover_text("Doppelklick zeigt das Bild groß").double_clicked() {
+    if resp.clicked() {
+        select(app, ui, cid);
+    }
+    if resp.on_hover_text("Klick wählt aus, Doppelklick zeigt das Bild groß").double_clicked() {
         app.viewer = Some(file.to_string());
     }
     if !app.textures.contains_key(file) {
@@ -1554,20 +1644,9 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
             ui.ctx().request_repaint();
         }
         Tool::Lasso => {
-            let bbox = |page: &Page, sel: &[usize]| -> Option<Rect> {
-                let mut r: Option<Rect> = None;
-                for &i in sel {
-                    for p in page.strokes.get(i).map(|s| s.pts.as_slice()).unwrap_or(&[]) {
-                        let pt = origin + vec2(p[0], p[1]) * z;
-                        let one = Rect::from_min_max(pt, pt);
-                        r = Some(r.map(|x| x.union(one)).unwrap_or(one));
-                    }
-                }
-                r.map(|x| x.expand(8.0))
-            };
             if ov.drag_started() {
                 let start = ui.input(|i| i.pointer.press_origin());
-                let inside = start.zip(bbox(page, &app.sel_strokes)).map(|(p, b)| b.contains(p)).unwrap_or(false);
+                let inside = start.zip(stroke_bounds(page, &app.sel_strokes, origin, z)).map(|(p, b)| b.contains(p)).unwrap_or(false);
                 app.lasso_move = inside;
                 if !inside {
                     app.sel_strokes.clear();
@@ -1611,18 +1690,9 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
                 line.extend(line.first().copied());
                 ui.painter().extend(Shape::dashed_line(&line, EStroke::new(1.2, style::accent()), 5.0, 4.0));
             }
-            if let Some(b) = bbox(page, &app.sel_strokes) {
+            if let Some(b) = stroke_bounds(page, &app.sel_strokes, origin, z) {
                 ui.painter().rect_stroke(b, 6.0, EStroke::new(1.5, style::accent()));
                 crate::ink::selection_bar(ui.ctx(), b, page, &app.sel_strokes);
-                if ui.input(|i| i.key_pressed(Key::Delete) || i.key_pressed(Key::Backspace)) {
-                    let sel = std::mem::take(&mut app.sel_strokes);
-                    let mut idx = 0;
-                    page.strokes.retain(|_| {
-                        let keep = !sel.contains(&idx);
-                        idx += 1;
-                        keep
-                    });
-                }
             }
         }
         Tool::Type => {}

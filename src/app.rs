@@ -1205,14 +1205,6 @@ impl App {
         self.painter = None;
     }
 
-    pub fn delete_selected_container(&mut self) {
-        if let Some(sel) = self.selected.take() {
-            if let Some(p) = self.cur_page_mut() {
-                p.items.retain(|c| c.id != sel);
-            }
-        }
-    }
-
     // ------------------------------------------------------------ undo
 
     pub fn can_undo(&self) -> bool {
@@ -1425,12 +1417,16 @@ impl App {
             self.full_page = !self.full_page;
         }
         let typing = ctx.memory(|m| m.focused().is_some());
-        if !typing && self.math.is_none() && self.selected.is_some() && (k(Modifiers::NONE, Key::Delete) || k(Modifiers::NONE, Key::Backspace)) {
-            self.delete_selected_container();
-        }
-        if !typing && k(Modifiers::NONE, Key::Escape) {
-            self.tool = Tool::Type;
-            self.selected = None;
+        // Escape wird nur gelesen, nicht verbraucht: Befehlspalette, Bildansicht und Dialoge brauchen es auch.
+        // Die Suche verliert beim selben Tastendruck den Fokus, deshalb gilt sie hier schon als verlassen.
+        if ctx.input(|i| i.key_pressed(Key::Escape)) && self.palette.is_none() && self.viewer.is_none() && self.math.is_none() {
+            if self.right != RightPanel::None {
+                self.right = RightPanel::None;
+            } else if !typing {
+                self.tool = Tool::Type;
+                self.selected = None;
+                self.sel_strokes.clear();
+            }
         }
         // Ctrl + mouse wheel zooms the page.
         let zd = ctx.input(|i| i.zoom_delta());
