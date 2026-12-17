@@ -375,6 +375,18 @@ pub fn migrate(dir: &Path, lib: &Library) -> Result<Store, String> {
     Ok(store)
 }
 
+/// Belegt den Datenordner, solange die zurückgegebene Datei offen ist. `Err`, wenn er schon belegt ist.
+/// Lässt sich gar nicht sperren (etwa weil der Ordner fehlt und nicht angelegt werden kann), geht es ohne.
+pub fn claim(dir: &Path) -> Result<Option<std::fs::File>, ()> {
+    let _ = std::fs::create_dir_all(dir);
+    let Ok(file) = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join("sperre")) else { return Ok(None) };
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(std::fs::TryLockError::WouldBlock) => Err(()),
+        Err(_) => Ok(None),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -395,6 +407,16 @@ mod tests {
                 std::fs::read(&p).unwrap().windows(needle.len()).any(|w| w == needle.as_bytes())
             }
         })
+    }
+
+    #[test]
+    fn only_one_instance() {
+        let dir = temp("claim");
+        let first = claim(&dir).unwrap();
+        assert!(first.is_some() && claim(&dir).is_err());
+        drop(first);
+        assert!(claim(&dir).unwrap().is_some());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
