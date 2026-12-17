@@ -17,6 +17,7 @@ pub enum Cmd {
     QuickNote,
     ImportPdf,
     ImportBackup,
+    ImportCsv,
     ExportPdf,
     ExportMd,
     ExportHtml,
@@ -150,6 +151,7 @@ impl App {
             keyed("Schnelle Notiz", Cmd::QuickNote, "n", CMD | CTRL),
             MItem::Sep,
             item("PDF als Ausdruck einfügen …", Cmd::ImportPdf),
+            item("CSV als Tabelle einfügen …", Cmd::ImportCsv),
             item("Sicherung importieren …", Cmd::ImportBackup),
             MItem::Sep,
             MItem::Sub(
@@ -207,6 +209,7 @@ impl App {
         let insert = vec![
             item("Notizfeld", Cmd::InsertNote),
             item("Tabelle", Cmd::InsertTable),
+            item("CSV als Tabelle …", Cmd::ImportCsv),
             item("Bild …", Cmd::InsertImage),
             item("Datei anhängen …", Cmd::InsertFile),
             item("PDF als Ausdruck …", Cmd::ImportPdf),
@@ -290,6 +293,7 @@ impl App {
             Cmd::QuickNote => self.quick_note(),
             Cmd::ImportPdf => self.import_pdf(),
             Cmd::ImportBackup => crate::export::restore_backup(self),
+            Cmd::ImportCsv => self.choose_csv(),
             Cmd::ExportPdf => self.export_pdf(),
             Cmd::ExportMd => crate::export::export_page(self, "md"),
             Cmd::ExportHtml => crate::export::export_page(self, "html"),

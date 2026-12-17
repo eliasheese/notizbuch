@@ -80,6 +80,14 @@ pub const TEMPLATES: &[Template] = &[
             b.text(48.0, 520.0, 640.0, vec![head("Übungsaufgaben"), Paragraph::new("").with_list(ListKind::Number, 0)]);
         },
     },
+    Template {
+        group: "Studium",
+        name: "Lernkarten",
+        build: |b| {
+            b.text(48.0, 130.0, 640.0, vec![Paragraph::new("Thema: ")]);
+            b.table(48.0, 180.0, &[300.0, 340.0], &[&["Frage", "Antwort"], &[], &[], &[], &[], &[], &[]]);
+        },
+    },
     Template { group: "Studium", name: "Collegeblock", build: |b| b.page.lines = Lines::RuleCollege },
     Template { group: "Studium", name: "Kariertes Papier", build: |b| b.page.lines = Lines::GridSmall },
     Template {
@@ -125,6 +133,35 @@ pub const TEMPLATES: &[Template] = &[
             );
             b.text(48.0, 340.0, 360.0, vec![head("Wochenende"), item()]);
             b.text(430.0, 340.0, 360.0, vec![head("Ziele der Woche"), todo(""), todo("")]);
+        },
+    },
+    Template {
+        group: "Planung",
+        name: "Kanban",
+        build: |b| {
+            b.text(48.0, 130.0, 260.0, vec![head("Offen"), todo(""), todo(""), todo("")]);
+            b.text(330.0, 130.0, 260.0, vec![head("In Arbeit"), todo(""), todo("")]);
+            b.text(612.0, 130.0, 260.0, vec![head("Fertig"), Paragraph::new("").with_tag(0, true)]);
+        },
+    },
+    Template {
+        group: "Privat",
+        name: "Tagebuch",
+        build: |b| {
+            b.text(48.0, 130.0, 640.0, vec![Paragraph::new(&format!("Datum: {}", date_text(now_secs()))), Paragraph::new("Stimmung: ")]);
+            b.text(48.0, 210.0, 640.0, vec![head("Heute passiert"), Paragraph::new("")]);
+            b.text(48.0, 380.0, 640.0, vec![head("Dankbar für"), item()]);
+            b.text(48.0, 480.0, 640.0, vec![head("Morgen"), todo("")]);
+        },
+    },
+    Template {
+        group: "Privat",
+        name: "Rezept",
+        build: |b| {
+            b.text(48.0, 130.0, 640.0, vec![Paragraph::new("Portionen: "), Paragraph::new("Zeit: ")]);
+            b.table(48.0, 200.0, &[120.0, 120.0, 300.0], &[&["Menge", "Einheit", "Zutat"], &[], &[], &[], &[], &[]]);
+            b.text(48.0, 380.0, 640.0, vec![head("Zubereitung"), Paragraph::new("").with_list(ListKind::Number, 0)]);
+            b.text(48.0, 500.0, 640.0, vec![head("Notizen"), Paragraph::new("")]);
         },
     },
     color_page!("Gelb", [0xFF, 0xF4, 0xB8]),
@@ -647,6 +684,21 @@ mod tests {
         assert_eq!(n(ShapeKind::Ellipse), Some(73));
         let scribble: Vec<[f32; 2]> = (0..80).map(|i| [i as f32 * 2.0, 60.0 * (i as f32 * 0.6).sin()]).collect();
         assert!(recognize(&scribble).is_none());
+    }
+
+    #[test]
+    fn templates_build_and_groups_stay_together() {
+        let mut groups: Vec<&str> = TEMPLATES.iter().map(|t| t.group).collect();
+        groups.dedup();
+        let mut unique = groups.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), groups.len());
+        let mut lib = Library::sample();
+        for t in TEMPLATES {
+            let mut b = Builder { lib: &mut lib, page: Page::new(0, "") };
+            (t.build)(&mut b);
+        }
     }
 
     #[test]
