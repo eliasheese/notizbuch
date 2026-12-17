@@ -113,6 +113,10 @@ pub enum Cmd {
     Forward,
     PageFavorite(u64),
     Favorite,
+    QuickSwitch,
+    Commands,
+    FindNext,
+    FindPrev,
     RemoveTemplate(usize),
 }
 
@@ -141,6 +145,13 @@ fn key_events(key: Key, shift: bool) -> [Event; 2] {
 
 impl App {
     pub fn install_menu_bar(&self, ctx: &egui::Context) {
+        let mut menus = self.menus();
+        let app_menu = menus.remove(0).1;
+        macos::set_menu_bar(ctx, app_menu, menus);
+    }
+
+    /// Alle Menüs; das erste ist das App-Menü.
+    pub fn menus(&self) -> Vec<(&'static str, Vec<MItem>)> {
         let s = &self.lib.settings;
         let app_menu = vec![item("Über Notizbuch", Cmd::About), MItem::Sep, keyed("Einstellungen …", Cmd::Prefs, ",", CMD)];
         let file = vec![
@@ -175,7 +186,9 @@ impl App {
             keyed("Einsetzen und Stil anpassen", Cmd::PastePlain, "v", CMD | SHIFT | ALT),
             keyed("Alles auswählen", Cmd::SelectAll, "a", CMD),
             MItem::Sep,
-            keyed("Suchen …", Cmd::Find, "f", CMD),
+            keyed("Suchen und Ersetzen …", Cmd::Find, "f", CMD),
+            keyed("Weitersuchen", Cmd::FindNext, "g", CMD),
+            keyed("Rückwärts suchen", Cmd::FindPrev, "g", CMD | SHIFT),
             MItem::Item { title: "Rechtschreibung prüfen".into(), cmd: Cmd::ToggleSpell, key: "", mods: 0, checked: s.spellcheck },
         ];
         let theme = |n: u8, t: &str| {
@@ -187,6 +200,8 @@ impl App {
             keyed("Ganze Seite", Cmd::FullPage, "f", CMD | CTRL),
             item("Seitenliste links/rechts", Cmd::PagesLeft),
             MItem::Sep,
+            keyed("Seite öffnen …", Cmd::QuickSwitch, "o", CMD),
+            keyed("Befehlspalette …", Cmd::Commands, "p", CMD | SHIFT),
             keyed("Zurück", Cmd::Back, "[", CMD),
             keyed("Vor", Cmd::Forward, "]", CMD),
             MItem::Sep,
@@ -262,7 +277,7 @@ impl App {
         ];
         let window = vec![];
         let help = vec![item("Tastaturkurzbefehle und Eingabehilfen", Cmd::Help)];
-        macos::set_menu_bar(ctx, app_menu, vec![("Ablage", file), ("Bearbeiten", edit), ("Darstellung", view), ("Einfügen", insert), ("Format", format), ("Fenster", window), ("Hilfe", help)]);
+        vec![("Notizbuch", app_menu), ("Ablage", file), ("Bearbeiten", edit), ("Darstellung", view), ("Einfügen", insert), ("Format", format), ("Fenster", window), ("Hilfe", help)]
     }
 
     /// Carries out the menu choices made since the last frame.
@@ -497,6 +512,10 @@ impl App {
                 self.group_edit = Some((id, cur));
             }
             Cmd::OpenPage(id) => self.go_page_id(id),
+            Cmd::QuickSwitch => self.palette = Some(crate::palette::Palette::new(crate::palette::Kind::Pages)),
+            Cmd::Commands => self.palette = Some(crate::palette::Palette::new(crate::palette::Kind::Commands)),
+            Cmd::FindNext => self.step_hit(ctx, false),
+            Cmd::FindPrev => self.step_hit(ctx, true),
             Cmd::Back => self.navigate(true),
             Cmd::Forward => self.navigate(false),
             Cmd::PageFavorite(id) => self.toggle_favorite(id),
