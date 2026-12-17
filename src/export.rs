@@ -33,6 +33,7 @@ fn tag_prefix(p: &Paragraph, md: bool) -> String {
 }
 
 pub fn page_markdown(page: &Page) -> String {
+    let tex = |s: &str| resolve(s, &page.maths, |r| format!("${}$", crate::mathtex::to_tex(r)));
     let mut s = format!("# {}\n\n_{}_\n\n", page_title(page), date_text(page.created));
     let mut items: Vec<&Container> = page.items.iter().collect();
     items.sort_by(|a, b| a.y.partial_cmp(&b.y).unwrap_or(std::cmp::Ordering::Equal));
@@ -42,7 +43,7 @@ pub fn page_markdown(page: &Page) -> String {
                 for p in paras {
                     let mut line = String::new();
                     for (t, f) in runs(p) {
-                        let mut t = t;
+                        let mut t = tex(&t);
                         if f.bold {
                             t = format!("**{t}**");
                         }
@@ -84,14 +85,15 @@ pub fn page_markdown(page: &Page) -> String {
             }
             Body::Table { cells, .. } => {
                 for (i, row) in cells.iter().enumerate() {
-                    s.push_str(&format!("| {} |\n", row.iter().map(|c| c.replace('\n', " ")).collect::<Vec<_>>().join(" | ")));
+                    s.push_str(&format!("| {} |\n", row.iter().map(|c| tex(c).replace('\n', " ")).collect::<Vec<_>>().join(" | ")));
                     if i == 0 {
                         s.push_str(&format!("|{}\n", " --- |".repeat(row.len())));
                     }
                 }
                 s.push('\n');
             }
-            Body::Math { row } => s.push_str(&format!("`{}`\n\n", crate::math::to_text(row))),
+            Body::Math { row } => s.push_str(&format!("$$\n{}\n$$\n\n", crate::mathtex::to_tex(row))),
+            Body::File { name, .. } => s.push_str(&format!("[Anlage: {name}]\n\n")),
             Body::Image { file, .. } => s.push_str(&format!("![Bild]({file})\n\n")),
         }
     }
@@ -99,10 +101,11 @@ pub fn page_markdown(page: &Page) -> String {
 }
 
 pub fn page_html(page: &Page) -> String {
+    let ml = |s: &str| resolve(&esc(s), &page.maths, |r| crate::mathtex::to_mathml(r, false));
     let mut s = format!(
         "<!DOCTYPE html><html lang=\"de\"><head><meta charset=\"utf-8\"><title>{t}</title>\
 <style>body{{font-family:Calibri,Arial,sans-serif;font-size:11pt;max-width:900px;margin:40px}}\
-table{{border-collapse:collapse}}td{{border:1px solid #a6a6a6;padding:3px 6px}}.meta{{color:#767676}}</style></head><body>\
+table{{border-collapse:collapse}}td,th{{border:1px solid #a6a6a6;padding:3px 6px;text-align:left}}.meta{{color:#767676}}</style></head><body>\
 <h1 style=\"font-weight:300\">{t}</h1><p class=\"meta\">{d}</p>",
         t = esc(&page_title(page)),
         d = esc(&date_text(page.created))
@@ -127,7 +130,10 @@ table{{border-collapse:collapse}}td{{border:1px solid #a6a6a6;padding:3px 6px}}.
                         if let Some(sz) = f.size {
                             css.push_str(&format!("font-size:{sz}pt;"));
                         }
-                        let mut t = esc(&t);
+                        let mut t = ml(&t);
+                        if let Some((name, ..)) = f.font.and_then(|i| crate::style::FONTS.get(i as usize)) {
+                            css.push_str(&format!("font-family:'{name}';"));
+                        }
                         if f.bold {
                             t = format!("<b>{t}</b>");
                         }
@@ -167,18 +173,29 @@ table{{border-collapse:collapse}}td{{border:1px solid #a6a6a6;padding:3px 6px}}.
                 }
                 s.push_str("</div><br>");
             }
-            Body::Table { cells, .. } => {
+            Body::Table { cells, style, .. } => {
                 s.push_str("<table>");
-                for row in cells {
+                for (r, row) in cells.iter().enumerate() {
                     s.push_str("<tr>");
-                    for cell in row {
-                        s.push_str(&format!("<td>{}</td>", esc(cell).replace('\n', "<br>")));
+                    for (k, cell) in row.iter().enumerate() {
+                        let look = style.cell(r, k);
+                        let mut css = match look.align {
+                            Align::Left => String::new(),
+                            Align::Center => "text-align:center;".into(),
+                            Align::Right => "text-align:right;".into(),
+                        };
+                        if let Some(h) = look.shade {
+                            css.push_str(&format!("background:#{:02x}{:02x}{:02x};", h[0], h[1], h[2]));
+                        }
+                        let tag = if style.header && r == 0 { "th" } else { "td" };
+                        s.push_str(&format!("<{tag} style=\"{css}\">{}</{tag}>", ml(cell).replace('\n', "<br>")));
                     }
                     s.push_str("</tr>");
                 }
                 s.push_str("</table><br>");
             }
-            Body::Math { row } => s.push_str(&format!("<p style=\"font-family:Cambria Math,serif;font-size:14pt\">{}</p>", esc(&crate::math::to_text(row)))),
+            Body::Math { row } => s.push_str(&format!("<p style=\"font-size:14pt\">{}</p>", crate::mathtex::to_mathml(row, true))),
+            Body::File { name, .. } => s.push_str(&format!("<p>[Anlage: {}]</p>", esc(name))),
             Body::Image { file, .. } => s.push_str(&format!("<p>[Bild: {}]</p>", esc(file))),
         }
     }

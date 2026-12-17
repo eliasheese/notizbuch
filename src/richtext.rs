@@ -97,6 +97,23 @@ pub struct JobCtx<'a> {
     pub search: &'a str,
     pub para_highlight: Option<Rgb>,
     pub strike_all: bool,
+    /// Formulas standing in this text.
+    pub objs: Option<&'a Objs>,
+}
+
+/// Room that formulas take in a line.
+#[derive(Default)]
+pub struct Objs {
+    /// Width, height over and depth under the baseline.
+    pub sizes: std::collections::HashMap<char, (f32, f32, f32)>,
+    /// How far the text's baseline lies under the middle of its line.
+    pub mid: f32,
+}
+
+/// Distance from the middle of a text line down to its baseline.
+pub fn baseline_offset(ctx: &egui::Context, font: FontId) -> f32 {
+    let g = ctx.fonts(|f| f.layout_no_wrap("x".into(), font, Color32::PLACEHOLDER));
+    g.rows.first().and_then(|r| r.glyphs.first().map(|q| q.pos.y - r.rect.center().y)).unwrap_or(0.0)
 }
 
 pub fn char_format(style: ParaStyle, f: &CharFmt, jc: &JobCtx) -> TextFormat {
@@ -104,7 +121,10 @@ pub fn char_format(style: ParaStyle, f: &CharFmt, jc: &JobCtx) -> TextFormat {
     let fam = if f.mono { style::Fam::Mono } else { p.fam };
     let bold = f.bold ^ p.bold;
     let italic = f.italic ^ p.italic;
-    let (family, synth) = family_for(fam, bold, italic);
+    let (family, synth) = match f.font {
+        Some(i) if !f.mono => style::font_family(i, bold, italic),
+        _ => family_for(fam, bold, italic),
+    };
     let mut size = f.size.unwrap_or(p.size_pt) * PT_TO_PX * jc.zoom;
     let mut valign = egui::Align::BOTTOM;
     if f.sub || f.sup {
@@ -151,6 +171,19 @@ pub fn build_job(text: &str, fmt: &[CharFmt], style: ParaStyle, jc: &JobCtx, wra
     for (i, ch) in chars.iter().enumerate() {
         let f = fmt.get(i).copied().unwrap_or_else(|| fmt.last().copied().unwrap_or_default());
         let mut tf = char_format(style, &f, jc);
+        if let Some(o) = jc.objs.filter(|o| !o.sizes.is_empty()) {
+            // Everything in such a line is centred, which keeps all baselines together.
+            if f.sub || f.sup {
+                let h = tf.font_id.size * 1.2;
+                tf.line_height = Some(if f.sup { h * 1.7 } else { h * 0.6 });
+            }
+            tf.valign = egui::Align::Center;
+            if let Some((w, asc, desc)) = o.sizes.get(ch) {
+                tf.font_id = FontId::new(*w, egui::FontFamily::Name("obj".into()));
+                tf.line_height = Some(2.0 * (asc - o.mid).max(desc + o.mid));
+                tf.italics = false;
+            }
+        }
         if links.iter().any(|(a, b, _)| i >= *a && i < *b) {
             tf.color = Color32::from_rgb(0x00, 0x66, 0xCC);
             tf.underline = Stroke::new(1.0, tf.color);

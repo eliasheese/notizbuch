@@ -266,6 +266,37 @@ pub fn ink_color(kind: InkKind, rgb: Rgb) -> Color32 {
 
 // ---------------------------------------------------------------- fonts
 
+/// The fonts formulas are set in (KaTeX, SIL Open Font License, see assets/fonts/OFL-KaTeX.txt) and
+/// the invisible font that reserves room for formulas inside text.
+fn add_math_fonts(fonts: &mut FontDefinitions) {
+    const FILES: [(&str, &[u8]); 10] = [
+        ("main", include_bytes!("../assets/fonts/KaTeX_Main-Regular.ttf")),
+        ("bold", include_bytes!("../assets/fonts/KaTeX_Main-Bold.ttf")),
+        ("math", include_bytes!("../assets/fonts/KaTeX_Math-Italic.ttf")),
+        ("ams", include_bytes!("../assets/fonts/KaTeX_AMS-Regular.ttf")),
+        ("cal", include_bytes!("../assets/fonts/KaTeX_Caligraphic-Regular.ttf")),
+        ("frak", include_bytes!("../assets/fonts/KaTeX_Fraktur-Regular.ttf")),
+        ("size1", include_bytes!("../assets/fonts/KaTeX_Size1-Regular.ttf")),
+        ("size2", include_bytes!("../assets/fonts/KaTeX_Size2-Regular.ttf")),
+        ("size3", include_bytes!("../assets/fonts/KaTeX_Size3-Regular.ttf")),
+        ("size4", include_bytes!("../assets/fonts/KaTeX_Size4-Regular.ttf")),
+    ];
+    let body = fonts.families.get(&fam_body()).cloned().unwrap_or_default();
+    for (name, bytes) in FILES {
+        fonts.font_data.insert(format!("km-{name}"), FontData::from_static(bytes));
+        let mut chain = vec![format!("km-{name}")];
+        for fallback in ["km-main", "km-ams", "km-math"] {
+            if !chain.iter().any(|c| c == fallback) {
+                chain.push(fallback.into());
+            }
+        }
+        chain.extend(body.iter().cloned());
+        fonts.families.insert(FontFamily::Name(format!("km-{name}").into()), chain);
+    }
+    fonts.font_data.insert("obj".into(), FontData::from_static(include_bytes!("../assets/fonts/obj.ttf")));
+    fonts.families.insert(FontFamily::Name("obj".into()), vec!["obj".into()]);
+}
+
 static REAL_ITALIC: AtomicBool = AtomicBool::new(false);
 
 pub fn fam_body() -> FontFamily {
@@ -286,6 +317,52 @@ pub fn family_for(fam: Fam, bold: bool, italic: bool) -> (FontFamily, bool) {
     };
     let synth = italic && (!real_italic || fam == Fam::Mono);
     (FontFamily::Name(name.into()), synth)
+}
+
+/// Fonts offered besides the standard one, with their files (macOS, Windows).
+pub const FONTS: [(&str, &str, &str); 7] = [
+    ("Arial", "Arial", "arial"),
+    ("Georgia", "Georgia", "georgia"),
+    ("Times New Roman", "Times New Roman", "times"),
+    ("Verdana", "Verdana", "verdana"),
+    ("Trebuchet MS", "Trebuchet MS", "trebuc"),
+    ("Courier New", "Courier New", "cour"),
+    ("Comic Sans MS", "Comic Sans MS", "comic"),
+];
+
+/// Family of a chosen font; the flag asks for slanting if there is no italic cut.
+pub fn font_family(i: u8, bold: bool, italic: bool) -> (FontFamily, bool) {
+    if i as usize >= FONTS.len() {
+        return family_for(Fam::Body, bold, italic);
+    }
+    let cut = match (bold, italic) {
+        (false, false) => "",
+        (true, false) => "b",
+        (false, true) => "i",
+        (true, true) => "bi",
+    };
+    (FontFamily::Name(format!("user{i}{cut}").into()), italic && FONTS[i as usize].0 == "Comic Sans MS")
+}
+
+fn add_user_fonts(fonts: &mut FontDefinitions) {
+    let mac = cfg!(target_os = "macos");
+    let body = fonts.families.get(&fam_body()).cloned().unwrap_or_default();
+    for (i, (_, m, w)) in FONTS.iter().enumerate() {
+        let cuts = if mac { [("", ""), ("b", " Bold"), ("i", " Italic"), ("bi", " Bold Italic")] } else { [("", ""), ("b", "bd"), ("i", "i"), ("bi", "bi")] };
+        for (cut, suffix) in cuts {
+            let path = if mac { format!("/System/Library/Fonts/Supplemental/{m}{suffix}.ttf") } else { format!("C:\\Windows\\Fonts\\{w}{suffix}.ttf") };
+            let key = format!("user{i}{cut}");
+            let mut chain = vec![];
+            if let Ok(bytes) = std::fs::read(path) {
+                fonts.font_data.insert(key.clone(), FontData::from_owned(bytes));
+                chain.push(key.clone());
+            } else if fonts.font_data.contains_key(&format!("user{i}")) {
+                chain.push(format!("user{i}"));
+            }
+            chain.extend(body.iter().cloned());
+            fonts.families.insert(FontFamily::Name(key.into()), chain);
+        }
+    }
 }
 
 pub fn setup_fonts(ctx: &egui::Context) {
@@ -386,6 +463,8 @@ pub fn setup_fonts(ctx: &egui::Context) {
     }
     let ui_bold = fonts.families.get(&FontFamily::Name("body_b".into())).cloned().unwrap_or_default();
     fonts.families.insert(FontFamily::Name("ui_semibold".into()), ui_bold);
+    add_math_fonts(&mut fonts);
+    add_user_fonts(&mut fonts);
     ctx.set_fonts(fonts);
 }
 
@@ -447,6 +526,8 @@ fn setup_fonts_mac(ctx: &egui::Context) -> bool {
     fonts.families.insert(FontFamily::Name("mono".into()), mono);
     fonts.families.insert(FontFamily::Name("mono_b".into()), mono_b);
     REAL_ITALIC.store(true, Ordering::Relaxed);
+    add_math_fonts(&mut fonts);
+    add_user_fonts(&mut fonts);
     ctx.set_fonts(fonts);
     true
 }

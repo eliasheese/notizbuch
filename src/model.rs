@@ -35,6 +35,9 @@ pub struct CharFmt {
     pub size: Option<f32>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub mono: bool,
+    /// Index into the list of fonts; `None` is the standard font.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font: Option<u8>,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -255,10 +258,40 @@ pub fn char_to_byte(s: &str, ci: usize) -> usize {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Body {
     Text { paras: Vec<Paragraph> },
-    Table { cells: Vec<Vec<String>>, widths: Vec<f32>, #[serde(default = "yes")] borders: bool },
+    Table { cells: Vec<Vec<String>>, widths: Vec<f32>, #[serde(default = "yes")] borders: bool, #[serde(default)] style: TableStyle },
     Image { file: String, h: f32 },
+    /// An attached file, copied into the app's folder.
+    File { file: String, name: String, size: u64 },
     /// A formula written in the formula editor.
     Math { row: Vec<crate::math::MNode> },
+}
+
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct TableStyle {
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub header: bool,
+    /// Shading and alignment per cell; missing entries are plain.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cells: Vec<Vec<CellStyle>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct CellStyle {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shade: Option<Rgb>,
+    #[serde(default)]
+    pub align: Align,
+}
+
+impl TableStyle {
+    pub fn cell(&self, r: usize, c: usize) -> CellStyle {
+        self.cells.get(r).and_then(|x| x.get(c)).copied().unwrap_or_default()
+    }
+    /// Gives every cell an entry, so rows and columns can be moved together with the text.
+    pub fn fit(&mut self, rows: usize, cols: usize) {
+        self.cells.resize(rows, vec![]);
+        self.cells.iter_mut().for_each(|r| r.resize(cols, CellStyle::default()));
+    }
 }
 
 fn yes() -> bool {
@@ -283,11 +316,13 @@ impl Container {
             _ => false,
         }
     }
-    pub fn plain_text(&self) -> String {
+    /// Text without formatting; formulas inside it are written out linearly.
+    pub fn plain_text(&self, maths: &Maths) -> String {
         match &self.body {
-            Body::Text { paras } => paras.iter().map(|p| p.text.clone()).collect::<Vec<_>>().join("\n"),
-            Body::Table { cells, .. } => cells.iter().map(|r| r.join("\t")).collect::<Vec<_>>().join("\n"),
+            Body::Text { paras } => resolve(&paras.iter().map(|p| p.text.as_str()).collect::<Vec<_>>().join("\n"), maths, |r| crate::math::to_text(r)),
+            Body::Table { cells, .. } => resolve(&cells.iter().map(|r| r.join("\t")).collect::<Vec<_>>().join("\n"), maths, |r| crate::math::to_text(r)),
             Body::Image { .. } => String::new(),
+            Body::File { name, .. } => name.clone(),
             Body::Math { row } => crate::math::to_text(row),
         }
     }
@@ -309,6 +344,36 @@ pub struct Stroke {
     /// Width in millimetres.
     pub mm: f32,
     pub pts: Vec<[f32; 2]>,
+}
+
+// ---------------------------------------------------------------- formulas in text
+
+pub type Maths = std::collections::BTreeMap<u32, crate::math::Row>;
+
+/// A formula in text is one private-use character; the page keeps the formula under its number.
+pub const OBJ_COUNT: u32 = 1024;
+
+pub fn obj_char(k: u32) -> Option<char> {
+    char::from_u32(0xE100 + k).filter(|_| k < OBJ_COUNT)
+}
+
+pub fn obj_key(c: char) -> Option<u32> {
+    (c as u32).checked_sub(0xE100).filter(|k| *k < OBJ_COUNT)
+}
+
+/// Replaces the placeholders in `text` by what `f` makes of their formulas.
+pub fn resolve(text: &str, maths: &Maths, f: impl Fn(&crate::math::Row) -> String) -> String {
+    if !text.chars().any(|c| obj_key(c).is_some()) {
+        return text.to_string();
+    }
+    let mut s = String::new();
+    for c in text.chars() {
+        match obj_key(c) {
+            Some(k) => s.push_str(&maths.get(&k).map(&f).unwrap_or_default()),
+            None => s.push(c),
+        }
+    }
+    s
 }
 
 // ---------------------------------------------------------------- pages
@@ -393,6 +458,9 @@ pub struct Page {
     pub lines: Lines,
     #[serde(default)]
     pub line_color: Option<Rgb>,
+    /// Formulas inside text, by the number of their placeholder character.
+    #[serde(default, skip_serializing_if = "Maths::is_empty")]
+    pub maths: Maths,
 }
 
 impl Page {
@@ -410,19 +478,82 @@ impl Page {
             color: None,
             lines: Lines::None,
             line_color: None,
+            maths: Maths::new(),
+        }
+    }
+    /// The formula being edited under this key: a container's id or a placeholder in text.
+    pub fn math_row(&mut self, key: u64) -> Option<&mut crate::math::Row> {
+        if key & crate::mathview::INLINE != 0 {
+            return self.maths.get_mut(&((key & 0xFFFF) as u32));
+        }
+        self.items.iter_mut().find(|c| c.id == key).and_then(|c| match &mut c.body {
+            Body::Math { row } => Some(row),
+            _ => None,
+        })
+    }
+    /// Stores a formula for use in text and returns its placeholder.
+    pub fn add_math(&mut self, row: crate::math::Row) -> Option<char> {
+        let k = (0..OBJ_COUNT).find(|k| !self.maths.contains_key(k))?;
+        self.maths.insert(k, row);
+        obj_char(k)
+    }
+    /// Copied placeholders get a formula of their own; formulas whose placeholder is gone are dropped.
+    pub fn tidy_maths(&mut self) {
+        if self.maths.is_empty() {
+            return;
+        }
+        let mut seen = std::collections::HashSet::new();
+        let mut doubles = false;
+        self.each_text(&mut |t| {
+            for k in t.chars().filter_map(obj_key) {
+                doubles |= !seen.insert(k);
+            }
+        });
+        if self.maths.len() > seen.len() {
+            self.maths.retain(|k, _| seen.contains(k));
+        }
+        if !doubles {
+            return;
+        }
+        let mut maths = std::mem::take(&mut self.maths);
+        seen.clear();
+        self.each_text(&mut |t| {
+            *t = t
+                .chars()
+                .map(|c| match obj_key(c) {
+                    Some(k) if !seen.insert(k) => {
+                        let row = maths.get(&k).cloned().unwrap_or_default();
+                        let free = (0..OBJ_COUNT).find(|f| !maths.contains_key(f)).unwrap_or(k);
+                        maths.insert(free, row);
+                        seen.insert(free);
+                        obj_char(free).unwrap_or(c)
+                    }
+                    _ => c,
+                })
+                .collect();
+        });
+        self.maths = maths;
+    }
+    fn each_text(&mut self, f: &mut dyn FnMut(&mut String)) {
+        for c in &mut self.items {
+            match &mut c.body {
+                Body::Text { paras } => paras.iter_mut().for_each(|p| f(&mut p.text)),
+                Body::Table { cells, .. } => cells.iter_mut().flatten().for_each(&mut *f),
+                _ => {}
+            }
         }
     }
     pub fn all_text(&self) -> String {
         let mut s = self.title.clone();
         for c in &self.items {
             s.push('\n');
-            s.push_str(&c.plain_text());
+            s.push_str(&c.plain_text(&self.maths));
         }
         s
     }
     pub fn preview(&self) -> String {
         for c in &self.items {
-            let t = c.plain_text();
+            let t = c.plain_text(&self.maths);
             let t = t.trim();
             if !t.is_empty() {
                 return t.lines().next().unwrap_or("").chars().take(60).collect();
@@ -531,6 +662,9 @@ pub struct Library {
     pub next_id: u64,
     #[serde(default)]
     pub settings: Settings,
+    /// Page templates made from the user's own pages.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub templates: Vec<Page>,
 }
 
 impl Library {
@@ -551,8 +685,50 @@ impl Library {
         None
     }
 
+    /// Shows what formulas can do.
+    fn formula_page(lib: &mut Library) -> Page {
+        use crate::mathtex::parse;
+        let mut p = Page::new(lib.new_id(), "Formeln");
+        let mut text = |p: &mut Page, paras: &[&str]| {
+            paras
+                .iter()
+                .enumerate()
+                .map(|(i, s)| {
+                    let t: String = s.split('$').enumerate().map(|(k, part)| if k % 2 == 0 { part.to_string() } else { p.add_math(parse(part)).map(String::from).unwrap_or_default() }).collect();
+                    if i == 0 { Paragraph::styled(&t, ParaStyle::H2) } else { Paragraph::new(&t) }
+                })
+                .collect::<Vec<_>>()
+        };
+        let left = text(
+            &mut p,
+            &[
+                "Formeln im Text",
+                "Drücke ⌥= oder ⌥⌘M und tippe los: Aus a/b wird $\\frac{a}{b}$, aus x^2 wird $x^{2}$ und aus \\alpha + Leertaste $\\alpha$.",
+                "Die Lösungen von $ax^{2}+bx+c=0$ sind $x_{1,2}=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}$, sofern $a\\neq 0$ ist.",
+                "Für alle $n\\in\\mathbb{N}$ gilt $\\sum_{k=1}^{n}k=\\frac{n\\left(n+1\\right)}{2}$.",
+                "Tippst du in einer Formel = und drückst ⇥, wird gerechnet: $\\frac{3}{4}+\\sqrt{16}=4,75$",
+            ],
+        );
+        let right = text(&mut p, &["Formeln auf der Seite", "Sie stehen für sich und lassen sich frei verschieben."]);
+        for (x, y, paras) in [(48.0, 140.0, left), (640.0, 140.0, right)] {
+            let id = lib.new_id();
+            p.items.push(Container { id, x, y, w: 520.0, body: Body::Text { paras } });
+        }
+        for (x, y, tex) in [
+            (640.0, 220.0, "f\\left(x\\right)=\\sum_{n=0}^{\\infty}\\frac{f^{\\left(n\\right)}\\left(a\\right)}{n!}\\left(x-a\\right)^{n}"),
+            (640.0, 310.0, "\\int_{-\\infty}^{\\infty}e^{-x^{2}}dx=\\sqrt{\\pi}"),
+            (640.0, 390.0, "R=\\begin{pmatrix}\\cos\\varphi&-\\sin\\varphi&0\\\\\\sin\\varphi&\\cos\\varphi&0\\\\0&0&1\\end{pmatrix}"),
+            (640.0, 500.0, "\\left|x\\right|=\\begin{cases}x&\\text{für }x\\ge 0\\\\-x&\\text{sonst}\\end{cases}"),
+            (48.0, 470.0, "\\vec{F}=m\\cdot\\ddot{\\vec{x}},\\quad\\lim_{h\\to 0}\\frac{f\\left(x+h\\right)-f\\left(x\\right)}{h}"),
+        ] {
+            let id = lib.new_id();
+            p.items.push(Container { id, x, y, w: 300.0, body: Body::Math { row: parse(tex) } });
+        }
+        p
+    }
+
     pub fn sample() -> Library {
-        let mut lib = Library { notebooks: vec![], trash: vec![], secmeta: Default::default(), next_id: 0, settings: Settings::default() };
+        let mut lib = Library { notebooks: vec![], trash: vec![], secmeta: Default::default(), next_id: 0, settings: Settings::default(), templates: vec![] };
         let nb_id = lib.new_id();
         let mut sections = vec![];
 
@@ -609,6 +785,7 @@ impl Library {
                 ],
                 widths: vec![110.0, 160.0, 110.0],
                 borders: true,
+                style: TableStyle { header: true, cells: vec![] },
             },
         });
         let mid = lib.new_id();
@@ -669,7 +846,8 @@ impl Library {
                 ],
             },
         });
-        sections.push(Section { id: sid, name: "Schnelle Notizen".into(), color: 0, pages: vec![p, p2, p3] });
+        let p4 = Library::formula_page(&mut lib);
+        sections.push(Section { id: sid, name: "Schnelle Notizen".into(), color: 0, pages: vec![p, p2, p3, p4] });
 
         let s2 = lib.new_id();
         let mut pp = Page::new(lib.new_id(), "Projektübersicht");
