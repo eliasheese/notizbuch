@@ -882,6 +882,16 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 let go = ctx.input(|inp| {
                     inp.events.iter().any(|e| matches!(e, egui::Event::Text(t) if t == " ") || matches!(e, egui::Event::Key { key: Key::Enter, pressed: true, modifiers, .. } if modifiers.is_none()))
                 });
+                if go && app.lib.settings.auto_calc && a > 0 && (chars[a - 1] == '⇒' || chars[a - 1] == '>') {
+                    let head: String = chars[..a].iter().collect();
+                    if let Some(v) = crate::solve::equation(&head) {
+                        let v = format!(" {v}");
+                        paras[i].insert_text(a, &v);
+                        let mut st = egui::text_edit::TextEditState::load(&ctx, id).unwrap_or_default();
+                        st.cursor.set_char_range(Some(CCursorRange::one(CCursor::new(a + v.chars().count()))));
+                        st.store(&ctx, id);
+                    }
+                }
                 if go && app.lib.settings.auto_calc && a > 0 && chars[a - 1] == '=' {
                     let head: String = chars[..a].iter().collect();
                     let above: Vec<&str> = paras[..i].iter().map(|p| p.text.as_str()).collect();
@@ -1263,6 +1273,8 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
     let mut rects: Vec<Vec<Rect>> = vec![vec![Rect::NOTHING; cols]; rows];
     let mut add_row = false;
     let shade_slot = ui.painter().add(Shape::Noop);
+    // Ergebnisse vorab: beim Zeichnen wird jede Zelle einzeln zum Ändern ausgeliehen.
+    let shown: Vec<Vec<Option<String>>> = (0..rows).map(|r| (0..cols).map(|c| crate::sheet::is_formula(&cells[r][c]).then(|| crate::sheet::display(cells, r, c))).collect()).collect();
     let (line_col, head_col) = if luminance(text_color) > 128.0 { (Color32::from_gray(0x5A), Color32::from_gray(0x33)) } else { (Color32::from_gray(0xB4), Color32::from_rgb(0xEE, 0xEF, 0xF3)) };
     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     ui.vertical(|ui| {
@@ -1319,7 +1331,11 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                 let search = app.search.clone();
                 let jc = JobCtx { zoom: z, text_color: ink, search: &search, para_highlight: None, strike_all: false, objs: Some(&inl.objs) };
                 let mut layouter = |ui: &Ui, s: &str, wrap: f32| {
-                    let job = richtext::build_job(s, &cell_fmt, ParaStyle::Normal, &jc, wrap);
+                    // Solange die Zelle nicht bearbeitet wird, steht dort das Ergebnis der Formel.
+                    let job = match shown[r][col].as_ref().filter(|_| !ui.memory(|m| m.has_focus(id))) {
+                        Some(result) => richtext::build_job(result, &cell_fmt, ParaStyle::Normal, &jc, wrap),
+                        None => richtext::build_job(s, &cell_fmt, ParaStyle::Normal, &jc, wrap),
+                    };
                     ui.fonts(|f| f.layout_job(job))
                 };
                 let out = ui
@@ -1535,6 +1551,18 @@ fn graph_body(app: &mut App, ui: &mut Ui, cid: u64, expr: &mut String, range: &m
             y += height;
         }
     }
+    let points = crate::solve::special_points(&names, left as f64, right as f64);
+    let mut near = None;
+    for (kind, x, y) in &points {
+        let q = at(*x as f32, *y as f32);
+        if !r.contains(q) {
+            continue;
+        }
+        p.circle(q, 3.0 * z, pal.group, EStroke::new(1.2, pal.secondary));
+        if resp.hover_pos().is_some_and(|m| m.distance(q) < 8.0) {
+            near = Some((q, format!("{} ({} | {})", kind.label(), label(*x as f32), label(*y as f32))));
+        }
+    }
     // Werte unter dem Zeiger.
     if let Some(mouse) = resp.hover_pos().filter(|_| !resp.dragged() && !app.printing) {
         let x = cx + (mouse.x - r.center().x) / unit(rx);
@@ -1551,6 +1579,13 @@ fn graph_body(app: &mut App, ui: &mut Ui, cid: u64, expr: &mut String, range: &m
         let back = Rect::from_min_size(pos2(r.right() - size.x - 4.0, r.bottom() - size.y - 4.0), size);
         p.rect_filled(back, 4.0, pal.group);
         p.galley(back.min + vec2(5.0, 3.0), galley, pal.label);
+    }
+    if let Some((q, text)) = near {
+        let galley = p.layout_no_wrap(text, FontId::proportional(11.0 * z), pal.label);
+        let size = galley.size() + vec2(10.0, 6.0);
+        let min = pos2((q.x + 8.0).min(r.right() - size.x - 2.0), (q.y - size.y - 6.0).max(r.top() + 2.0));
+        p.rect_filled(Rect::from_min_size(min, size), 4.0, pal.group);
+        p.galley(min + vec2(5.0, 3.0), galley, pal.label);
     }
     p.rect_stroke(r, 6.0, EStroke::new(1.0, pal.separator));
 }

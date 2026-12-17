@@ -33,6 +33,8 @@ mod prefs;
 mod render;
 mod ribbon;
 mod richtext;
+mod sheet;
+mod solve;
 mod structure;
 mod style;
 mod tasks;
