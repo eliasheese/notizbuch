@@ -133,6 +133,8 @@ pub enum Cmd {
     StartPage(u64),
     ThisWeek,
     TableToText,
+    StyleSave,
+    StyleApply(u8),
     TextToTable,
     Favorite,
     DuplicateSection(u64),
@@ -294,7 +296,22 @@ impl App {
             .collect();
         tags.push(MItem::Sep);
         tags.push(keyed("Alle Tags entfernen", Cmd::TagClear, "0", CMD));
+        let mut own_styles: Vec<MItem> = self
+            .lib
+            .settings
+            .styles
+            .iter()
+            .take(9)
+            .enumerate()
+            .map(|(i, s)| keyed(s.name.clone(), Cmd::StyleApply(i as u8), ["1", "2", "3", "4", "5", "6", "7", "8", "9"][i], CMD | CTRL))
+            .collect();
+        if !own_styles.is_empty() {
+            own_styles.push(MItem::Sep);
+        }
+        own_styles.push(item("Aus der Auswahl sichern", Cmd::StyleSave));
         let format = vec![
+            MItem::Sub("Eigene Formatvorlagen".into(), own_styles),
+            MItem::Sep,
             keyed("Fett", Cmd::Bold, "b", CMD),
             keyed("Kursiv", Cmd::Italic, "i", CMD),
             keyed("Unterstrichen", Cmd::Underline, "u", CMD),
@@ -420,6 +437,8 @@ impl App {
             Cmd::Today => self.open_today(),
             Cmd::ThisWeek => self.open_week(),
             Cmd::TableToText => self.table_to_text(),
+            Cmd::StyleSave => self.save_style(ctx),
+            Cmd::StyleApply(i) => self.apply_style(ctx, i as usize),
             Cmd::TextToTable => self.text_to_table(),
             Cmd::ReadAloud => self.read_aloud(),
             Cmd::InsertFormula => self.insert_formula(ctx),

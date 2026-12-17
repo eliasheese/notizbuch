@@ -995,6 +995,41 @@ impl App {
         self.refocus();
     }
 
+    /// Merkt sich die Formatierung an der Schreibmarke (oder am Anfang der Markierung) als Vorlage.
+    pub fn save_style(&mut self, ctx: &egui::Context) {
+        let Some((cid, pi)) = self.target_para() else {
+            self.status = "Klicke zuerst in den Text, dessen Aussehen du sichern willst".into();
+            return;
+        };
+        let len = self.with_para(cid, pi, |p| p.char_len()).unwrap_or(0);
+        let (a, b) = self.selection(ctx, cid, pi, len);
+        let typed = self.pending_fmt.filter(|_| a == b);
+        let fmt = typed.or_else(|| {
+            self.with_para(cid, pi, |p| {
+                p.normalize();
+                p.fmt.get(if a < b { a } else { a.saturating_sub(1) }).copied()
+            })
+            .flatten()
+        });
+        let fmt = fmt.unwrap_or_default();
+        let styles = &mut self.lib.settings.styles;
+        if styles.len() >= 9 {
+            self.status = "Neun eigene Formatvorlagen sind das Höchste; lösche eine in den Einstellungen".into();
+            return;
+        }
+        let name = (1..).map(|n| format!("Vorlage {n}")).find(|n| styles.iter().all(|s| s.name != *n)).unwrap_or_default();
+        self.status = format!("„{name}“ gesichert, Name änderbar unter Einstellungen › Schrift");
+        styles.push(OwnStyle { name, fmt });
+        self.menu_dirty = true;
+        self.refocus();
+    }
+
+    pub fn apply_style(&mut self, ctx: &egui::Context, i: usize) {
+        if let Some(fmt) = self.lib.settings.styles.get(i).map(|s| s.fmt) {
+            self.apply_char(ctx, CharOp::All(fmt));
+        }
+    }
+
     pub fn apply_para(&mut self, f: impl Fn(&mut Paragraph)) {
         if let Some((cid, pi)) = self.target_para() {
             self.with_para(cid, pi, f);
@@ -1410,6 +1445,14 @@ impl App {
         }
         if k(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z) {
             self.redo();
+        }
+
+        // ⌃⌘1–9: eigene Formatvorlagen.
+        let digits = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9];
+        for (i, key) in digits.into_iter().enumerate().take(self.lib.settings.styles.len()) {
+            if k(Modifiers::COMMAND | Modifiers::CTRL, key) {
+                self.apply_style(ctx, i);
+            }
         }
 
         // Most specific combinations first.
