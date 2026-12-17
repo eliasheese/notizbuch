@@ -424,6 +424,9 @@ fn math_group(app: &mut App, ui: &mut Ui) {
             ui.memory_mut(|m| m.toggle_popup(id));
         }
         egui::popup_below_widget(ui, id, &b, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| gallery_menu(app, ui));
+        if big(app, ui, false, "minus", "Trennlinie", "Trennlinie einfügen (oder --- tippen)").clicked() {
+            app.insert_rule();
+        }
         if big(app, ui, false, "chart.xyaxis.line", "Graph", "Funktionsgraph auf der Seite").clicked() {
             app.insert_graph();
         }
