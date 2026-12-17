@@ -13,6 +13,8 @@ mod find;
 mod extras;
 mod graph;
 mod idle;
+mod ink;
+mod winstate;
 mod io;
 mod mac;
 mod macos;
@@ -50,6 +52,11 @@ fn main() -> eframe::Result<()> {
         .with_title("Notizbuch")
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size([900.0, 560.0]);
+    if screenshot.is_none() {
+        if let Some(state) = winstate::read(&app::data_dir()) {
+            viewport = state.apply(viewport);
+        }
+    }
     // macOS: unified, transparent title bar. Content runs under the traffic lights like in
     // Notes, Mail or Finder; the app draws its own toolbar there.
     #[cfg(target_os = "macos")]

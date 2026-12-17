@@ -115,6 +115,9 @@ fn contents(app: &mut App, ui: &mut Ui) {
             row(ui, "Rechtschreibung", |ui| {
                 mac::switch(ui, &mut s.spellcheck, "Beim Schreiben prüfen");
             });
+            row(ui, "Zeichnen", |ui| {
+                mac::switch(ui, &mut s.smooth_ink, "Freihandstriche glätten");
+            });
             row(ui, "Automatische Listen", |ui| {
                 mac::switch(ui, &mut s.auto_lists, "* - + und 1. mit Leertaste");
             });
