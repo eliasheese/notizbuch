@@ -88,6 +88,7 @@ pub fn page_markdown(page: &Page) -> String {
             }
             Body::Table { cells, .. } => {
                 for (i, row) in cells.iter().enumerate() {
+                    let row: Vec<String> = (0..row.len()).map(|c| crate::sheet::display(cells, i, c)).collect();
                     s.push_str(&format!("| {} |\n", row.iter().map(|c| tex(c).replace('\n', " ")).collect::<Vec<_>>().join(" | ")));
                     if i == 0 {
                         s.push_str(&format!("|{}\n", " --- |".repeat(row.len())));
@@ -184,7 +185,8 @@ table{{border-collapse:collapse}}td,th{{border:1px solid #a6a6a6;padding:3px 6px
                 s.push_str("<table>");
                 for (r, row) in cells.iter().enumerate() {
                     s.push_str("<tr>");
-                    for (k, cell) in row.iter().enumerate() {
+                    for (k, _) in row.iter().enumerate() {
+                        let cell = &crate::sheet::display(cells, r, k);
                         let look = style.cell(r, k);
                         let mut css = match look.align {
                             Align::Left => String::new(),
