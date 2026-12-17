@@ -18,7 +18,7 @@ Eine lokale Notiz-App für den Mac, angelehnt an OneNote. Rust + egui, ohne Kont
 sh scripts/update-mac.sh
 ```
 
-Das Skript holt die zuletzt aus `main` gebaute App, legt sie nach „Programme“ und startet sie. Vorher
+Das Skript macht zuerst selbst `git pull`, holt dann die zuletzt aus `main` gebaute App, legt sie nach „Programme“ und startet sie. Vorher
 die App beenden. Die Notizen bleiben unberührt.
 
 **Von Hand:** unter [Releases](../../releases) die `.zip` laden, entpacken, beim ersten Start Rechtsklick →
