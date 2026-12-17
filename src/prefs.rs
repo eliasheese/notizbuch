@@ -186,10 +186,32 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     }
     if app.show_help {
         let mut open = true;
-        egui::Window::new("Kurzbefehle und Eingabehilfen").open(&mut open).collapsible(false).default_width(460.0).show(ctx, |ui| {
-            egui::ScrollArea::vertical().max_height(460.0).show(ui, |ui| {
+        let mut query = std::mem::take(&mut app.help_search);
+        let rows = help_rows(app, &query);
+        egui::Window::new("Kurzbefehle und Eingabehilfen").open(&mut open).collapsible(false).default_width(480.0).show(ctx, |ui| {
+            ui.add(egui::TextEdit::singleline(&mut query).hint_text("Durchsuchen, z. B. „fett“, „pfeil“ oder „alpha“").desired_width(f32::INFINITY));
+            ui.add_space(6.0);
+            egui::ScrollArea::vertical().max_height(460.0).auto_shrink([false, true]).show(ui, |ui| {
                 egui::Grid::new("help").num_columns(2).spacing(vec2(20.0, 6.0)).show(ui, |ui| {
-                    for (a, b) in [
+                    for (a, b) in &rows {
+                        ui.label(RichText::new(a).font(mac::semibold(12.0)));
+                        ui.label(b);
+                        ui.end_row();
+                    }
+                });
+                if rows.is_empty() {
+                    ui.label("Nichts gefunden");
+                }
+            });
+        });
+        app.help_search = query;
+        app.show_help = open;
+    }
+}
+
+/// Eingabehilfen, alle Kurzbefehle der Menüs und (beim Suchen) die Formelzeichen.
+fn help_rows(app: &App, query: &str) -> Vec<(String, String)> {
+    let mut rows: Vec<(String, String)> = [
                         ("* - + dann Leertaste", "Aufzählung"),
                         ("1. dann Leertaste", "Nummerierung"),
                         ("[ ] dann Leertaste", "Aufgabe mit Kästchen"),
@@ -203,14 +225,15 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
                         ("⇥ / ⇧⇥", "Einzug"),
                         ("⌥⇧↑ / ⌥⇧↓", "Absatz verschieben"),
                         ("Rechtsklick", "Kontextmenü, Schreibvorschläge"),
-                    ] {
-                        ui.label(RichText::new(a).font(mac::semibold(12.0)));
-                        ui.label(b);
-                        ui.end_row();
-                    }
-                });
-            });
-        });
-        app.show_help = open;
+    ]
+    .iter()
+    .map(|(a, b)| (a.to_string(), b.to_string()))
+    .collect();
+    rows.extend(app.command_list().into_iter().filter(|c| !c.2.is_empty()).map(|c| (c.2, c.0)));
+    let q = query.trim().to_lowercase();
+    if !q.is_empty() {
+        rows.retain(|(a, b)| a.to_lowercase().contains(&q) || b.to_lowercase().contains(&q));
+        rows.extend(crate::mathtex::suggestions(q.trim_start_matches('\\')).into_iter().map(|(n, tex)| (format!("\\{n}"), format!("Formel: {tex}"))));
     }
+    rows
 }

@@ -215,6 +215,17 @@ pub struct App {
     pub go_later: Option<u64>,
     pub history: crate::nav::History,
     pub idle: crate::idle::Idle,
+    pub palette: Option<crate::palette::Palette>,
+    /// Ein in der Befehlspalette gewählter Befehl, ausgeführt im nächsten Bild.
+    pub pending_cmd: Option<crate::commands::Cmd>,
+    /// Der angesprungene Suchtreffer: Seite und Stelle.
+    pub spot: Option<(u64, crate::find::Spot)>,
+    pub replacement: String,
+    /// Rückfrage vor „Alle ersetzen“: Treffer und Seiten.
+    pub confirm_replace: Option<(usize, usize)>,
+    /// Die Seite soll zum fokussierten Absatz rollen.
+    pub scroll_to_focus: bool,
+    pub help_search: String,
     pub started: std::time::Instant,
 }
 
@@ -389,6 +400,13 @@ impl App {
             go_later: None,
             history: Default::default(),
             idle: Default::default(),
+            palette: None,
+            pending_cmd: None,
+            spot: None,
+            replacement: String::new(),
+            confirm_replace: None,
+            scroll_to_focus: false,
+            help_search: String::new(),
             started: std::time::Instant::now(),
         };
         app.zoom = app.lib.settings.default_zoom.clamp(0.25, 4.0);
@@ -1286,6 +1304,19 @@ impl App {
         if k(Modifiers::ALT, Key::Equals) || k(cmd_alt, Key::M) {
             self.insert_formula(ctx);
         }
+        // Mit ⇧ zuerst: die Prüfung ohne ⇧ würde es mit schlucken.
+        if k(cmd_shift, Key::G) {
+            self.step_hit(ctx, true);
+        }
+        if k(cmd, Key::G) {
+            self.step_hit(ctx, false);
+        }
+        if k(cmd_shift, Key::P) {
+            self.palette = Some(crate::palette::Palette::new(crate::palette::Kind::Commands));
+        }
+        if k(cmd, Key::O) {
+            self.palette = Some(crate::palette::Palette::new(crate::palette::Kind::Pages));
+        }
         if k(cmd, Key::OpenBracket) {
             self.navigate(true);
         }
@@ -1523,6 +1554,9 @@ impl eframe::App for App {
         let takes_formulas = self.prev_focus.is_some() || self.focused_cell.is_some();
         self.focused_cell = None;
         self.run_menu_commands(ctx);
+        if let Some(c) = self.pending_cmd.take() {
+            self.run(ctx, c);
+        }
         if let Some(c) = self.script_command.take() {
             use crate::commands::Cmd;
             match c.as_str() {
@@ -1554,6 +1588,26 @@ impl eframe::App for App {
                         if let Some(t) = crate::extras::TEMPLATES.iter().find(|t| t.name == name) {
                             self.add_from_template(t);
                         }
+                    }
+                    if let Some(q) = c.strip_prefix("search=") {
+                        self.search = q.to_string();
+                        self.right = RightPanel::Search;
+                    }
+                    if c == "next" {
+                        self.step_hit(ctx, false);
+                    }
+                    if let Some(w) = c.strip_prefix("replace=") {
+                        self.replacement = w.to_string();
+                        self.replace_current(ctx);
+                    }
+                    if c == "palette" {
+                        self.run(ctx, Cmd::Commands);
+                    }
+                    if c == "switch" {
+                        self.run(ctx, Cmd::QuickSwitch);
+                    }
+                    if c == "help" {
+                        self.run(ctx, Cmd::Help);
                     }
                     if c == "lock" {
                         self.lock_section(sid);
@@ -1609,6 +1663,7 @@ impl eframe::App for App {
             crate::canvas::page_area(self, ui);
         });
         crate::panels::dialogs(self, ctx);
+        crate::palette::show(self, ctx);
         if let Some(id) = self.go_later.take() {
             self.go_page_id(id);
         }
