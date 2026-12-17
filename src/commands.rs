@@ -129,6 +129,8 @@ pub enum Cmd {
     Back,
     Forward,
     PageFavorite(u64),
+    StartPage(u64),
+    ThisWeek,
     Favorite,
     DuplicateSection(u64),
     DuplicateNotebook(u64),
@@ -177,6 +179,7 @@ impl App {
         let file = vec![
             keyed("Neue Seite", Cmd::NewPage, "n", CMD),
             keyed("Tagesnotiz", Cmd::Today, "t", CMD | SHIFT),
+            item("Wochennotiz", Cmd::ThisWeek),
             keyed("Neue Unterseite", Cmd::NewSubpage, "n", CMD | ALT),
             keyed("Neuer Abschnitt", Cmd::NewSection, "t", CMD),
             keyed("Neues Notizbuch", Cmd::NewNotebook, "n", CMD | SHIFT | ALT),
@@ -409,6 +412,7 @@ impl App {
             Cmd::InsertRule => self.insert_rule(),
             Cmd::Emoji => crate::macos::character_palette(),
             Cmd::Today => self.open_today(),
+            Cmd::ThisWeek => self.open_week(),
             Cmd::ReadAloud => self.read_aloud(),
             Cmd::InsertFormula => self.insert_formula(ctx),
             Cmd::Record => self.toggle_recording(),
@@ -574,6 +578,11 @@ impl App {
             Cmd::Back => self.navigate(true),
             Cmd::Forward => self.navigate(false),
             Cmd::PageFavorite(id) => self.toggle_favorite(id),
+            Cmd::StartPage(id) => {
+                let on = self.lib.settings.start_page != Some(id);
+                self.lib.settings.start_page = on.then_some(id);
+                self.status = if on { "Diese Seite wird beim Start gezeigt".into() } else { "Keine feste Startseite mehr".into() };
+            }
             Cmd::Favorite => {
                 if let Some(id) = self.cur_page().map(|p| p.id) {
                     self.toggle_favorite(id);

@@ -463,6 +463,10 @@ impl App {
             let last = app.lib.settings.last_page;
             app.go_page_id(last);
         }
+        // Eine gelöschte oder gesperrte Startseite wird einfach übergangen.
+        if let Some(start) = app.lib.settings.start_page {
+            app.go_page_id(start);
+        }
         crate::macos::set_app_icon(include_bytes!("../assets/icon.png"));
         if !app.no_save {
             app.load_versions();
@@ -610,7 +614,15 @@ impl App {
 
     /// Die Seite mit dem heutigen Datum als Titel; gibt es sie noch nicht, entsteht sie im offenen Abschnitt.
     pub fn open_today(&mut self) {
-        let title = chrono::Local::now().format("%d.%m.%Y").to_string();
+        self.open_titled(&chrono::Local::now().format("%d.%m.%Y").to_string());
+    }
+
+    pub fn open_week(&mut self) {
+        self.open_titled(&week_title(chrono::Local::now().date_naive()));
+    }
+
+    /// Öffnet die Seite mit diesem Titel oder legt sie im aktuellen Abschnitt an.
+    fn open_titled(&mut self, title: &str) {
         let found = self
             .lib
             .notebooks
@@ -622,7 +634,7 @@ impl App {
             .map(|p| p.id);
         match found {
             Some(id) => self.go_page_id(id),
-            None => self.add_page(0, &title),
+            None => self.add_page(0, title),
         }
     }
 
@@ -1583,7 +1595,7 @@ fn mutate(f: &mut CharFmt, op: CharOp, all_on: bool, style: ParaStyle) {
     }
 }
 
-const WEEKDAYS: [&str; 7] = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+pub const WEEKDAYS: [&str; 7] = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
 const MONTHS: [&str; 12] = [
     "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember",
 ];
@@ -1623,6 +1635,13 @@ fn open_library(dir: &std::path::Path) -> (Library, crate::store::Store, bool, O
             (Library::sample(), Store::default(), !kept, Some("library.json war nicht lesbar; eine Kopie wurde aufgehoben.".into()))
         }
     }
+}
+
+/// „KW 51 · 2026“ nach ISO 8601: Das Jahr ist das der Woche, nicht immer das des Tages.
+pub fn week_title(day: chrono::NaiveDate) -> String {
+    use chrono::Datelike;
+    let w = day.iso_week();
+    format!("KW {:02} · {}", w.week(), w.year())
 }
 
 pub fn date_text(t: i64) -> String {

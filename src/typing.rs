@@ -62,6 +62,50 @@ pub fn shortcut(text: &str, cursor: usize, list: &[(String, String)]) -> Option<
         .map(|to| (start, end, to))
 }
 
+/// Die Werte für `{{datum}}` und Co. in einer Vorlage.
+pub fn placeholders(now: chrono::NaiveDateTime, title: &str) -> Vec<(&'static str, String)> {
+    use chrono::Datelike;
+    let mut v = vec![
+        ("{{datum}}", now.format("%d.%m.%Y").to_string()),
+        ("{{uhrzeit}}", now.format("%H:%M").to_string()),
+        ("{{wochentag}}", crate::app::WEEKDAYS[now.weekday().num_days_from_monday() as usize].to_string()),
+        ("{{kw}}", now.iso_week().week().to_string()),
+        ("{{jahr}}", now.year().to_string()),
+    ];
+    // Eine neue leere Seite hat noch keinen Titel; dann bleibt der Platzhalter stehen.
+    if !title.is_empty() {
+        v.push(("{{titel}}", title.to_string()));
+    }
+    v
+}
+
+/// Setzt die Werte in Text und Tabellen der Seite ein; die Formatierung bleibt.
+pub fn fill_placeholders(page: &mut Page, values: &[(&str, String)]) {
+    for c in &mut page.items {
+        match &mut c.body {
+            Body::Text { paras } => {
+                for p in paras {
+                    for (name, value) in values {
+                        while let Some(at) = p.text.find(name) {
+                            let start = p.text[..at].chars().count();
+                            let end = start + name.chars().count();
+                            replace(p, end, (start, end, value));
+                        }
+                    }
+                }
+            }
+            Body::Table { cells, .. } => {
+                for cell in cells.iter_mut().flatten() {
+                    for (name, value) in values {
+                        *cell = cell.replace(name, value);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 /// Ersetzt im Absatz und gibt die neue Schreibmarke zurück.
 pub fn replace(p: &mut Paragraph, cursor: usize, (start, end, with): (usize, usize, &str)) -> usize {
     p.normalize();
@@ -248,5 +292,21 @@ mod shortcut_tests {
         assert_eq!(shortcut("(zb)", 4, &list), Some((1, 3, "zum Beispiel".into())));
         assert_eq!(shortcut("azb ", 4, &list), None);
         assert_eq!(shortcut("zb", 2, &list), None);
+    }
+}
+
+#[cfg(test)]
+mod placeholder_tests {
+    use super::*;
+
+    #[test]
+    fn placeholders_are_filled_in() {
+        let now = chrono::NaiveDate::from_ymd_opt(2026, 12, 18).unwrap().and_hms_opt(9, 5, 0).unwrap();
+        let mut page = Page::new(1, "");
+        page.items.push(Container { id: 2, x: 0.0, y: 0.0, w: 10.0, body: Body::Text { paras: vec![Paragraph::new("{{wochentag}}, {{datum}} um {{uhrzeit}} (KW {{kw}}) {{titel}} ä{{jahr}}")] } });
+        fill_placeholders(&mut page, &placeholders(now, ""));
+        let Body::Text { paras } = &page.items[0].body else { panic!() };
+        assert_eq!(paras[0].text, "Freitag, 18.12.2026 um 09:05 (KW 51) {{titel}} ä2026");
+        assert!(paras[0].fmt.len() <= paras[0].char_len());
     }
 }
