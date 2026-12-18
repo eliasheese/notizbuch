@@ -253,7 +253,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
         if sym(ui, cur_fmt.sub, "textformat.subscript", "Tiefgestellt (⌘=)") {
             app.apply_char(&ctx, CharOp::Sub);
         }
-        if sym(ui, cur_fmt.sup, "textformat.superscript", "Hochgestellt (⇧⌘=)") {
+        if sym(ui, cur_fmt.sup, "textformat.superscript", "Hochgestellt (⌘+)") {
             app.apply_char(&ctx, CharOp::Sup);
         }
         let hl = app.last_highlight;
