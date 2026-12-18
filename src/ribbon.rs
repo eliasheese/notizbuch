@@ -872,7 +872,7 @@ fn table_group(app: &mut App, ui: &mut Ui) {
             }
         });
         ui.menu_button("Aufräumen ▾", |ui| {
-            for (label, op) in [("Leerzeichen in Zellen bereinigen", "clean"), ("Doppelte Zeilen entfernen", "dedupe"), ("Leere Zeilen entfernen", "drop_empty"), ("Spalten gleich breit", "equal_cols")] {
+            for (label, op) in [("Leerzeichen in Zellen bereinigen", "clean"), ("Doppelte Zeilen entfernen", "dedupe"), ("Leere Zeilen entfernen", "drop_empty"), ("Spalten gleich breit", "equal_cols"), ("Zeilen und Spalten tauschen", "transpose")] {
                 if ui.button(label).clicked() {
                     app.table_op(op);
                     ui.close_menu();
