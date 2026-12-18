@@ -35,14 +35,70 @@ pub fn edit_fmt(old: &str, new: &str, fmt: &[CharFmt], insert: Option<CharFmt>) 
     out
 }
 
-/// Char ranges where `needle` occurs (case-insensitive).
+use std::cell::Cell;
+
+thread_local! {
+    /// How the search compares: set by the search pane, read wherever text is searched (all on the UI thread).
+    static MATCH_CASE: Cell<bool> = const { Cell::new(false) };
+    static USE_REGEX: Cell<bool> = const { Cell::new(false) };
+}
+
+pub fn set_search_mode(case: bool, regex: bool) {
+    MATCH_CASE.set(case);
+    USE_REGEX.set(regex);
+}
+
+pub fn regex_mode() -> bool {
+    USE_REGEX.get()
+}
+
+thread_local! {
+    static COMPILED: std::cell::RefCell<Option<(String, bool, Option<regex::Regex>)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The compiled pattern, kept until the pattern or the case setting changes. `None` for an invalid pattern.
+fn with_regex<T>(pattern: &str, f: impl FnOnce(&regex::Regex) -> T) -> Option<T> {
+    let case = MATCH_CASE.get();
+    COMPILED.with(|c| {
+        let mut c = c.borrow_mut();
+        if !c.as_ref().is_some_and(|(p, k, _)| p == pattern && *k == case) {
+            *c = Some((pattern.to_string(), case, regex::RegexBuilder::new(pattern).case_insensitive(!case).build().ok()));
+        }
+        c.as_ref().and_then(|(_, _, r)| r.as_ref()).map(f)
+    })
+}
+
+/// Is the pattern a usable regular expression? Always true outside regex mode.
+pub fn pattern_ok(pattern: &str) -> bool {
+    !regex_mode() || pattern.is_empty() || with_regex(pattern, |_| ()).is_some()
+}
+
+/// The replacement for one match: in regex mode `$1` and `${name}` stand for groups of the match.
+pub fn expand_replacement(matched: &str, pattern: &str, with: &str) -> String {
+    if !regex_mode() {
+        return with.to_string();
+    }
+    with_regex(pattern, |r| r.replace(matched, with).into_owned()).unwrap_or_else(|| with.to_string())
+}
+
+/// Char ranges where `needle` occurs: ignoring case unless asked otherwise, or as a regular expression.
 pub fn find_ranges(text: &str, needle: &str) -> Vec<(usize, usize)> {
     let mut out = vec![];
     if needle.is_empty() {
         return out;
     }
-    let hay: Vec<char> = text.chars().flat_map(|ch| ch.to_lowercase().take(1)).collect();
-    let nd: Vec<char> = needle.chars().flat_map(|ch| ch.to_lowercase().take(1)).collect();
+    if regex_mode() {
+        with_regex(needle, |r| {
+            for m in r.find_iter(text).filter(|m| !m.as_str().is_empty()) {
+                let a = text[..m.start()].chars().count();
+                out.push((a, a + m.as_str().chars().count()));
+            }
+        });
+        return out;
+    }
+    let fold = |ch: char| -> Vec<char> { if MATCH_CASE.get() { vec![ch] } else { ch.to_lowercase().take(1).collect() } };
+    let hay: Vec<char> = text.chars().flat_map(fold).collect();
+    let nd: Vec<char> = needle.chars().flat_map(fold).collect();
     if nd.len() > hay.len() {
         return out;
     }

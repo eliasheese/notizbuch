@@ -19,3 +19,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 ## Verschieben durch Ziehen
 - [ ] Schreibmodus: Bild oder PDF-Ausdruck anklicken und ziehen verschiebt es, die Seite bleibt stehen (Doppelklick öffnet weiter die Großansicht)
 - [ ] Schreibmodus: Strich oder Form anklicken und ziehen verschiebt sie, die Seite bleibt stehen; Klick wählt weiter aus
+
+## Suche
+- [ ] Suchleiste rechts: „Aa“ beachtet Groß-/Kleinschreibung, „.*“ liest den Begriff als regulären Ausdruck (z. B. `\d+`); ungültiger Ausdruck zeigt „Ungültiger Ausdruck“, nichts stürzt ab; Treffer auf der Seite, in der Trefferliste und beim Ersetzen mit `$1` stimmen (#198)
