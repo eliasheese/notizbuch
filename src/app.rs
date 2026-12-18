@@ -1072,6 +1072,27 @@ impl App {
         self.new_container_with(p);
     }
 
+    /// Moves the paragraph with the caret one place up (-1) or down (1) inside its note.
+    pub fn move_para(&mut self, d: i32) {
+        let Some((cid, pi)) = self.target_para() else { return };
+        let to = pi as i32 + d;
+        let len = match self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == cid)).map(|c| &c.body) {
+            Some(Body::Text { paras }) => paras.len() as i32,
+            _ => return,
+        };
+        if to < 0 || to >= len {
+            return;
+        }
+        self.push_page_undo();
+        let Some(page) = self.cur_page_mut() else { return };
+        let Some(Body::Text { paras }) = page.items.iter_mut().find(|c| c.id == cid).map(|c| &mut c.body) else { return };
+        if to < 0 || to as usize >= paras.len() {
+            return;
+        }
+        paras.swap(pi, to as usize);
+        self.want_focus = Some(FocusReq { cid, para: to as usize, cursor: None });
+    }
+
     pub fn target_para(&self) -> Option<(u64, usize)> {
         let (cid, pi) = self.focus.or(self.last_focus)?;
         let page = self.cur_page()?;
@@ -1762,6 +1783,13 @@ impl App {
         }
         if k(cmd, Key::Num0) {
             self.apply_para(|p| p.tags.clear());
+        }
+        let alt_shift = Modifiers { alt: true, shift: true, ..Modifiers::NONE };
+        if k(alt_shift, Key::ArrowUp) {
+            self.move_para(-1);
+        }
+        if k(alt_shift, Key::ArrowDown) {
+            self.move_para(1);
         }
         if k(cmd, Key::Z) {
             self.undo();
