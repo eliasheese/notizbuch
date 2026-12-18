@@ -114,6 +114,7 @@ pub enum Cmd {
     CardBorder(u64),
     CardBack(u64),
     Ruler,
+    Protractor,
     EmbedPage(u64),
     Mindmap,
     Flowchart,
@@ -856,6 +857,15 @@ impl App {
                     let y = page.items.iter().map(|c| c.y + heights.get(&c.id).copied().unwrap_or(30.0)).fold(140.0f32, f32::max) + 20.0;
                     page.items.push(Container { id: cid, x: 48.0, y, w: 480.0, body: Body::Embed { page: id, h: 150.0 } });
                     self.selected = Some(cid);
+                }
+            }
+            Cmd::Protractor => {
+                self.protractor = !self.protractor || self.ruler.is_none();
+                if self.ruler.is_none() {
+                    self.ruler = Some((self.view_center, 0.0));
+                }
+                if matches!(self.tool, crate::app::Tool::Type) {
+                    self.tool = crate::app::Tool::Ink(crate::model::InkKind::Pen);
                 }
             }
             Cmd::Ruler => {

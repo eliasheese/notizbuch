@@ -3030,6 +3030,24 @@ fn ruler_ui(app: &mut App, ui: &mut Ui, ov: &egui::Response, origin: egui::Pos2,
             painter.text(pt(a, -hw + 22.0), egui::Align2::CENTER_CENTER, format!("{}", i / 10), FontId::proportional(10.0 * z.min(1.5)), pal.label.gamma_multiply(0.8));
         }
     }
+    if app.protractor {
+        // Half disc under the lower edge; 0° lies along the edge, the scale runs both ways.
+        let r = hl * 0.72;
+        let on = |t: f32, rad: f32| pt(r * 0.0 + rad * t.cos(), hw + rad * t.sin());
+        let rim: Vec<egui::Pos2> = (0..=90).map(|i| on(std::f32::consts::PI * i as f32 / 90.0, r)).collect();
+        painter.add(Shape::convex_polygon(rim.clone(), pal.accent.gamma_multiply(0.10), EStroke::new(1.2_f32, pal.accent.gamma_multiply(0.7))));
+        for d in 0..=180 {
+            let t = (d as f32).to_radians();
+            let len = if d % 10 == 0 { 11.0 } else if d % 5 == 0 { 7.0 } else { 4.0 };
+            painter.line_segment([on(t, r), on(t, r - len)], EStroke::new(1.0_f32, pal.label.gamma_multiply(0.8)));
+            if d % 10 == 0 {
+                let fs = FontId::proportional(9.0 * z.min(1.5));
+                painter.text(on(t, r - 22.0), egui::Align2::CENTER_CENTER, format!("{}", d), fs.clone(), pal.label.gamma_multiply(0.8));
+                painter.text(on(t, r - 38.0), egui::Align2::CENTER_CENTER, format!("{}", 180 - d), fs, pal.label.gamma_multiply(0.55));
+            }
+        }
+        painter.circle_filled(on(0.0, 0.0), 3.0, pal.accent);
+    }
     // The knob for turning, at the right end.
     let knob = pt(hl - 14.0, 0.0);
     painter.circle_filled(knob, 7.0, pal.accent);
@@ -3048,7 +3066,7 @@ fn ruler_ui(app: &mut App, ui: &mut Ui, ov: &egui::Response, origin: egui::Pos2,
             let l = local(p);
             if (l[0] - (hl - 14.0)).hypot(l[1]) < 14.0 {
                 app.ruler_grab = Some(crate::app::RulerGrab::Turn);
-            } else if l[0].abs() <= hl && l[1].abs() <= hw - 14.0 {
+            } else if (l[0].abs() <= hl && l[1].abs() <= hw - 14.0) || (app.protractor && l[1] > hw && l[0].hypot(l[1] - hw) <= hl) {
                 // Only the middle band takes the ruler; the long edges stay free for drawing along them.
                 app.ruler_grab = Some(crate::app::RulerGrab::Move(l));
             }

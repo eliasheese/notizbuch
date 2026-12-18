@@ -302,6 +302,8 @@ pub struct App {
     pub press_cell: Option<(u64, usize, usize)>,
     /// The ruler on the page (centre in page units, angle in radians) and how it is held right now; neither is saved.
     pub ruler: Option<([f32; 2], f32)>,
+    /// The ruler carries a protractor (half disc) at its lower edge.
+    pub protractor: bool,
     pub ruler_grab: Option<RulerGrab>,
     /// The middle of what the page view shows, in page units.
     pub view_center: [f32; 2],
@@ -548,6 +550,7 @@ impl App {
             cell_sel: None,
             press_cell: None,
             ruler: None,
+            protractor: false,
             ruler_grab: None,
             view_center: [420.0, 300.0],
             view_w: 0.0,
@@ -2314,6 +2317,7 @@ impl App {
                 "linkgraph" => self.run(ctx, Cmd::LinkGraph),
                 "english" => self.lib.settings.english = true,
                 "ruler" => self.run(ctx, Cmd::Ruler),
+                "protractor" => self.run(ctx, Cmd::Protractor),
                 "demoflow" => {
                     self.new_container_with(Paragraph::new("Start -> Prüfen\nPrüfen -> Fertig: ja\nPrüfen -> Überarbeiten: nein\nÜberarbeiten -> Prüfen"));
                     self.selected = self.cur_page().and_then(|p| p.items.last().map(|c| c.id));
