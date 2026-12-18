@@ -16,3 +16,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Hinweisboxen
 - [ ] „/“ tippen › „Hinweis: Info/Warnung/Merke“ (oder Formatvorlage „Hinweis: …“): farbige Box mit Symbol, hell und dunkel, im PDF-Export, im Beispieltext „Besprechungsnotizen“ (#20)
+
+## Gliederung einklappen
+- [ ] Mauszeiger links neben eine Überschrift (H1–H6): Pfeil erscheint; Klick klappt alles bis zur nächsten gleich hohen oder höheren Überschrift ein, der Pfeil bleibt sichtbar; Suchtreffer oder Pfeiltasten in eingeklapptem Text klappen es auf; nach Neustart bleibt der Zustand (#16)
