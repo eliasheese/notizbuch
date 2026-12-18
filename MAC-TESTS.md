@@ -4,3 +4,5 @@
 
 - [ ] Formel-Galerie (Formel › Vorlagen › „Meine Formeln“): Das Kürzelfeld neben einer gespeicherten Formel lässt sich anklicken und behält den Fokus; Tippen landet im Feld, nicht in der Formel (PR 339)
 - [ ] Geodreieck / Lineal: „Geodreieck“ zeigt nur den Winkelmesser (Halbkreis mit Kante), „Lineal“ nur das Lineal; ein zweiter Klick auf denselben Knopf blendet aus, der andere Knopf wechselt um (PR 339)
+
+- [ ] Englisch (#142): Einstellungen › Sprache › English: Ribbon-Knöpfe und -Menüs (Tabelle, Einfügen, Zeichnen) sind englisch; Deutsch bleibt unverändert (PR 340)

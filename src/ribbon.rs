@@ -131,60 +131,60 @@ pub fn ribbon(app: &mut App, ctx: &egui::Context) {
 
 fn file_tab(app: &mut App, ui: &mut Ui) {
     group(ui, "Neu", |ui| {
-        if btn(ui, "Notizbuch", "Neues Notizbuch") {
+        if btn(ui, crate::lang::tr("Notizbuch"), "Neues Notizbuch") {
             app.add_notebook();
         }
-        if btn(ui, "Abschnitt", "Neuer Abschnitt (⌘T)") {
+        if btn(ui, crate::lang::tr("Abschnitt"), "Neuer Abschnitt (⌘T)") {
             app.add_section();
         }
         ui.end_row();
-        if btn(ui, "Seite", "Neue Seite (⌘N)") {
+        if btn(ui, crate::lang::tr("Seite"), "Neue Seite (⌘N)") {
             app.add_page(0, "");
         }
-        if btn(ui, "Schnelle Notiz", "Neue Seite in „Schnelle Notizen“") {
+        if btn(ui, crate::lang::tr("Schnelle Notiz"), "Neue Seite in „Schnelle Notizen“") {
             app.quick_note();
         }
     });
     group(ui, "Exportieren", |ui| {
-        if btn(ui, "Seite als Markdown", "Aktuelle Seite als .md-Datei speichern") {
+        if btn(ui, crate::lang::tr("Seite als Markdown"), "Aktuelle Seite als .md-Datei speichern") {
             crate::export::export_page(app, "md");
         }
-        if btn(ui, "Seite als HTML", "Aktuelle Seite als Webseite speichern") {
+        if btn(ui, crate::lang::tr("Seite als HTML"), "Aktuelle Seite als Webseite speichern") {
             crate::export::export_page(app, "html");
         }
         ui.end_row();
-        if btn(ui, "Seite als Text", "Aktuelle Seite als reinen Text speichern") {
+        if btn(ui, crate::lang::tr("Seite als Text"), "Aktuelle Seite als reinen Text speichern") {
             crate::export::export_page(app, "txt");
         }
-        if btn(ui, "Seite als PDF", "Aktuelle Seite als PDF speichern (⇧⌘E)") {
+        if btn(ui, crate::lang::tr("Seite als PDF"), "Aktuelle Seite als PDF speichern (⇧⌘E)") {
             app.export_pdf();
         }
-        if btn(ui, "Seite als Word", "Aktuelle Seite als Word-Datei (.docx) speichern") {
+        if btn(ui, crate::lang::tr("Seite als Word"), "Aktuelle Seite als Word-Datei (.docx) speichern") {
             crate::export::export_page(app, "docx");
         }
     });
     group(ui, "Sicherung", |ui| {
-        if btn(ui, "Alles sichern …", "Alle Notizbücher in eine Datei sichern") {
+        if btn(ui, crate::lang::tr("Alles sichern …"), "Alle Notizbücher in eine Datei sichern") {
             crate::export::backup(app);
         }
-        if btn(ui, "Sicherung öffnen …", "Notizbücher aus einer Sicherung hinzufügen") {
+        if btn(ui, crate::lang::tr("Sicherung öffnen …"), "Notizbücher aus einer Sicherung hinzufügen") {
             crate::export::restore_backup(app);
         }
         ui.end_row();
-        if btn(ui, "Tagessicherungen", "Ordner mit den automatischen Sicherungen der letzten 14 Tage") {
+        if btn(ui, crate::lang::tr("Tagessicherungen"), "Ordner mit den automatischen Sicherungen der letzten 14 Tage") {
             app.open_backups();
         }
     });
     group(ui, "Verlauf", |ui| {
-        if toggle(ui, app.right == RightPanel::Versions, "Seitenversionen", "Frühere Versionen dieser Seite ansehen und wiederherstellen") {
+        if toggle(ui, app.right == RightPanel::Versions, crate::lang::tr("Seitenversionen"), "Frühere Versionen dieser Seite ansehen und wiederherstellen") {
             app.toggle_pane(RightPanel::Versions);
         }
         ui.end_row();
-        if toggle(ui, app.right == RightPanel::Outline, "Gliederung", "Die Überschriften dieser Seite") {
+        if toggle(ui, app.right == RightPanel::Outline, crate::lang::tr("Gliederung"), "Die Überschriften dieser Seite") {
             app.toggle_pane(RightPanel::Outline);
         }
         ui.end_row();
-        if toggle(ui, app.right == RightPanel::Recent, "Zuletzt bearbeitet", "Die zuletzt geänderten Seiten") {
+        if toggle(ui, app.right == RightPanel::Recent, crate::lang::tr("Zuletzt bearbeitet"), "Die zuletzt geänderten Seiten") {
             app.toggle_pane(RightPanel::Recent);
         }
     });
@@ -260,7 +260,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
         if mac::sym_button(ui, "highlighter", false, Some(c(hl))).on_hover_text("Texthervorhebungsfarbe (⌥⌘H)").clicked() {
             app.apply_char(&ctx, CharOp::Highlight(Some(hl)));
         }
-        ui.menu_button("▾", |ui| {
+        ui.menu_button(crate::lang::tr("▾"), |ui| {
             ui.label("Hervorhebung");
             ui.horizontal(|ui| {
                 for h in style::HIGHLIGHTS.into_iter().chain(app.lib.settings.own_highlights.clone()) {
@@ -271,7 +271,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
                     }
                 }
             });
-            if ui.button("Keine Farbe").clicked() {
+            if ui.button(crate::lang::tr("Keine Farbe")).clicked() {
                 app.apply_char(&ctx, CharOp::Highlight(None));
                 ui.close_menu();
             }
@@ -280,7 +280,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
         if mac::sym_button(ui, "character", false, Some(c(fc))).on_hover_text("Schriftfarbe").clicked() {
             app.apply_char(&ctx, CharOp::Color(Some(fc)));
         }
-        ui.menu_button("▾ ", |ui| {
+        ui.menu_button(crate::lang::tr("▾ "), |ui| {
             ui.label("Schriftfarbe");
             ui.horizontal_wrapped(|ui| {
                 ui.set_max_width(200.0);
@@ -292,7 +292,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
                     }
                 }
             });
-            if ui.button("Automatisch").clicked() {
+            if ui.button(crate::lang::tr("Automatisch")).clicked() {
                 app.apply_char(&ctx, CharOp::Color(None));
                 ui.close_menu();
             }
@@ -316,7 +316,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
         if sym(ui, false, "increase.indent", "Einzug vergrößern (⇥)") {
             app.apply_para(|p| p.indent = (p.indent + 1).min(8));
         }
-        ui.menu_button("Zeilenabstand ▾", |ui| {
+        ui.menu_button(crate::lang::tr("Zeilenabstand ▾"), |ui| {
             for v in [0.9_f32, 1.0, 1.15, 1.5, 2.0] {
                 let name = if (v - 1.0).abs() < 0.01 { "Einfach".to_string() } else { format!("{v}").replace('.', ",") + "-fach" };
                 if ui.selectable_label((app.lib.settings.line_spacing - v).abs() < 0.01, name).clicked() {
@@ -361,7 +361,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
             });
         });
         ui.end_row();
-        ui.menu_button("Eigene ▾", |ui| {
+        ui.menu_button(crate::lang::tr("Eigene ▾"), |ui| {
             let ctx = ui.ctx().clone();
             for (i, s) in app.lib.settings.styles.clone().iter().enumerate() {
                 let b = ui.button(&s.name).on_hover_text(format!("⌃⌘{} · Rechtsklick zum Löschen", i + 1));
@@ -374,7 +374,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
                     ui.close_menu();
                 }
             }
-            if ui.button("Aus der Auswahl sichern").clicked() {
+            if ui.button(crate::lang::tr("Aus der Auswahl sichern")).clicked() {
                 app.save_style(&ctx);
                 ui.close_menu();
             }
@@ -386,7 +386,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
         if big(app, ui, tags_now.contains(&0), "checkmark.square", "Aufgabe", "Als Aufgabe markieren (⌘1)").clicked() {
             app.toggle_tag(0);
         }
-        ui.menu_button("Tags ▾", |ui| {
+        ui.menu_button(crate::lang::tr("Tags ▾"), |ui| {
             egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
                 for (i, def) in style::tag_list().into_iter().enumerate() {
                     let resp = ui.horizontal(|ui| {
@@ -404,7 +404,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
                     }
                 }
                 ui.separator();
-                if ui.button("Alle Tags entfernen   ⌘0").clicked() {
+                if ui.button(crate::lang::tr("Alle Tags entfernen   ⌘0")).clicked() {
                     app.apply_para(|p| p.tags.clear());
                     ui.close_menu();
                 }
@@ -475,7 +475,7 @@ fn gallery_menu(app: &mut App, ui: &mut Ui) {
     egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
         ui.label(RichText::new("Meine Formeln").font(mac::font(11.0)).color(mac::pal().secondary));
         if app.math.is_some() {
-            if ui.button("Aktuelle Formel sichern").clicked() {
+            if ui.button(crate::lang::tr("Aktuelle Formel sichern")).clicked() {
                 let mut tex = String::new();
                 app.math_edit(&ctx, |r, _| tex = crate::mathtex::to_tex(r));
                 if !tex.is_empty() && !app.lib.settings.fav_formulas.contains(&tex) {
@@ -576,7 +576,7 @@ fn math_tab(app: &mut App, ui: &mut Ui) {
                 });
             }
         });
-        ui.menu_button("Mehr ▾", |ui| {
+        ui.menu_button(crate::lang::tr("Mehr ▾"), |ui| {
             ui.set_width(400.0);
             ui.label(RichText::new("Auch per Tastatur: \\ und der Name, z. B. \\alpha").font(mac::font(11.0)).color(mac::pal().secondary));
             egui::ScrollArea::vertical().max_height(430.0).show(ui, |ui| {
@@ -607,21 +607,21 @@ fn math_tab(app: &mut App, ui: &mut Ui) {
     }
     group(ui, "Formel", |ui| {
         ui.set_max_width(225.0);
-        ui.menu_button("Vorlagen ▾", |ui| gallery_menu(app, ui));
-        if btn(ui, "Ausrechnen", "Wert einsetzen – oder = tippen und ⇥ drücken") {
+        ui.menu_button(crate::lang::tr("Vorlagen ▾"), |ui| gallery_menu(app, ui));
+        if btn(ui, crate::lang::tr("Ausrechnen"), "Wert einsetzen – oder = tippen und ⇥ drücken") {
             let mut ok = false;
             app.math_edit(&ctx, |r, c| ok = math::append_result(r, c));
             if !ok {
                 app.status = "Diese Formel lässt sich nicht ausrechnen".into();
             }
         }
-        if btn(ui, "LaTeX kopieren", "Formel als LaTeX in die Zwischenablage") {
+        if btn(ui, crate::lang::tr("LaTeX kopieren"), "Formel als LaTeX in die Zwischenablage") {
             if let Some(t) = formula_text(app, |r| mathtex::to_tex(r)) {
                 ctx.copy_text(t);
                 app.status = "Formel als LaTeX kopiert".into();
             }
         }
-        if btn(ui, "Fertig", "Formel beenden (esc)") {
+        if btn(ui, crate::lang::tr("Fertig"), "Formel beenden (esc)") {
             if let Some((k, _)) = app.math.clone() {
                 app.leave_math(&ctx, k);
             }
@@ -815,10 +815,10 @@ fn picture_tab(app: &mut App, ui: &mut Ui) {
             }
         });
         ui.horizontal(|ui| {
-            if btn(ui, "Spiegeln ↔", "Waagerecht spiegeln") {
+            if btn(ui, crate::lang::tr("Spiegeln ↔"), "Waagerecht spiegeln") {
                 app.edit_image(id, "flip_h");
             }
-            if btn(ui, "Spiegeln ↕", "Senkrecht spiegeln") {
+            if btn(ui, crate::lang::tr("Spiegeln ↕"), "Senkrecht spiegeln") {
                 app.edit_image(id, "flip_v");
             }
         });
@@ -830,20 +830,20 @@ fn picture_tab(app: &mut App, ui: &mut Ui) {
                     app.scale_image(id, f);
                 }
             }
-            if btn(ui, "Seitenbreite", "Auf die Breite der Seite") {
+            if btn(ui, crate::lang::tr("Seitenbreite"), "Auf die Breite der Seite") {
                 app.scale_image_to(id, 640.0);
             }
         });
     });
     group(ui, "Anordnen", |ui| {
         ui.horizontal(|ui| {
-            if btn(ui, "Nach vorn", "In den Vordergrund") {
+            if btn(ui, crate::lang::tr("Nach vorn"), "In den Vordergrund") {
                 app.run(&ctx, crate::commands::Cmd::CardFront(id));
             }
-            if btn(ui, "Nach hinten", "In den Hintergrund") {
+            if btn(ui, crate::lang::tr("Nach hinten"), "In den Hintergrund") {
                 app.run(&ctx, crate::commands::Cmd::CardBack(id));
             }
-            if btn(ui, "Löschen", "Bild löschen") {
+            if btn(ui, crate::lang::tr("Löschen"), "Bild löschen") {
                 app.run(&ctx, crate::commands::Cmd::CardDelete(id));
             }
         });
@@ -853,7 +853,7 @@ fn picture_tab(app: &mut App, ui: &mut Ui) {
 /// Tools for the table the cursor is in.
 fn table_group(app: &mut App, ui: &mut Ui) {
     group(ui, "Tabelle", |ui| {
-        ui.menu_button("Einfügen/Löschen ▾", |ui| {
+        ui.menu_button(crate::lang::tr("Einfügen/Löschen ▾"), |ui| {
             for (label, op) in [
                 ("Zeile oberhalb", "row_above"), ("Zeile unterhalb", "row_below"), ("Spalte links", "col_left"), ("Spalte rechts", "col_right"), ("", ""),
                 ("Zeile löschen", "del_row"), ("Spalte löschen", "del_col"), ("", ""), ("Zeile nach oben", "row_up"), ("Zeile nach unten", "row_down"),
@@ -862,32 +862,32 @@ fn table_group(app: &mut App, ui: &mut Ui) {
             ] {
                 if op.is_empty() {
                     ui.separator();
-                } else if ui.button(label).clicked() {
+                } else if ui.button(crate::lang::tr(label)).clicked() {
                     app.table_op(op);
                     ui.close_menu();
                 }
             }
         });
-        ui.menu_button("Farben nach Wert ▾", |ui| {
+        ui.menu_button(crate::lang::tr("Farben nach Wert ▾"), |ui| {
             ui.label("Für die Spalte der Einfügemarke");
             for (label, k) in [("Farbskala (hell bis kräftig)", 1), ("Negative Zahlen rot", 2), ("Höchster grün, niedrigster rot", 3), ("Aus", 0)] {
-                if ui.button(label).clicked() {
+                if ui.button(crate::lang::tr(label)).clicked() {
                     app.table_op(&format!("cond_{k}"));
                     ui.close_menu();
                 }
             }
         });
-        ui.menu_button("Aufräumen ▾", |ui| {
+        ui.menu_button(crate::lang::tr("Aufräumen ▾"), |ui| {
             for (label, op) in [("Leerzeichen in Zellen bereinigen", "clean"), ("Doppelte Zeilen entfernen", "dedupe"), ("Leere Zeilen entfernen", "drop_empty"), ("Spalten gleich breit", "equal_cols"), ("Zeilen und Spalten tauschen", "transpose")] {
-                if ui.button(label).clicked() {
+                if ui.button(crate::lang::tr(label)).clicked() {
                     app.table_op(op);
                     ui.close_menu();
                 }
             }
         });
-        ui.menu_button("Ausfüllen ▾", |ui| {
+        ui.menu_button(crate::lang::tr("Ausfüllen ▾"), |ui| {
             for (label, op) in [("Nach unten ausfüllen", "fill_down"), ("Nach rechts ausfüllen", "fill_right")] {
-                if ui.button(label).clicked() {
+                if ui.button(crate::lang::tr(label)).clicked() {
                     app.table_op(op);
                     ui.close_menu();
                 }
@@ -901,9 +901,9 @@ fn table_group(app: &mut App, ui: &mut Ui) {
                 }
             }
         });
-        ui.menu_button("Sortieren ▾", |ui| {
+        ui.menu_button(crate::lang::tr("Sortieren ▾"), |ui| {
             for (label, op) in [("Aufsteigend nach dieser Spalte", "sort_up"), ("Absteigend nach dieser Spalte", "sort_down")] {
-                if ui.button(label).clicked() {
+                if ui.button(crate::lang::tr(label)).clicked() {
                     app.table_op(op);
                     ui.close_menu();
                 }
@@ -915,16 +915,16 @@ fn table_group(app: &mut App, ui: &mut Ui) {
             }
         }
         ui.end_row();
-        if btn(ui, "In Text", "Tabelle in Text umwandeln") {
+        if btn(ui, crate::lang::tr("In Text"), "Tabelle in Text umwandeln") {
             app.table_to_text();
         }
-        if btn(ui, "Kopfzeile", "Erste Zeile hervorheben ein/aus") {
+        if btn(ui, crate::lang::tr("Kopfzeile"), "Erste Zeile hervorheben ein/aus") {
             app.table_op("header");
         }
-        if btn(ui, "Rahmen", "Rahmenlinien ein/aus") {
+        if btn(ui, crate::lang::tr("Rahmen"), "Rahmenlinien ein/aus") {
             app.table_op("borders");
         }
-        ui.menu_button("Schattierung ▾", |ui| {
+        ui.menu_button(crate::lang::tr("Schattierung ▾"), |ui| {
             for row in [false, true] {
                 ui.label(if row { "Ganze Zeile" } else { "Zelle" });
                 ui.horizontal_wrapped(|ui| {
@@ -937,30 +937,30 @@ fn table_group(app: &mut App, ui: &mut Ui) {
                         }
                     }
                 });
-                if ui.button("Keine").clicked() {
+                if ui.button(crate::lang::tr("Keine")).clicked() {
                     app.table_shade(None, row);
                     ui.close_menu();
                 }
             }
         });
-        ui.menu_button("Diagramm ▾", |ui| {
+        ui.menu_button(crate::lang::tr("Diagramm ▾"), |ui| {
             for (label, k) in [("Balken", 0u8), ("Linien", 1), ("Kreis (erste Reihe)", 2)] {
-                if ui.button(label).clicked() {
+                if ui.button(crate::lang::tr(label)).clicked() {
                     let ctx = ui.ctx().clone();
                     app.run(&ctx, crate::commands::Cmd::InsertChart(k));
                     ui.close_menu();
                 }
             }
         });
-        ui.menu_button("CSV ▾", |ui| {
-            if ui.button("Als CSV kopieren").clicked() {
+        ui.menu_button(crate::lang::tr("CSV ▾"), |ui| {
+            if ui.button(crate::lang::tr("Als CSV kopieren")).clicked() {
                 if let Some(t) = app.table_csv() {
                     ui.ctx().copy_text(t);
                     app.status = "Tabelle als CSV kopiert".into();
                 }
                 ui.close_menu();
             }
-            if ui.button("Als CSV sichern …").clicked() {
+            if ui.button(crate::lang::tr("Als CSV sichern …")).clicked() {
                 ui.close_menu();
                 if let (Some(t), Some(path)) = (app.table_csv(), rfd::FileDialog::new().set_file_name("Tabelle.csv").add_filter("CSV", &["csv"]).save_file()) {
                     // The mark at the start tells Excel that umlauts are UTF-8.
@@ -1080,7 +1080,7 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
             }
         }
         ui.end_row();
-        if toggle(ui, app.shape_assist, "Formen erkennen", "Grob gezeichnete Kreise, Rechtecke, Dreiecke und Linien werden sauber nachgezogen") {
+        if toggle(ui, app.shape_assist, crate::lang::tr("Formen erkennen"), "Grob gezeichnete Kreise, Rechtecke, Dreiecke und Linien werden sauber nachgezogen") {
             app.shape_assist = !app.shape_assist;
             if app.shape_assist && !matches!(app.tool, Tool::Ink(InkKind::Pen | InkKind::Pencil)) {
                 app.tool = Tool::Ink(InkKind::Pen);
@@ -1144,7 +1144,7 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
                     }
                 }
                 ui.end_row();
-                if toggle(ui, app.eraser_partial, "Nur Berührtes", "Wie ein Radiergummi: trennt Striche, statt sie ganz zu löschen") {
+                if toggle(ui, app.eraser_partial, crate::lang::tr("Nur Berührtes"), "Wie ein Radiergummi: trennt Striche, statt sie ganz zu löschen") {
                     app.eraser_partial = !app.eraser_partial;
                 }
             });
@@ -1176,14 +1176,14 @@ fn view_tab(app: &mut App, ui: &mut Ui) {
                 }
             }
             ui.add_space(2.0);
-            if toggle(ui, app.full_page, "Ganzseitenansicht", "Navigation und Menüband ausblenden (⌃⌘F)") {
+            if toggle(ui, app.full_page, crate::lang::tr("Ganzseitenansicht"), "Navigation und Menüband ausblenden (⌃⌘F)") {
                 app.full_page = !app.full_page;
             }
         });
     });
     group(ui, "Seite einrichten", |ui| {
         let page_color = app.cur_page().and_then(|p| p.color);
-        ui.menu_button("Seitenfarbe ▾", |ui| {
+        ui.menu_button(crate::lang::tr("Seitenfarbe ▾"), |ui| {
             if ui.selectable_label(page_color.is_none(), "Keine Farbe").clicked() {
                 if let Some(p) = app.cur_page_mut() {
                     p.color = None;
@@ -1204,11 +1204,11 @@ fn view_tab(app: &mut App, ui: &mut Ui) {
                 }
             });
         });
-        if ui.button("Eigenschaften …").on_hover_text("Eigene Felder der Seite (Status, Projekt …)").clicked() {
+        if ui.button(crate::lang::tr("Eigenschaften …")).on_hover_text("Eigene Felder der Seite (Status, Projekt …)").clicked() {
             app.pending_cmd = Some(crate::commands::Cmd::PageProps);
         }
         let size = app.cur_page().map(|p| p.size).unwrap_or(0);
-        ui.menu_button("Seitengröße ▾", |ui| {
+        ui.menu_button(crate::lang::tr("Seitengröße ▾"), |ui| {
             for (i, (name, w, h)) in crate::model::SHEETS.iter().enumerate() {
                 let label = if *w > 0.0 { format!("{name} mit Seitenumbrüchen") } else { "Frei (unendlich)".to_string() };
                 let _ = h;
@@ -1221,7 +1221,7 @@ fn view_tab(app: &mut App, ui: &mut Ui) {
             }
         });
         let lines = app.cur_page().map(|p| p.lines).unwrap_or_default();
-        ui.menu_button("Linien ▾", |ui| {
+        ui.menu_button(crate::lang::tr("Linien ▾"), |ui| {
             for l in Lines::ALL {
                 if ui.selectable_label(lines == l, l.label()).clicked() {
                     if let Some(p) = app.cur_page_mut() {
@@ -1238,14 +1238,14 @@ fn view_tab(app: &mut App, ui: &mut Ui) {
         });
     });
     group(ui, "Zoom", |ui| {
-        if btn(ui, "−", "Verkleinern") {
+        if btn(ui, crate::lang::tr("−"), "Verkleinern") {
             app.zoom = (app.zoom - 0.1).max(0.25);
         }
         ui.label(format!("{:.0} %", app.zoom * 100.0));
-        if btn(ui, "+", "Vergrößern") {
+        if btn(ui, crate::lang::tr("+"), "Vergrößern") {
             app.zoom = (app.zoom + 0.1).min(4.0);
         }
-        if btn(ui, "100 %", "Originalgröße") {
+        if btn(ui, crate::lang::tr("100 %"), "Originalgröße") {
             app.zoom = 1.0;
         }
     });
