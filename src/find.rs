@@ -21,6 +21,75 @@ pub struct Spot {
     pub b: usize,
 }
 
+/// Filter im Suchfeld: `hat:bild`, `hat:datei`, `hat:tabelle`, `hat:formel`, `hat:aufgabe`, `hat:zeichnung`,
+/// `seit:2026-12-01`, `bis:2026-12-31` (geändert), `notizbuch:Name`. Der Rest ist der Suchtext.
+#[derive(Default, Debug, PartialEq)]
+pub struct Filter {
+    has: Vec<String>,
+    since: Option<i64>,
+    until: Option<i64>,
+    notebook: Option<String>,
+    tags: Vec<String>,
+}
+
+fn day_start(s: &str) -> Option<i64> {
+    use chrono::TimeZone;
+    let d = chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()?;
+    chrono::Local.from_local_datetime(&d.and_hms_opt(0, 0, 0)?).single().map(|t| t.timestamp())
+}
+
+pub fn split_query(query: &str) -> (String, Filter) {
+    let mut f = Filter::default();
+    let mut rest = vec![];
+    for w in query.split_whitespace() {
+        let lw = w.to_lowercase();
+        if let Some(v) = lw.strip_prefix("hat:").filter(|v| ["bild", "datei", "tabelle", "formel", "aufgabe", "zeichnung"].contains(v)) {
+            f.has.push(v.to_string());
+        } else if let Some(t) = lw.strip_prefix("seit:").and_then(day_start) {
+            f.since = Some(t);
+        } else if let Some(t) = lw.strip_prefix("bis:").and_then(day_start) {
+            f.until = Some(t + 86_399);
+        } else if let Some(t) = lw.strip_prefix("tag:").filter(|t| !t.is_empty()) {
+            f.tags.push(t.replace('_', " "));
+        } else if let Some(n) = lw.strip_prefix("notizbuch:").filter(|n| !n.is_empty()) {
+            f.notebook = Some(n.replace('_', " "));
+        } else {
+            rest.push(w);
+        }
+    }
+    (rest.join(" "), f)
+}
+
+impl Filter {
+    pub fn is_empty(&self) -> bool {
+        *self == Filter::default()
+    }
+
+    pub fn pass(&self, page: &Page, notebook: &str) -> bool {
+        let when = page.modified.max(page.created);
+        if self.since.is_some_and(|t| when < t) || self.until.is_some_and(|t| when > t) {
+            return false;
+        }
+        if self.notebook.as_ref().is_some_and(|n| !notebook.to_lowercase().contains(n.as_str())) {
+            return false;
+        }
+        let tagged = |name: &str| {
+            page.items.iter().any(|c| matches!(&c.body, Body::Text { paras } if paras.iter().any(|p| p.tags.iter().any(|t| crate::style::TAGS.get(t.kind).is_some_and(|d| d.name.to_lowercase().contains(name))))))
+        };
+        if !self.tags.iter().all(|t| tagged(t)) {
+            return false;
+        }
+        self.has.iter().all(|h| match h.as_str() {
+            "bild" => page.items.iter().any(|c| matches!(c.body, Body::Image { .. })),
+            "datei" => page.items.iter().any(|c| matches!(c.body, Body::File { .. })),
+            "tabelle" => page.items.iter().any(|c| matches!(c.body, Body::Table { .. })),
+            "formel" => !page.maths.is_empty() || page.items.iter().any(|c| matches!(c.body, Body::Math { .. })),
+            "zeichnung" => !page.strokes.is_empty(),
+            _ => page.items.iter().any(|c| matches!(&c.body, Body::Text { paras } if paras.iter().any(|p| !p.tags.is_empty()))),
+        })
+    }
+}
+
 /// Alle Treffer in Text und Tabellen der Seite, von oben nach unten. Titel und Formeln bleiben außen vor.
 pub fn spots(page: &Page, needle: &str) -> Vec<Spot> {
     let mut items: Vec<&Container> = page.items.iter().collect();
@@ -94,15 +163,20 @@ impl App {
     }
 
     /// Treffer und Seiten, die „Alle ersetzen“ betrifft.
+    /// Der Suchtext ohne Filterwörter.
+    pub fn search_text(&self) -> String {
+        split_query(&self.search).0
+    }
+
     pub fn count_matches(&self) -> (usize, usize) {
         self.pages_in(self.search_scope).iter().fold((0, 0), |(hits, pages), &(n, s, p)| {
-            let k = spots(&self.lib.notebooks[n].sections[s].pages[p], &self.search).len();
+            let k = spots(&self.lib.notebooks[n].sections[s].pages[p], &self.search_text()).len();
             (hits + k, pages + (k > 0) as usize)
         })
     }
 
     pub fn replace_everywhere(&mut self) {
-        let (needle, with) = (self.search.clone(), self.replacement.clone());
+        let (needle, with) = (self.search_text(), self.replacement.clone());
         let here = self.cur_page().map(|p| p.id);
         let mut total = 0;
         for (n, s, p) in self.pages_in(self.search_scope) {
@@ -124,7 +198,7 @@ impl App {
     /// Markiert den nächsten (oder vorigen) Treffer auf der Seite und rollt dorthin.
     pub fn step_hit(&mut self, ctx: &egui::Context, back: bool) {
         let Some(page) = self.cur_page() else { return };
-        let all = spots(page, &self.search);
+        let all = spots(page, &self.search_text());
         let at = self.spot.filter(|(p, _)| *p == page.id).and_then(|(_, s)| all.iter().position(|x| *x == s));
         let n = all.len().max(1);
         let i = match at {
@@ -138,7 +212,7 @@ impl App {
 
     fn show_hit(&mut self, ctx: &egui::Context, i: usize) {
         let Some(page) = self.cur_page() else { return };
-        let all = spots(page, &self.search);
+        let all = spots(page, &self.search_text());
         if all.is_empty() {
             self.spot = None;
             self.status = "Kein Treffer auf dieser Seite".into();
@@ -165,7 +239,7 @@ impl App {
 
     /// Ersetzt den gerade markierten Treffer und geht zum nächsten.
     pub fn replace_current(&mut self, ctx: &egui::Context) {
-        let (current, needle, with) = (self.spot, self.search.clone(), self.replacement.clone());
+        let (current, needle, with) = (self.spot, self.search_text(), self.replacement.clone());
         let Some(page) = self.cur_page_mut() else { return };
         let at = current.filter(|(p, _)| *p == page.id).and_then(|(_, s)| spots(page, &needle).iter().position(|x| *x == s).map(|i| (i, s)));
         match at {
@@ -227,5 +301,21 @@ mod tests {
         let Body::Text { paras } = &p.items[1].body else { panic!() };
         assert_eq!(paras[0].text, "Das Hütte, das hütte");
         set_search_mode(false, false);
+    }
+
+    #[test]
+    fn filters_are_split_from_the_text() {
+        let (text, f) = split_query("Haus hat:Tabelle seit:2026-01-01 notizbuch:Mein_Buch");
+        assert_eq!(text, "Haus");
+        assert!(!f.is_empty());
+        assert!(f.pass(&page(), "Mein Buch 2") == false || f.since.is_some());
+        let mut p = page();
+        p.created = day_start("2026-06-01").unwrap();
+        assert!(f.pass(&p, "Mein Buch 2"));
+        assert!(!f.pass(&p, "Anderes"));
+        let (t2, f2) = split_query("hat:bild nichts:so");
+        assert_eq!(t2, "nichts:so");
+        assert!(!f2.pass(&p, "x"));
+        assert_eq!(split_query("nur Text").1, Filter::default());
     }
 }
