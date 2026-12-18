@@ -20,3 +20,7 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 ## Git-Anbindung (#176)
 - [ ] Einstellungen › Sicherung › „Versionsverwaltung mit Git“: Notizbuch einschalten legt unter „Repositories zeigen“ einen Ordner mit Markdown-Dateien an; nach einer Änderung und „Jetzt festhalten“ steht ein neuer Commit darin (`git log` im Ordner; Git muss installiert sein)
 - [ ] Ein geschützter Abschnitt taucht weder als Ordner noch in `git log -p` auf
+
+## Bedienungshilfen (#135)
+- [ ] Systemeinstellungen › Bedienungshilfen › Anzeige › „Kontrast erhöhen“ einschalten, App neu starten: Nebentext, Trennlinien und Rahmen von Schaltflächen sind deutlich kräftiger, in Hell und Dunkel
+- [ ] „Bewegung reduzieren“ einschalten, App neu starten: Aufklappen, Umschalten Hell/Dunkel und Hinweise erscheinen ohne Übergang
