@@ -59,6 +59,19 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                     tabs.push(RibbonTab::Math);
                     labels.push("Formel");
                 }
+                {
+                    // Tabs the user hid in the settings (Start always stays).
+                    let hidden = app.lib.settings.hidden_tabs.clone();
+                    let mut k = 0;
+                    let keep: Vec<bool> = tabs.iter().map(|_| { k += 1; k - 1 == 1 || !hidden.contains(&((k - 1) as u8)) }).collect();
+                    let mut i = 0;
+                    tabs.retain(|_| { i += 1; keep[i - 1] });
+                    let mut i = 0;
+                    labels.retain(|_| { i += 1; keep[i - 1] });
+                    if !tabs.contains(&app.tab) && !matches!(app.tab, RibbonTab::Math | RibbonTab::Table | RibbonTab::Picture) {
+                        app.tab = RibbonTab::Home;
+                    }
+                }
                 let context = app.context_tab();
                 if let Some(t) = context {
                     tabs.push(t);
@@ -66,7 +79,7 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                 } else if matches!(app.tab, RibbonTab::Table | RibbonTab::Picture) {
                     app.tab = RibbonTab::Home;
                 }
-                let cur = tabs.iter().position(|t| *t == app.tab).unwrap_or(1);
+                let cur = tabs.iter().position(|t| *t == app.tab).or_else(|| tabs.iter().position(|t| *t == RibbonTab::Home)).unwrap_or(0);
                 if let Some(i) = mac::segmented(ui, Id::new("ribbon_tabs"), &labels, if app.lib.settings.ribbon_folded { usize::MAX } else { cur }, 28.0) {
                     app.tab_dir = if i > cur { 1.0 } else { -1.0 };
                     app.tab = tabs[i];

@@ -134,6 +134,19 @@ fn contents(app: &mut App, ui: &mut Ui) {
             row(ui, "Menüband", |ui| {
                 mac::switch(ui, &mut s.ribbon_labels, "Symbole beschriften");
             });
+            row(ui, "Register zeigen", |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    for (i, name) in [(0u8, "Datei"), (2, "Einfügen"), (3, "Zeichnen"), (4, "Ansicht")] {
+                        let mut on = !s.hidden_tabs.contains(&i);
+                        if ui.checkbox(&mut on, crate::lang::tr(name)).changed() {
+                            s.hidden_tabs.retain(|x| *x != i);
+                            if !on {
+                                s.hidden_tabs.push(i);
+                            }
+                        }
+                    }
+                });
+            });
         }
         1 => {
             let name = |i: Option<u8>| i.and_then(|i| style::FONTS.get(i as usize)).map(|f| f.0).unwrap_or("Standard");
