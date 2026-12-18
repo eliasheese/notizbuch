@@ -304,7 +304,7 @@ impl App {
     }
 
     pub fn save_versions(&mut self) {
-        if !self.versions_dirty || self.no_save {
+        if !self.versions_dirty || self.no_save || self.read_only {
             return;
         }
         self.versions_dirty = false;

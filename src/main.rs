@@ -55,6 +55,8 @@ use eframe::egui;
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     mac::read_system_prefs();
+    // A page window (--window) only looks: it takes no lock and saves nothing.
+    let page_window = args.iter().any(|a| a == "--window");
     let screenshot = args
         .iter()
         .position(|a| a == "--screenshot")
@@ -91,11 +93,11 @@ fn main() -> eframe::Result<()> {
         }));
     }
     // Nur eine laufende App darf auf den Datenordner schreiben. Die Sperre gilt bis zum Ende.
-    if screenshot.is_none() {
+    if screenshot.is_none() && !page_window {
         let _ = std::fs::create_dir_all(app::data_dir());
         safety::log_panics(app::data_dir());
     }
-    let _lock = if screenshot.is_none() {
+    let _lock = if screenshot.is_none() && !page_window {
         match store::claim(&app::data_dir()) {
             Ok(file) => file,
             Err(()) => {
