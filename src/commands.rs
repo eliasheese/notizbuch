@@ -117,6 +117,8 @@ pub enum Cmd {
     PageClip(u64, bool),
     SectionClip(u64, bool),
     SectionCopyLink(u64),
+    CodeLang(u64, usize, u8),
+    CodeCopy(u64, usize),
     ListPaste,
     PageExportPdf(u64),
     PageDelete(u64),
@@ -662,6 +664,23 @@ impl App {
                     self.status = "Link kopiert – in einen Text einfügen, ⌘-Klick öffnet ihn".into();
                 }
             }
+            Cmd::CodeLang(cid, pi, lang) => {
+                if let Some((a, b)) = self.code_block(cid, pi) {
+                    self.remember("Code-Sprache");
+                    if let Some(Body::Text { paras }) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|c| c.id == cid)).map(|c| &mut c.body) {
+                        paras[a..b].iter_mut().for_each(|p| p.lang = lang);
+                    }
+                }
+            }
+            Cmd::CodeCopy(cid, pi) => {
+                if let Some((a, b)) = self.code_block(cid, pi) {
+                    if let Some(Body::Text { paras }) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == cid)).map(|c| &c.body) {
+                        let text = paras[a..b].iter().map(|p| p.text.as_str()).collect::<Vec<_>>().join("\n");
+                        ctx.copy_text(text);
+                        self.status = "Code kopiert".into();
+                    }
+                }
+            }
             Cmd::ListPaste => self.list_paste(),
             Cmd::PageExportPdf(id) => {
                 if let Some(loc) = self.page_loc(id) {
@@ -804,6 +823,17 @@ impl App {
         }
     }
 
+    /// The run of code paragraphs around paragraph `pi` of container `cid`, as a range.
+    pub fn code_block(&self, cid: u64, pi: usize) -> Option<(usize, usize)> {
+        let Body::Text { paras } = &self.cur_page()?.items.iter().find(|c| c.id == cid)?.body else { return None };
+        if paras.get(pi)?.style != ParaStyle::Code {
+            return None;
+        }
+        let a = (0..pi).rev().take_while(|&i| paras[i].style == ParaStyle::Code).last().unwrap_or(pi);
+        let b = (pi + 1..paras.len()).take_while(|&i| paras[i].style == ParaStyle::Code).last().map_or(pi + 1, |i| i + 1);
+        Some((a, b))
+    }
+
     /// The context menu of a note container.
     pub fn card_menu_for(&self, id: u64, body: &Body) -> Vec<MItem> {
         let mut m = vec![];
@@ -843,6 +873,11 @@ impl App {
                 m.push(item(format!("„{word}“ lernen"), Cmd::Learn(word)));
                 m.push(MItem::Sep);
             }
+        }
+        if self.code_block(cid, pi).is_some() {
+            m.push(item("Code kopieren", Cmd::CodeCopy(cid, pi)));
+            m.push(MItem::Sub("Code-Sprache".into(), crate::syntax::LANGS.iter().enumerate().map(|(i, n)| item(*n, Cmd::CodeLang(cid, pi, i as u8))).collect()));
+            m.push(MItem::Sep);
         }
         m.extend([item("Ausschneiden", Cmd::Cut), item("Kopieren", Cmd::Copy), item("Einsetzen", Cmd::Paste), item("Alles auswählen", Cmd::SelectAll), MItem::Sep]);
         m.push(MItem::Sub("Schrift".into(), vec![item("Fett", Cmd::Bold), item("Kursiv", Cmd::Italic), item("Unterstrichen", Cmd::Underline), item("Durchgestrichen", Cmd::Strike), item("Hervorheben", Cmd::Highlight), item("Formatierung löschen", Cmd::ClearFormat)]));

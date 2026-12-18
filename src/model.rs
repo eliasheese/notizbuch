@@ -44,6 +44,10 @@ fn is_false(b: &bool) -> bool {
     !*b
 }
 
+fn is_zero(n: &u8) -> bool {
+    *n == 0
+}
+
 // ---------------------------------------------------------------- paragraphs
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -100,6 +104,8 @@ pub struct Paragraph {
     pub align: Align,
     /// Eine Trennlinie über dem Absatz.
     pub rule: bool,
+    /// Programmiersprache eines Codeabsatzes (Nummer in `syntax::LANGS`).
+    pub lang: u8,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -126,6 +132,8 @@ pub struct ParagraphData {
     align: Align,
     #[serde(default, skip_serializing_if = "is_false")]
     rule: bool,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    lang: u8,
 }
 
 impl From<ParagraphData> for Paragraph {
@@ -143,6 +151,7 @@ impl From<ParagraphData> for Paragraph {
             tags: d.tags,
             align: d.align,
             rule: d.rule,
+            lang: d.lang,
         };
         p.normalize();
         p
@@ -170,6 +179,7 @@ impl From<Paragraph> for ParagraphData {
             tags: p.tags,
             align: p.align,
             rule: p.rule,
+            lang: p.lang,
         }
     }
 }
@@ -238,6 +248,7 @@ impl Paragraph {
             tags: self.tags.iter().map(|t| Tag { kind: t.kind, done: false, due: None }).collect(),
             align: self.align,
             rule: false,
+            lang: self.lang,
         }
     }
     pub fn append(&mut self, other: Paragraph) {
