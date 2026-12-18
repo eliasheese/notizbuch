@@ -2364,6 +2364,10 @@ impl App {
                 "linkgraph" => self.run(ctx, Cmd::LinkGraph),
                 "english" => self.lib.settings.english = true,
                 "ruler" => self.run(ctx, Cmd::Ruler),
+                "compact" => {
+                    self.lib.settings.compact_bar = true;
+                    self.lib.settings.ribbon_folded = true;
+                }
                 "protractor" => self.run(ctx, Cmd::Protractor),
                 "demoflow" => {
                     self.new_container_with(Paragraph::new("Start -> Prüfen\nPrüfen -> Fertig: ja\nPrüfen -> Überarbeiten: nein\nÜberarbeiten -> Prüfen"));
