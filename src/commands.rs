@@ -122,6 +122,8 @@ pub enum Cmd {
     PageBackground(u64),
     CopyImageText(u64),
     SaveImage(u64),
+    /// A list of links to all pages of the section.
+    InsertToc,
     /// Picture correction: "grau", "sw", "heller", "dunkler", "kontrast+", "kontrast-", "original".
     ImageFix(u64, &'static str),
     OpenAttachment(u64),
@@ -335,6 +337,7 @@ impl App {
             item("Bildschirmfoto aufnehmen …", Cmd::Screenshot),
             item("Handschrift in Text umwandeln", Cmd::InkToText),
             item("Lineal ein-/ausblenden", Cmd::Ruler),
+            item("Inhaltsverzeichnis des Abschnitts", Cmd::InsertToc),
             MItem::Sub("Diagramm".into(), vec![
                 item("Mindmap aus Gliederung", Cmd::Mindmap),
                 item("Ablaufdiagramm aus Text („A -> B“)", Cmd::Flowchart),
@@ -718,6 +721,28 @@ impl App {
                         p.looks.remove(&id);
                     }
                 }
+            }
+            Cmd::InsertToc => {
+                let here = self.cur_page().map(|p| p.id);
+                let Some(sec) = self.cur_section() else { return };
+                let mut paras = vec![Paragraph::styled("Inhalt", ParaStyle::H2)];
+                for pg in sec.pages.iter().filter(|p| Some(p.id) != here && !p.title.trim().is_empty()) {
+                    let mut p = Paragraph::new(&format!("[[{}]]", pg.title));
+                    p.list = ListKind::Bullet;
+                    p.indent = pg.level.min(2);
+                    paras.push(p);
+                }
+                if paras.len() < 2 {
+                    self.status = "Dieser Abschnitt hat keine anderen Seiten mit Titel".into();
+                    return;
+                }
+                self.push_page_undo();
+                let first = paras.remove(0);
+                self.new_container_with(first);
+                if let Some(Body::Text { paras: ps }) = self.cur_page_mut().and_then(|p| p.items.last_mut()).map(|c| &mut c.body) {
+                    ps.extend(paras);
+                }
+                self.status = "Inhaltsverzeichnis eingefügt: ⌘-Klick auf einen Eintrag öffnet die Seite".into();
             }
             Cmd::ImageFix(id, op) => {
                 self.push_page_undo();
