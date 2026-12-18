@@ -134,6 +134,8 @@ pub enum Cmd {
     PageDelete(u64),
     /// Open a page in a tab (0: the shown page again).
     PageTab(u64),
+    /// Page in a window of its own (0: the shown page).
+    PageWindow(u64),
     TabClose(usize),
     PageCopyLink(u64),
     PageMoveTo(u64, u64),
@@ -261,6 +263,7 @@ impl App {
             MItem::Sep,
             keyed("Seite öffnen …", Cmd::QuickSwitch, "o", CMD),
             item("Seite in neuem Tab öffnen", Cmd::PageTab(0)),
+            item("Seite in neuem Fenster öffnen", Cmd::PageWindow(0)),
             keyed("Befehlspalette …", Cmd::Commands, "p", CMD | SHIFT),
             keyed("Zurück", Cmd::Back, "[", CMD),
             keyed("Vor", Cmd::Forward, "]", CMD),
@@ -859,6 +862,13 @@ impl App {
                 self.open_in_tab(id);
             }
             Cmd::TabClose(i) => self.close_tab(i),
+            Cmd::PageWindow(id) => {
+                let id = if id == 0 { self.cur_page().map(|p| p.id).unwrap_or(0) } else { id };
+                // The shown state goes to disk first, so that the window sees it.
+                self.autosave(0.0, true);
+                let started = std::env::current_exe().ok().and_then(|exe| std::process::Command::new(exe).arg("--window").arg(id.to_string()).spawn().ok());
+                self.status = if started.is_some() { "Seite in neuem Fenster geöffnet (nur zum Ansehen)".into() } else { "Das Fenster ließ sich nicht öffnen".into() };
+            }
             Cmd::PageDelete(id) => {
                 if let Some((n, s, p)) = self.page_loc(id) {
                     self.delete_page(n, s, p);

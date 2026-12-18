@@ -16,3 +16,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Eigene Tags
 - [ ] Einstellungen › Schreiben › „Eigene Tags“: „＋ Neuer Tag“, Symbol, Name und Farbe ändern; der Tag steht im Ribbon unter Start › Tags (Menüleiste nach Neustart) und lässt sich setzen, in der Tag-Übersicht finden; „−“ löscht den letzten (#93)
+
+## Seite in neuem Fenster
+- [ ] Rechtsklick auf eine Seite › „In neuem Fenster öffnen“ (oder Darstellung › „Seite in neuem Fenster öffnen“): ein zweites Notizbuch-Fenster zeigt die Seite ohne Seitenleiste, nur zum Ansehen (Änderungen werden nicht gespeichert); die Hauptapp läuft unverändert weiter; geschützte, gesperrte Seiten lassen sich so nicht öffnen (#85, teilweise: nur lesend)
