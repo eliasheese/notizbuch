@@ -16,3 +16,5 @@
 - [ ] **notizbuch://-Links (#141)**: Seite › Rechtsklick in der Seitenliste › „Link für andere Programme kopieren (notizbuch://)“, im Terminal `open "notizbuch://seite/…"` (eingefügter Link): die Seite öffnet sich. Auch `open "notizbuch://Seitentitel"` mit genauem Titel (Leerzeichen als %20).
 
 - [ ] **Markieren über Absätze (#13)**: In einem Notizfeld mit mehreren Absätzen mit der Maus von einem Absatz in einen anderen ziehen (oder ⇧-Klick in einen anderen Absatz): die Absätze dazwischen sind blau hinterlegt. ⌘C kopiert den Text, ⌘X/⌫/Entf löschen die Absätze, Tippen ersetzt sie durch einen neuen Absatz, Format-Befehle (⌘B, Formatvorlage, Tags …) gelten für alle; Esc oder Klick hebt auf; ⌘Z macht rückgängig. Das Markieren innerhalb eines Absatzes bleibt wie gehabt.
+
+- [ ] **Verknüpfungsgraph (#87)**: Darstellung › „Verknüpfungsgraph aller Seiten“: Fenster mit allen Seiten, die per [[Seitentitel]] verlinken oder verlinkt werden, als Punkte mit Linien; die Punkte ordnen sich ein paar Sekunden lang; Klick auf einen Punkt öffnet die Seite, die gezeigte Seite ist farbig. Ohne Links steht ein Hinweis da.

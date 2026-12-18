@@ -104,6 +104,7 @@ pub enum Cmd {
     CardFill(u64, Option<Rgb>),
     CardBorder(u64),
     CardBack(u64),
+    LinkGraph,
     PageCopyUrl(u64),
     InkToText,
     PluginRun(usize, usize),
@@ -303,6 +304,7 @@ impl App {
             item("Gliederung der Seite", Cmd::Pane(7)),
             item("Kalender", Cmd::Pane(8)),
             item("Verknüpfungen der Seite", Cmd::Pane(9)),
+            item("Verknüpfungsgraph aller Seiten", Cmd::LinkGraph),
             item("Aufgaben als Kalenderdatei …", Cmd::ExportIcs),
             MItem::Sep,
             keyed("Geschützte Abschnitte sperren", Cmd::LockAll, "l", CMD | ALT),
@@ -731,6 +733,10 @@ impl App {
                 self.status = "Bild liegt jetzt als Hintergrund hinter dem Text".into();
             }
             Cmd::InkToText => self.ink_to_text(),
+            Cmd::LinkGraph => {
+                self.show_graph = !self.show_graph;
+                self.graph_pos.clear();
+            }
             Cmd::PluginsFolder => {
                 let dir = self.data_dir.join("plugins");
                 let _ = std::fs::create_dir_all(&dir);
