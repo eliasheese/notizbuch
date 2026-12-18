@@ -118,6 +118,8 @@ pub struct Paragraph {
     pub list_fmt: u8,
     /// Nummer des ersten Punkts, 0 heißt 1.
     pub list_start: u16,
+    /// A folded heading hides the paragraphs below it up to the next heading of its level or higher.
+    pub folded: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -150,6 +152,8 @@ pub struct ParagraphData {
     list_fmt: u8,
     #[serde(default, skip_serializing_if = "is_zero16")]
     list_start: u16,
+    #[serde(default, skip_serializing_if = "is_false")]
+    folded: bool,
 }
 
 impl From<ParagraphData> for Paragraph {
@@ -170,6 +174,7 @@ impl From<ParagraphData> for Paragraph {
             lang: d.lang,
             list_fmt: d.list_fmt,
             list_start: d.list_start,
+            folded: d.folded,
         };
         p.normalize();
         p
@@ -200,6 +205,7 @@ impl From<Paragraph> for ParagraphData {
             lang: p.lang,
             list_fmt: p.list_fmt,
             list_start: p.list_start,
+            folded: p.folded,
         }
     }
 }
@@ -271,6 +277,7 @@ impl Paragraph {
             lang: self.lang,
             list_fmt: self.list_fmt,
             list_start: 0,
+            folded: false,
         }
     }
     pub fn append(&mut self, other: Paragraph) {

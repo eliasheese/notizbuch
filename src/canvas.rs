@@ -863,15 +863,45 @@ pub fn paint_tag(painter: &egui::Painter, r: Rect, def: &style::TagDef, done: bo
     }
 }
 
+/// Which paragraphs a folded heading above them hides.
+fn folded_away(paras: &[Paragraph]) -> Vec<bool> {
+    let mut out = vec![false; paras.len()];
+    let mut fold: Option<u8> = None;
+    for (i, p) in paras.iter().enumerate() {
+        if let (Some(f), Some(l)) = (fold, p.style.outline_level()) {
+            if l <= f {
+                fold = None;
+            }
+        }
+        if fold.is_some() {
+            out[i] = true;
+        } else if p.folded {
+            fold = p.style.outline_level();
+        }
+    }
+    out
+}
+
 fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z: f32, text_color: Color32) {
     let ctx = ui.ctx().clone();
     ui.spacing_mut().item_spacing = vec2(0.0, 1.0 * z);
     let markers = list_markers(paras);
     let n = paras.len();
+    // Jumping into folded text (search, arrow keys) unfolds it first.
+    if let Some(req) = app.want_focus.as_ref().filter(|r| r.cid == cid && r.para < n) {
+        let at = req.para;
+        if folded_away(paras)[at] {
+            paras.iter_mut().for_each(|p| p.folded = false);
+        }
+    }
+    let hidden = folded_away(paras);
     let mut act: Option<ParaAct> = None;
     let search = if app.right == crate::app::RightPanel::Search { app.search_text() } else { String::new() };
 
     for i in 0..n {
+        if hidden[i] {
+            continue;
+        }
         let id = Id::new(("para", cid, i));
         let mut scroll = false;
         if let Some(req) = &app.want_focus {
@@ -1298,7 +1328,20 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 }
             }
         });
-        if let Some((rgb, symbol)) = callout.filter(|_| !app.printing || true) {
+        if para.style.outline_level().is_some() && !app.printing && i + 1 < n {
+            let r = row.response.rect;
+            let hit = Rect::from_min_size(pos2(r.left() - 18.0 * z, r.top()), vec2(16.0 * z, 20.0 * z));
+            let hover = ui.rect_contains_pointer(hit.union(r)) || para.folded;
+            let t = crate::mac::anim(ui.ctx(), Id::new(("fold", cid, i)), hover, 0.15);
+            if t > 0.01 {
+                let open = crate::mac::anim(ui.ctx(), Id::new(("foldopen", cid, i)), !para.folded, 0.18);
+                crate::mac::chevron(ui.painter(), hit.center(), open, crate::mac::pal().secondary.gamma_multiply(t));
+            }
+            if ui.interact(hit, Id::new(("foldbtn", cid, i)), Sense::click()).on_hover_text("Abschnitt unter der Überschrift ein- oder ausklappen").clicked() {
+                para.folded = !para.folded;
+            }
+        }
+        if let Some((rgb, symbol)) = callout {
             let r = row.response.rect.expand2(vec2(6.0 * z, 2.0 * z));
             let col = c(rgb);
             let left = r.left() + para.indent as f32 * INDENT_PX * z;
@@ -1413,6 +1456,7 @@ fn split_lines(mut p: Paragraph, cursor: usize) -> (Vec<Paragraph>, usize, usize
                 lang: p.lang,
                 list_fmt: p.list_fmt,
                 list_start: if j == 0 { p.list_start } else { 0 },
+                folded: false,
             };
             if j > 0 {
                 if p.style.is_heading() {
@@ -2154,5 +2198,27 @@ mod list_tests {
         p[0].list_fmt = 0;
         p[0].list_start = 5;
         assert_eq!(list_markers(&p), ["5.", "6.", "7."]);
+    }
+}
+
+#[cfg(test)]
+mod fold_tests {
+    use super::*;
+
+    #[test]
+    fn folding_hides_until_the_next_heading() {
+        let mut p = vec![
+            Paragraph::styled("A", ParaStyle::H1),
+            Paragraph::new("a1"),
+            Paragraph::styled("B", ParaStyle::H2),
+            Paragraph::new("b1"),
+            Paragraph::styled("C", ParaStyle::H1),
+            Paragraph::new("c1"),
+        ];
+        p[0].folded = true;
+        assert_eq!(folded_away(&p), [false, true, true, true, false, false]);
+        p[0].folded = false;
+        p[2].folded = true;
+        assert_eq!(folded_away(&p), [false, false, false, true, false, false]);
     }
 }
