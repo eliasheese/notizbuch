@@ -702,6 +702,11 @@ pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> bool {
 }
 
 /// Segmented control with a sliding, shadowed thumb. Returns the newly picked index.
+/// True once if the segment that was already chosen was clicked again.
+pub fn clicked_again(ui: &Ui, id: Id) -> bool {
+    ui.ctx().data_mut(|d| d.remove_temp::<bool>(id.with("again"))).unwrap_or(false)
+}
+
 pub fn segmented(ui: &mut Ui, id: Id, labels: &[&str], current: usize, height: f32) -> Option<usize> {
     let p = pal();
     let galleys: Vec<_> = labels
@@ -719,6 +724,10 @@ pub fn segmented(ui: &mut Ui, id: Id, labels: &[&str], current: usize, height: f
     for (i, w) in seg_w.iter().enumerate() {
         let r = Rect::from_min_size(pos2(x, rect.top() + 2.0), vec2(*w, height - 4.0));
         let resp = ui.interact(r, id.with(i), Sense::click());
+        if resp.clicked() && i == current {
+            // Clicking the shown segment again: read by the caller with `clicked_again`.
+            ui.ctx().data_mut(|d| d.insert_temp(id.with("again"), true));
+        }
         if resp.clicked() && i != current {
             picked = Some(i);
         }
