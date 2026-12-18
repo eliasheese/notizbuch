@@ -263,7 +263,7 @@ pub fn restore_backup(app: &mut App) {
     let read = if data.starts_with(b"PK") { crate::bulk::unpack_zip(&app.data_dir, &data) } else { serde_json::from_slice::<Library>(&data).ok() };
     match read {
         Some(other) => {
-            let picks = vec![true; other.notebooks.len()];
+            let picks: Vec<Vec<bool>> = other.notebooks.iter().map(|n| vec![true; n.sections.len()]).collect();
             app.restore_plan = Some((other, picks));
         }
         None => app.status = "Das ist keine gültige Sicherung".into(),
@@ -271,10 +271,17 @@ pub fn restore_backup(app: &mut App) {
 }
 
 /// Adds the chosen notebooks of a backup (with fresh ids so nothing collides).
-pub fn add_from_backup(app: &mut App, other: Library, picks: &[bool]) {
+pub fn add_from_backup(app: &mut App, other: Library, picks: &[Vec<bool>]) {
+    let mut other = other;
     let mut n = 0;
-    for (i, mut nb) in other.notebooks.into_iter().enumerate() {
-        if !picks.get(i).copied().unwrap_or(false) {
+    for (i, mut nb) in std::mem::take(&mut other.notebooks).into_iter().enumerate() {
+        let want = picks.get(i).cloned().unwrap_or_default();
+        let mut k = 0;
+        nb.sections.retain(|_| {
+            k += 1;
+            want.get(k - 1).copied().unwrap_or(false)
+        });
+        if nb.sections.is_empty() {
             continue;
         }
         n += 1;

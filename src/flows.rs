@@ -346,3 +346,22 @@ fn page_can_be_embedded() {
     app.run(&eframe::egui::Context::default(), crate::commands::Cmd::EmbedPage(b));
     assert!(app.cur_page().unwrap().items.iter().any(|c| matches!(c.body, crate::model::Body::Embed { page, .. } if page == b)));
 }
+
+#[test]
+fn backup_restores_only_chosen_sections() {
+    let (mut app, _sb) = start("sicherung-auswahl");
+    let other = Library::sample();
+    let (secs_before, nbs_before) = (app.lib.notebooks[0].sections.len(), app.lib.notebooks.len());
+    let total: usize = other.notebooks.iter().map(|n| n.sections.len()).sum();
+    assert!(total >= 2);
+    // Nur der erste Abschnitt des ersten Notizbuchs.
+    let mut picks: Vec<Vec<bool>> = other.notebooks.iter().map(|n| vec![false; n.sections.len()]).collect();
+    picks[0][0] = true;
+    let name = other.notebooks[0].sections[0].name.clone();
+    crate::export::add_from_backup(&mut app, other, &picks);
+    assert_eq!(app.lib.notebooks.len(), nbs_before + 1);
+    assert_eq!(app.lib.notebooks[0].sections.len(), secs_before);
+    let added = app.lib.notebooks.last().unwrap();
+    assert_eq!(added.sections.len(), 1);
+    assert_eq!(added.sections[0].name, name);
+}

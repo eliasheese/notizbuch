@@ -1562,11 +1562,28 @@ pub fn dialogs(app: &mut App, ctx: &egui::Context) {
         }
     }
     if let Some((other, mut picks)) = app.restore_plan.take() {
-        let done = alert(ctx, "restore_pick", "Sicherung hinzufügen", "Welche Notizbücher aus der Sicherung sollen zurückkommen? Sie werden zusätzlich angelegt, nichts wird überschrieben.", |ui| {
-            for (i, nb) in other.notebooks.iter().enumerate() {
-                let pages: usize = nb.sections.iter().map(|s| s.pages.len() + s.sealed.len()).sum();
-                ui.checkbox(&mut picks[i], format!("{} – {} Abschnitte, {} Seiten", nb.name, nb.sections.len(), pages));
-            }
+        let done = alert(ctx, "restore_pick", "Sicherung hinzufügen", "Welche Notizbücher und Abschnitte aus der Sicherung sollen zurückkommen? Sie werden zusätzlich angelegt, nichts wird überschrieben.", |ui| {
+            egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
+                for (i, nb) in other.notebooks.iter().enumerate() {
+                    let pages: usize = nb.sections.iter().map(|s| s.pages.len() + s.sealed.len()).sum();
+                    let mut all = picks[i].iter().all(|b| *b);
+                    if ui.checkbox(&mut all, RichText::new(format!("{} – {} Abschnitte, {} Seiten", nb.name, nb.sections.len(), pages)).font(mac::semibold(13.0))).changed() {
+                        picks[i].iter_mut().for_each(|b| *b = all);
+                    }
+                    for (k, s) in nb.sections.iter().enumerate() {
+                        ui.horizontal(|ui| {
+                            ui.add_space(22.0);
+                            let titles: Vec<String> = s.pages.iter().take(8).map(|p| crate::app::page_title(p)).collect();
+                            let n = s.pages.len() + s.sealed.len();
+                            let lock = if s.sealed.is_empty() { "" } else { " 🔒" };
+                            let r = ui.checkbox(&mut picks[i][k], format!("{} – {} Seiten{}", s.name, n, lock));
+                            if !titles.is_empty() {
+                                r.on_hover_text(titles.join("\n"));
+                            }
+                        });
+                    }
+                }
+            });
             ui.add_space(8.0);
             alert_buttons(ui, "Hinzufügen", ButtonKind::Primary)
         })
