@@ -812,6 +812,18 @@ fn search_pane(app: &mut App, ui: &mut egui::Ui) {
     let w = ui.available_width();
     mac::search_field(ui, &mut app.search, "Suchbegriff", w, Id::new("pane_search"));
     ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        if ui.selectable_label(app.search_case, "Aa").on_hover_text("Groß- und Kleinschreibung beachten").clicked() {
+            app.search_case = !app.search_case;
+        }
+        if ui.selectable_label(app.search_regex, ".*").on_hover_text("Als regulären Ausdruck lesen; beim Ersetzen stehen $1, $2 … für Gruppen").clicked() {
+            app.search_regex = !app.search_regex;
+        }
+        if !crate::richtext::pattern_ok(&app.search) {
+            ui.label(egui::RichText::new("Ungültiger Ausdruck").color(p.secondary).size(11.5));
+        }
+    });
+    ui.add_space(4.0);
     if !app.search.trim().is_empty() {
         let term = app.search.trim().to_string();
         let saved = app.lib.settings.saved_searches.contains(&term);
