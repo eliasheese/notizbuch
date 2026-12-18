@@ -2659,8 +2659,9 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
             }
         }
     }
-    // A video shows its first picture; a click plays it in the system's preview.
-    if ["mov", "mp4", "m4v"].contains(&ext_low.as_str()) && !app.printing {
+    // A video or an Office document shows its first picture; a click opens it in the system's preview.
+    let is_video = ["mov", "mp4", "m4v"].contains(&ext_low.as_str());
+    if (is_video || ["docx", "doc", "xlsx", "xls", "pptx", "ppt", "pages", "numbers", "key", "odt", "ods", "odp", "rtf"].contains(&ext_low.as_str())) && !app.printing {
         let key = format!("poster:{file}");
         if !app.textures.contains_key(&key) && !app.failed_posters.contains(&key) {
             let plain = app.plain_path("dateien", file);
@@ -2689,10 +2690,14 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
             let img = Rect::from_min_size(pr.left_top() + vec2(4.0, 3.0) * z, vec2(pw, ph));
             ui.painter().image(tex.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
             let hv = crate::mac::anim(ui.ctx(), presp.id.with("hv"), presp.hovered(), 0.14);
-            ui.painter().circle_filled(img.center(), (22.0 + 3.0 * hv) * z, Color32::from_black_alpha(150));
-            let c = img.center();
-            ui.painter().add(Shape::convex_polygon(vec![c + vec2(-6.0, -10.0) * z, c + vec2(-6.0, 10.0) * z, c + vec2(11.0, 0.0) * z], Color32::WHITE, EStroke::NONE));
-            if presp.on_hover_text("Klicken spielt das Video ab").clicked() {
+            if is_video {
+                ui.painter().circle_filled(img.center(), (22.0 + 3.0 * hv) * z, Color32::from_black_alpha(150));
+                let c = img.center();
+                ui.painter().add(Shape::convex_polygon(vec![c + vec2(-6.0, -10.0) * z, c + vec2(-6.0, 10.0) * z, c + vec2(11.0, 0.0) * z], Color32::WHITE, EStroke::NONE));
+            } else {
+                ui.painter().rect_stroke(img, 2.0, EStroke::new(1.0, pal.separator));
+            }
+            if presp.on_hover_text(if is_video { "Klicken spielt das Video ab" } else { "Klicken zeigt das ganze Dokument" }).clicked() {
                 select(app, ui, cid);
                 app.quick_look(file);
             }
