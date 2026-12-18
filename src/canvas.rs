@@ -284,7 +284,7 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
 
                 let mut acts = vec![];
                 for idx in 0..page.items.len() {
-                    container(app, ui, &painter, origin, z, text_color, &mut page.items[idx], &page.looks, &mut acts);
+                    container(app, ui, &painter, origin, z, text_color, &mut page.items[idx], &mut page.looks, &mut acts);
                 }
                 for a in acts {
                     match a {
@@ -499,7 +499,7 @@ fn container(
     z: f32,
     text_color: Color32,
     cont: &mut Container,
-    page_looks: &std::collections::BTreeMap<u64, crate::model::CardLook>,
+    page_looks: &mut std::collections::BTreeMap<u64, crate::model::CardLook>,
     acts: &mut Vec<ContAct>,
 ) {
     let fill_slot = painter.add(Shape::Noop);
@@ -532,7 +532,7 @@ fn container(
                     cont.w += widths.iter().sum::<f32>() - before;
                 }
                 Body::File { file, name, size } => file_body(app, ui, cid, file, name, *size, w, z),
-                Body::Image { file, h, caption, .. } => moved = image_body(app, ui, cid, file, w, *h * z, caption, z),
+                Body::Image { file, h, caption, .. } => moved = image_body(app, ui, cid, file, w, *h * z, caption, z, page_looks.get(&cid).map_or(0.0, |l| l.rot)),
                 Body::Graph { expr, h, range, center } => graph_body(app, ui, cid, expr, range, center, w, *h * z, z, text_color),
             }
         })
@@ -569,7 +569,9 @@ fn container(
     }
     if let Some(look) = page_looks.get(&cont.id) {
         if let Some(f) = look.fill {
-            painter.set(fill_slot, Shape::rect_filled(frame, 6.0, c(f)));
+            // On a dark page the light colours are dimmed so that the text stays readable.
+            let col = if dk { Color32::from_rgb((f[0] as f32 * 0.32) as u8, (f[1] as f32 * 0.32) as u8, (f[2] as f32 * 0.32) as u8) } else { c(f) };
+            painter.set(fill_slot, Shape::rect_filled(frame, 6.0, col));
         }
         if look.border {
             painter.rect_stroke(frame, 6.0, EStroke::new(1.2, if dk { Color32::from_gray(0x77) } else { Color32::from_gray(0x9A) }));
@@ -618,6 +620,71 @@ fn container(
     let body_menu = matches!(cont.body, Body::Image { .. } | Body::File { .. } | Body::Graph { .. })
         && ui.input(|i| i.pointer.secondary_clicked())
         && ui.rect_contains_pointer(frame);
+    // A selected picture: handles at corners and sides scale it, the one above turns it.
+    if app.selected == Some(cont.id) && app.tool == Tool::Type && !app.printing {
+        if let Body::Image { h, .. } = &mut cont.body {
+            let img = Rect::from_min_size(pos, vec2(w, *h * z));
+            let acc = style::accent();
+            let mut grow = 0.0f32;
+            let mut anchor = (0.0f32, 0.0f32);
+            for (k, (fx, fy)) in [(0.0f32, 0.0f32), (0.5, 0.0), (1.0, 0.0), (1.0, 0.5), (1.0, 1.0), (0.5, 1.0), (0.0, 1.0), (0.0, 0.5)].into_iter().enumerate() {
+                let at = pos2(img.left() + img.width() * fx, img.top() + img.height() * fy);
+                let hit = Rect::from_center_size(at, vec2(12.0, 12.0));
+                let r = ui.interact(hit, Id::new(("imgh", cont.id, k)), Sense::drag());
+                painter.rect_filled(Rect::from_center_size(at, vec2(8.0, 8.0)), 2.0, Color32::WHITE);
+                painter.rect_stroke(Rect::from_center_size(at, vec2(8.0, 8.0)), 2.0, EStroke::new(1.5, acc));
+                if r.hovered() || r.dragged() {
+                    ui.ctx().set_cursor_icon(CursorIcon::ResizeNeSw);
+                }
+                if r.dragged() {
+                    let d = r.drag_delta();
+                    // Outwards is bigger: the sign follows the side the handle sits on.
+                    let (sx, sy) = ((fx - 0.5) * 2.0, (fy - 0.5) * 2.0);
+                    let along = if sx != 0.0 && sy != 0.0 { (d.x * sx + d.y * sy * (w / (*h * z).max(1.0))) / 2.0 } else if sx != 0.0 { d.x * sx } else { d.y * sy * (w / (*h * z).max(1.0)) };
+                    grow = along / z;
+                    anchor = (fx, fy);
+                }
+            }
+            if grow != 0.0 {
+                let new_w = (cont.w + grow).max(40.0);
+                let ratio = new_w / cont.w.max(1.0);
+                let new_h = *h * ratio;
+                // The side opposite the handle stays where it is.
+                if anchor.0 < 0.5 {
+                    cont.x -= new_w - cont.w;
+                } else if anchor.0 == 0.5 {
+                    cont.x -= (new_w - cont.w) / 2.0;
+                }
+                if anchor.1 < 0.5 {
+                    cont.y -= new_h - *h;
+                }
+                cont.w = new_w;
+                *h = new_h;
+            }
+            // Rotation handle above the top edge.
+            let knob = pos2(img.center().x, img.top() - 26.0);
+            painter.line_segment([pos2(img.center().x, img.top()), knob], EStroke::new(1.0, acc));
+            painter.circle_filled(knob, 5.0, Color32::WHITE);
+            painter.circle_stroke(knob, 5.0, EStroke::new(1.5, acc));
+            let rr = ui.interact(Rect::from_center_size(knob, vec2(16.0, 16.0)), Id::new(("imgrot", cont.id)), Sense::drag());
+            if rr.hovered() || rr.dragged() {
+                ui.ctx().set_cursor_icon(CursorIcon::Grab);
+            }
+            if rr.dragged() {
+                if let Some(pp) = ui.input(|i| i.pointer.interact_pos()) {
+                    let v = pp - img.center();
+                    let mut a = v.y.atan2(v.x) + std::f32::consts::FRAC_PI_2;
+                    // ⇧ snaps to 15°.
+                    if ui.input(|i| i.modifiers.shift) {
+                        let step = std::f32::consts::PI / 12.0;
+                        a = (a / step).round() * step;
+                    }
+                    let l = page_looks.entry(cont.id).or_default();
+                    l.rot = if a.abs() < 0.02 { 0.0 } else { a };
+                }
+            }
+        }
+    }
     if bar_resp.secondary_clicked() || body_menu {
         app.selected = Some(cont.id);
         let id = cont.id;
@@ -1933,7 +2000,7 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
 }
 
 /// Returns how far the picture was dragged: pictures and printouts move by plain click and drag.
-fn image_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, w: f32, h: f32, caption: &mut String, z: f32) -> Vec2 {
+fn image_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, w: f32, h: f32, caption: &mut String, z: f32, rot: f32) -> Vec2 {
     let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click_and_drag());
     if resp.clicked() || resp.drag_started() {
         select(app, ui, cid);
@@ -1958,7 +2025,20 @@ fn image_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, w: f32, h: f32, 
     }
     match app.textures.get(file) {
         Some(tex) => {
-            ui.painter().image(tex.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+            if rot.abs() < 0.001 {
+                ui.painter().image(tex.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+            } else {
+                // Turned about its middle: a textured quad.
+                let (sin, cos) = rot.sin_cos();
+                let turn = |p: egui::Vec2| r.center() + vec2(p.x * cos - p.y * sin, p.x * sin + p.y * cos);
+                let (hw, hh) = (r.width() / 2.0, r.height() / 2.0);
+                let mut mesh = egui::Mesh::with_texture(tex.id());
+                for (p, uv) in [(vec2(-hw, -hh), pos2(0.0, 0.0)), (vec2(hw, -hh), pos2(1.0, 0.0)), (vec2(hw, hh), pos2(1.0, 1.0)), (vec2(-hw, hh), pos2(0.0, 1.0))] {
+                    mesh.vertices.push(egui::epaint::Vertex { pos: turn(p), uv, color: Color32::WHITE });
+                }
+                mesh.indices.extend([0, 1, 2, 0, 2, 3]);
+                ui.painter().add(Shape::mesh(mesh));
+            }
         }
         None => {
             ui.painter().rect_filled(r, 2.0, Color32::from_rgb(0xEE, 0xEE, 0xEE));
