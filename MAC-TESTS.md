@@ -10,3 +10,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Seitenversionen und Papierkorb
 - [ ] Ansicht › Seitenversionen: „Wiederherstellen“, „Als neue Seite“ und „Unterschiede“ unter einer Version reagieren; ebenso „Wiederherstellen“ und „Endgültig löschen“ im Papierkorb
+
+## Links mit eigenem Text
+- [ ] Text markieren, ⌘K (oder Einfügen › Link …): Fenster mit „Angezeigter Text“ und Adresse; OK macht den Text blau und unterstrichen, ⌘-Klick öffnet die Adresse; ohne Markierung wird der Text samt Link eingefügt; ⌘K im Link zeigt „Link entfernen“; nach Neustart bleibt der Link (#26)

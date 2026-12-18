@@ -55,6 +55,7 @@ fn slash_items() -> Vec<(&'static str, &'static str, Pick)> {
         ("Formel", "mathe gleichung", Pick::Run(Cmd::InsertFormula)),
         ("Funktionsgraph", "graph plot", Pick::Run(Cmd::InsertGraph)),
         ("Trennlinie", "linie", Pick::Run(Cmd::InsertRule)),
+        ("Link …", "url adresse", Pick::Run(Cmd::Link)),
         ("Datum", "heute", Pick::Run(Cmd::Date)),
         ("Uhrzeit", "zeit", Pick::Run(Cmd::Time)),
     ]

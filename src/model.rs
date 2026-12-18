@@ -38,6 +38,29 @@ pub struct CharFmt {
     /// Index into the list of fonts; `None` is the standard font.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font: Option<u8>,
+    /// Web address behind the text (see `link_id`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<u32>,
+}
+
+fn link_reg() -> &'static std::sync::Mutex<std::collections::HashMap<u32, String>> {
+    static REG: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<u32, String>>> = std::sync::OnceLock::new();
+    REG.get_or_init(Default::default)
+}
+
+/// Number standing for a web address in `CharFmt::link`; the address itself is kept in a table
+/// and saved with every paragraph that uses it.
+pub fn link_id(url: &str) -> u32 {
+    let mut h: u32 = 0x811c9dc5;
+    for b in url.bytes() {
+        h = (h ^ b as u32).wrapping_mul(0x0100_0193);
+    }
+    link_reg().lock().unwrap().insert(h, url.to_string());
+    h
+}
+
+pub fn link_url(id: u32) -> Option<String> {
+    link_reg().lock().unwrap().get(&id).cloned()
 }
 
 fn is_false(b: &bool) -> bool {
@@ -154,6 +177,8 @@ pub struct ParagraphData {
     list_start: u16,
     #[serde(default, skip_serializing_if = "is_false")]
     folded: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    links: Vec<(u32, String)>,
 }
 
 impl From<ParagraphData> for Paragraph {
@@ -161,6 +186,9 @@ impl From<ParagraphData> for Paragraph {
         let mut fmt = Vec::new();
         for r in d.runs {
             fmt.extend(std::iter::repeat(r.f).take(r.n));
+        }
+        for (id, url) in &d.links {
+            link_reg().lock().unwrap().insert(*id, url.clone());
         }
         let mut p = Paragraph {
             text: d.text,
@@ -193,7 +221,16 @@ impl From<Paragraph> for ParagraphData {
         if runs.len() == 1 && runs[0].f == CharFmt::default() {
             runs.clear();
         }
+        let mut links: Vec<(u32, String)> = vec![];
+        for r in &runs {
+            if let Some(id) = r.f.link {
+                if let (false, Some(u)) = (links.iter().any(|l| l.0 == id), link_url(id)) {
+                    links.push((id, u));
+                }
+            }
+        }
         ParagraphData {
+            links,
             text: p.text,
             runs,
             style: p.style,
@@ -248,7 +285,9 @@ impl Paragraph {
     /// Keeps one format entry per character.
     pub fn normalize(&mut self) {
         let n = self.char_len();
-        let fill = self.fmt.last().copied().unwrap_or_default();
+        let mut fill = self.fmt.last().copied().unwrap_or_default();
+        // Text typed behind a link does not become part of it.
+        fill.link = None;
         self.fmt.resize(n, fill);
     }
     /// Applies a format to characters `a..b`.
