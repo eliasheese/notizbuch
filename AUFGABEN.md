@@ -52,7 +52,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 
 - **33** · L ⭐ · Formatierter Text und Formeln in Tabellenzellen
 - **34** · S ⭐ · ~~Spaltenbreite mit der Maus ziehen~~
-- **35** · M · Zellen verbinden und teilen
+- **35** · M · ~~Zellen verbinden und teilen~~
 - **36** · M ⭐ · Zellbereiche markieren, kopieren und einfügen (auch aus Excel/Numbers)
 - **37** · M · Zeilen und Spalten per Ziehen umsortieren
 - **38** · L · ~~Rechnen in Tabellen (Summe, Mittelwert, Bezüge wie =A1+B2)~~
