@@ -473,6 +473,34 @@ fn gallery_menu(app: &mut App, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     ui.set_width(380.0);
     egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+        ui.label(RichText::new("Meine Formeln").font(mac::font(11.0)).color(mac::pal().secondary));
+        if app.math.is_some() {
+            if ui.button("Aktuelle Formel sichern").clicked() {
+                let mut tex = String::new();
+                app.math_edit(&ctx, |r, _| tex = crate::mathtex::to_tex(r));
+                if !tex.is_empty() && !app.lib.settings.fav_formulas.contains(&tex) {
+                    app.lib.settings.fav_formulas.push(tex);
+                }
+            }
+        } else if app.lib.settings.fav_formulas.is_empty() {
+            ui.label(RichText::new("Formel bearbeiten, dann hier sichern").font(mac::font(11.0)).color(mac::pal().tertiary));
+        }
+        let mut gone = None;
+        for (i, tex) in app.lib.settings.fav_formulas.clone().iter().enumerate() {
+            ui.horizontal(|ui| {
+                if crate::mathview::formula_button(ui, tex, 15.0, vec2(330.0, 30.0), "").clicked() {
+                    put_tex(app, &ctx, tex);
+                    ui.close_menu();
+                }
+                if ui.small_button("−").on_hover_text("Aus Favoriten entfernen").clicked() {
+                    gone = Some(i);
+                }
+            });
+        }
+        if let Some(i) = gone {
+            app.lib.settings.fav_formulas.remove(i);
+        }
+        ui.separator();
         for (name, tex) in crate::mathtex::GALLERY {
             ui.label(RichText::new(*name).font(mac::font(11.0)).color(mac::pal().secondary));
             if crate::mathview::formula_button(ui, tex, 15.0, vec2(364.0, 30.0), "").clicked() {
