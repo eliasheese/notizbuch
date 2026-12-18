@@ -104,6 +104,7 @@ pub enum Cmd {
     CardFill(u64, Option<Rgb>),
     CardBorder(u64),
     CardBack(u64),
+    PageBackground(u64),
     CopyImageText(u64),
     SaveImage(u64),
     OpenAttachment(u64),
@@ -677,6 +678,24 @@ impl App {
                     }
                 }
             }
+            Cmd::PageBackground(id) => {
+                self.push_page_undo();
+                let sheet = self.cur_page().map(|p| crate::model::SHEETS.get(p.size as usize).map_or(0.0, |s| s.1)).unwrap_or(0.0);
+                if let Some(p) = self.cur_page_mut() {
+                    if let Some(i) = p.items.iter().position(|c| c.id == id) {
+                        let mut it = p.items.remove(i);
+                        let new_w = if sheet > 0.0 { sheet } else { 900.0 };
+                        if let Body::Image { h, .. } = &mut it.body {
+                            *h *= new_w / it.w.max(1.0);
+                        }
+                        it.w = new_w;
+                        it.x = 0.0;
+                        it.y = 0.0;
+                        p.items.insert(0, it);
+                    }
+                }
+                self.status = "Bild liegt jetzt als Hintergrund hinter dem Text".into();
+            }
             Cmd::CardFront(id) | Cmd::CardBack(id) => {
                 let back = matches!(cmd, Cmd::CardBack(_));
                 if let Some(p) = self.cur_page_mut() {
@@ -1110,6 +1129,7 @@ impl App {
                 m.push(item("Text aus Bild kopieren", Cmd::CopyImageText(id)));
                 m.push(item("Bild sichern unter …", Cmd::SaveImage(id)));
                 m.push(item("Nach rechts drehen", Cmd::RotateImage(id)));
+                m.push(item("Als Seitenhintergrund (zum Daraufschreiben)", Cmd::PageBackground(id)));
                 m.push(MItem::Sep);
             }
             Body::File { .. } => {
