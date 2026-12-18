@@ -941,6 +941,9 @@ pub struct Settings {
     /// An icon in the menu bar for a quick note.
     #[serde(default)]
     pub menubar_icon: bool,
+    /// The interface in English (German is the default).
+    #[serde(default)]
+    pub english: bool,
     /// Locked sections show “Geschützter Abschnitt” instead of their name in the sidebar.
     #[serde(default)]
     pub hide_locked_names: bool,
@@ -1050,6 +1053,7 @@ impl Default for Settings {
             fav_formulas: vec![],
             ribbon_folded: false,
             menubar_icon: false,
+            english: false,
             hide_locked_names: false,
             custom_keys: vec![],
             trusted_plugins: vec![],

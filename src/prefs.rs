@@ -9,7 +9,7 @@ use eframe::egui::{self, vec2, RichText, Ui};
 const PAGES: [&str; 5] = ["Allgemein", "Schrift", "Seiten", "Schreiben", "Sicherung"];
 
 fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
-    ui.label(label);
+    ui.label(crate::lang::tr(label));
     ui.horizontal(add);
     ui.end_row();
 }
@@ -121,6 +121,12 @@ fn contents(app: &mut App, ui: &mut Ui) {
             });
             row(ui, "Gesperrte Abschnitte", |ui| {
                 mac::switch(ui, &mut s.hide_locked_names, "Namen in der Liste verbergen");
+            });
+            row(ui, "Sprache", |ui| {
+                let cur = s.english as usize;
+                if let Some(i) = mac::segmented(ui, egui::Id::new("prefs_lang"), &["Deutsch", "English"], cur, 24.0) {
+                    s.english = i == 1;
+                }
             });
             row(ui, "Menüleiste", |ui| {
                 mac::switch(ui, &mut s.menubar_icon, "Symbol für schnelle Notiz");
