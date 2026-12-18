@@ -669,6 +669,9 @@ pub struct CardLook {
     pub fill: Option<Rgb>,
     #[serde(default)]
     pub border: bool,
+    /// Turning of a picture in radians.
+    #[serde(default)]
+    pub rot: f32,
 }
 
 /// Names and sizes (width, height in page units) of the fixed sheet sizes.
