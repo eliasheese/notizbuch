@@ -206,10 +206,9 @@ impl App {
             item("Markdown-Ordner als Abschnitt importieren …", Cmd::ImportMarkdownFolder),
             item("Sicherung importieren …", Cmd::ImportBackup),
             MItem::Sep,
-            keyed("Seite als PDF exportieren …", Cmd::ExportPdf, "e", CMD | SHIFT),
             MItem::Sub(
                 "Exportieren".into(),
-                vec![item("Seite als PDF …", Cmd::ExportPdf), item("Als Markdown …", Cmd::ExportMd), item("Als Webseite …", Cmd::ExportHtml), item("Als Text …", Cmd::ExportTxt), item("Als Bild (PNG) …", Cmd::ExportPng), MItem::Sep, item("Abschnitt als PDF …", Cmd::ExportManyPdf(false)), item("Notizbuch als PDF …", Cmd::ExportManyPdf(true)), item("Abschnitt als Markdown …", Cmd::ExportMany(false, false)), item("Abschnitt als Webseite …", Cmd::ExportMany(false, true)), item("Notizbuch als Markdown …", Cmd::ExportMany(true, false)), item("Notizbuch als Webseite …", Cmd::ExportMany(true, true))],
+                vec![keyed("Seite als PDF …", Cmd::ExportPdf, "e", CMD | SHIFT), item("Als Markdown …", Cmd::ExportMd), item("Als Webseite …", Cmd::ExportHtml), item("Als Text …", Cmd::ExportTxt), item("Als Bild (PNG) …", Cmd::ExportPng), MItem::Sep, item("Abschnitt als PDF …", Cmd::ExportManyPdf(false)), item("Notizbuch als PDF …", Cmd::ExportManyPdf(true)), item("Abschnitt als Markdown …", Cmd::ExportMany(false, false)), item("Abschnitt als Webseite …", Cmd::ExportMany(false, true)), item("Notizbuch als Markdown …", Cmd::ExportMany(true, false)), item("Notizbuch als Webseite …", Cmd::ExportMany(true, true))],
             ),
             item("Sicherung speichern …", Cmd::Backup),
             item("Sicherung mit Bildern und Anhängen (ZIP) …", Cmd::FullBackup),

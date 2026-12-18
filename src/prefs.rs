@@ -149,20 +149,20 @@ fn contents(app: &mut App, ui: &mut Ui) {
                     });
                 });
             }
+            row(ui, "Zeilenabstand", |ui| {
+                let name = |v: f32| if (v - 1.0).abs() < 0.01 { "Einfach".to_string() } else { format!("{v:.2}").trim_end_matches('0').trim_end_matches('.').replace('.', ",") + "-fach" };
+                egui::ComboBox::from_id_salt("prefs_spacing").icon(mac::combo_icon).width(100.0).selected_text(name(s.line_spacing)).show_ui(ui, |ui| {
+                    for v in [0.9_f32, 1.0, 1.15, 1.5, 2.0] {
+                        ui.selectable_value(&mut s.line_spacing, v, name(v));
+                    }
+                });
+            });
             row(ui, "Eigene Farben", |ui| colors(ui, "color", &mut s.own_colors));
             row(ui, "Eigene Markerfarben", |ui| colors(ui, "highlight", &mut s.own_highlights));
             row(ui, "Standard-Schriftgröße", |ui| {
                 egui::ComboBox::from_id_salt("prefs_size").icon(mac::combo_icon).width(80.0).selected_text(format!("{}", s.default_size)).show_ui(ui, |ui| {
                     for v in style::FONT_SIZES {
                         ui.selectable_value(&mut s.default_size, v, format!("{v}"));
-                    }
-                });
-            });
-            row(ui, "Zeilenabstand", |ui| {
-                let name = |v: f32| if (v - 1.0).abs() < 0.01 { "Einfach".to_string() } else { format!("{v:.2}").trim_end_matches('0').trim_end_matches('.').replace('.', ",") + "-fach" };
-                egui::ComboBox::from_id_salt("prefs_spacing").icon(mac::combo_icon).width(100.0).selected_text(name(s.line_spacing)).show_ui(ui, |ui| {
-                    for v in [0.9_f32, 1.0, 1.15, 1.5, 2.0] {
-                        ui.selectable_value(&mut s.line_spacing, v, name(v));
                     }
                 });
             });
