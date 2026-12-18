@@ -30,3 +30,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Seitengröße
 - [ ] Ribbon › Ansicht › „Seitengröße ▾“ › A4 / A5 / Letter: gestrichelte Linie am rechten Seitenrand und gestrichelte Umbrüche mit „Seite 2“ usw. beim Herunterscrollen; „Frei“ blendet sie aus; bleibt nach Neustart. Der PDF-Export schneidet weiterhin in A4-Blätter (#99, teilweise)
+
+## Mehrere Notizfelder auswählen
+- [ ] Auf den Griff eines Notizfelds klicken, dann bei gedrückter ⇧-Taste auf weitere Griffe: alle bekommen den blauen Rahmen; Ziehen an einem Griff bewegt alle gemeinsam; Rücktaste löscht alle (Rückgängig holt sie zurück); Klick auf leere Fläche hebt die Auswahl auf; erneutes ⇧-Klick nimmt ein Feld heraus (#104)
