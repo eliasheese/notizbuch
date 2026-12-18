@@ -806,7 +806,7 @@ pub fn search_field(ui: &mut Ui, text: &mut String, hint: &str, width: f32, id: 
 /// Small bold caption above a sidebar section ("Notizbücher").
 pub fn section_header(ui: &mut Ui, text: &str) {
     ui.add_space(2.0);
-    ui.label(egui::RichText::new(text).font(semibold(11.0)).color(pal().secondary));
+    ui.label(egui::RichText::new(crate::lang::tr(text)).font(semibold(11.0)).color(pal().secondary));
 }
 
 /// Paints the hover background of a list row with a fade.

@@ -90,7 +90,7 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                         ui.memory_mut(|m| m.request_focus(sid));
                         app.focus_search = false;
                     }
-                    let resp = mac::search_field(ui, &mut app.search, "Suchen", w, sid);
+                    let resp = mac::search_field(ui, &mut app.search, &crate::lang::tr("Suchen"), w, sid);
                     if resp.changed() && !app.search.is_empty() {
                         app.right = RightPanel::Search;
                     }
@@ -156,11 +156,11 @@ pub fn status_bar(app: &mut App, ctx: &egui::Context) {
                         ui.add_space(14.0);
                     } else if !app.read_only {
                         let pending = app.last_change > app.last_save;
-                        ui.label(RichText::new(if pending { "Speichert …" } else { "Gespeichert" }).font(small.clone()).color(p.tertiary));
+                        ui.label(RichText::new(crate::lang::tr(if pending { "Speichert …" } else { "Gespeichert" })).font(small.clone()).color(p.tertiary));
                         ui.add_space(14.0);
                     }
                     if let Some(pg) = app.cur_page() {
-                        ui.label(RichText::new(format!("Geändert {}", short_date(pg.modified.max(pg.created)))).font(small.clone()).color(p.tertiary));
+                        ui.label(RichText::new(format!("{} {}", crate::lang::tr("Geändert"), short_date(pg.modified.max(pg.created)))).font(small.clone()).color(p.tertiary));
                         let n = crate::typing::count(pg);
                         // Bei schmalem Fenster hat die Meldung links Vorrang.
                         if n.words > 0 && ui.available_width() > 260.0 {
@@ -233,7 +233,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
             // Pinned rows at the bottom of the sidebar.
             ui.spacing_mut().item_spacing.y = 1.0;
-            let trash_label = if app.lib.trash.is_empty() { "Papierkorb".to_string() } else { format!("Papierkorb  ·  {}", app.lib.trash.len()) };
+            let trash_label = if app.lib.trash.is_empty() { "Papierkorb".to_string() } else { format!("{}  ·  {}", crate::lang::tr("Papierkorb"), app.lib.trash.len()) };
             for (pane, icon, label) in [(RightPanel::Trash, Icon::Trash, trash_label), (RightPanel::Tags, Icon::Tag, "Tags".to_string()), (RightPanel::Tasks, Icon::Check, "Aufgaben".to_string()), (RightPanel::Recent, Icon::Clock, "Zuletzt bearbeitet".to_string()), (RightPanel::Favorites, Icon::Star, "Favoriten".to_string())] {
                 let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
                 let on = app.right == pane;
@@ -243,7 +243,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                     ui.painter().rect_filled(r, 7.0, p.selection.gamma_multiply(sel));
                 }
                 mac::paint_icon(ui.painter(), pos2(r.left() + 16.0, r.center().y), icon, mac::mix_col(p.secondary, p.accent, sel));
-                mac::text_in(ui.painter(), r, 34.0, &label, mac::font(13.0), p.label);
+                mac::text_in(ui.painter(), r, 34.0, &crate::lang::tr(&label), mac::font(13.0), p.label);
                 if resp.clicked() {
                     app.right = if on { RightPanel::None } else { pane };
                 }
@@ -426,7 +426,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                             let pc = pos2(r.left() + 30.0, r.center().y);
                             ui.painter().line_segment([pc - vec2(4.0, 0.0), pc + vec2(4.0, 0.0)], egui::Stroke::new(1.3, col));
                             ui.painter().line_segment([pc - vec2(0.0, 4.0), pc + vec2(0.0, 4.0)], egui::Stroke::new(1.3, col));
-                            mac::text_in(ui.painter(), r, 42.0, "Abschnitt hinzufügen", mac::font(12.0), col);
+                            mac::text_in(ui.painter(), r, 42.0, &crate::lang::tr("Abschnitt hinzufügen"), mac::font(12.0), col);
                             if resp.clicked() {
                                 cmd = Some(("new_section", ni, 0));
                             }
@@ -898,6 +898,7 @@ pub fn right_panel(app: &mut App, ctx: &egui::Context) {
                 RightPanel::Links => "Verknüpfungen",
                 RightPanel::None => "",
             };
+            let title = &crate::lang::tr(title);
             ui.label(RichText::new(title).font(mac::semibold(17.0)).color(p.label));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if mac::icon_button(ui, Icon::Close, false).on_hover_text("Schließen").clicked() {
