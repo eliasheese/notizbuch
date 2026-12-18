@@ -274,6 +274,8 @@ pub struct App {
     pub show_help: bool,
     /// The menu bar shows check marks that need updating.
     pub menu_dirty: bool,
+    /// The menu item whose new shortcut is being recorded in the settings.
+    pub key_capture: Option<String>,
     pub spell_cache: HashMap<String, Vec<(usize, usize)>>,
     pub ocr_tx: std::sync::mpsc::Sender<(u64, u64, String)>,
     pub ocr_rx: std::sync::mpsc::Receiver<(u64, u64, String)>,
@@ -527,6 +529,7 @@ impl App {
             prefs_tab: 0,
             show_help: false,
             menu_dirty: true,
+            key_capture: None,
             spell_cache: HashMap::new(),
             ocr_tx,
             ocr_rx,

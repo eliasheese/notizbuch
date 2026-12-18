@@ -135,7 +135,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **98** · S ⭐ · ~~Mehr Papierarten: Punktraster, Notenlinien, Millimeterpapier, Abstände wählbar~~
 - **99** · M · ~~Feste Seitengrößen (A4/A5) mit sichtbaren Seitenumbrüchen~~
 - **100** · S · ~~Vorlage als Standard je Abschnitt~~
-- **101** · M · Vorlagen verwalten: umbenennen, bearbeiten, Vorschau
+- **101** · M · ~~Vorlagen verwalten: umbenennen, bearbeiten, Vorschau~~
 - **102** · S · ~~Mehr eingebaute Vorlagen (Tagebuch, Rezept, Lernkarten, Kanban)~~
 - **103** · M ⭐ · ~~Notizfelder ausrichten: Hilfslinien und Einrasten~~
 - **104** · M ⭐ · ~~Mehrere Notizfelder auswählen und gemeinsam bewegen~~

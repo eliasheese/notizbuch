@@ -326,6 +326,10 @@ fn contents(app: &mut App, ui: &mut Ui) {
             ui.end_row();
         }
     });
+    if app.prefs_tab == 0 {
+        ui.add_space(8.0);
+        shortcuts_section(app, ui);
+    }
     if app.prefs_tab == 4 {
         ui.add_space(8.0);
         note(ui, &format!("Deine Notizen liegen in {}", app.data_dir.display()));
@@ -467,4 +471,70 @@ fn help_rows(app: &App, query: &str) -> Vec<(String, String)> {
         rows.extend(crate::mathtex::suggestions(q.trim_start_matches('\\')).into_iter().map(|(n, tex)| (format!("\\{n}"), format!("Formel: {tex}"))));
     }
     rows
+}
+
+/// Own shortcuts for the menu entries: click “Ändern”, press the new combination.
+fn shortcuts_section(app: &mut App, ui: &mut Ui) {
+    use crate::macos::{ALT, CMD, CTRL, SHIFT};
+    egui::CollapsingHeader::new("Tastenkürzel der Menüs").default_open(false).show(ui, |ui| {
+        note(ui, "„Ändern“ wählen und die neue Tastenkombination drücken. ⌫ entfernt das Kürzel, ⎋ bricht ab.");
+        let all = crate::commands::menu_keys(app);
+        let effective = |title: &str, key: &str, mods: u8, custom: &[(String, String, u8)]| -> (String, u8) {
+            custom.iter().find(|(t, _, _)| t == title).map(|(_, k, m)| (k.clone(), *m)).unwrap_or((key.to_string(), mods))
+        };
+        // Record a key press for the entry being changed.
+        if let Some(title) = app.key_capture.clone() {
+            let ev = ui.input(|i| i.events.iter().find_map(|e| if let egui::Event::Key { key, pressed: true, modifiers, .. } = e { Some((*key, *modifiers)) } else { None }));
+            if let Some((key, m)) = ev {
+                app.key_capture = None;
+                let mut mods = 0u8;
+                if m.command { mods |= CMD; }
+                if m.shift { mods |= SHIFT; }
+                if m.alt { mods |= ALT; }
+                if m.ctrl && !m.command { mods |= CTRL; }
+                let name = key.name().to_lowercase();
+                let s = &mut app.lib.settings;
+                if key == egui::Key::Escape {
+                } else if matches!(key, egui::Key::Backspace | egui::Key::Delete) {
+                    s.custom_keys.retain(|(t, _, _)| *t != title);
+                    s.custom_keys.push((title, String::new(), 0));
+                    app.menu_dirty = true;
+                } else if name.chars().count() == 1 && mods & (CMD | CTRL | ALT) != 0 {
+                    s.custom_keys.retain(|(t, _, _)| *t != title);
+                    s.custom_keys.push((title, name, mods));
+                    app.menu_dirty = true;
+                }
+            }
+        }
+        egui::ScrollArea::vertical().max_height(260.0).id_salt("prefs_keys").show(ui, |ui| {
+            let mut last = String::new();
+            for (menu, title, key, mods) in &all {
+                if *menu != last {
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(menu).font(mac::semibold(12.0)));
+                    last = menu.clone();
+                }
+                let custom = &app.lib.settings.custom_keys;
+                let (k, m) = effective(title, key, *mods, custom);
+                let clash = !k.is_empty() && all.iter().any(|(_, t2, k2, m2)| t2 != title && effective(t2, k2, *m2, custom) == (k.clone(), m));
+                let changed = custom.iter().any(|(t, _, _)| t == title);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(title).font(mac::font(12.0)));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if changed && ui.small_button("Zurücksetzen").clicked() {
+                            app.lib.settings.custom_keys.retain(|(t, _, _)| t != title);
+                            app.menu_dirty = true;
+                        }
+                        let capturing = app.key_capture.as_deref() == Some(title.as_str());
+                        if ui.small_button(if capturing { "Taste drücken …" } else { "Ändern" }).clicked() {
+                            app.key_capture = if capturing { None } else { Some(title.clone()) };
+                        }
+                        let text = crate::commands::key_label(&k, m);
+                        let col = if clash { mac::pal().destructive } else { mac::pal().secondary };
+                        ui.label(RichText::new(if text.is_empty() { "–".into() } else { text }).font(mac::font(12.0)).color(col)).on_hover_text(if clash { "Dieses Kürzel ist schon vergeben." } else { "" });
+                    });
+                });
+            }
+        });
+    });
 }
