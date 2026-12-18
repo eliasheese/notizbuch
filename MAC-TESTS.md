@@ -17,3 +17,5 @@
 - [ ] Tabelle: Ribbon › Tabelle › „Aufräumen ▾“: Leerzeichen bereinigen, doppelte Zeilen entfernen, leere Zeilen entfernen, Spalten gleich breit; ⌘Z macht es rückgängig (PR 333)
 
 - [ ] Tabelle: mehrere Zellen mit Zahlen markieren (Ziehen): unten in der Statusleiste steht „Summe … · Ø … · Anzahl …“ (PR 334)
+
+- [ ] Einstellungen › Menüband › „Register zeigen“: Datei, Einfügen, Zeichnen, Ansicht einzeln aus- und einblendbar; Start bleibt immer, bleibt nach Neustart (PR 335)

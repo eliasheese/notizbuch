@@ -1017,6 +1017,9 @@ pub struct Settings {
     /// An icon in the menu bar for a quick note.
     #[serde(default)]
     pub menubar_icon: bool,
+    /// Ribbon tabs the user hid (0 File, 2 Insert, 3 Draw, 4 View; Start stays).
+    #[serde(default)]
+    pub hidden_tabs: Vec<u8>,
     /// The interface in English (German is the default).
     #[serde(default)]
     pub english: bool,
@@ -1130,6 +1133,7 @@ impl Default for Settings {
             formula_keys: vec![],
             ribbon_folded: false,
             menubar_icon: false,
+            hidden_tabs: vec![],
             english: false,
             hide_locked_names: false,
             custom_keys: vec![],
