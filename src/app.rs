@@ -2730,3 +2730,42 @@ mod data_move_tests {
         std::fs::remove_dir_all(base).unwrap();
     }
 }
+
+/// Names of the date blocks of the Insert menu, the ribbon and the slash menu.
+pub const DATE_FORMS: [&str; 9] = ["Heute", "Heute, kurz (18.12.2026)", "Heute, international (2026-12-18)", "Morgen", "Gestern", "Nächster Montag", "Kalenderwoche", "Wochentag", "Monat und Jahr"];
+
+/// The text of a date block for the moment `t`.
+pub fn date_form(kind: u8, t: i64) -> String {
+    use chrono::{Datelike, Duration, TimeZone};
+    let Some(now) = chrono::Local.timestamp_opt(t, 0).single() else { return String::new() };
+    let day = |d: chrono::DateTime<chrono::Local>| date_text(d.timestamp());
+    match kind {
+        0 => day(now),
+        1 => now.format("%d.%m.%Y").to_string(),
+        2 => now.format("%Y-%m-%d").to_string(),
+        3 => day(now + Duration::days(1)),
+        4 => day(now - Duration::days(1)),
+        5 => {
+            let add = (7 - now.weekday().num_days_from_monday() as i64) % 7;
+            day(now + Duration::days(if add == 0 { 7 } else { add }))
+        }
+        6 => format!("KW {} / {}", now.iso_week().week(), now.iso_week().year()),
+        7 => WEEKDAYS[now.weekday().num_days_from_monday() as usize].to_string(),
+        _ => format!("{} {}", MONTHS[now.month0() as usize], now.year()),
+    }
+}
+
+#[cfg(test)]
+mod date_form_tests {
+    #[test]
+    fn date_blocks() {
+        use chrono::TimeZone;
+        let t = chrono::Local.with_ymd_and_hms(2026, 12, 18, 12, 0, 0).unwrap().timestamp();
+        assert_eq!(super::date_form(1, t), "18.12.2026");
+        assert_eq!(super::date_form(2, t), "2026-12-18");
+        assert_eq!(super::date_form(6, t), "KW 51 / 2026");
+        assert_eq!(super::date_form(7, t), "Freitag");
+        assert!(super::date_form(3, t).starts_with("Samstag, 19. Dezember"));
+        assert!(super::date_form(5, t).starts_with("Montag, 21. Dezember"));
+    }
+}
