@@ -210,6 +210,8 @@ pub struct App {
     pub tag_scope: Scope,
     pub hide_done: bool,
     pub full_page: bool,
+    /// Presentation: window fills the screen, ←/→ turn the pages, Esc ends it.
+    pub presenting: bool,
     /// Sidebar and page list hidden (⌃⌘S), toolbar stays.
     pub nav_hidden: bool,
     /// When the status message was set, so it can fade out.
@@ -419,6 +421,7 @@ impl App {
             tag_scope: Scope::All,
             hide_done: false,
             full_page: false,
+            presenting: false,
             nav_hidden: false,
             status_since: (String::new(), 0.0),
             renaming: None,
@@ -1726,6 +1729,22 @@ impl App {
             self.full_page = !self.full_page;
         }
         let typing = ctx.memory(|m| m.focused().is_some());
+        if self.presenting && !typing {
+            let next = ctx.input(|i| i.key_pressed(Key::ArrowRight) || i.key_pressed(Key::PageDown) || i.key_pressed(Key::Space));
+            let prev = ctx.input(|i| i.key_pressed(Key::ArrowLeft) || i.key_pressed(Key::PageUp));
+            if next || prev {
+                let (n, s, p) = (self.nb, self.sec, self.page);
+                let count = self.cur_section().map_or(0, |s| s.pages.len());
+                if next && p + 1 < count {
+                    self.go(n, s, p + 1);
+                } else if prev && p > 0 {
+                    self.go(n, s, p - 1);
+                }
+            }
+            if ctx.input(|i| i.key_pressed(Key::Escape)) {
+                self.run(ctx, crate::commands::Cmd::Present);
+            }
+        }
         // Escape wird nur gelesen, nicht verbraucht: Befehlspalette, Bildansicht und Dialoge brauchen es auch.
         // Die Suche verliert beim selben Tastendruck den Fokus, deshalb gilt sie hier schon als verlassen.
         if ctx.input(|i| i.key_pressed(Key::Escape)) && self.palette.is_none() && self.viewer.is_none() && self.math.is_none() && self.completion.as_ref().map_or(true, |c| c.dismissed) {
