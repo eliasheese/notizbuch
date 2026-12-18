@@ -495,7 +495,13 @@ fn gallery_menu(app: &mut App, ui: &mut Ui) {
                 // Own short name: `\name` and a space types this formula in the editor.
                 let mut name = app.lib.settings.formula_keys.iter().find(|(_, t)| t == tex).map(|(n, _)| n.clone()).unwrap_or_default();
                 let before = name.clone();
-                ui.add(egui::TextEdit::singleline(&mut name).desired_width(56.0).hint_text("\\name")).on_hover_text("Eigenes Kürzel: im Formeleditor \\name und Leertaste tippen (nur Buchstaben)");
+                let field = ui.add(egui::TextEdit::singleline(&mut name).desired_width(56.0).hint_text("\\name"));
+                if field.has_focus() {
+                    // The formula editor must not take the focus back from this field.
+                    let n = ui.ctx().cumulative_pass_nr();
+                    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("fkey_focus"), n));
+                }
+                field.on_hover_text("Eigenes Kürzel: im Formeleditor \\name und Leertaste tippen (nur Buchstaben)");
                 if name != before {
                     name.retain(|c| c.is_ascii_alphabetic());
                     let keys = &mut app.lib.settings.formula_keys;
@@ -1049,7 +1055,7 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
         if big(app, ui, app.tool == Tool::Lasso, "lasso", "Lasso", "Striche umfahren, verschieben, mit Entf löschen").clicked() {
             app.tool = Tool::Lasso;
         }
-        if big(app, ui, app.ruler.is_some(), "ruler", "Lineal", "Lineal einblenden: in der Mitte verschieben, am runden Punkt drehen (⇧ rastet auf 15°); Striche am Rand entlang werden gerade").clicked() {
+        if big(app, ui, app.ruler.is_some() && !app.protractor, "ruler", "Lineal", "Lineal einblenden: in der Mitte verschieben, am runden Punkt drehen (⇧ rastet auf 15°); Striche am Rand entlang werden gerade").clicked() {
             app.pending_cmd = Some(crate::commands::Cmd::Ruler);
         }
         if big(app, ui, app.ruler.is_some() && app.protractor, "angle", "Geodreieck", "Lineal mit Winkelmesser an der unteren Kante: verschieben, am runden Punkt drehen; Striche an der Kante entlang werden gerade").clicked() {

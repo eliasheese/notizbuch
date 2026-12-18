@@ -889,17 +889,26 @@ impl App {
                 }
             }
             Cmd::Protractor => {
-                self.protractor = !self.protractor || self.ruler.is_none();
-                if self.ruler.is_none() {
-                    self.ruler = Some((self.view_center, 0.0));
+                // Only the protractor: a second click hides it; coming from the ruler it replaces it.
+                if self.ruler.is_some() && self.protractor {
+                    self.ruler = None;
+                    self.protractor = false;
+                } else {
+                    self.protractor = true;
+                    if self.ruler.is_none() {
+                        self.ruler = Some((self.view_center, 0.0));
+                    }
                 }
                 if matches!(self.tool, crate::app::Tool::Type) {
                     self.tool = crate::app::Tool::Ink(crate::model::InkKind::Pen);
                 }
             }
             Cmd::Ruler => {
-                if self.ruler.is_some() {
+                if self.ruler.is_some() && !self.protractor {
                     self.ruler = None;
+                } else if self.ruler.is_some() {
+                    // From the protractor to the plain ruler.
+                    self.protractor = false;
                 } else {
                     // In the middle of what is shown, a little turned so that it is obvious it can be turned.
                     self.ruler = Some((self.view_center, 0.0));

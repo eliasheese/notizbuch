@@ -3051,11 +3051,15 @@ fn ruler_ui(app: &mut App, ui: &mut Ui, ov: &egui::Response, origin: egui::Pos2,
     let pt = |a: f32, b: f32| origin + vec2(c[0] + u[0] * a + v[0] * b, c[1] + u[1] * a + v[1] * b) * z;
     let (hl, hw) = (RULER_LEN / 2.0, RULER_W / 2.0);
     let painter = ui.painter().clone();
-    let body = vec![pt(-hl, -hw), pt(hl, -hw), pt(hl, hw), pt(-hl, hw)];
-    painter.add(Shape::convex_polygon(body, pal.accent.gamma_multiply(0.16), EStroke::new(1.2_f32, pal.accent.gamma_multiply(0.7))));
+    let proto = app.protractor;
+    let pr = hl * 0.72;
+    if !proto {
+        let body = vec![pt(-hl, -hw), pt(hl, -hw), pt(hl, hw), pt(-hl, hw)];
+        painter.add(Shape::convex_polygon(body, pal.accent.gamma_multiply(0.16), EStroke::new(1.2_f32, pal.accent.gamma_multiply(0.7))));
+    }
     // Millimetres along the upper edge, centimetres numbered.
     let mm = 3.7795f32;
-    let n = (RULER_LEN / mm) as i32;
+    let n = if proto { -1 } else { (RULER_LEN / mm) as i32 };
     for i in 0..=n {
         let a = -hl + i as f32 * mm;
         let len = if i % 10 == 0 { 12.0 } else if i % 5 == 0 { 8.0 } else { 4.5 };
@@ -3066,7 +3070,7 @@ fn ruler_ui(app: &mut App, ui: &mut Ui, ov: &egui::Response, origin: egui::Pos2,
     }
     if app.protractor {
         // Half disc under the lower edge; 0° lies along the edge, the scale runs both ways.
-        let r = hl * 0.72;
+        let r = pr;
         let on = |t: f32, rad: f32| pt(r * 0.0 + rad * t.cos(), hw + rad * t.sin());
         let rim: Vec<egui::Pos2> = (0..=90).map(|i| on(std::f32::consts::PI * i as f32 / 90.0, r)).collect();
         painter.add(Shape::convex_polygon(rim.clone(), pal.accent.gamma_multiply(0.10), EStroke::new(1.2_f32, pal.accent.gamma_multiply(0.7))));
@@ -3081,9 +3085,11 @@ fn ruler_ui(app: &mut App, ui: &mut Ui, ov: &egui::Response, origin: egui::Pos2,
             }
         }
         painter.circle_filled(on(0.0, 0.0), 3.0, pal.accent);
+        painter.line_segment([pt(-r, hw), pt(r, hw)], EStroke::new(1.4_f32, pal.accent.gamma_multiply(0.8)));
     }
-    // The knob for turning, at the right end.
-    let knob = pt(hl - 14.0, 0.0);
+    // The knob for turning, at the right end (of the baseline for the protractor).
+    let kl = if proto { [pr - 14.0, hw] } else { [hl - 14.0, 0.0] };
+    let knob = pt(kl[0], kl[1]);
     painter.circle_filled(knob, 7.0, pal.accent);
     painter.circle_stroke(knob, 7.0, EStroke::new(1.5_f32, Color32::WHITE));
     let deg = (angle.to_degrees() % 180.0 + 180.0) % 180.0;
@@ -3098,9 +3104,9 @@ fn ruler_ui(app: &mut App, ui: &mut Ui, ov: &egui::Response, origin: egui::Pos2,
     if ov.drag_started() {
         if let Some(p) = ui.input(|i| i.pointer.press_origin()) {
             let l = local(p);
-            if (l[0] - (hl - 14.0)).hypot(l[1]) < 14.0 {
+            if (l[0] - kl[0]).hypot(l[1] - kl[1]) < 14.0 {
                 app.ruler_grab = Some(crate::app::RulerGrab::Turn);
-            } else if (l[0].abs() <= hl && l[1].abs() <= hw - 14.0) || (app.protractor && l[1] > hw && l[0].hypot(l[1] - hw) <= hl) {
+            } else if (!proto && l[0].abs() <= hl && l[1].abs() <= hw - 14.0) || (proto && l[1] > hw + 4.0 && l[0].hypot(l[1] - hw) <= pr) {
                 // Only the middle band takes the ruler; the long edges stay free for drawing along them.
                 app.ruler_grab = Some(crate::app::RulerGrab::Move(l));
             }
@@ -3174,8 +3180,8 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
                     let (u, v) = ruler_axes(c, ang);
                     let (dx, dy) = (s[0] - c[0], s[1] - c[1]);
                     let (a, b) = (dx * u[0] + dy * u[1], dx * v[0] + dy * v[1]);
-                    let side = if (b + RULER_W / 2.0).abs() < 12.0 { -1.0 } else if (b - RULER_W / 2.0).abs() < 12.0 { 1.0 } else { return None };
-                    (a.abs() < RULER_LEN / 2.0 + 12.0).then(|| {
+                    let side = if (b + RULER_W / 2.0).abs() < 12.0 && !app.protractor { -1.0 } else if (b - RULER_W / 2.0).abs() < 12.0 { 1.0 } else { return None };
+                    (a.abs() < if app.protractor { RULER_LEN * 0.36 + 12.0 } else { RULER_LEN / 2.0 + 12.0 }).then(|| {
                         let o = [c[0] + v[0] * side * RULER_W / 2.0, c[1] + v[1] * side * RULER_W / 2.0];
                         (o, [o[0] + u[0], o[1] + u[1]])
                     })

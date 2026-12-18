@@ -924,8 +924,14 @@ pub enum Leave {
 }
 
 /// Feeds this frame's typing into the formula.
+/// The field for the short name of a saved formula has the keyboard: the editor leaves the focus and typing alone.
+fn name_field_active(ctx: &egui::Context) -> bool {
+    let now = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<u64>(egui::Id::new("fkey_focus"))).is_some_and(|n| now.saturating_sub(n) <= 2)
+}
+
 pub fn input(app: &mut App, ctx: &egui::Context, root: &mut Row, cur: &mut Cursor) -> Leave {
-    if app.tex_buf.is_some() {
+    if app.tex_buf.is_some() || name_field_active(ctx) {
         return Leave::Stay;
     }
     let mut leave = Leave::Stay;
@@ -1109,6 +1115,9 @@ pub fn edit_overlay(app: &mut App, ui: &mut Ui, key: u64, root: &mut Row, cur: &
     }
     // Asks the system for composed input, so dead keys arrive.
     ctx.output_mut(|o| o.ime = Some(egui::output::IMEOutput { rect: frame, cursor_rect: r }));
+    if name_field_active(&ctx) {
+        return;
+    }
     ctx.memory_mut(|m| {
         m.request_focus(id);
         m.set_focus_lock_filter(id, egui::EventFilter { tab: true, horizontal_arrows: true, vertical_arrows: true, escape: true });
