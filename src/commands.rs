@@ -121,6 +121,8 @@ pub enum Cmd {
     SectionCopyLink(u64),
     CodeLang(u64, usize, u8),
     CodeCopy(u64, usize),
+    ListFormat(u64, usize, u8),
+    ListStart(u64, usize, u16),
     ListPaste,
     PageExportPdf(u64),
     PageDelete(u64),
@@ -561,6 +563,18 @@ impl App {
                     }
                 }
             }
+            Cmd::ListFormat(cid, pi, f) => {
+                self.remember("Nummerierung");
+                if let Some(p) = self.para_at(cid, pi) {
+                    p.list_fmt = f;
+                }
+            }
+            Cmd::ListStart(cid, pi, n) => {
+                self.remember("Nummerierung");
+                if let Some(p) = self.para_at(cid, pi) {
+                    p.list_start = n;
+                }
+            }
             Cmd::Learn(word) => {
                 macos::learn_word(&word);
                 self.spell_cache.clear();
@@ -828,6 +842,13 @@ impl App {
         }
     }
 
+    fn para_at(&mut self, cid: u64, pi: usize) -> Option<&mut Paragraph> {
+        match &mut self.cur_page_mut()?.items.iter_mut().find(|c| c.id == cid)?.body {
+            Body::Text { paras } => paras.get_mut(pi),
+            _ => None,
+        }
+    }
+
     /// The run of code paragraphs around paragraph `pi` of container `cid`, as a range.
     pub fn code_block(&self, cid: u64, pi: usize) -> Option<(usize, usize)> {
         let Body::Text { paras } = &self.cur_page()?.items.iter().find(|c| c.id == cid)?.body else { return None };
@@ -863,7 +884,7 @@ impl App {
     }
 
     /// The context menu inside a paragraph: spelling first, then editing.
-    pub fn text_menu(&mut self, cid: u64, pi: usize, text: &str, at: usize, code: bool) -> Vec<MItem> {
+    pub fn text_menu(&mut self, cid: u64, pi: usize, text: &str, at: usize, code: bool, numbered: bool) -> Vec<MItem> {
         let mut m = vec![];
         if self.lib.settings.spellcheck {
             if let Some((a, b)) = self.misspelled(text).into_iter().find(|(a, b)| at >= *a && at <= *b) {
@@ -887,7 +908,14 @@ impl App {
         }
         m.extend([item("Ausschneiden", Cmd::Cut), item("Kopieren", Cmd::Copy), item("Einsetzen", Cmd::Paste), item("Alles auswählen", Cmd::SelectAll), MItem::Sep]);
         m.push(MItem::Sub("Schrift".into(), vec![item("Fett", Cmd::Bold), item("Kursiv", Cmd::Italic), item("Unterstrichen", Cmd::Underline), item("Durchgestrichen", Cmd::Strike), item("Hervorheben", Cmd::Highlight), item("Formatierung löschen", Cmd::ClearFormat)]));
-        m.push(MItem::Sub("Absatz".into(), vec![item("Aufzählungszeichen", Cmd::Bullets), item("Nummerierung", Cmd::Numbers), item("Aufgabe", Cmd::TagToggle(0))]));
+        let mut para = vec![item("Aufzählungszeichen", Cmd::Bullets), item("Nummerierung", Cmd::Numbers), item("Aufgabe", Cmd::TagToggle(0))];
+        if numbered {
+            para.push(MItem::Sep);
+            let fmts = [("1. 2. 3.", 1), ("a. b. c.", 2), ("A. B. C.", 3), ("i. ii. iii.", 4), ("I. II. III.", 5), ("1) 2) 3)", 6), ("Nach Ebene (Standard)", 0)];
+            para.push(MItem::Sub("Nummerierung ab hier als".into(), fmts.iter().map(|(n, f)| item(*n, Cmd::ListFormat(cid, pi, *f))).collect()));
+            para.push(MItem::Sub("Nummerierung beginnt bei".into(), [1u16, 2, 3, 4, 5, 10].iter().map(|n| item(n.to_string(), Cmd::ListStart(cid, pi, *n))).collect()));
+        }
+        m.push(MItem::Sub("Absatz".into(), para));
         m
     }
 }

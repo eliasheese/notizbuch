@@ -13,3 +13,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 - [ ] Datei › Exportieren › „Als Word-Datei (.docx) …“ und Reiter Datei › „Seite als Word“: Datei öffnet sich in Word/Pages ohne Fehler, Überschriften, fett/kursiv, Tabellen und Aufgaben stehen drin (#115)
 - [ ] Ablage › „Dateien importieren …“ mit einer .docx, .xlsx, .html, .txt, einem Bild und einer .pdf: je eine Seite, Texte und Tabellen stimmen (#112, #174)
 - [ ] Ablage › „Ordner importieren …“ mit Unterordnern: jeder Ordner wird ein Abschnitt („Ordner › Unterordner“, Unterordner in der Abschnittsgruppe des Hauptordners), alle Dateien darin werden Seiten (#211)
+
+## Nummerierung
+- [ ] Rechtsklick in eine nummerierte Liste › Absatz › „Nummerierung ab hier als“ (a. b. c., I. II., 1) …) und „Nummerierung beginnt bei“ (2, 5, 10): gilt ab diesem Punkt bis zum Ende der Liste (#29)
