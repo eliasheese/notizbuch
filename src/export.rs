@@ -100,6 +100,7 @@ pub fn page_markdown(page: &Page) -> String {
             Body::File { name, .. } => s.push_str(&format!("[Anlage: {name}]\n\n")),
             Body::Image { file, caption, .. } => s.push_str(&format!("![{}]({file})\n\n", if caption.is_empty() { "Bild" } else { caption })),
             Body::Graph { expr, .. } => s.push_str(&format!("[Graph: {expr}]\n\n")),
+            Body::Chart { .. } => s.push_str("[Diagramm]\n\n"),
         }
     }
     s
@@ -207,6 +208,7 @@ table{{border-collapse:collapse}}td,th{{border:1px solid #a6a6a6;padding:3px 6px
             Body::File { name, .. } => s.push_str(&format!("<p>[Anlage: {}]</p>", esc(name))),
             Body::Image { file, caption, .. } => s.push_str(&format!("<p>[Bild: {}{}]</p>", esc(file), if caption.is_empty() { String::new() } else { format!(" – {}", esc(caption)) })),
             Body::Graph { expr, .. } => s.push_str(&format!("<p>[Graph: {}]</p>", esc(expr))),
+            Body::Chart { .. } => s.push_str("<p>[Diagramm]</p>"),
         }
     }
     s.push_str("</body></html>");

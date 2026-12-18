@@ -862,6 +862,15 @@ fn table_group(app: &mut App, ui: &mut Ui) {
                 }
             }
         });
+        ui.menu_button("Diagramm ▾", |ui| {
+            for (label, k) in [("Balken", 0u8), ("Linien", 1), ("Kreis (erste Reihe)", 2)] {
+                if ui.button(label).clicked() {
+                    let ctx = ui.ctx().clone();
+                    app.run(&ctx, crate::commands::Cmd::InsertChart(k));
+                    ui.close_menu();
+                }
+            }
+        });
         ui.menu_button("CSV ▾", |ui| {
             if ui.button("Als CSV kopieren").clicked() {
                 if let Some(t) = app.table_csv() {

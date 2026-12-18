@@ -11,6 +11,7 @@ mod lock;
 mod store;
 mod syntax;
 mod calc;
+mod chart;
 mod canvas;
 mod commands;
 mod complete;

@@ -19,3 +19,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Seite in neuem Fenster
 - [ ] Rechtsklick auf eine Seite › „In neuem Fenster öffnen“ (oder Darstellung › „Seite in neuem Fenster öffnen“): ein zweites Notizbuch-Fenster zeigt die Seite ohne Seitenleiste, nur zum Ansehen (Änderungen werden nicht gespeichert); die Hauptapp läuft unverändert weiter; geschützte, gesperrte Seiten lassen sich so nicht öffnen (#85, teilweise: nur lesend)
+
+## Diagramm aus Tabelle
+- [ ] In einer Tabelle (Spalte 1 Beschriftungen, weitere Spalten Zahlen, mit Kopfzeile) Reiter „Tabelle“ › „Diagramm ▾“ › Balken/Linien/Kreis (oder Einfügen › Diagramm aus Tabelle): unter der Seite entsteht ein Diagramm mit Achse, Legende und Farben; ändert man Zahlen in der Tabelle, folgt das Diagramm; Rechtsklick auf den Griff wechselt die Art; hell und dunkel lesbar (#39)

@@ -144,6 +144,8 @@ pub struct App {
     /// More selected note containers (⇧-click on the handle); they move and get deleted together.
     pub group: Vec<u64>,
     /// Edges of the other note containers while one is dragged: (id, x, y, width, height) in page units.
+    /// Tables of the page that charts read from: container → (cells, first row is a header).
+    pub chart_tables: std::collections::HashMap<u64, (Vec<Vec<String>>, bool)>,
     pub snap_rects: Vec<(u64, f32, f32, f32, f32)>,
     /// Last drag of a group member, for the others to follow: (member, distance in page units).
     pub group_move: Option<(u64, egui::Vec2)>,
@@ -373,6 +375,7 @@ impl App {
             tabs: vec![],
             tab_idx: 0,
             group: vec![],
+            chart_tables: Default::default(),
             snap_rects: vec![],
             group_move: None,
             pending_fmt: None,

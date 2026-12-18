@@ -134,6 +134,9 @@ pub enum Cmd {
     PageDelete(u64),
     /// Open a page in a tab (0: the shown page again).
     PageTab(u64),
+    /// Chart of the table at the cursor: 0 bars, 1 lines, 2 pie.
+    InsertChart(u8),
+    ChartKind(u64, u8),
     /// Page in a window of its own (0: the shown page).
     PageWindow(u64),
     TabClose(usize),
@@ -299,6 +302,7 @@ impl App {
             MItem::Sep,
             keyed("Formel", Cmd::InsertFormula, "m", CMD | ALT),
             item("Funktionsgraph", Cmd::InsertGraph),
+            MItem::Sub("Diagramm aus Tabelle".into(), vec![item("Balken", Cmd::InsertChart(0)), item("Linien", Cmd::InsertChart(1)), item("Kreis", Cmd::InsertChart(2))]),
             item("Trennlinie", Cmd::InsertRule),
             keyed("Link …", Cmd::Link, "k", CMD),
             keyed("Fußnote", Cmd::Footnote, "f", CMD | ALT),
@@ -862,6 +866,26 @@ impl App {
                 self.open_in_tab(id);
             }
             Cmd::TabClose(i) => self.close_tab(i),
+            Cmd::InsertChart(kind) => {
+                let Some((source, ..)) = self.cur_table() else {
+                    self.status = "Klicke zuerst in die Tabelle, aus der das Diagramm entstehen soll".into();
+                    return;
+                };
+                let (x, y, w) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == source)).map(|c| (c.x, c.y, c.w)).unwrap_or((48.0, 140.0, 400.0));
+                let below = self.below_all();
+                let cid = self.lib.new_id();
+                if let Some(p) = self.cur_page_mut() {
+                    let _ = y;
+                    p.items.push(Container { id: cid, x, y: below, w: w.max(360.0), body: Body::Chart { source, kind, h: 260.0 } });
+                }
+                self.selected = Some(cid);
+            }
+            Cmd::ChartKind(id, k) => {
+                self.push_page_undo();
+                if let Some(Container { body: Body::Chart { kind, .. }, .. }) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|c| c.id == id)) {
+                    *kind = k;
+                }
+            }
             Cmd::PageWindow(id) => {
                 let id = if id == 0 { self.cur_page().map(|p| p.id).unwrap_or(0) } else { id };
                 // The shown state goes to disk first, so that the window sees it.
@@ -1023,6 +1047,12 @@ impl App {
             Body::File { .. } => {
                 m.push(item("Schnellansicht (Leertaste)", Cmd::QuickLook(id)));
                 m.push(item("Datei öffnen", Cmd::OpenAttachment(id)));
+                m.push(MItem::Sep);
+            }
+            Body::Chart { .. } => {
+                m.push(item("Als Balken", Cmd::ChartKind(id, 0)));
+                m.push(item("Als Linien", Cmd::ChartKind(id, 1)));
+                m.push(item("Als Kreis", Cmd::ChartKind(id, 2)));
                 m.push(MItem::Sep);
             }
             _ => m.push(item("Text kopieren", Cmd::CardCopy(id))),
