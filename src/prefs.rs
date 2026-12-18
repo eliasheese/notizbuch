@@ -83,6 +83,7 @@ fn contents(app: &mut App, ui: &mut Ui) {
     let old = app.lib.settings.clone();
     let s = &mut app.lib.settings;
     let templates = &mut app.lib.templates;
+    let mut edit_tpl: Option<usize> = None;
     egui::Grid::new("prefs_grid").num_columns(2).spacing(vec2(18.0, 12.0)).min_col_width(170.0).show(ui, |ui| match app.prefs_tab {
         0 => {
             row(ui, "Erscheinungsbild", |ui| {
@@ -206,13 +207,28 @@ fn contents(app: &mut App, ui: &mut Ui) {
                 row(ui, "Eigene Vorlagen", |ui| {
                     ui.vertical(|ui| {
                         let mut gone = None;
+                        let mut swap = None;
+                        let count = templates.len();
                         for (i, t) in templates.iter_mut().enumerate() {
                             ui.horizontal(|ui| {
                                 if ui.small_button("−").on_hover_text("Vorlage löschen").clicked() {
                                     gone = Some(i);
                                 }
-                                ui.add(egui::TextEdit::singleline(&mut t.title).desired_width(180.0));
+                                let preview = format!("{} Notizfelder · {}", t.items.len(), t.preview());
+                                ui.add(egui::TextEdit::singleline(&mut t.title).desired_width(150.0)).on_hover_text(preview);
+                                if ui.add_enabled(i > 0, egui::Button::new("↑").small()).on_hover_text("Nach oben").clicked() {
+                                    swap = Some((i, i - 1));
+                                }
+                                if ui.add_enabled(i + 1 < count, egui::Button::new("↓").small()).on_hover_text("Nach unten").clicked() {
+                                    swap = Some((i, i + 1));
+                                }
+                                if ui.small_button("Bearbeiten").on_hover_text("Öffnet eine Seite daraus. Danach „Als Vorlage speichern“ mit demselben Titel ersetzt die Vorlage.").clicked() {
+                                    edit_tpl = Some(i);
+                                }
                             });
+                        }
+                        if let Some((a, b)) = swap {
+                            templates.swap(a, b);
                         }
                         if let Some(i) = gone {
                             templates.remove(i);
@@ -329,6 +345,9 @@ fn contents(app: &mut App, ui: &mut Ui) {
         git_section(app, ui);
     }
     let s = &app.lib.settings;
+    if let Some(i) = edit_tpl {
+        app.pending_cmd = Some(crate::commands::Cmd::OwnTemplate(i));
+    }
     if s.styles != old.styles {
         app.menu_dirty = true;
     }
