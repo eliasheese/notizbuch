@@ -738,16 +738,18 @@ pub fn segmented(ui: &mut Ui, id: Id, labels: &[&str], current: usize, height: f
         rects.push(r);
         x += w;
     }
+    // `current` past the end means nothing is chosen: the thumb fades out.
+    let shown = anim(ui.ctx(), id.with("shown"), current < rects.len(), 0.2);
     let target = rects[current.min(rects.len() - 1)];
     let l = anim_value(ui.ctx(), id.with("l"), target.left() - rect.left(), 0.28);
     let rr = anim_value(ui.ctx(), id.with("r"), target.right() - rect.left(), 0.28);
     let thumb = Rect::from_min_max(pos2(rect.left() + l, target.top()), pos2(rect.left() + rr, target.bottom()));
-    painter.add(Shadow { offset: vec2(0.0, 1.0), blur: 4.0, spread: 0.0, color: p.shadow.gamma_multiply(0.6) }.as_shape(thumb, thumb.height() / 2.0));
-    painter.rect_filled(thumb, thumb.height() / 2.0, p.thumb);
+    painter.add(Shadow { offset: vec2(0.0, 1.0), blur: 4.0, spread: 0.0, color: p.shadow.gamma_multiply(0.6 * shown) }.as_shape(thumb, thumb.height() / 2.0));
+    painter.rect_filled(thumb, thumb.height() / 2.0, p.thumb.gamma_multiply(shown));
     for (i, g) in galleys.into_iter().enumerate() {
         let r = rects[i];
         // Text of the segment under the thumb gets full contrast, the rest is secondary.
-        let cover = ((thumb.right().min(r.right()) - thumb.left().max(r.left())) / r.width()).clamp(0.0, 1.0);
+        let cover = ((thumb.right().min(r.right()) - thumb.left().max(r.left())) / r.width()).clamp(0.0, 1.0) * shown;
         let col = mix(p.secondary, p.label, cover);
         painter.galley(r.center() - g.size() / 2.0, g, col);
     }
