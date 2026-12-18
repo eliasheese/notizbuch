@@ -941,6 +941,9 @@ pub struct Settings {
     /// An icon in the menu bar for a quick note.
     #[serde(default)]
     pub menubar_icon: bool,
+    /// Locked sections show “Geschützter Abschnitt” instead of their name in the sidebar.
+    #[serde(default)]
+    pub hide_locked_names: bool,
     /// Own menu shortcuts: (menu item title, key, modifiers). An empty key removes the shortcut.
     #[serde(default)]
     pub custom_keys: Vec<(String, String, u8)>,
@@ -1047,6 +1050,7 @@ impl Default for Settings {
             fav_formulas: vec![],
             ribbon_folded: false,
             menubar_icon: false,
+            hide_locked_names: false,
             custom_keys: vec![],
             trusted_plugins: vec![],
             spellcheck: true,

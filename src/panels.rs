@@ -369,7 +369,8 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                                         app.renaming = None;
                                     }
                                 } else {
-                                    let tr = mac::text_in(ui.painter(), text_rect, 0.0, &sname, mac::font(13.0), p.label);
+                                    let shown = if locked_mark && app.lib.settings.hide_locked_names && app.is_locked(sid) { "Geschützter Abschnitt".to_string() } else { sname.clone() };
+                                    let tr = mac::text_in(ui.painter(), text_rect, 0.0, &shown, mac::font(13.0), p.label);
                                     if locked_mark {
                                         let locked_now = app.is_locked(sid);
                                         ui.painter().text(
