@@ -143,7 +143,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 
 ## Lernen
 
-- **110** · M · Präsentationsmodus: Seite im Vollbild, Abschnitte Schritt für Schritt
+- **110** · M · ~~Präsentationsmodus: Seite im Vollbild, Abschnitte Schritt für Schritt~~
 
 ## Import, Export, Sicherung
 
