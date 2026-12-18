@@ -577,6 +577,13 @@ pub fn chevron(painter: &Painter, c: egui::Pos2, openness: f32, color: Color32) 
 
 // ------------------------------------------------------------------ controls
 
+/// Tooltip and spoken name (VoiceOver) in one.
+pub fn hint(resp: Response, tip: &str) -> Response {
+    let label = crate::lang::tr(tip);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.clone()));
+    resp.on_hover_text(label)
+}
+
 /// Keyboard focus (Tab) shows a soft ring around the control; with the pointer there is none.
 pub fn focus_ring(ui: &Ui, resp: &Response, rect: Rect) {
     if resp.has_focus() && ui.ctx().data(|d| d.get_temp::<bool>(Id::new("kbd_nav"))).unwrap_or(false) {
