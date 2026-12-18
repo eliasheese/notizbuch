@@ -901,10 +901,10 @@ impl App {
             }
             Cmd::PageWindow(id) => {
                 let id = if id == 0 { self.cur_page().map(|p| p.id).unwrap_or(0) } else { id };
-                // The shown state goes to disk first, so that the window sees it.
-                self.autosave(0.0, true);
-                let started = std::env::current_exe().ok().and_then(|exe| std::process::Command::new(exe).arg("--window").arg(id.to_string()).spawn().ok());
-                self.status = if started.is_some() { "Seite in neuem Fenster geöffnet (nur zum Ansehen)".into() } else { "Das Fenster ließ sich nicht öffnen".into() };
+                if id != 0 && !self.windows.contains(&id) {
+                    self.windows.push(id);
+                }
+                self.status = "Seite in neuem Fenster geöffnet".into();
             }
             Cmd::PageDelete(id) => {
                 if let Some((n, s, p)) = self.page_loc(id) {

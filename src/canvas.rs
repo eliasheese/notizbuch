@@ -649,7 +649,20 @@ fn container(
         }
     }
     if app.selected == Some(cont.id) || app.group.contains(&cont.id) {
-        painter.rect_stroke(frame.expand(1.0), 7.0, EStroke::new(2.0, style::accent()));
+        let rot = page_looks.get(&cont.id).map_or(0.0, |l| l.rot);
+        if rot != 0.0 && app.selected == Some(cont.id) && matches!(cont.body, Body::Image { .. }) {
+            if let Body::Image { h, .. } = &cont.body {
+                // The frame turns with the picture.
+                let img = Rect::from_min_size(pos, vec2(w, *h * z)).expand(1.0);
+                let (sn, cs) = rot.sin_cos();
+                let m = img.center();
+                let tr = |p: egui::Pos2| { let d = p - m; pos2(m.x + d.x * cs - d.y * sn, m.y + d.x * sn + d.y * cs) };
+                let pts = vec![tr(img.left_top()), tr(img.right_top()), tr(img.right_bottom()), tr(img.left_bottom())];
+                painter.add(Shape::closed_line(pts, EStroke::new(2.0, style::accent())));
+            }
+        } else {
+            painter.rect_stroke(frame.expand(1.0), 7.0, EStroke::new(2.0, style::accent()));
+        }
     }
     if bar_resp.hovered() || bar_resp.dragged() {
         ui.ctx().set_cursor_icon(CursorIcon::Move);
@@ -775,10 +788,14 @@ fn container(
         if let Body::Image { h, .. } = &mut cont.body {
             let img = Rect::from_min_size(pos, vec2(w, *h * z));
             let acc = style::accent();
+            let rot = page_looks.get(&cont.id).map_or(0.0, |l| l.rot);
+            let (sn, cs) = rot.sin_cos();
+            let ctr = img.center();
+            let turn = |p: egui::Pos2| { let d = p - ctr; pos2(ctr.x + d.x * cs - d.y * sn, ctr.y + d.x * sn + d.y * cs) };
             let mut grow = 0.0f32;
             let mut anchor = (0.0f32, 0.0f32);
             for (k, (fx, fy)) in [(0.0f32, 0.0f32), (0.5, 0.0), (1.0, 0.0), (1.0, 0.5), (1.0, 1.0), (0.5, 1.0), (0.0, 1.0), (0.0, 0.5)].into_iter().enumerate() {
-                let at = pos2(img.left() + img.width() * fx, img.top() + img.height() * fy);
+                let at = turn(pos2(img.left() + img.width() * fx, img.top() + img.height() * fy));
                 let hit = Rect::from_center_size(at, vec2(12.0, 12.0));
                 let r = ui.interact(hit, Id::new(("imgh", cont.id, k)), Sense::drag());
                 painter.rect_filled(Rect::from_center_size(at, vec2(8.0, 8.0)), 2.0, Color32::WHITE);
@@ -792,7 +809,9 @@ fn container(
                     });
                 }
                 if r.dragged() {
-                    let d = r.drag_delta();
+                    let d0 = r.drag_delta();
+                    // Undo the picture's turn so that the drag follows its own axes.
+                    let d = vec2(d0.x * cs + d0.y * sn, -d0.x * sn + d0.y * cs);
                     // Outwards is bigger: the sign follows the side the handle sits on.
                     let (sx, sy) = ((fx - 0.5) * 2.0, (fy - 0.5) * 2.0);
                     let along = if sx != 0.0 && sy != 0.0 { (d.x * sx + d.y * sy * (w / (*h * z).max(1.0))) / 2.0 } else if sx != 0.0 { d.x * sx } else { d.y * sy * (w / (*h * z).max(1.0)) };
@@ -817,8 +836,8 @@ fn container(
                 *h = new_h;
             }
             // Rotation handle above the top edge.
-            let knob = pos2(img.center().x, img.top() - 26.0);
-            painter.line_segment([pos2(img.center().x, img.top()), knob], EStroke::new(1.0, acc));
+            let knob = turn(pos2(img.center().x, img.top() - 26.0));
+            painter.line_segment([turn(pos2(img.center().x, img.top())), knob], EStroke::new(1.0, acc));
             painter.circle_filled(knob, 5.0, Color32::WHITE);
             painter.circle_stroke(knob, 5.0, EStroke::new(1.5, acc));
             let rr = ui.interact(Rect::from_center_size(knob, vec2(16.0, 16.0)), Id::new(("imgrot", cont.id)), Sense::drag());

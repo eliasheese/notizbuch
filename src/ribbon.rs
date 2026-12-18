@@ -1114,6 +1114,9 @@ fn view_tab(app: &mut App, ui: &mut Ui) {
                 }
             });
         });
+        if ui.button("Eigenschaften …").on_hover_text("Eigene Felder der Seite (Status, Projekt …)").clicked() {
+            app.pending_cmd = Some(crate::commands::Cmd::PageProps);
+        }
         let size = app.cur_page().map(|p| p.size).unwrap_or(0);
         ui.menu_button("Seitengröße ▾", |ui| {
             for (i, (name, w, h)) in crate::model::SHEETS.iter().enumerate() {
