@@ -154,6 +154,9 @@ fn file_tab(app: &mut App, ui: &mut Ui) {
         if btn(ui, "Seite als Text", "Aktuelle Seite als reinen Text speichern") {
             crate::export::export_page(app, "txt");
         }
+        if btn(ui, "Seite als PDF", "Aktuelle Seite als PDF speichern (⇧⌘E)") {
+            app.export_pdf();
+        }
     });
     group(ui, "Sicherung", |ui| {
         if btn(ui, "Alles sichern …", "Alle Notizbücher in eine Datei sichern") {
@@ -308,6 +311,15 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
         if sym(ui, false, "increase.indent", "Einzug vergrößern (⇥)") {
             app.apply_para(|p| p.indent = (p.indent + 1).min(8));
         }
+        ui.menu_button("Zeilenabstand ▾", |ui| {
+            for v in [0.9_f32, 1.0, 1.15, 1.5, 2.0] {
+                let name = if (v - 1.0).abs() < 0.01 { "Einfach".to_string() } else { format!("{v}").replace('.', ",") + "-fach" };
+                if ui.selectable_label((app.lib.settings.line_spacing - v).abs() < 0.01, name).clicked() {
+                    app.lib.settings.line_spacing = v;
+                    ui.close_menu();
+                }
+            }
+        });
         ui.end_row();
         let al = cur_para.as_ref().map(|p| p.align).unwrap_or_default();
         if sym(ui, al == Align::Left, "text.alignleft", "Linksbündig (⌘L)") {
