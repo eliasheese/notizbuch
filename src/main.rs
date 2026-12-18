@@ -12,6 +12,7 @@ mod store;
 mod syntax;
 mod calc;
 mod chart;
+mod overview;
 mod canvas;
 mod commands;
 mod complete;

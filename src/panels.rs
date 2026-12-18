@@ -811,6 +811,8 @@ pub fn right_panel(app: &mut App, ctx: &egui::Context) {
                 RightPanel::Favorites => "Favoriten",
                 RightPanel::Tasks => "Aufgaben",
                 RightPanel::Outline => "Gliederung",
+                RightPanel::Calendar => "Kalender",
+                RightPanel::Links => "Verknüpfungen",
                 RightPanel::None => "",
             };
             ui.label(RichText::new(title).font(mac::semibold(17.0)).color(p.label));
@@ -833,6 +835,8 @@ pub fn right_panel(app: &mut App, ctx: &egui::Context) {
             RightPanel::Favorites => favorites_pane(app, ui),
             RightPanel::Tasks => crate::tasks::tasks_pane(app, ui),
             RightPanel::Outline => crate::tasks::outline_pane(app, ui),
+            RightPanel::Calendar => crate::overview::calendar_pane(app, ui),
+            RightPanel::Links => crate::overview::links_pane(app, ui),
             RightPanel::None => {}
         }
     });
