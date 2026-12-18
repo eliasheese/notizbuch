@@ -1445,6 +1445,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                     app.select_all_page = true;
                 } else {
                     app.para_sel = Some((cid, 0, n - 1));
+                    app.para_ends = None;
                 }
             }
             if a == 0 && b == 0 && take(Modifiers::NONE, Key::Backspace) {
@@ -1556,6 +1557,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             if scroll {
                 ui.scroll_to_rect(out.response.rect, Some(egui::Align::Center));
             }
+            app.para_galleys.insert((cid, i), (out.galley_pos, out.galley.clone()));
             let job = out.galley.job.clone();
             let ink = |s: u32| job.sections.get(s as usize).map(|s| s.format.color).unwrap_or(text_color);
             if app.lib.settings.spellcheck && !app.printing && style != ParaStyle::Code {
@@ -1993,13 +1995,27 @@ fn select_across(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph
     let (pos, down, pressed, shift) = ctx.input(|i| (i.pointer.interact_pos(), i.pointer.primary_down(), i.pointer.primary_pressed(), i.modifiers.shift));
     let at = |p: egui::Pos2| rects.iter().find(|(_, r)| p.y >= r.top() && p.y <= r.bottom() && p.x >= r.left() - 30.0 && p.x <= r.right() + 30.0).map(|(i, _)| *i);
     let n = paras.len();
+    // The character of paragraph `j` under a point.
+    let char_at = |app: &App, j: usize, p: egui::Pos2| -> Option<usize> {
+        let (gp, g) = app.para_galleys.get(&(cid, j))?;
+        Some(g.cursor_from_pos(p - *gp).ccursor.index)
+    };
     if pressed {
         let hit = pos.and_then(at);
+        if let (Some(k), Some(p)) = (hit, pos) {
+            app.press_char = char_at(app, k, p).unwrap_or(0);
+        }
         let shifted = shift && hit.is_some();
         if let (true, Some(j)) = (shifted, hit) {
             // ⇧-click: from the paragraph that has the caret to this one.
             let from = app.focus.or(app.last_focus).filter(|f| f.0 == cid).map(|f| f.1).or(app.para_sel.filter(|s| s.0 == cid).map(|s| s.1));
             if let Some(k) = from.filter(|k| *k != j) {
+                let caret = egui::TextEdit::load_state(&ctx, Id::new(("para", cid, k))).and_then(|s| s.cursor.char_range()).map(|r| r.primary.index);
+                let click = pos.and_then(|p| char_at(app, j, p));
+                app.para_ends = match (caret, click) {
+                    (Some(c), Some(h)) => Some(if k < j { (c, h) } else { (h, c) }),
+                    _ => None,
+                };
                 app.para_sel = Some((cid, k.min(j), k.max(j)));
                 ctx.memory_mut(|m| m.surrender_focus(Id::new(("para", cid, j))));
             }
@@ -2020,6 +2036,8 @@ fn select_across(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph
         if pc == cid {
             if let Some(j) = at(p) {
                 if j != k {
+                    let cur = char_at(app, j, p);
+                    app.para_ends = cur.map(|c| if k < j { (app.press_char, c) } else { (c, app.press_char) });
                     app.para_sel = Some((cid, k.min(j), k.max(j)));
                     for q in 0..n {
                         ctx.memory_mut(|m| m.surrender_focus(Id::new(("para", cid, q))));
@@ -2039,16 +2057,51 @@ fn select_across(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph
         return;
     }
     let acc = crate::mac::pal().accent;
+    let (es, ee) = app.para_ends.unwrap_or((0, usize::MAX));
     for (i, r) in rects {
         if *i >= a && *i <= b {
-            ui.painter().rect_filled(r.expand2(vec2(4.0, 0.0)), 3.0, acc.gamma_multiply(0.22));
+            let part = (*i == a && es > 0) || (*i == b && ee != usize::MAX);
+            match app.para_galleys.get(&(cid, *i)).filter(|_| part) {
+                Some((gp, g)) => {
+                    // Only the chosen characters of the first and the last paragraph.
+                    let (from, to) = (if *i == a { es } else { 0 }, if *i == b { ee } else { usize::MAX });
+                    let mut start = 0usize;
+                    for row in &g.rows {
+                        let cnt = row.char_count_including_newline();
+                        let (s, e) = (from.max(start), to.min(start + cnt));
+                        if s < e || (cnt == 0 && from <= start && start < to) {
+                            let x0 = row.x_offset(s.saturating_sub(start));
+                            let x1 = if e >= start + cnt { row.rect.right().max(x0 + 4.0) } else { row.x_offset(e - start) };
+                            let rr = Rect::from_min_max(*gp + vec2(x0, row.rect.top()), *gp + vec2(x1, row.rect.bottom()));
+                            ui.painter().rect_filled(rr, 2.0, acc.gamma_multiply(0.30));
+                        }
+                        start += cnt;
+                    }
+                }
+                None => {
+                    ui.painter().rect_filled(r.expand2(vec2(4.0, 0.0)), 3.0, acc.gamma_multiply(0.22));
+                }
+            }
         }
     }
     // Keys: only while no text field has the keyboard.
     if ctx.memory(|m| m.focused().is_some()) || *busy {
         return;
     }
-    let plain = |paras: &[Paragraph]| paras[a..=b].iter().map(|p| resolve(&p.text, &app.maths, |r| math::to_text(r))).collect::<Vec<_>>().join("\n");
+    let ends = app.para_ends;
+    let plain = |paras: &[Paragraph]| {
+        paras[a..=b]
+            .iter()
+            .enumerate()
+            .map(|(k, p)| {
+                let from = if k == 0 { ends.map_or(0, |e| e.0) } else { 0 };
+                let to = if a + k == b { ends.map_or(usize::MAX, |e| e.1) } else { usize::MAX };
+                let part: String = p.text.chars().skip(from).take(to.saturating_sub(from)).collect();
+                resolve(&part, &app.maths, |r| math::to_text(r))
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
     let events = ctx.input(|i| i.events.clone());
     let mut copy = false;
     let mut cut = false;
@@ -2075,16 +2128,30 @@ fn select_across(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph
     }
     if cut || del || !typed.is_empty() {
         ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Cut | egui::Event::Text(_) | egui::Event::Key { key: Key::Backspace | Key::Delete, .. })));
-        paras.drain(a..=b);
         let mut at_i = a;
-        if !typed.is_empty() {
-            paras.insert(a, Paragraph::new(&typed));
-        } else if paras.is_empty() {
-            paras.push(Paragraph::new(""));
-            at_i = 0;
+        let mut cursor = if typed.is_empty() { 0 } else { typed.chars().count() };
+        if let Some((s, e)) = ends {
+            // Partly chosen ends: the rest of the first paragraph and the rest of the last grow together.
+            let s = s.min(paras[a].char_len());
+            let e = e.min(paras[b].char_len());
+            let tail = paras[b].split_off(e);
+            paras.drain(a + 1..=b);
+            let _gone = paras[a].split_off(s);
+            paras[a].append(tail);
+            if !typed.is_empty() {
+                paras[a].insert_text(s, &typed);
+            }
+            cursor = s + typed.chars().count();
+        } else {
+            paras.drain(a..=b);
+            if !typed.is_empty() {
+                paras.insert(a, Paragraph::new(&typed));
+            } else if paras.is_empty() {
+                paras.push(Paragraph::new(""));
+                at_i = 0;
+            }
         }
         let at_i = at_i.min(paras.len() - 1);
-        let cursor = if typed.is_empty() { 0 } else { typed.chars().count() };
         app.want_focus = Some(FocusReq { cid, para: at_i, cursor: Some(cursor) });
         app.para_sel = None;
         *busy = true;
