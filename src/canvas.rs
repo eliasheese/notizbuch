@@ -228,6 +228,9 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
             .id_source(("page", page.id))
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                let mut numbered: Vec<(f32, f32, u64)> = page.items.iter().filter(|c| matches!(c.body, Body::Math { .. }) && page.looks.get(&c.id).is_some_and(|l| l.numbered)).map(|c| (c.y, c.x, c.id)).collect();
+                numbered.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+                app.eq_nums = numbered.iter().enumerate().map(|(i, (_, _, id))| (*id, i + 1)).collect();
                 let mut ext = vec2(900.0, 700.0);
                 for it in &page.items {
                     let h = app.heights.get(&it.id).copied().unwrap_or(40.0);
@@ -650,6 +653,9 @@ fn container(
         if look.border {
             painter.rect_stroke(frame, 6.0, EStroke::new(1.2, if dk { Color32::from_gray(0x77) } else { Color32::from_gray(0x9A) }));
         }
+    }
+    if let Some(n) = app.eq_nums.get(&cont.id) {
+        painter.text(pos2(frame.right() + 12.0 * z, frame.center().y), egui::Align2::LEFT_CENTER, format!("({n})"), FontId::proportional(14.0 * z), text_color);
     }
     if app.selected == Some(cont.id) || app.group.contains(&cont.id) {
         let rot = page_looks.get(&cont.id).map_or(0.0, |l| l.rot);

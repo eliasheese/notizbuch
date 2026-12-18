@@ -104,6 +104,7 @@ pub enum Cmd {
     CardFill(u64, Option<Rgb>),
     CardBorder(u64),
     CardBack(u64),
+    CardNumber(u64),
     FoldRibbon,
     PageBackground(u64),
     CopyImageText(u64),
@@ -671,6 +672,16 @@ impl App {
                     }
                 }
             }
+            Cmd::CardNumber(id) => {
+                self.push_page_undo();
+                if let Some(p) = self.cur_page_mut() {
+                    let l = p.looks.entry(id).or_default();
+                    l.numbered = !l.numbered;
+                    if *l == Default::default() {
+                        p.looks.remove(&id);
+                    }
+                }
+            }
             Cmd::CardBorder(id) => {
                 self.push_page_undo();
                 if let Some(p) = self.cur_page_mut() {
@@ -1139,6 +1150,11 @@ impl App {
             Body::File { .. } => {
                 m.push(item("Schnellansicht (Leertaste)", Cmd::QuickLook(id)));
                 m.push(item("Datei öffnen", Cmd::OpenAttachment(id)));
+                m.push(MItem::Sep);
+            }
+            Body::Math { .. } => {
+                let on = self.cur_page().and_then(|p| p.looks.get(&id)).is_some_and(|l| l.numbered);
+                m.push(item(if on { "Nummer entfernen" } else { "Formel nummerieren" }, Cmd::CardNumber(id)));
                 m.push(MItem::Sep);
             }
             Body::Chart { .. } => {
