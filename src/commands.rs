@@ -13,6 +13,7 @@ pub enum Cmd {
     NewNotebook,
     NewSection,
     NewPage,
+    Activate,
     NewSubpage,
     QuickNote,
     ImportPdf,
@@ -543,8 +544,12 @@ impl App {
             Cmd::NewNotebook => self.add_notebook(),
             Cmd::NewSection => self.add_section(),
             Cmd::NewPage => self.add_page(0, ""),
+            Cmd::Activate => macos::activate(),
             Cmd::NewSubpage => self.add_page(1, ""),
-            Cmd::QuickNote => self.quick_note(),
+            Cmd::QuickNote => {
+                macos::activate();
+                self.quick_note()
+            }
             Cmd::ImportPdf => self.import_pdf(),
             Cmd::ImportBackup => crate::export::restore_backup(self),
             Cmd::ImportCsv => self.choose_csv(),
