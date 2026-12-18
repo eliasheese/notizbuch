@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 static THEME_MIX: AtomicU32 = AtomicU32::new(0); // f32 bits, 0 = light, 1 = dark
 static ACCENT_IDX: AtomicU32 = AtomicU32::new(5); // AppleAccentColor + 1; 5 = blue (default)
 static REDUCE_MOTION: AtomicBool = AtomicBool::new(false);
+static INCREASE_CONTRAST: AtomicBool = AtomicBool::new(false);
 
 pub fn theme_mix() -> f32 {
     f32::from_bits(THEME_MIX.load(Ordering::Relaxed))
@@ -27,7 +28,12 @@ pub fn reduce_motion() -> bool {
     REDUCE_MOTION.load(Ordering::Relaxed)
 }
 
-/// Reads the user's macOS accent colour and the "Reduce Motion" accessibility setting.
+/// "Increase Contrast" of the macOS accessibility settings (read at start).
+pub fn increase_contrast() -> bool {
+    INCREASE_CONTRAST.load(Ordering::Relaxed)
+}
+
+/// Reads the user's macOS accent colour and the "Reduce Motion" and "Increase Contrast" settings.
 pub fn read_system_prefs() {
     #[cfg(target_os = "macos")]
     {
@@ -42,6 +48,9 @@ pub fn read_system_prefs() {
         }
         if read(&["read", "com.apple.universalaccess", "reduceMotion"]).as_deref() == Some("1") {
             REDUCE_MOTION.store(true, Ordering::Relaxed);
+        }
+        if read(&["read", "com.apple.universalaccess", "increaseContrast"]).as_deref() == Some("1") {
+            INCREASE_CONTRAST.store(true, Ordering::Relaxed);
         }
     }
 }
@@ -188,6 +197,16 @@ impl Pal {
             shadow: rgba(0, 0, 0, 110),
         }
     }
+    /// "Increase Contrast": text further from the background, lines and control edges clearly visible.
+    fn stronger(mut self) -> Pal {
+        let ink = if self.dark { Color32::WHITE } else { Color32::BLACK };
+        self.secondary = mix(self.secondary, ink, 0.55);
+        self.tertiary = mix(self.tertiary, ink, 0.5);
+        self.separator = mix(self.separator, ink, 0.45);
+        self.glass_border = mix(self.glass_border, ink, 0.5);
+        self.control_border = mix(self.control_border, ink, 0.5);
+        self
+    }
     fn lerp(a: Pal, b: Pal, t: f32) -> Pal {
         let m = |x: Color32, y: Color32| mix(x, y, t);
         Pal {
@@ -223,12 +242,17 @@ impl Pal {
 /// The current palette (follows the animated light/dark mix).
 pub fn pal() -> Pal {
     let t = theme_mix();
-    if t <= 0.0 {
+    let p = if t <= 0.0 {
         Pal::light()
     } else if t >= 1.0 {
         Pal::dark()
     } else {
         Pal::lerp(Pal::light(), Pal::dark(), t)
+    };
+    if increase_contrast() {
+        p.stronger()
+    } else {
+        p
     }
 }
 
@@ -932,4 +956,24 @@ pub fn big_button(ui: &mut Ui, name: &str, label: &str, selected: bool, labels: 
         }
     }
     resp
+}
+
+#[cfg(test)]
+mod contrast_tests {
+    use super::*;
+
+    fn luma(c: Color32) -> f32 {
+        0.299 * c.r() as f32 + 0.587 * c.g() as f32 + 0.114 * c.b() as f32
+    }
+
+    #[test]
+    fn increased_contrast_moves_text_away_from_the_background() {
+        let l = Pal::light();
+        let s = Pal::light().stronger();
+        assert!((luma(l.page) - luma(s.secondary)).abs() > (luma(l.page) - luma(l.secondary)).abs());
+        let d = Pal::dark();
+        let s = Pal::dark().stronger();
+        assert!((luma(d.page) - luma(s.secondary)).abs() > (luma(d.page) - luma(d.secondary)).abs());
+        assert!((luma(d.page) - luma(s.separator)).abs() > (luma(d.page) - luma(d.separator)).abs());
+    }
 }
