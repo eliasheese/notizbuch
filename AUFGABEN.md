@@ -177,7 +177,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **132** · M ⭐ · ~~Befehlspalette: jede Funktion per Suche aufrufen~~
 - **133** · M · Ribbon anpassbar und einklappbar, kompakte Werkzeugleiste als Alternative
 - **134** · S · ~~Akzentfarbe aus den Systemeinstellungen übernehmen~~
-- **135** · S · „Bewegung reduzieren“ und „Kontrast erhöhen“ beachten
+- **135** · S · ~~„Bewegung reduzieren“ und „Kontrast erhöhen“ beachten~~
 - **136** · M · Vollständige Bedienung per Tastatur (Fokusrahmen, Tab-Reihenfolge)
 - **137** · L · VoiceOver-Unterstützung prüfen und verbessern
 - **138** · M · Menüleisten-Symbol oder globales Kürzel für eine schnelle Notiz
