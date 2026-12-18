@@ -1035,6 +1035,9 @@ fn draw_tab(app: &mut App, ui: &mut Ui) {
         if big(app, ui, app.ruler.is_some(), "ruler", "Lineal", "Lineal einblenden: in der Mitte verschieben, am runden Punkt drehen (⇧ rastet auf 15°); Striche am Rand entlang werden gerade").clicked() {
             app.pending_cmd = Some(crate::commands::Cmd::Ruler);
         }
+        if big(app, ui, app.ruler.is_some() && app.protractor, "angle", "Geodreieck", "Lineal mit Winkelmesser an der unteren Kante: verschieben, am runden Punkt drehen; Striche an der Kante entlang werden gerade").clicked() {
+            app.pending_cmd = Some(crate::commands::Cmd::Protractor);
+        }
         if big(app, ui, false, "textformat", "In Text", "Handschrift (Auswahl oder alles) in getippten Text umwandeln").clicked() {
             app.pending_cmd = Some(crate::commands::Cmd::InkToText);
         }

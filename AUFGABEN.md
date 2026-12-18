@@ -32,7 +32,6 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **43** · M · Lineal und Geodreieck
 - **50** · M · Handschrift in Text umwandeln (Apple Vision)
 - **51** · M · Handschrift durchsuchbar machen
-- **52** · S · Zeichnung als Wiedergabe abspielen
 
 ## Bilder, Dateien, Medien
 
@@ -132,6 +131,7 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **47** · M · ~~Mehr Formen (Stern, Vieleck, abgerundetes Rechteck, Verbinder)~~
 - **48** · S · ~~Formen mit Füllfarbe und gestrichelten Linien~~
 - **49** · L · ~~Textfelder an Pfeile koppeln (kleine Mindmaps und Flussdiagramme)~~
+- **52** · S · ~~Zeichnung als Wiedergabe abspielen~~
 - **53** · M ⭐ · ~~Bilder zuschneiden und drehen~~
 - **54** · S ⭐ · ~~Bild per Doppelklick groß ansehen~~
 - **55** · S · ~~Bildunterschriften~~
