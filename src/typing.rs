@@ -142,6 +142,17 @@ pub fn count(page: &Page) -> Counts {
     n
 }
 
+/// Eine Umwandlung beim Tippen („# “ zur Überschrift usw.): Rücktaste direkt danach stellt den Text wieder her.
+#[derive(Clone, Debug)]
+pub struct Conv {
+    pub cid: u64,
+    pub para: usize,
+    pub before: Paragraph,
+    pub after: Paragraph,
+    pub at_before: usize,
+    pub at_after: usize,
+}
+
 /// „# “, „## “, „> “ und „``` “ am Zeilenanfang: Länge des Zeichens und Vorlage.
 pub fn heading_marker(text: &str, cursor: usize) -> Option<(usize, ParaStyle)> {
     [("# ", ParaStyle::H1), ("## ", ParaStyle::H2), ("### ", ParaStyle::H3), ("> ", ParaStyle::Quote), ("``` ", ParaStyle::Code)]
