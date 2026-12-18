@@ -134,6 +134,9 @@ fn contents(app: &mut App, ui: &mut Ui) {
             row(ui, "Menüband", |ui| {
                 mac::switch(ui, &mut s.ribbon_labels, "Symbole beschriften");
             });
+            row(ui, "Trackpad", |ui| {
+                mac::switch(ui, &mut s.swipe_nav, "Mit zwei Fingern wischen: Zurück / Vor");
+            });
             row(ui, "Eingeklapptes Menüband", |ui| {
                 mac::switch(ui, &mut s.compact_bar, "Schmale Werkzeugleiste zeigen");
             });
