@@ -488,9 +488,22 @@ fn gallery_menu(app: &mut App, ui: &mut Ui) {
         let mut gone = None;
         for (i, tex) in app.lib.settings.fav_formulas.clone().iter().enumerate() {
             ui.horizontal(|ui| {
-                if crate::mathview::formula_button(ui, tex, 15.0, vec2(330.0, 30.0), "").clicked() {
+                if crate::mathview::formula_button(ui, tex, 15.0, vec2(262.0, 30.0), "").clicked() {
                     put_tex(app, &ctx, tex);
                     ui.close_menu();
+                }
+                // Own short name: `\name` and a space types this formula in the editor.
+                let mut name = app.lib.settings.formula_keys.iter().find(|(_, t)| t == tex).map(|(n, _)| n.clone()).unwrap_or_default();
+                let before = name.clone();
+                ui.add(egui::TextEdit::singleline(&mut name).desired_width(56.0).hint_text("\\name")).on_hover_text("Eigenes Kürzel: im Formeleditor \\name und Leertaste tippen (nur Buchstaben)");
+                if name != before {
+                    name.retain(|c| c.is_ascii_alphabetic());
+                    let keys = &mut app.lib.settings.formula_keys;
+                    keys.retain(|(_, t)| t != tex);
+                    if !name.is_empty() {
+                        keys.retain(|(n, _)| *n != name);
+                        keys.push((name, tex.clone()));
+                    }
                 }
                 if ui.small_button("−").on_hover_text("Aus Favoriten entfernen").clicked() {
                     gone = Some(i);
@@ -498,7 +511,8 @@ fn gallery_menu(app: &mut App, ui: &mut Ui) {
             });
         }
         if let Some(i) = gone {
-            app.lib.settings.fav_formulas.remove(i);
+            let t = app.lib.settings.fav_formulas.remove(i);
+            app.lib.settings.formula_keys.retain(|(_, k)| *k != t);
         }
         ui.separator();
         for (name, tex) in crate::mathtex::GALLERY {
