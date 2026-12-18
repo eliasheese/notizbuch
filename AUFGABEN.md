@@ -122,7 +122,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 ## Suche, Tags, Aufgaben
 
 - **89** · S ⭐ · ~~Suchtreffer auf der Seite anspringen (vor/zurück)~~
-- **90** · M · Suchfilter: Tag, Datum, Notizbuch, „enthält Bild/Datei“
+- **90** · M · ~~Suchfilter: Tag, Datum, Notizbuch, „enthält Bild/Datei“~~
 - **91** · M · ~~Unscharfe Suche, die Tippfehler verzeiht~~
 - **92** · S · ~~Gespeicherte Suchen~~
 - **93** · M ⭐ · Eigene Tags mit Name, Farbe und Symbol
