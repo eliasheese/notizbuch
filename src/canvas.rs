@@ -2723,11 +2723,109 @@ fn seg_dist(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
     ((p[0] - qx).powi(2) + (p[1] - qy).powi(2)).sqrt()
 }
 
+pub const RULER_LEN: f32 = 567.0;
+pub const RULER_W: f32 = 54.0;
+
+/// The ruler's corner and axis vectors: (centre, along, across).
+fn ruler_axes(c: [f32; 2], angle: f32) -> ([f32; 2], [f32; 2]) {
+    let (s, k) = angle.sin_cos();
+    ([k, s], [-s, k])
+}
+
+/// The point on the infinite line a-b that is closest to p.
+fn project(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> [f32; 2] {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let len2 = (dx * dx + dy * dy).max(0.0001);
+    let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2;
+    [a[0] + t * dx, a[1] + t * dy]
+}
+
+/// Draws the ruler (with millimetres) and handles taking it; returns true while it is being moved or turned.
+fn ruler_ui(app: &mut App, ui: &mut Ui, ov: &egui::Response, origin: egui::Pos2, z: f32) -> bool {
+    let Some((c, angle)) = app.ruler else { return false };
+    let pal = crate::mac::pal();
+    let (u, v) = ruler_axes(c, angle);
+    let pt = |a: f32, b: f32| origin + vec2(c[0] + u[0] * a + v[0] * b, c[1] + u[1] * a + v[1] * b) * z;
+    let (hl, hw) = (RULER_LEN / 2.0, RULER_W / 2.0);
+    let painter = ui.painter().clone();
+    let body = vec![pt(-hl, -hw), pt(hl, -hw), pt(hl, hw), pt(-hl, hw)];
+    painter.add(Shape::convex_polygon(body, pal.accent.gamma_multiply(0.16), EStroke::new(1.2, pal.accent.gamma_multiply(0.7))));
+    // Millimetres along the upper edge, centimetres numbered.
+    let mm = 3.7795f32;
+    let n = (RULER_LEN / mm) as i32;
+    for i in 0..=n {
+        let a = -hl + i as f32 * mm;
+        let len = if i % 10 == 0 { 12.0 } else if i % 5 == 0 { 8.0 } else { 4.5 };
+        painter.line_segment([pt(a, -hw), pt(a, -hw + len)], EStroke::new(1.0, pal.label.gamma_multiply(0.8)));
+        if i % 10 == 0 && i > 0 {
+            painter.text(pt(a, -hw + 22.0), egui::Align2::CENTER_CENTER, format!("{}", i / 10), FontId::proportional(10.0 * z.min(1.5)), pal.label.gamma_multiply(0.8));
+        }
+    }
+    // The knob for turning, at the right end.
+    let knob = pt(hl - 14.0, 0.0);
+    painter.circle_filled(knob, 7.0, pal.accent);
+    painter.circle_stroke(knob, 7.0, EStroke::new(1.5, Color32::WHITE));
+    let deg = (angle.to_degrees() % 180.0 + 180.0) % 180.0;
+    if app.ruler_grab.is_some() {
+        painter.text(pt(0.0, 0.0), egui::Align2::CENTER_CENTER, format!("{:.0}°", if deg > 90.0 { deg - 180.0 } else { deg }), FontId::proportional(13.0), pal.label);
+    }
+    let local = |p: egui::Pos2| {
+        let q = (p - origin) / z;
+        let (dx, dy) = (q.x - c[0], q.y - c[1]);
+        [dx * u[0] + dy * u[1], dx * v[0] + dy * v[1]]
+    };
+    if ov.drag_started() {
+        if let Some(p) = ui.input(|i| i.pointer.press_origin()) {
+            let l = local(p);
+            if (l[0] - (hl - 14.0)).hypot(l[1]) < 14.0 {
+                app.ruler_grab = Some(crate::app::RulerGrab::Turn);
+            } else if l[0].abs() <= hl && l[1].abs() <= hw - 14.0 {
+                // Only the middle band takes the ruler; the long edges stay free for drawing along them.
+                app.ruler_grab = Some(crate::app::RulerGrab::Move(l));
+            }
+        }
+    }
+    if ov.dragged() {
+        if let (Some(g), Some(p)) = (app.ruler_grab, ov.interact_pointer_pos()) {
+            let q = (p - origin) / z;
+            match g {
+                crate::app::RulerGrab::Move(off) => {
+                    // The same spot of the ruler stays under the pointer.
+                    app.ruler = Some(([q.x - (u[0] * off[0] + v[0] * off[1]), q.y - (u[1] * off[0] + v[1] * off[1])], angle));
+                }
+                crate::app::RulerGrab::Turn => {
+                    let mut a = (q.y - c[1]).atan2(q.x - c[0]);
+                    let snap = if ui.input(|i| i.modifiers.shift) { std::f32::consts::PI / 12.0 } else { 0.0 };
+                    if snap > 0.0 {
+                        a = (a / snap).round() * snap;
+                    } else {
+                        // Gently locks at the right angles (0°, 45°, 90° …).
+                        let step = std::f32::consts::FRAC_PI_4;
+                        let near = (a / step).round() * step;
+                        if (a - near).abs() < 0.035 {
+                            a = near;
+                        }
+                    }
+                    app.ruler = Some((c, a));
+                }
+            }
+        }
+    }
+    let busy = app.ruler_grab.is_some();
+    if ov.drag_stopped() || (!ov.dragged() && !ov.drag_started()) {
+        app.ruler_grab = None;
+    }
+    busy
+}
+
 fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32, page: &mut Page) {
     if app.tool == Tool::Type {
         return;
     }
     let ov = ui.interact(rect, Id::new(("ink", page.id)), Sense::click_and_drag());
+    if ruler_ui(app, ui, &ov, origin, z) {
+        return;
+    }
     if ov.hovered() {
         ui.ctx().set_cursor_icon(match app.tool { Tool::Eraser => CursorIcon::Cell, Tool::Laser => CursorIcon::None, Tool::Lasso => CursorIcon::Default, Tool::Space => CursorIcon::ResizeVertical, _ => CursorIcon::Crosshair });
     }
@@ -2744,11 +2842,34 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
             };
             if ov.drag_started() {
                 let start = ui.input(|i| i.pointer.press_origin()).map(to_page);
+                // Starting close to a long edge of the ruler: the stroke runs along it as a straight line.
+                app.ruler_edge = app.ruler.and_then(|(c, ang)| {
+                    let s = start?;
+                    let (u, v) = ruler_axes(c, ang);
+                    let (dx, dy) = (s[0] - c[0], s[1] - c[1]);
+                    let (a, b) = (dx * u[0] + dy * u[1], dx * v[0] + dy * v[1]);
+                    let side = if (b + RULER_W / 2.0).abs() < 12.0 { -1.0 } else if (b - RULER_W / 2.0).abs() < 12.0 { 1.0 } else { return None };
+                    (a.abs() < RULER_LEN / 2.0 + 12.0).then(|| {
+                        let o = [c[0] + v[0] * side * RULER_W / 2.0, c[1] + v[1] * side * RULER_W / 2.0];
+                        (o, [o[0] + u[0], o[1] + u[1]])
+                    })
+                });
+                let start = match (start, app.ruler_edge) {
+                    (Some(s), Some((a, b))) => Some(project(s, a, b)),
+                    (s, _) => s,
+                };
                 app.drawing = Some(Stroke { kind, color, mm, pts: start.into_iter().collect(), fill: None, dashed: false });
             }
             if ov.dragged() {
                 if let (Some(s), Some(p)) = (&mut app.drawing, ov.interact_pointer_pos()) {
                     let q = to_page(p);
+                    if let Some((a, b)) = app.ruler_edge {
+                        // A straight line: first and current point only.
+                        let q = project(q, a, b);
+                        let first = s.pts.first().copied().unwrap_or(q);
+                        s.pts = vec![first, q];
+                        return;
+                    }
                     let far = s.pts.last().map(|l| ((l[0] - q[0]).powi(2) + (l[1] - q[1]).powi(2)).sqrt() > 0.8 / z).unwrap_or(true);
                     if far {
                         s.pts.push(q);
@@ -2756,15 +2877,16 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
                 }
             }
             if ov.drag_stopped() {
+                let straight = app.ruler_edge.take().is_some();
                 if let Some(mut s) = app.drawing.take() {
-                    let mut shaped = false;
-                    if app.shape_assist && kind != InkKind::Highlighter {
+                    let mut shaped = straight;
+                    if !straight && app.shape_assist && kind != InkKind::Highlighter {
                         if let Some(neat) = crate::extras::recognize(&s.pts) {
                             s.pts = neat;
                             shaped = true;
                         }
                     }
-                    if !shaped && app.lib.settings.smooth_ink {
+                    if !shaped && !straight && app.lib.settings.smooth_ink {
                         s.pts = crate::ink::smooth(&s.pts);
                     }
                     if !s.pts.is_empty() {

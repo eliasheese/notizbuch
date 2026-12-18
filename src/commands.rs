@@ -104,6 +104,7 @@ pub enum Cmd {
     CardFill(u64, Option<Rgb>),
     CardBorder(u64),
     CardBack(u64),
+    Ruler,
     EmbedPage(u64),
     Mindmap,
     Flowchart,
@@ -326,6 +327,7 @@ impl App {
             item("Bild …", Cmd::InsertImage),
             item("Bildschirmfoto aufnehmen …", Cmd::Screenshot),
             item("Handschrift in Text umwandeln", Cmd::InkToText),
+            item("Lineal ein-/ausblenden", Cmd::Ruler),
             MItem::Sub("Diagramm".into(), vec![
                 item("Mindmap aus Gliederung", Cmd::Mindmap),
                 item("Ablaufdiagramm aus Text („A -> B“)", Cmd::Flowchart),
@@ -757,6 +759,17 @@ impl App {
                     let y = page.items.iter().map(|c| c.y + heights.get(&c.id).copied().unwrap_or(30.0)).fold(140.0f32, f32::max) + 20.0;
                     page.items.push(Container { id: cid, x: 48.0, y, w: 480.0, body: Body::Embed { page: id, h: 150.0 } });
                     self.selected = Some(cid);
+                }
+            }
+            Cmd::Ruler => {
+                if self.ruler.is_some() {
+                    self.ruler = None;
+                } else {
+                    // In the middle of what is shown, a little turned so that it is obvious it can be turned.
+                    self.ruler = Some(([420.0, 300.0], 0.0));
+                    if matches!(self.tool, crate::app::Tool::Type) {
+                        self.tool = crate::app::Tool::Ink(crate::model::InkKind::Pen);
+                    }
                 }
             }
             Cmd::Mindmap => self.mindmap(),
