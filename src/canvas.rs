@@ -2278,6 +2278,36 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
             }
         }
     }
+    // While a recording plays: a bar to jump around in it and the speed.
+    if audio {
+        if let Some((t, d)) = crate::macos::play_pos(&path) {
+            ui.ctx().request_repaint();
+            let (br, _) = ui.allocate_exact_size(vec2(w, 22.0 * z), Sense::hover());
+            let speed = Rect::from_min_size(pos2(br.right() - 44.0 * z, br.top() + 2.0 * z), vec2(42.0, 18.0) * z);
+            let bar = Rect::from_min_max(pos2(br.left() + 46.0 * z, br.center().y - 3.0 * z), pos2(speed.left() - 52.0 * z, br.center().y + 3.0 * z));
+            let sr = ui.interact(bar.expand2(vec2(0.0, 8.0)), Id::new(("seek", cid)), Sense::click_and_drag()).on_hover_text("Klicken oder ziehen springt zur Stelle");
+            let frac = (t / d.max(0.01)) as f32;
+            let pp = ui.painter();
+            pp.rect_filled(bar, 3.0, pal.separator);
+            pp.rect_filled(Rect::from_min_max(bar.min, pos2(bar.left() + bar.width() * frac, bar.bottom())), 3.0, pal.accent);
+            pp.circle_filled(pos2(bar.left() + bar.width() * frac, bar.center().y), 5.0 * z, pal.accent);
+            let fmt = |s: f64| format!("{}:{:02}", s as u64 / 60, s as u64 % 60);
+            pp.text(pos2(bar.right() + 6.0 * z, br.center().y), egui::Align2::LEFT_CENTER, format!("{} / {}", fmt(t), fmt(d)), FontId::proportional(10.5 * z), pal.secondary);
+            if sr.clicked() || sr.dragged() {
+                if let Some(pt) = sr.interact_pointer_pos() {
+                    crate::macos::play_seek(((pt.x - bar.left()) / bar.width().max(1.0)).clamp(0.0, 1.0) as f64 * d);
+                }
+            }
+            let rate = crate::macos::rate();
+            let rr = ui.interact(speed, Id::new(("rate", cid)), Sense::click()).on_hover_text("Geschwindigkeit ändern");
+            ui.painter().rect_filled(speed, 9.0 * z, crate::mac::mix_col(pal.group, pal.hover, if rr.hovered() { 1.0 } else { 0.0 }));
+            ui.painter().text(speed.center(), egui::Align2::CENTER_CENTER, format!("{rate}×"), FontId::proportional(11.0 * z), pal.label);
+            if rr.clicked() {
+                let next = [0.75f32, 1.0, 1.25, 1.5, 2.0].iter().copied().find(|v| *v > rate + 0.01).unwrap_or(0.75);
+                crate::macos::play_rate(next);
+            }
+        }
+    }
     if open && previewable {
         let key = format!("preview:{file}");
         if !app.textures.contains_key(&key) {
