@@ -159,7 +159,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **120** · M · Sicherung wiederherstellen: auswählen, was zurückkommt, mit Vorschau
 - **121** · M ⭐ · Speicherort der Bibliothek wählbar (z. B. in iCloud Drive), mit Konfliktschutz
 - **122** · S · ~~Zusätzliche Sicherung in einen zweiten Ordner~~
-- **123** · M · Unterschiede zwischen Seitenversionen farbig anzeigen
+- **123** · M · ~~Unterschiede zwischen Seitenversionen farbig anzeigen~~
 
 ## Datenschutz
 
