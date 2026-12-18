@@ -1480,6 +1480,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
         row.resize(cols, String::new());
     }
     let mut rects: Vec<Vec<Rect>> = vec![vec![Rect::NOTHING; cols]; rows];
+    let mut spans_w: Vec<Vec<f32>> = vec![vec![0.0; cols]; rows];
     let mut add_row = false;
     let shade_slot = ui.painter().add(Shape::Noop);
     // Ergebnisse vorab: beim Zeichnen wird jede Zelle einzeln zum Ändern ausgeliehen.
@@ -1490,6 +1491,12 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
         for (r, row) in cells.iter_mut().enumerate() {
           ui.horizontal_top(|ui| {
             for (col, cell) in row.iter_mut().enumerate() {
+                if style.covered_by(r, col).is_some() {
+                    // Covered by the merged cell to its left.
+                    rects[r][col] = Rect::from_min_size(ui.cursor().min, vec2(0.0, 0.0));
+                    continue;
+                }
+                let span = style.span(r, col).unwrap_or(1).min(cols - col);
                 let id = Id::new(("cell", cid, r, col));
                 if app.want_cell == Some((cid, r, col)) {
                     ctx.memory_mut(|m| m.request_focus(id));
@@ -1500,10 +1507,10 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                 }
                 if ctx.memory(|m| m.has_focus(id)) {
                     let next = if ctx.input_mut(|i| i.consume_key(Modifiers::SHIFT, Key::Tab)) {
-                        Some(if col > 0 { (r, col - 1) } else if r > 0 { (r - 1, cols - 1) } else { (r, col) })
+                        Some(if col > 0 { (r, style.covered_by(r, col - 1).unwrap_or(col - 1)) } else if r > 0 { (r - 1, cols - 1) } else { (r, col) })
                     } else if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Tab)) {
-                        if col + 1 < cols {
-                            Some((r, col + 1))
+                        if col + span < cols {
+                            Some((r, col + span))
                         } else if r + 1 < rows {
                             Some((r + 1, 0))
                         } else {
@@ -1517,7 +1524,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                         app.want_cell = Some((cid, nr, nc));
                     }
                 }
-                let w = widths[col] * z;
+                let w = widths[col..col + span].iter().sum::<f32>() * z;
                 let look = style.cell(r, col);
                 let head = style.header && r == 0;
                 let ink = match look.shade {
@@ -1580,6 +1587,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                 }
                 // The response covers only the text, not the margin around it.
                 rects[r][col] = resp.rect.expand2(vec2(5.0, 3.0) * z);
+                spans_w[r][col] = w;
             }
           });
         }
@@ -1593,9 +1601,12 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
         for (r, row) in rects.iter().enumerate() {
             let bottom = row.iter().map(|x| x.bottom()).fold(f32::NEG_INFINITY, f32::max);
             for (col, cell) in row.iter().enumerate() {
+                if style.covered_by(r, col).is_some() {
+                    continue;
+                }
                 let fill = style.cell(r, col).shade.map(c).or((style.header && r == 0).then_some(head_col));
                 if let Some(f) = fill {
-                    let area = Rect::from_min_max(cell.min, pos2(cell.left() + widths[col] * z, bottom));
+                    let area = Rect::from_min_max(cell.min, pos2(cell.left() + spans_w[r][col], bottom));
                     fills.push(Shape::rect_filled(area, 0.0, f));
                 }
             }
@@ -1606,7 +1617,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
         let top = rects[0].iter().map(|r| r.top()).fold(f32::INFINITY, f32::min);
         let bottom = rects[rows - 1].iter().map(|r| r.bottom()).fold(f32::NEG_INFINITY, f32::max);
         for col in 0..cols {
-            let x = rects[0][col].left() + widths[col] * z;
+            let x = rects[0][0].left() + widths[..=col].iter().sum::<f32>() * z;
             let grip = Rect::from_min_max(pos2(x - 3.0, top), pos2(x + 3.0, bottom));
             let resp = ui.interact(grip, Id::new(("colw", cid, col)), Sense::drag());
             if resp.hovered() || resp.dragged() {
@@ -1627,14 +1638,20 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
         }
         let bottom = rects.last().unwrap().iter().map(|r| r.bottom()).fold(f32::NEG_INFINITY, f32::max);
         ys.push(bottom);
-        let mut xs: Vec<f32> = rects[0].iter().map(|r| r.left()).collect();
-        xs.push(rects[0][cols - 1].left() + widths[cols - 1] * z);
+        let x0 = rects[0][0].left();
+        let xs: Vec<f32> = std::iter::once(0.0).chain(widths.iter().scan(0.0, |a, w| { *a += w * z; Some(*a) })).map(|d| x0 + d).collect();
         let (l, rgt) = (xs[0], *xs.last().unwrap());
         for y in &ys {
             painter.line_segment([pos2(l, *y), pos2(rgt, *y)], stroke);
         }
-        for x in &xs {
-            painter.line_segment([pos2(*x, ys[0]), pos2(*x, bottom)], stroke);
+        // Vertical lines row by row: a merged cell has none inside.
+        for r in 0..rows {
+            for (k, x) in xs.iter().enumerate() {
+                if k > 0 && k < cols && style.covered_by(r, k).is_some() {
+                    continue;
+                }
+                painter.line_segment([pos2(*x, ys[r]), pos2(*x, ys[r + 1])], stroke);
+            }
         }
     }
 }

@@ -745,6 +745,7 @@ fn table_group(app: &mut App, ui: &mut Ui) {
                 ("Zeile oberhalb", "row_above"), ("Zeile unterhalb", "row_below"), ("Spalte links", "col_left"), ("Spalte rechts", "col_right"), ("", ""),
                 ("Zeile löschen", "del_row"), ("Spalte löschen", "del_col"), ("", ""), ("Zeile nach oben", "row_up"), ("Zeile nach unten", "row_down"),
                 ("Spalte nach links", "move_left"), ("Spalte nach rechts", "move_right"),
+                ("", ""), ("Zelle mit rechter verbinden", "merge"), ("Verbundene Zelle teilen", "split"),
             ] {
                 if op.is_empty() {
                     ui.separator();

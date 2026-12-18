@@ -1260,7 +1260,7 @@ impl App {
                 x: 48.0,
                 y,
                 w: 120.0 * cols as f32,
-                body: Body::Table { cells: vec![vec![String::new(); cols]; rows], widths: vec![120.0; cols], borders: true, style: TableStyle { header: rows > 1, cells: vec![] } },
+                body: Body::Table { cells: vec![vec![String::new(); cols]; rows], widths: vec![120.0; cols], borders: true, style: TableStyle { header: rows > 1, cells: vec![], spans: vec![] } },
             });
             self.selected = Some(cid);
         }
@@ -1286,18 +1286,33 @@ impl App {
         let Some(page) = self.cur_page_mut() else { return };
         let Some(cont) = page.items.iter_mut().find(|x| x.id == cid) else { return };
         let mut width = None;
+        let mut note: Option<&str> = None;
         let mut to = (r, c);
         if let Body::Table { cells, widths, borders, style } = &mut cont.body {
             let cols = widths.len();
             style.fit(cells.len(), cols);
             match op {
+                "merge" => {
+                    if !style.merge_right(cells, r, c) {
+                        note = Some("Rechts davon gibt es keine Zelle zum Verbinden");
+                    }
+                }
+                "split" => {
+                    if !style.split(r, c) {
+                        note = Some("Diese Zelle ist nicht verbunden");
+                    }
+                }
                 "row_above" | "row_below" => {
                     let at = if op == "row_above" { r } else { r + 1 };
+                    for s in style.spans.iter_mut().filter(|s| s.0 >= at) {
+                        s.0 += 1;
+                    }
                     cells.insert(at, vec![String::new(); cols]);
                     let look = if style.header && r == 0 { vec![CellStyle::default(); cols] } else { style.cells[r].clone() };
                     style.cells.insert(at, look);
                 }
                 "col_left" | "col_right" => {
+                    style.spans.clear();
                     let at = if op == "col_left" { c } else { c + 1 };
                     for row in cells.iter_mut() {
                         row.insert(at, String::new());
@@ -1309,10 +1324,13 @@ impl App {
                     widths.insert(at, 120.0);
                 }
                 "del_row" if cells.len() > 1 => {
+                    style.spans.retain(|s| s.0 != r);
+                    style.spans.iter_mut().filter(|s| s.0 > r).for_each(|s| s.0 -= 1);
                     cells.remove(r);
                     style.cells.remove(r);
                 }
                 "del_col" if cols > 1 => {
+                    style.spans.clear();
                     for row in cells.iter_mut() {
                         row.remove(c);
                     }
@@ -1322,23 +1340,29 @@ impl App {
                     widths.remove(c);
                 }
                 "row_up" if r > 0 => {
+                    style.spans.iter_mut().for_each(|s| if s.0 == r { s.0 = r - 1 } else if s.0 == r - 1 { s.0 = r });
                     cells.swap(r, r - 1);
                     style.cells.swap(r, r - 1);
                     to = (r - 1, c);
                 }
                 "row_down" if r + 1 < cells.len() => {
+                    style.spans.iter_mut().for_each(|s| if s.0 == r { s.0 = r + 1 } else if s.0 == r + 1 { s.0 = r });
                     cells.swap(r, r + 1);
                     style.cells.swap(r, r + 1);
                     to = (r + 1, c);
                 }
                 "move_left" | "move_right" if (op == "move_left" && c > 0) || (op == "move_right" && c + 1 < cols) => {
                     let d = if op == "move_left" { c - 1 } else { c + 1 };
+                    style.spans.clear();
                     cells.iter_mut().for_each(|row| row.swap(c, d));
                     style.cells.iter_mut().for_each(|row| row.swap(c, d));
                     widths.swap(c, d);
                     to = (r, d);
                 }
-                "sort_up" | "sort_down" => crate::extras::sort_rows(cells, style, c, op == "sort_down"),
+                "sort_up" | "sort_down" => {
+                    style.spans.clear();
+                    crate::extras::sort_rows(cells, style, c, op == "sort_down");
+                }
                 "header" => style.header = !style.header,
                 "left" => style.cells[r][c].align = Align::Left,
                 "center" => style.cells[r][c].align = Align::Center,
@@ -1350,6 +1374,9 @@ impl App {
         }
         if let Some(w) = width {
             cont.w = w;
+        }
+        if let Some(n) = note {
+            self.status = n.into();
         }
         self.focused_cell = None;
         self.last_cell = Some((cid, to.0, to.1));
