@@ -115,6 +115,8 @@ pub enum Cmd {
     CardBack(u64),
     Ruler,
     Protractor,
+    /// 0 = UPPER, 1 = lower, 2 = Each Word.
+    Case(u8),
     /// Section id, notebook id, position there (dropped by dragging).
     SectionDrop(u64, u64, usize),
     /// Notebook id, new position.
@@ -427,6 +429,7 @@ impl App {
             keyed("Tiefgestellt", Cmd::Sub, "=", CMD),
             keyed("Hochgestellt", Cmd::Sup, "+", CMD),
             keyed("Hervorheben", Cmd::Highlight, "h", CMD | ALT),
+            MItem::Sub("Groß-/Kleinschreibung".into(), vec![item("GROSSBUCHSTABEN", Cmd::Case(0)), item("kleinbuchstaben", Cmd::Case(1)), item("Jedes Wort Groß", Cmd::Case(2))]),
             keyed("Formatierung löschen", Cmd::ClearFormat, "n", CMD | SHIFT),
             MItem::Sep,
             keyed("Aufzählungszeichen", Cmd::Bullets, ".", CMD),
@@ -723,6 +726,18 @@ impl App {
             Cmd::Strike => self.apply_char(ctx, CharOp::Strike),
             Cmd::Sub => self.apply_char(ctx, CharOp::Sub),
             Cmd::Sup => self.apply_char(ctx, CharOp::Sup),
+            Cmd::Case(mode) => {
+                if let Some((cid, pi)) = self.target_para() {
+                    let len = self.with_para(cid, pi, |p| p.char_len()).unwrap_or(0);
+                    let (a, b) = self.selection(ctx, cid, pi, len);
+                    let (a, b) = if a == b { (0, len) } else { (a, b) };
+                    self.push_page_undo();
+                    self.with_para(cid, pi, |p| p.change_case(a, b, mode));
+                    self.want_focus = Some(crate::app::FocusReq { cid, para: pi, cursor: Some(b) });
+                } else {
+                    self.status = "Klicke zuerst in einen Text".into();
+                }
+            }
             Cmd::Highlight => {
                 let h = self.last_highlight;
                 self.apply_char(ctx, CharOp::Highlight(Some(h)));

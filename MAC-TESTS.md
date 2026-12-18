@@ -9,3 +9,5 @@
 - [ ] Ziehen (#74): in der Seitenleiste einen Abschnitt auf einen anderen Abschnitt ziehen (sortiert um, blaue Linie zeigt die Stelle), auf ein anderes Notizbuch ziehen (landet am Ende), ein Notizbuch auf ein anderes ziehen (tauscht die Stelle). Klicken, Umbenennen und Rechtsklick gehen weiter; ⌘Z macht es rückgängig (PR 327)
 
 - [ ] Sicherung (#120): Datei › „Sicherung importieren …“: Liste zeigt Notizbücher mit Abschnitten zum einzelnen Abwählen (Mauszeiger auf einem Abschnitt zeigt Seitentitel); nur Angehaktes kommt zusätzlich zurück, nichts wird überschrieben (PR 329)
+
+- [ ] Text: Menü Format › „Groß-/Kleinschreibung“ (GROSS, klein, Jedes Wort Groß) wirkt auf den markierten Text, ohne Markierung auf den ganzen Absatz; ⌘Z macht es rückgängig, Formatierung bleibt (PR 331)
