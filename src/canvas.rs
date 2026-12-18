@@ -2226,7 +2226,50 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
     p.text(sheet.center(), egui::Align2::CENTER_CENTER, if playing { "■".into() } else if audio { "▶".into() } else { ext }, FontId::new(8.5 * z, crate::mac::ui_semibold()), pal.on_accent);
     p.text(r.left_top() + vec2(46.0, 8.0) * z, egui::Align2::LEFT_TOP, name, FontId::proportional(13.0 * z), pal.label);
     p.text(r.left_top() + vec2(46.0, 25.0) * z, egui::Align2::LEFT_TOP, crate::extras::size_text(size), FontId::proportional(11.0 * z), pal.secondary);
-    if resp.clicked() {
+    // Pictures and PDFs can show themselves below the bar: the arrow at the right opens and closes that.
+    let previewable = ["png", "jpg", "jpeg", "pdf"].contains(&ext_low.as_str());
+    let open = app.preview_open.contains(&cid);
+    let mut toggled = false;
+    if previewable && !app.printing {
+        let arrow = Rect::from_center_size(pos2(r.right() - 20.0 * z, r.center().y), vec2(26.0, 26.0) * z);
+        let ar = ui.interact(arrow, Id::new(("filepreview", cid)), Sense::click()).on_hover_text("Vorschau ein- oder ausblenden");
+        let t = crate::mac::anim(ui.ctx(), ar.id.with("open"), open, 0.18);
+        crate::mac::chevron(&p, arrow.center(), t, pal.secondary);
+        if ar.clicked() {
+            toggled = true;
+            if open {
+                app.preview_open.remove(&cid);
+            } else {
+                app.preview_open.insert(cid);
+            }
+        }
+    }
+    if open && previewable {
+        let key = format!("preview:{file}");
+        if !app.textures.contains_key(&key) {
+            let loaded: Option<image::RgbaImage> = if ext_low == "pdf" {
+                let plain = app.plain_path("dateien", file);
+                crate::macos::pdf_pages(&plain, 1.5, 1).into_iter().next().map(|x| x.0)
+            } else {
+                crate::store::read_file(&app.data_dir.join("dateien").join(file), app.keys.values()).and_then(|d| image::load_from_memory(&d).ok()).map(|i| i.to_rgba8())
+            };
+            if let Some(img) = loaded {
+                let ci = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
+                let tex = ui.ctx().load_texture(&key, ci, egui::TextureOptions::LINEAR);
+                app.textures.insert(key.clone(), tex);
+            }
+        }
+        if let Some(tex) = app.textures.get(&key) {
+            let size = tex.size_vec2();
+            let pw = w - 8.0 * z;
+            let ph = (pw * size.y / size.x.max(1.0)).min(900.0 * z);
+            let (pr, _) = ui.allocate_exact_size(vec2(w, ph + 6.0 * z), Sense::hover());
+            let img = Rect::from_min_size(pr.left_top() + vec2(4.0, 3.0) * z, vec2(ph * size.x / size.y.max(1.0), ph).min(vec2(pw, ph)));
+            ui.painter().image(tex.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+            ui.painter().rect_stroke(img, 2.0, EStroke::new(1.0, pal.separator));
+        }
+    }
+    if resp.clicked() && !toggled {
         select(app, ui, cid);
     }
     if audio && resp.clicked() {
