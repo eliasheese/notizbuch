@@ -209,3 +209,44 @@ fn protected_sections_and_moving_pages() {
     let back = reload(&dir.0);
     assert!(back.notebooks[0].sections[0].pages.is_empty() && back.notebooks[0].sections[1].pages.is_empty());
 }
+
+#[test]
+fn pages_and_sections_cut_copy_paste() {
+    use crate::structure::{ListFocus, ListClip};
+    let (mut app, _dir) = start("clip");
+    app.go(0, 0, 0);
+    app.add_page(0, "Quelle");
+    let src = app.page;
+    let n0 = app.lib.notebooks[0].sections[0].pages.len();
+    let n1 = app.lib.notebooks[0].sections[1].pages.len();
+
+    // Kopieren legt eine Kopie mit neuen Nummern hinter die aktuelle Seite.
+    app.list_focus = ListFocus::Page;
+    app.list_copy();
+    app.go(0, 1, 0);
+    app.list_paste();
+    let sec = &app.lib.notebooks[0].sections[1];
+    assert_eq!(sec.pages.len(), n1 + 1);
+    let copy = &sec.pages[app.page];
+    assert_eq!(copy.title, "Quelle");
+    assert_ne!(copy.id, app.lib.notebooks[0].sections[0].pages[src].id);
+    assert_eq!(app.lib.notebooks[0].sections[0].pages.len(), n0, "Original bleibt");
+
+    // Ausschneiden verschiebt erst beim Einsetzen.
+    app.go(0, 0, src);
+    app.list_cut();
+    assert!(matches!(app.clip, Some(ListClip::CutPage(_))));
+    assert_eq!(app.lib.notebooks[0].sections[0].pages.len(), n0);
+    app.go(0, 1, 0);
+    app.list_paste();
+    assert_eq!(app.lib.notebooks[0].sections[0].pages.len(), n0 - 1);
+    assert_eq!(app.lib.notebooks[0].sections[1].pages.len(), n1 + 2);
+
+    // Abschnitt kopieren.
+    app.list_focus = ListFocus::Section;
+    app.go(0, 1, 0);
+    let before = app.lib.notebooks[0].sections.len();
+    app.list_copy();
+    app.list_paste();
+    assert_eq!(app.lib.notebooks[0].sections.len(), before + 1);
+}

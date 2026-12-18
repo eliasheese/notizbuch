@@ -9,7 +9,7 @@ use crate::typing;
 use crate::style::{self, c, family_for, Fam, TagIcon, MM_TO_PX, PT_TO_PX, TAGS};
 use eframe::egui::{
     self, pos2, text::CCursor, text::CCursorRange, vec2, Color32, CursorIcon, FontId, Id, Key, Margin, Modifiers, Rect,
-    Sense, Shape, Stroke as EStroke, TextEdit, Ui, UiBuilder,
+    Sense, Shape, Stroke as EStroke, TextEdit, Ui, UiBuilder, Vec2,
 };
 
 /// Indent step per level, in pixels at 100 % (estimated).
@@ -447,6 +447,7 @@ fn container(
         || app.selected == Some(cont.id);
 
     let max = Rect::from_min_size(pos, vec2(w, 100_000.0));
+    let mut moved = Vec2::ZERO;
     let resp = ui
         .allocate_new_ui(UiBuilder::new().max_rect(max).id_salt(("cont", cont.id)), |ui| {
             ui.set_max_width(w);
@@ -464,11 +465,15 @@ fn container(
                     cont.w += widths.iter().sum::<f32>() - before;
                 }
                 Body::File { file, name, size } => file_body(app, ui, cid, file, name, *size, w, z),
-                Body::Image { file, h, .. } => image_body(app, ui, cid, file, w, *h * z),
+                Body::Image { file, h, .. } => moved = image_body(app, ui, cid, file, w, *h * z),
                 Body::Graph { expr, h, range, center } => graph_body(app, ui, cid, expr, range, center, w, *h * z, z, text_color),
             }
         })
         .response;
+    if moved != Vec2::ZERO {
+        cont.x = (cont.x + moved.x / z).max(0.0);
+        cont.y = (cont.y + moved.y / z).max(0.0);
+    }
     let real_h = resp.rect.height().max(12.0 * z);
     app.heights.insert(cont.id, real_h / z);
 
@@ -564,9 +569,32 @@ fn pick_stroke(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mu
         let at = (p - origin) / z;
         // Der oberste Strich zuerst.
         let hit = page.strokes.iter().rposition(|s| crate::ink::hits(s, [at.x, at.y], 5.0 / z));
+        let dragging = ui.data(|d| d.get_temp::<bool>(Id::new("stroke_dragging"))).unwrap_or(false);
+        // Während des Ziehens bleibt das Feld unter dem Zeiger, auch wenn der Strich ihm hinterherhinkt.
+        let hit = hit.or_else(|| dragging.then(|| app.sel_strokes.first().copied()).flatten());
         if let Some(hit) = hit {
             // Zuletzt angelegt und damit oben: Notizfelder und Papier darunter bekommen den Klick nicht.
-            let r = ui.interact(Rect::from_center_size(p, vec2(6.0, 6.0)), Id::new("stroke_pick"), Sense::click());
+            let r = ui.interact(Rect::from_center_size(p, vec2(6.0, 6.0)), Id::new("stroke_pick"), Sense::click_and_drag());
+            if r.drag_started() && !app.sel_strokes.contains(&hit) {
+                app.selected = None;
+                app.math = None;
+                app.sel_strokes = vec![hit];
+            }
+            if r.dragged() {
+                ui.data_mut(|d| d.insert_temp(Id::new("stroke_dragging"), true));
+                ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+                let d = r.drag_delta() / z;
+                for &i in &app.sel_strokes {
+                    if let Some(s) = page.strokes.get_mut(i) {
+                        s.pts.iter_mut().for_each(|q| {
+                            q[0] += d.x;
+                            q[1] += d.y;
+                        });
+                    }
+                }
+            } else if dragging {
+                ui.data_mut(|d| d.insert_temp(Id::new("stroke_dragging"), false));
+            }
             if r.on_hover_cursor(CursorIcon::PointingHand).clicked() {
                 app.selected = None;
                 app.math = None;
@@ -1658,12 +1686,18 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
     }
 }
 
-fn image_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, w: f32, h: f32) {
-    let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
-    if resp.clicked() {
+/// Returns how far the picture was dragged: pictures and printouts move by plain click and drag.
+fn image_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, w: f32, h: f32) -> Vec2 {
+    let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click_and_drag());
+    if resp.clicked() || resp.drag_started() {
         select(app, ui, cid);
     }
-    if resp.on_hover_text("Klick wählt aus, Doppelklick zeigt das Bild groß").double_clicked() {
+    let mut moved = Vec2::ZERO;
+    if resp.dragged() && app.tool == Tool::Type {
+        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+        moved = resp.drag_delta();
+    }
+    if resp.on_hover_text("Klick wählt aus, ziehen verschiebt, Doppelklick zeigt das Bild groß").double_clicked() {
         app.viewer = Some(file.to_string());
     }
     if !app.textures.contains_key(file) {
@@ -1685,6 +1719,7 @@ fn image_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, w: f32, h: f32) 
             ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "Bild nicht gefunden", FontId::proportional(13.0), Color32::GRAY);
         }
     }
+    moved
 }
 
 fn stroke_shape(s: &Stroke, origin: egui::Pos2, z: f32, invert: bool) -> Shape {

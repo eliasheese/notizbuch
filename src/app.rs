@@ -207,6 +207,9 @@ pub struct App {
     pub script: std::collections::VecDeque<String>,
     /// Input made by a menu choice, handed to egui with the next frame.
     pub inject: Vec<egui::Event>,
+    /// What ⌘C/⌘X took from the page or section list, and which list was clicked last.
+    pub clip: Option<crate::structure::ListClip>,
+    pub list_focus: crate::structure::ListFocus,
     pub show_prefs: bool,
     pub prefs_tab: usize,
     pub show_help: bool,
@@ -395,6 +398,8 @@ impl App {
             shot_requested: false,
             script: Default::default(),
             inject: vec![],
+            clip: None,
+            list_focus: Default::default(),
             show_prefs: false,
             prefs_tab: 0,
             show_help: false,
@@ -1764,6 +1769,10 @@ impl App {
         self.auto_lock(ctx);
         self.clamp_nav();
         self.prev_focus = self.focus.take();
+        // The page and section lists claim ⌘C/⌘X/⌘V again when they are clicked.
+        if ctx.input(|i| i.pointer.any_pressed()) {
+            self.list_focus = Default::default();
+        }
         if self.focused_cell.is_some() {
             self.last_cell = self.focused_cell;
         }

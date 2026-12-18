@@ -370,6 +370,9 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                                         );
                                     }
                                 }
+                                if resp.clicked() || resp.secondary_clicked() {
+                                    app.list_focus = crate::structure::ListFocus::Section;
+                                }
                                 if resp.clicked() {
                                     nav = Some((ni, si));
                                 }
@@ -383,6 +386,9 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                                     let mut m = vec![
                                         item("Umbenennen", Cmd::RenameSection(sid)),
                                         item("Duplizieren", Cmd::DuplicateSection(sid)),
+                                        item("Ausschneiden", Cmd::SectionClip(sid, true)),
+                                        item("Kopieren", Cmd::SectionClip(sid, false)),
+                                        item("Einsetzen", Cmd::ListPaste),
                                         color_items(scol, |c| Cmd::SectionColor(sid, c)),
                                         item("Abschnittsgruppe festlegen …", Cmd::SectionGroup(sid)),
                                         template_items(&app.lib, sid),
@@ -639,6 +645,9 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                 if pg.favorite {
                     ui.painter().text(pos2(r.right() - 8.0, r.top() + 8.0), Align2::RIGHT_TOP, "★", mac::font(12.0), mac::mix_col(p.secondary, p.on_accent, sel));
                 }
+                if resp.clicked() || resp.secondary_clicked() {
+                    app.list_focus = crate::structure::ListFocus::Page;
+                }
                 if resp.clicked() && act.is_none() {
                     act = Some(("open", pi));
                 }
@@ -655,6 +664,11 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                         MItem::Sep,
                         item("Neue Unterseite darunter", Cmd::PageNewSub(id)),
                         item("Seite duplizieren", Cmd::PageDuplicate(id)),
+                        item("Ausschneiden", Cmd::PageClip(id, true)),
+                        item("Kopieren", Cmd::PageClip(id, false)),
+                        item("Einsetzen", Cmd::ListPaste),
+                        MItem::Sep,
+                        item("Als PDF exportieren …", Cmd::PageExportPdf(id)),
                         item("Link zur Seite kopieren", Cmd::PageCopyLink(id)),
                         item(if app.lib.settings.start_page == Some(id) { "Nicht mehr als Startseite" } else { "Als Startseite festlegen" }, Cmd::StartPage(id)),
                         item(if sec.pages[pi].favorite { "Aus Favoriten entfernen" } else { "Zu Favoriten hinzufügen" }, Cmd::PageFavorite(id)),
