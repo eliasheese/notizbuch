@@ -60,12 +60,23 @@ fn slash_items() -> Vec<(&'static str, &'static str, Pick)> {
 /// Angezeigter Name, Zusatz und was die Wahl bewirkt.
 pub fn items(app: &App, kind: Kind, query: &str) -> Vec<(String, String, Pick)> {
     match kind {
-        Kind::Page => app
-            .page_titles(query)
-            .into_iter()
-            .take(6)
-            .map(|(title, place)| (title.clone(), place, Pick::Page(title)))
-            .collect(),
+        Kind::Page => {
+            let mut out: Vec<(String, String, Pick)> =
+                app.page_titles(query).into_iter().take(6).map(|(title, place)| (title.clone(), place, Pick::Page(title))).collect();
+            // Verweise auf Abschnitte: „[[Abschnitt: Name]]“.
+            let q = query.trim().to_lowercase();
+            let q = q.strip_prefix("abschnitt:").unwrap_or(&q).trim().to_string();
+            let sections = app
+                .lib
+                .notebooks
+                .iter()
+                .flat_map(|nb| nb.sections.iter().map(move |s| (nb, s)))
+                .filter(|(_, s)| s.name.to_lowercase().contains(&q))
+                .take(3)
+                .map(|(nb, s)| (format!("Abschnitt: {}", s.name), nb.name.clone(), Pick::Page(format!("Abschnitt: {}", s.name))));
+            out.extend(sections);
+            out
+        }
         Kind::Slash => {
             let q = query.to_lowercase();
             slash_items()

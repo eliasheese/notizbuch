@@ -1959,7 +1959,14 @@ impl App {
         }
 
         if let Some(link) = self.open_link.take() {
-            if let Some(name) = link.strip_prefix("page:") {
+            if let Some(name) = link.strip_prefix("page:").filter(|n| n.trim().to_lowercase().starts_with("abschnitt:")) {
+                let want = name.trim()["abschnitt:".len()..].trim().to_lowercase();
+                let hit = self.lib.notebooks.iter().enumerate().find_map(|(n, nb)| nb.sections.iter().position(|s| s.name.to_lowercase() == want).map(|s| (n, s)));
+                match hit {
+                    Some((n, s)) => self.go(n, s, 0),
+                    None => self.status = format!("Kein Abschnitt namens „{}“ gefunden", name.trim()["abschnitt:".len()..].trim()),
+                }
+            } else if let Some(name) = link.strip_prefix("page:") {
                 let hit = self.lib.notebooks.iter().enumerate().find_map(|(n, nb)| {
                     nb.sections.iter().enumerate().find_map(|(s, sec)| {
                         sec.pages.iter().position(|p| p.title.eq_ignore_ascii_case(name.trim())).map(|p| (n, s, p))

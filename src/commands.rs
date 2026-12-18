@@ -116,6 +116,7 @@ pub enum Cmd {
     PageDuplicate(u64),
     PageClip(u64, bool),
     SectionClip(u64, bool),
+    SectionCopyLink(u64),
     ListPaste,
     PageExportPdf(u64),
     PageDelete(u64),
@@ -653,6 +654,12 @@ impl App {
                     self.go(n, s, 0);
                     self.list_focus = crate::structure::ListFocus::Section;
                     if cut { self.list_cut() } else { self.list_copy() }
+                }
+            }
+            Cmd::SectionCopyLink(id) => {
+                if let Some((n, s)) = self.section_loc(id) {
+                    ctx.copy_text(format!("[[Abschnitt: {}]]", self.lib.notebooks[n].sections[s].name));
+                    self.status = "Link kopiert – in einen Text einfügen, ⌘-Klick öffnet ihn".into();
                 }
             }
             Cmd::ListPaste => self.list_paste(),

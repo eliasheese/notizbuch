@@ -15,7 +15,7 @@ Ein Notizbuch enthält Abschnitte, ein Abschnitt enthält Seiten. Links stehen N
 - Eigene Kürzel („mfg“) legst du unter Einstellungen › Schreiben an.
 
 # Seiten verbinden
-- Tippe „[[“ und wähle eine Seite. Ein ⌘-Klick auf den Link öffnet sie.
+- Tippe „[[“ und wähle eine Seite oder einen Abschnitt. Ein ⌘-Klick auf den Link öffnet sie. Abschnittslinks sehen so aus: [[Abschnitt: Name]]; „Link zum Abschnitt kopieren“ gibt es im Rechtsklick-Menü des Abschnitts.
 - Unter dem Titel steht, welche Seiten hierher verlinken oder den Titel erwähnen.
 - ⌘[ und ⌘] gehen zurück und wieder vor.
 - Ablage › Tagesnotiz (⇧⌘T) und Wochennotiz öffnen die Seite für heute oder diese Woche.
