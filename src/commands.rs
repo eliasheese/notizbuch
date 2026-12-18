@@ -98,6 +98,8 @@ pub enum Cmd {
     CardDelete(u64),
     CardCopy(u64),
     CardFront(u64),
+    CardFill(u64, Option<Rgb>),
+    CardBorder(u64),
     CardBack(u64),
     CopyImageText(u64),
     SaveImage(u64),
@@ -612,6 +614,24 @@ impl App {
                     ctx.copy_text(c.plain_text(&maths));
                 }
             }
+            Cmd::CardFill(id, col) => {
+                if let Some(p) = self.cur_page_mut() {
+                    let l = p.looks.entry(id).or_default();
+                    l.fill = col;
+                    if *l == Default::default() {
+                        p.looks.remove(&id);
+                    }
+                }
+            }
+            Cmd::CardBorder(id) => {
+                if let Some(p) = self.cur_page_mut() {
+                    let l = p.looks.entry(id).or_default();
+                    l.border = !l.border;
+                    if *l == Default::default() {
+                        p.looks.remove(&id);
+                    }
+                }
+            }
             Cmd::CardFront(id) | Cmd::CardBack(id) => {
                 let back = matches!(cmd, Cmd::CardBack(_));
                 if let Some(p) = self.cur_page_mut() {
@@ -976,6 +996,14 @@ impl App {
             }
             _ => m.push(item("Text kopieren", Cmd::CardCopy(id))),
         }
+        let mut fills = vec![item("Kein Hintergrund", Cmd::CardFill(id, None))];
+        for (i, col) in crate::style::BASE_COLORS.iter().enumerate() {
+            let light = col.map(|v| ((v as u16 + 2 * 255) / 3) as u8);
+            fills.push(item(crate::style::COLOR_NAMES[i], Cmd::CardFill(id, Some(light))));
+        }
+        m.push(MItem::Sub("Hintergrund".into(), fills));
+        m.push(item("Rahmen ein/aus", Cmd::CardBorder(id)));
+        m.push(MItem::Sep);
         m.push(item("In den Vordergrund", Cmd::CardFront(id)));
         m.push(item("In den Hintergrund", Cmd::CardBack(id)));
         m.push(MItem::Sep);
