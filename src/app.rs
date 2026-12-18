@@ -143,6 +143,8 @@ pub struct App {
     pub tab_idx: usize,
     /// More selected note containers (⇧-click on the handle); they move and get deleted together.
     pub group: Vec<u64>,
+    /// Edges of the other note containers while one is dragged: (id, x, y, width, height) in page units.
+    pub snap_rects: Vec<(u64, f32, f32, f32, f32)>,
     /// Last drag of a group member, for the others to follow: (member, distance in page units).
     pub group_move: Option<(u64, egui::Vec2)>,
     pub pending_fmt: Option<CharFmt>,
@@ -371,6 +373,7 @@ impl App {
             tabs: vec![],
             tab_idx: 0,
             group: vec![],
+            snap_rects: vec![],
             group_move: None,
             pending_fmt: None,
             single_row: HashMap::new(),
