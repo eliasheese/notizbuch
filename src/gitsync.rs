@@ -1,6 +1,7 @@
 //! Ein Notizbuch als lokales Git-Repository: jede Seite als Markdown-Datei, Bilder und Anhänge daneben.
-//! Das Repository liegt unter `git/` im Datenordner. Geschützte Abschnitte kommen nie hinein, nicht
-//! einmal verschlüsselt, und damit auch nicht in die Historie. Ein Remote richtet der Nutzer selbst ein.
+//! Das Repository liegt unter `git/` im Datenordner. Geschützte Abschnitte kommen nur verschlüsselt hinein
+//! (`<Seitennummer>.nbp`, derselbe Schlüssel wie in der Ablage), nie im Klartext, auch nicht in der Historie.
+//! Ein Remote richtet der Nutzer selbst ein.
 
 use crate::model::*;
 use std::collections::HashSet;
@@ -19,13 +20,61 @@ fn clean(name: &str) -> String {
     if s.is_empty() { "Unbenannt".into() } else { s.chars().take(60).collect() }
 }
 
-/// Alle Dateien (Pfad im Repository, Inhalt), die das Notizbuch ausmachen. `protected` sagt, welche
-/// Abschnitte geschützt sind; sie fehlen.
-pub fn snapshot(data: &Path, nb: &Notebook, protected: impl Fn(u64) -> bool) -> Vec<(PathBuf, Vec<u8>)> {
+/// Eine geschützte Seite verschlüsselt. Hat sie sich seit dem letzten Mal nicht geändert, bleiben die
+/// alten Bytes stehen (die Verschlüsselung nimmt jedes Mal neue Zufallswerte, sonst gäbe es ständig Commits).
+fn sealed_bytes(prev_file: &Path, key: &crate::crypto::Key, page: &Page) -> Vec<u8> {
+    let same = std::fs::read(prev_file)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Sealed>(&b).ok().map(|s| (b, s)))
+        .filter(|(_, s)| crate::store::open_page(key, s).is_some_and(|old| old == *page))
+        .map(|(b, _)| b);
+    same.unwrap_or_else(|| serde_json::to_vec_pretty(&crate::store::seal_page(key, page)).unwrap_or_default())
+}
+
+/// Alle Dateien (Pfad im Repository, Inhalt), die das Notizbuch ausmachen. Geschützte Abschnitte
+/// (`protected`) kommen nur verschlüsselt hinein: entsperrte mit ihrem Schlüssel aus `keys`, gesperrte
+/// so, wie sie in der Ablage liegen. Ihre Bilder und Anhänge liegen schon verschlüsselt im Datenordner.
+pub fn snapshot(data: &Path, nb: &Notebook, protected: impl Fn(u64) -> bool, keys: &crate::store::Keys) -> Vec<(PathBuf, Vec<u8>)> {
     let mut out = vec![];
     let mut used = HashSet::new();
-    for sec in nb.sections.iter().filter(|s| !protected(s.id)) {
+    let repo = repo_dir(data, nb);
+    for sec in nb.sections.iter() {
         let dir = unique(&mut used, clean(&sec.name), sec.id);
+        if protected(sec.id) {
+            let mut done = HashSet::new();
+            if let Some(key) = keys.get(&sec.id) {
+                for page in &sec.pages {
+                    let rel = PathBuf::from(&dir).join(format!("{}.nbp", page.id));
+                    let bytes = sealed_bytes(&repo.join(&rel), key, page);
+                    done.insert(page.id);
+                    out.push((rel, bytes));
+                    for c in &page.items {
+                        let (folder, file) = match &c.body {
+                            Body::Image { file, .. } => ("bilder", file),
+                            Body::File { file, .. } => ("dateien", file),
+                            _ => continue,
+                        };
+                        if file.contains('/') || file.contains('\\') || file.starts_with('.') {
+                            continue;
+                        }
+                        let rel = PathBuf::from(folder).join(file);
+                        if out.iter().any(|(p, _)| *p == rel) {
+                            continue;
+                        }
+                        // Nur Verschlüsseltes darf mit; eine Klartextdatei bleibt draußen.
+                        if let Ok(bytes) = std::fs::read(data.join(&rel)) {
+                            if crate::crypto::is_sealed(&bytes) {
+                                out.push((rel, bytes));
+                            }
+                        }
+                    }
+                }
+            }
+            for s in sec.sealed.iter().filter(|s| !done.contains(&s.id)) {
+                out.push((PathBuf::from(&dir).join(format!("{}.nbp", s.id)), serde_json::to_vec_pretty(s).unwrap_or_default()));
+            }
+            continue;
+        }
         let mut names = HashSet::new();
         for page in &sec.pages {
             let name = unique(&mut names, clean(&crate::app::page_title(page)), page.id);
@@ -85,14 +134,14 @@ fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
 
 /// Schreibt das Notizbuch ins Repository (es wird bei Bedarf angelegt) und hält die Änderungen fest.
 /// `Ok(true)`, wenn es etwas Neues gab.
-pub fn commit(data: &Path, nb: &Notebook, protected: impl Fn(u64) -> bool, message: &str) -> Result<bool, String> {
+pub fn commit(data: &Path, nb: &Notebook, protected: impl Fn(u64) -> bool, keys: &crate::store::Keys, message: &str) -> Result<bool, String> {
     let dir = repo_dir(data, nb);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     if !dir.join(".git").exists() {
         git(&dir, &["init", "-q"])?;
     }
     // Alles außer .git und .gitignore wird neu geschrieben; was nicht mehr vorkommt, verschwindet.
-    let files = snapshot(data, nb, protected);
+    let files = snapshot(data, nb, protected, keys);
     for e in std::fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten() {
         if e.file_name() != ".git" {
             let p = e.path();
@@ -116,11 +165,11 @@ pub fn commit(data: &Path, nb: &Notebook, protected: impl Fn(u64) -> bool, messa
 }
 
 /// Hält alle Notizbücher fest, die als Repository geführt werden. Gibt eine Meldung zurück, wenn etwas schiefging.
-pub fn commit_all(data: &Path, lib: &Library, message: &str) -> Option<String> {
+pub fn commit_all(data: &Path, lib: &Library, keys: &crate::store::Keys, message: &str) -> Option<String> {
     let protected = |sid: u64| lib.secmeta.get(&sid).is_some_and(|m| m.lock.is_some() || m.pw.is_some());
     let mut errors = vec![];
     for nb in lib.notebooks.iter().filter(|n| lib.settings.git_notebooks.contains(&n.id)) {
-        if let Err(e) = commit(data, nb, protected, message) {
+        if let Err(e) = commit(data, nb, protected, keys, message) {
             errors.push(format!("{}: {e}", nb.name));
         }
     }
@@ -132,7 +181,7 @@ impl crate::app::App {
     pub fn git_commit(&mut self, id: u64) {
         let Some(nb) = self.lib.notebooks.iter().find(|n| n.id == id) else { return };
         let message = format!("Stand vom {}", chrono::Local::now().format("%d.%m.%Y %H:%M"));
-        self.status = match commit(&self.data_dir, nb, |sid| self.protected(sid), &message) {
+        self.status = match commit(&self.data_dir, nb, |sid| self.protected(sid), &self.keys, &message) {
             Ok(true) => format!("„{}“ in Git festgehalten", nb.name),
             Ok(false) => format!("„{}“: nichts Neues festzuhalten", nb.name),
             Err(e) => format!("Git: {e}"),
@@ -165,41 +214,57 @@ mod tests {
     fn commits_pages_and_only_real_changes() {
         let data = tmp("seiten");
         let lib = lib();
-        assert_eq!(commit_all(&data, &lib, "eins"), None);
+        assert_eq!(commit_all(&data, &lib, &Default::default(), "eins"), None);
         let nb = &lib.notebooks[0];
         let dir = repo_dir(&data, nb);
         assert!(git(&dir, &["log", "--oneline"]).unwrap().contains("eins"));
         let files = git(&dir, &["ls-files"]).unwrap();
         assert!(files.contains(".md"), "{files}");
         // Nichts geändert: kein neuer Commit.
-        assert!(!commit(&data, nb, |_| false, "zwei").unwrap());
+        assert!(!commit(&data, nb, |_| false, &Default::default(), "zwei").unwrap());
         assert_eq!(git(&dir, &["rev-list", "--count", "HEAD"]).unwrap().trim(), "1");
         // Eine Seite ändern.
         let mut changed = nb.clone();
         changed.sections[0].pages[0].title = "Ganz neu".into();
-        assert!(commit(&data, &changed, |_| false, "drei").unwrap());
+        assert!(commit(&data, &changed, |_| false, &Default::default(), "drei").unwrap());
         assert_eq!(git(&dir, &["rev-list", "--count", "HEAD"]).unwrap().trim(), "2");
         let _ = std::fs::remove_dir_all(&data);
     }
 
     #[test]
-    fn protected_sections_never_reach_the_repository() {
+    fn protected_sections_reach_the_repository_only_sealed() {
         let data = tmp("tresor");
         let mut lib = lib();
         let secret = "GEHEIMER-SATZ-4711";
+        let key = crate::crypto::Key::derive("kennwort", [7u8; 16]);
         let nb = &mut lib.notebooks[0];
         let sid = nb.sections[0].id;
+        let pid = nb.sections[0].pages[0].id;
         nb.sections[0].pages[0].title = secret.into();
-        // Erst ungeschützt festgehalten wäre schon ein Fehler des Nutzers; hier ist der Abschnitt von Anfang an geschützt.
+        let mut keys = crate::store::Keys::new();
+        keys.insert(sid, key.clone());
         let prot = move |s: u64| s == sid;
-        commit(&data, nb, prot, "eins").unwrap();
-        // Auch später, bei weiteren Änderungen, bleibt der Inhalt draußen.
+        commit(&data, nb, prot, &keys, "eins").unwrap();
+        // Unveränderte Seiten ergeben keinen neuen Commit, obwohl jede Verschlüsselung anders ausfällt.
+        assert!(!commit(&data, nb, prot, &keys, "nochmal").unwrap());
         nb.sections[0].pages[0].title = format!("{secret} 2");
-        commit(&data, nb, prot, "zwei").unwrap();
+        assert!(commit(&data, nb, prot, &keys, "zwei").unwrap());
         let dir = repo_dir(&data, nb);
         assert!(!history(&dir).contains(secret));
-        let all = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>().join(" ");
-        assert!(!all.contains(secret), "{all}");
+        let files = git(&dir, &["ls-files"]).unwrap();
+        assert!(files.contains(&format!("{pid}.nbp")), "{files}");
+        assert!(!files.contains(secret));
+        // Mit dem Kennwort lässt sich die Seite wieder öffnen.
+        let path = std::fs::read_dir(&dir).unwrap().flatten().find(|e| e.path().is_dir() && e.file_name() != ".git").unwrap().path().join(format!("{pid}.nbp"));
+        let sealed: Sealed = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        assert_eq!(crate::store::open_page(&key, &sealed).unwrap().title, format!("{secret} 2"));
+        // Gesperrt (kein Schlüssel im Speicher): die schon verschlüsselten Seiten kommen mit.
+        let mut locked = nb.clone();
+        let page = locked.sections[0].pages.remove(0);
+        locked.sections[0].sealed.push(crate::store::seal_page(&key, &page));
+        commit(&data, &locked, prot, &crate::store::Keys::new(), "drei").unwrap();
+        assert!(!history(&dir).contains(secret));
+        assert!(git(&dir, &["ls-files"]).unwrap().contains(&format!("{pid}.nbp")));
         let _ = std::fs::remove_dir_all(&data);
     }
 
