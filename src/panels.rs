@@ -708,6 +708,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                         item("Nach unten", Cmd::PageMove(id, 1)),
                         MItem::Sep,
                         item("In neuem Tab öffnen", Cmd::PageTab(id)),
+                        item("In neuem Fenster öffnen", Cmd::PageWindow(id)),
                         item("Neue Unterseite darunter", Cmd::PageNewSub(id)),
                         item("Seite duplizieren", Cmd::PageDuplicate(id)),
                         item("Ausschneiden", Cmd::PageClip(id, true)),

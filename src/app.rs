@@ -501,7 +501,7 @@ impl App {
         } else {
             let opened = open_library(&data_dir);
             store = opened.1;
-            read_only = opened.2;
+            read_only = opened.2 || std::env::args().any(|x| x == "--window");
             notice = opened.3;
             opened.0
         };
@@ -515,12 +515,18 @@ impl App {
                 state.apply_panels(&cc.egui_ctx);
             }
         }
-        if app.lib.settings.reopen_last {
+        let window_page: Option<u64> = std::env::args().skip_while(|a| a != "--window").nth(1).and_then(|s| s.parse().ok());
+        if let Some(id) = window_page {
+            app.nav_hidden = true;
+            app.go_page_id(id);
+            app.status = "Seitenfenster: nur zum Ansehen, Änderungen werden nicht gespeichert".into();
+        }
+        if window_page.is_none() && app.lib.settings.reopen_last {
             let last = app.lib.settings.last_page;
             app.go_page_id(last);
         }
         // Eine gelöschte oder gesperrte Startseite wird einfach übergangen.
-        if let Some(start) = app.lib.settings.start_page {
+        if let Some(start) = app.lib.settings.start_page.filter(|_| window_page.is_none()) {
             app.go_page_id(start);
         }
         crate::macos::set_app_icon(include_bytes!("../assets/icon.png"));
@@ -2201,7 +2207,7 @@ impl App {
         if !self.no_save && !self.read_only && (input || self.last_change > self.last_save) {
             ctx.request_repaint_after(std::time::Duration::from_millis(2100));
         }
-        if !self.no_save {
+        if !self.no_save && !self.read_only {
             self.window.track(ctx, &self.data_dir, self.zoom, self.nav_hidden, closing);
         }
         crate::ink::viewer(self, ctx);
