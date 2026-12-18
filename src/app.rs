@@ -283,6 +283,8 @@ pub struct App {
     pub pending_cmd: Option<crate::commands::Cmd>,
     /// Pages shown in extra windows of this same program.
     pub windows: Vec<u64>,
+    /// Running numbers of the numbered formulas of the page that is drawn.
+    pub eq_nums: std::collections::BTreeMap<u64, usize>,
     /// A backup that was opened, with the notebooks ticked to come back.
     pub restore_plan: Option<(Library, Vec<bool>)>,
     /// Der angesprungene Suchtreffer: Seite und Stelle.
@@ -462,6 +464,7 @@ impl App {
             store,
             keys: Default::default(),
             windows: vec![],
+            eq_nums: Default::default(),
             restore_plan: None,
             read_only,
             pw_repeat: String::new(),

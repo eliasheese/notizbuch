@@ -678,6 +678,9 @@ pub struct CardLook {
     /// Turning of a picture in radians.
     #[serde(default)]
     pub rot: f32,
+    /// A formula that carries a running number (n) at its right.
+    #[serde(default)]
+    pub numbered: bool,
 }
 
 /// Names and sizes (width, height in page units) of the fixed sheet sizes.
