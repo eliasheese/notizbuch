@@ -148,10 +148,10 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 ## Import, Export, Sicherung
 
 - **111** · M ⭐ · ~~Markdown-Dateien und -Ordner importieren~~
-- **112** · M · Text-, HTML- und Word-Dateien importieren
+- **112** · M · ~~Text-, HTML- und Word-Dateien importieren~~
 - **113** · S · ~~CSV-Datei als Tabelle importieren~~
 - **114** · M ⭐ · ~~Ganzen Abschnitt oder Notizbuch als PDF/Markdown/HTML exportieren~~
-- **115** · M · Export als Word-Datei (.docx)
+- **115** · M · ~~Export als Word-Datei (.docx)~~
 - **116** · S · ~~Einzelne Seite als Bild (PNG) exportieren~~
 - **117** · L ⭐ · PDF-Export mit durchsuchbarem, markierbarem Text
 - **118** · M · Druckoptionen: Seitenzahlen, Kopfzeile, Ränder, Querformat
