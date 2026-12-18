@@ -16,3 +16,7 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Fußnoten
 - [ ] Cursor in einen Text, Einfügen › Fußnote (⌥⌘F): hochgestellte Zahl am Cursor, darunter ein kleines Notizfeld „¹ “ zum Ausfüllen; die zweite Fußnote bekommt „²“ (#31)
+
+## Git-Anbindung (#176)
+- [ ] Einstellungen › Sicherung › „Versionsverwaltung mit Git“: Notizbuch einschalten legt unter „Repositories zeigen“ einen Ordner mit Markdown-Dateien an; nach einer Änderung und „Jetzt festhalten“ steht ein neuer Commit darin (`git log` im Ordner; Git muss installiert sein)
+- [ ] Ein geschützter Abschnitt taucht weder als Ordner noch in `git log -p` auf

@@ -1,0 +1,214 @@
+//! Ein Notizbuch als lokales Git-Repository: jede Seite als Markdown-Datei, Bilder und Anhänge daneben.
+//! Das Repository liegt unter `git/` im Datenordner. Geschützte Abschnitte kommen nie hinein, nicht
+//! einmal verschlüsselt, und damit auch nicht in die Historie. Ein Remote richtet der Nutzer selbst ein.
+
+use crate::model::*;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// Ordner des Repositories eines Notizbuchs.
+pub fn repo_dir(data: &Path, nb: &Notebook) -> PathBuf {
+    data.join("git").join(format!("{}-{}", clean(&nb.name), nb.id))
+}
+
+/// Ein Name, der als Datei- oder Ordnername taugt.
+fn clean(name: &str) -> String {
+    let s: String = name.chars().map(|c| if c.is_control() || "/\\:*?\"<>|".contains(c) { '-' } else { c }).collect();
+    let s = s.trim().trim_matches('.').trim();
+    if s.is_empty() { "Unbenannt".into() } else { s.chars().take(60).collect() }
+}
+
+/// Alle Dateien (Pfad im Repository, Inhalt), die das Notizbuch ausmachen. `protected` sagt, welche
+/// Abschnitte geschützt sind; sie fehlen.
+pub fn snapshot(data: &Path, nb: &Notebook, protected: impl Fn(u64) -> bool) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut out = vec![];
+    let mut used = HashSet::new();
+    for sec in nb.sections.iter().filter(|s| !protected(s.id)) {
+        let dir = unique(&mut used, clean(&sec.name), sec.id);
+        let mut names = HashSet::new();
+        for page in &sec.pages {
+            let name = unique(&mut names, clean(&crate::app::page_title(page)), page.id);
+            out.push((PathBuf::from(&dir).join(format!("{name}.md")), crate::export::page_markdown(page).into_bytes()));
+            for c in &page.items {
+                let (folder, file) = match &c.body {
+                    Body::Image { file, .. } => ("bilder", file),
+                    Body::File { file, .. } => ("dateien", file),
+                    _ => continue,
+                };
+                // Nur schlichte Dateinamen aus dem Datenordner, nie ein Pfad nach draußen.
+                if file.contains('/') || file.contains('\\') || file.starts_with('.') {
+                    continue;
+                }
+                let rel = PathBuf::from(folder).join(file);
+                if out.iter().any(|(p, _)| *p == rel) {
+                    continue;
+                }
+                // Verschlüsselte Dateien (Bilder geschützter Seiten) werden nicht kopiert.
+                if let Ok(bytes) = std::fs::read(data.join(&rel)) {
+                    if !crate::crypto::is_sealed(&bytes) {
+                        out.push((rel, bytes));
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// `name`, bei doppelter Verwendung mit der Nummer.
+fn unique(used: &mut HashSet<String>, name: String, id: u64) -> String {
+    let key = name.to_lowercase();
+    if used.insert(key) {
+        name
+    } else {
+        let n = format!("{name} ({id})");
+        used.insert(n.to_lowercase());
+        n
+    }
+}
+
+fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["-c", "user.name=Notizbuch", "-c", "user.email=notizbuch@localhost", "-c", "commit.gpgsign=false", "-c", "core.quotepath=off"])
+        .args(args)
+        .output()
+        .map_err(|_| "Git ist nicht installiert (in Terminal „git --version“ eingeben, macOS bietet die Installation an).".to_string())?;
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
+}
+
+/// Schreibt das Notizbuch ins Repository (es wird bei Bedarf angelegt) und hält die Änderungen fest.
+/// `Ok(true)`, wenn es etwas Neues gab.
+pub fn commit(data: &Path, nb: &Notebook, protected: impl Fn(u64) -> bool, message: &str) -> Result<bool, String> {
+    let dir = repo_dir(data, nb);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    if !dir.join(".git").exists() {
+        git(&dir, &["init", "-q"])?;
+    }
+    // Alles außer .git und .gitignore wird neu geschrieben; was nicht mehr vorkommt, verschwindet.
+    let files = snapshot(data, nb, protected);
+    for e in std::fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten() {
+        if e.file_name() != ".git" {
+            let p = e.path();
+            let _ = if p.is_dir() { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
+        }
+    }
+    std::fs::write(dir.join(".gitignore"), ".offen/\n.DS_Store\n").map_err(|e| e.to_string())?;
+    for (rel, bytes) in files {
+        let path = dir.join(rel);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    }
+    git(&dir, &["add", "-A"])?;
+    if git(&dir, &["status", "--porcelain"])?.trim().is_empty() {
+        return Ok(false);
+    }
+    git(&dir, &["commit", "-q", "-m", message])?;
+    Ok(true)
+}
+
+/// Hält alle Notizbücher fest, die als Repository geführt werden. Gibt eine Meldung zurück, wenn etwas schiefging.
+pub fn commit_all(data: &Path, lib: &Library, message: &str) -> Option<String> {
+    let protected = |sid: u64| lib.secmeta.get(&sid).is_some_and(|m| m.lock.is_some() || m.pw.is_some());
+    let mut errors = vec![];
+    for nb in lib.notebooks.iter().filter(|n| lib.settings.git_notebooks.contains(&n.id)) {
+        if let Err(e) = commit(data, nb, protected, message) {
+            errors.push(format!("{}: {e}", nb.name));
+        }
+    }
+    (!errors.is_empty()).then(|| errors.join("\n"))
+}
+
+impl crate::app::App {
+    /// Hält ein Notizbuch jetzt fest und meldet das Ergebnis in der Statuszeile.
+    pub fn git_commit(&mut self, id: u64) {
+        let Some(nb) = self.lib.notebooks.iter().find(|n| n.id == id) else { return };
+        let message = format!("Stand vom {}", chrono::Local::now().format("%d.%m.%Y %H:%M"));
+        self.status = match commit(&self.data_dir, nb, |sid| self.protected(sid), &message) {
+            Ok(true) => format!("„{}“ in Git festgehalten", nb.name),
+            Ok(false) => format!("„{}“: nichts Neues festzuhalten", nb.name),
+            Err(e) => format!("Git: {e}"),
+        };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("nb-git-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn lib() -> Library {
+        let mut lib = Library::sample();
+        lib.settings.git_notebooks = vec![lib.notebooks[0].id];
+        lib
+    }
+
+    fn history(dir: &Path) -> String {
+        git(dir, &["log", "-p", "--all"]).unwrap()
+    }
+
+    #[test]
+    fn commits_pages_and_only_real_changes() {
+        let data = tmp("seiten");
+        let lib = lib();
+        assert_eq!(commit_all(&data, &lib, "eins"), None);
+        let nb = &lib.notebooks[0];
+        let dir = repo_dir(&data, nb);
+        assert!(git(&dir, &["log", "--oneline"]).unwrap().contains("eins"));
+        let files = git(&dir, &["ls-files"]).unwrap();
+        assert!(files.contains(".md"), "{files}");
+        // Nichts geändert: kein neuer Commit.
+        assert!(!commit(&data, nb, |_| false, "zwei").unwrap());
+        assert_eq!(git(&dir, &["rev-list", "--count", "HEAD"]).unwrap().trim(), "1");
+        // Eine Seite ändern.
+        let mut changed = nb.clone();
+        changed.sections[0].pages[0].title = "Ganz neu".into();
+        assert!(commit(&data, &changed, |_| false, "drei").unwrap());
+        assert_eq!(git(&dir, &["rev-list", "--count", "HEAD"]).unwrap().trim(), "2");
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn protected_sections_never_reach_the_repository() {
+        let data = tmp("tresor");
+        let mut lib = lib();
+        let secret = "GEHEIMER-SATZ-4711";
+        let nb = &mut lib.notebooks[0];
+        let sid = nb.sections[0].id;
+        nb.sections[0].pages[0].title = secret.into();
+        // Erst ungeschützt festgehalten wäre schon ein Fehler des Nutzers; hier ist der Abschnitt von Anfang an geschützt.
+        let prot = move |s: u64| s == sid;
+        commit(&data, nb, prot, "eins").unwrap();
+        // Auch später, bei weiteren Änderungen, bleibt der Inhalt draußen.
+        nb.sections[0].pages[0].title = format!("{secret} 2");
+        commit(&data, nb, prot, "zwei").unwrap();
+        let dir = repo_dir(&data, nb);
+        assert!(!history(&dir).contains(secret));
+        let all = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>().join(" ");
+        assert!(!all.contains(secret), "{all}");
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn names_are_safe_and_unique() {
+        assert_eq!(clean("a/b:c"), "a-b-c");
+        assert_eq!(clean(".."), "Unbenannt");
+        let mut used = HashSet::new();
+        assert_eq!(unique(&mut used, "Seite".into(), 1), "Seite");
+        assert_eq!(unique(&mut used, "seite".into(), 2), "seite (2)");
+    }
+}

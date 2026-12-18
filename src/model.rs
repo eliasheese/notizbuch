@@ -871,6 +871,9 @@ pub struct Settings {
     /// Die Tagessicherung zusätzlich in diesen Ordner legen.
     #[serde(default)]
     pub backup_dir: Option<String>,
+    /// Notizbücher, die als lokales Git-Repository geführt werden.
+    #[serde(default)]
+    pub git_notebooks: Vec<u64>,
     #[serde(default)]
     pub new_page_color: Option<Rgb>,
     #[serde(default = "yes")]
@@ -925,6 +928,7 @@ impl Default for Settings {
             backup_days: 14,
             lock_minutes: 10,
             backup_dir: None,
+            git_notebooks: vec![],
             new_page_color: None,
             ribbon_labels: true,
         }

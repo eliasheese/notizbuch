@@ -19,6 +19,7 @@ mod find;
 #[cfg(test)]
 mod flows;
 mod extras;
+mod gitsync;
 mod graph;
 mod guide;
 mod idle;
