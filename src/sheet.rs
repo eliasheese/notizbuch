@@ -55,6 +55,7 @@ fn cell(cells: &Cells, r: usize, c: usize, open: &mut Vec<(usize, usize)>) -> Va
     if t.is_empty() {
         return Val::Empty;
     }
+    let t = &no_dollars(t);
     let Some(formula) = t.strip_prefix('=').filter(|f| !f.trim().is_empty()) else {
         return match number(t) {
             Some(n) => Val::Num(n),
@@ -679,6 +680,104 @@ fn reference(s: &[char]) -> Option<(usize, usize, usize)> {
     Some((row.checked_sub(1)?, col, letters + digits))
 }
 
+/// Names of the number formats for formula results.
+pub const NUMBER_FORMATS: [&str; 7] = ["Standard", "Ganze Zahl", "2 Dezimalstellen", "Tausendertrennung, 2 Dezimalstellen", "Währung (€)", "Prozent", "Prozent, 1 Dezimalstelle"];
+
+fn group(int: &str) -> String {
+    let digits: Vec<char> = int.chars().collect();
+    let mut out = String::new();
+    for (i, c) in digits.iter().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push('.');
+        }
+        out.push(*c);
+    }
+    out
+}
+
+/// A number of a formula written in the format chosen for its cell (other text stays).
+pub fn format_as(shown: &str, fmt: u8) -> String {
+    if fmt == 0 {
+        return shown.to_string();
+    }
+    let Some(v) = number(shown) else { return shown.to_string() };
+    let fixed = |x: f64, d: usize, thousands: bool| {
+        let s = format!("{:.*}", d, x.abs());
+        let (i, f) = s.split_once('.').map_or((s.as_str(), ""), |(a, b)| (a, b));
+        let i = if thousands { group(i) } else { i.to_string() };
+        let sign = if x < 0.0 && s.chars().any(|c| c.is_ascii_digit() && c != '0') { "-" } else { "" };
+        if f.is_empty() { format!("{sign}{i}") } else { format!("{sign}{i},{f}") }
+    };
+    match fmt {
+        1 => fixed(v, 0, false),
+        2 => fixed(v, 2, false),
+        3 => fixed(v, 2, true),
+        4 => format!("{} €", fixed(v, 2, true)),
+        5 => format!("{} %", fixed(v * 100.0, 0, false)),
+        _ => format!("{} %", fixed(v * 100.0, 1, false)),
+    }
+}
+
+/// Removes the `$` of absolute references (outside of text in quotes).
+fn no_dollars(s: &str) -> String {
+    let mut quoted = false;
+    s.chars().filter(|c| {
+        if *c == '"' {
+            quoted = !quoted;
+        }
+        quoted || *c != '$'
+    }).collect()
+}
+
+/// A formula copied `dr` rows and `dc` columns away: its relative references move along, `$A$1` stays.
+pub fn shift_formula(f: &str, dr: isize, dc: isize) -> String {
+    let s: Vec<char> = f.chars().collect();
+    let mut out = String::new();
+    let (mut i, mut quoted) = (0, false);
+    while i < s.len() {
+        let c = s[i];
+        if c == '"' {
+            quoted = !quoted;
+        }
+        let prev_alnum = i > 0 && (s[i - 1].is_alphanumeric() || s[i - 1] == '_' || s[i - 1] == '.');
+        if !quoted && !prev_alnum && (c == '$' || c.is_ascii_alphabetic()) {
+            let mut j = i;
+            let abs_col = s[j] == '$';
+            if abs_col {
+                j += 1;
+            }
+            let l0 = j;
+            while j < s.len() && s[j].is_ascii_alphabetic() {
+                j += 1;
+            }
+            let letters: String = s[l0..j].iter().collect::<String>().to_uppercase();
+            let abs_row = j < s.len() && s[j] == '$';
+            if abs_row {
+                j += 1;
+            }
+            let d0 = j;
+            while j < s.len() && s[j].is_ascii_digit() {
+                j += 1;
+            }
+            let digits: String = s[d0..j].iter().collect();
+            let after_ok = j >= s.len() || !(s[j].is_alphanumeric() || s[j] == '(' || s[j] == '_');
+            if (1..=2).contains(&letters.len()) && !digits.is_empty() && after_ok {
+                let col = letters.chars().fold(0isize, |n, c| n * 26 + (c as isize - 'A' as isize + 1)) - 1;
+                let row: isize = digits.parse::<isize>().unwrap_or(1) - 1;
+                let col = if abs_col { col } else { (col + dc).max(0) };
+                let row = if abs_row { row } else { (row + dr).max(0) };
+                let name = if col >= 26 { format!("{}{}", (b'A' + (col / 26 - 1) as u8) as char, (b'A' + (col % 26) as u8) as char) } else { ((b'A' + col as u8) as char).to_string() };
+                out.push_str(&format!("{}{}{}{}", if abs_col { "$" } else { "" }, name, if abs_row { "$" } else { "" }, row + 1));
+                i = j;
+                continue;
+            }
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -733,5 +832,16 @@ mod tests {
         assert_eq!(display(&table(&[&["=1/0"]]), 0, 0), "#DIV/0!");
         assert_eq!(display(&table(&[&["=2^3+10%"]]), 0, 0), "8,1");
     }
-}
 
+    #[test]
+    fn shifting_and_formats() {
+        assert_eq!(shift_formula("=A1+B$2*$C3+SUMME(A1:A3)", 1, 1), "=B2+C$2*$C4+SUMME(B2:B4)");
+        assert_eq!(shift_formula("=\"A1\"&A1", 2, 0), "=\"A1\"&A3");
+        assert_eq!(format_as("1234,5", 4), "1.234,50 €");
+        assert_eq!(format_as("0,256", 5), "26 %");
+        assert_eq!(format_as("0,256", 6), "25,6 %");
+        assert_eq!(format_as("Text", 2), "Text");
+        let t = table(&[&["2", "=$A$1*3"]]);
+        assert_eq!(display(&t, 0, 1), "6");
+    }
+}

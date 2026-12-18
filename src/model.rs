@@ -397,6 +397,9 @@ pub struct CellStyle {
     pub shade: Option<Rgb>,
     #[serde(default)]
     pub align: Align,
+    /// How the result of a formula is written (see `sheet::NUMBER_FORMATS`).
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub numfmt: u8,
 }
 
 impl TableStyle {

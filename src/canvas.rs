@@ -2187,7 +2187,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
     let mut add_row = false;
     let shade_slot = ui.painter().add(Shape::Noop);
     // Ergebnisse vorab: beim Zeichnen wird jede Zelle einzeln zum Ändern ausgeliehen.
-    let shown: Vec<Vec<Option<String>>> = (0..rows).map(|r| (0..cols).map(|c| crate::sheet::is_formula(&cells[r][c]).then(|| crate::sheet::display(cells, r, c))).collect()).collect();
+    let shown: Vec<Vec<Option<String>>> = (0..rows).map(|r| (0..cols).map(|c| crate::sheet::is_formula(&cells[r][c]).then(|| crate::sheet::format_as(&crate::sheet::display(cells, r, c), style.cell(r, c).numfmt))).collect()).collect();
     let (line_col, head_col) = if luminance(text_color) > 128.0 { (Color32::from_gray(0x5A), Color32::from_gray(0x33)) } else { (Color32::from_gray(0xB4), Color32::from_rgb(0xEE, 0xEF, 0xF3)) };
     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     ui.vertical(|ui| {

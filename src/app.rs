@@ -1589,6 +1589,7 @@ impl App {
     }
 
     pub fn table_op(&mut self, op: &str) {
+        let sel = self.cell_sel;
         let Some((cid, r, c)) = self.cur_table() else {
             self.status = "Klicke zuerst in eine Tabellenzelle".into();
             return;
@@ -1699,6 +1700,36 @@ impl App {
                     }
                 }
                 "header" => style.header = !style.header,
+                "fill_down" | "fill_right" => {
+                    // Copies the first row (column) of the selection over the rest, formulas move their references.
+                    let (r0, c0, r1, c1) = sel.filter(|s| s.0 == cid).map_or((r, c, r, c), |s| (s.1, s.2, s.3, s.4));
+                    let (r1, c1) = if sel.is_none() { if op == "fill_down" { (r + 1, c) } else { (r, c + 1) } } else { (r1, c1) };
+                    let (r1, c1) = (r1.min(cells.len() - 1), c1.min(cols - 1));
+                    let down = op == "fill_down";
+                    let mut n = 0;
+                    for rr in r0..=r1 {
+                        for cc in c0..=c1 {
+                            if (down && rr == r0) || (!down && cc == c0) {
+                                continue;
+                            }
+                            let (sr, sc) = if down { (r0, cc) } else { (rr, c0) };
+                            let src = cells[sr][sc].clone();
+                            cells[rr][cc] = if src.starts_with('=') { crate::sheet::shift_formula(&src, rr as isize - sr as isize, cc as isize - sc as isize) } else { src };
+                            n += 1;
+                        }
+                    }
+                    note = Some(if n > 0 { "Ausgefüllt" } else { "Markiere zuerst mehrere Zellen" });
+                }
+                o if o.starts_with("numfmt_") => {
+                    let f: u8 = o[7..].parse().unwrap_or(0);
+                    style.fit(cells.len(), cols);
+                    let (r0, c0, r1, c1) = sel.filter(|s| s.0 == cid).map_or((r, c, r, c), |s| (s.1, s.2, s.3, s.4));
+                    for rr in r0..=r1.min(cells.len() - 1) {
+                        for cc in c0..=c1.min(cols - 1) {
+                            style.cells[rr][cc].numfmt = f;
+                        }
+                    }
+                }
                 "left" => style.cells[r][c].align = Align::Left,
                 "center" => style.cells[r][c].align = Align::Center,
                 "right" => style.cells[r][c].align = Align::Right,
