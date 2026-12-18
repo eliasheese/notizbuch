@@ -133,7 +133,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 ## Seitengestaltung und Vorlagen
 
 - **98** · S ⭐ · ~~Mehr Papierarten: Punktraster, Notenlinien, Millimeterpapier, Abstände wählbar~~
-- **99** · M · Feste Seitengrößen (A4/A5) mit sichtbaren Seitenumbrüchen
+- **99** · M · ~~Feste Seitengrößen (A4/A5) mit sichtbaren Seitenumbrüchen~~
 - **100** · S · ~~Vorlage als Standard je Abschnitt~~
 - **101** · M · Vorlagen verwalten: umbenennen, bearbeiten, Vorschau
 - **102** · S · ~~Mehr eingebaute Vorlagen (Tagebuch, Rezept, Lernkarten, Kanban)~~
