@@ -178,6 +178,7 @@ pub enum Cmd {
     Back,
     Forward,
     PageFavorite(u64),
+    PageIcon(u64, String),
     StartPage(u64),
     ThisWeek,
     TableToText,
@@ -966,6 +967,7 @@ impl App {
             Cmd::Back => self.navigate(true),
             Cmd::Forward => self.navigate(false),
             Cmd::PageFavorite(id) => self.toggle_favorite(id),
+            Cmd::PageIcon(id, s) => self.set_page_icon(id, &s),
             Cmd::StartPage(id) => {
                 let on = self.lib.settings.start_page != Some(id);
                 self.lib.settings.start_page = on.then_some(id);

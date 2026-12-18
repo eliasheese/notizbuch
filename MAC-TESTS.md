@@ -30,3 +30,4 @@
 - [ ] **Zellbereich markieren (#36)**: In einer Tabelle von einer Zelle in eine andere ziehen: der Bereich ist blau. ⌘C kopiert ihn als Tabulator-Text (lässt sich in Numbers/Excel einsetzen), ⌘X und ⌫ leeren die Zellen, ⌘V mit Tabellentext aus Numbers/Excel füllt ab der ersten markierten Zelle; Esc oder Klick hebt auf. Das Markieren innerhalb einer Zelle bleibt wie gehabt.
 - [ ] #37 Tabellen: Am linken Rand einer Zeile und über einer Spalte erscheint beim Darüberfahren ein kleiner Griff. Ziehen verschiebt Zeile oder Spalte (Einfügemarke als Linie), ⌘Z macht es rückgängig.
 - [ ] #73 LaTeX einfügen: Text wie `\(x^2\)`, `\[\frac{1}{2}\]` oder `$$a_1$$` kopieren und in eine Seite einsetzen – wird zur Formel (wie bei `$…$`).
+- [ ] #81 Seitensymbol: Rechtsklick auf eine Seite › Symbol › Emoji wählen; es steht in der Seitenliste vor dem Titel (Notizbücher/Abschnitte noch nicht). „Kein Symbol“ entfernt es.

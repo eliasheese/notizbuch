@@ -647,6 +647,9 @@ pub struct Page {
     pub collapsed: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub favorite: bool,
+    /// A symbol or emoji shown in front of the title in the lists.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub icon: String,
     #[serde(default)]
     pub items: Vec<Container>,
     #[serde(default)]
@@ -714,6 +717,7 @@ impl Page {
             level: 0,
             collapsed: false,
             favorite: false,
+            icon: String::new(),
             items: vec![],
             strokes: vec![],
             ink_text: String::new(),

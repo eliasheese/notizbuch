@@ -99,7 +99,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **70** · M · ~~Einfache Gleichungen lösen (linear, quadratisch)~~
 - **71** · M · Formeln nummerieren und darauf verweisen
 - **72** · S · Eigene Formel-Kürzel und gespeicherte Lieblingsformeln
-- **73** · M · LaTeX-Text einfügen und automatisch als Formel erkennen
+- **73** · M · ~~LaTeX-Text einfügen und automatisch als Formel erkennen~~
 
 ## Organisation und Navigation
 
