@@ -13,3 +13,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Präsentationsmodus
 - [ ] Darstellung › „Präsentation starten/beenden“: Fenster geht in den Vollbildmodus, Menüband und Seitenleisten verschwinden; ←/→, Leertaste und Bild↑/↓ blättern durch die Seiten des Abschnitts (nicht, solange man in einem Text schreibt); Esc beendet (#110)
+
+## Schlagwörter im Text
+- [ ] „#Idee“ in einen Text tippen: wird in der Akzentfarbe gezeigt (nicht in Codeblöcken, „# “ am Zeilenanfang bleibt Überschrift); Suchleiste leer: die Seitenleiste „Suchen“ zeigt unter „Schlagwörter“ alle mit Anzahl der Seiten, Klick sucht danach (#185)

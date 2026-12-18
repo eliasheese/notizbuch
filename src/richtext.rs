@@ -119,6 +119,32 @@ pub fn find_ranges(text: &str, needle: &str) -> Vec<(usize, usize)> {
     out
 }
 
+/// Char ranges of #keywords: a hash sign behind a space or at the start, followed by letters, digits, _ or -.
+pub fn hashtag_ranges(text: &str) -> Vec<(usize, usize)> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = vec![];
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '#' && (i == 0 || chars[i - 1].is_whitespace() || chars[i - 1] == '(') {
+            let mut j = i + 1;
+            while j < chars.len() && (chars[j].is_alphanumeric() || chars[j] == '_' || chars[j] == '-') {
+                j += 1;
+            }
+            // A trailing dash belongs to the sentence.
+            while j > i + 1 && chars[j - 1] == '-' {
+                j -= 1;
+            }
+            if j > i + 1 {
+                out.push((i, j));
+                i = j;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
 /// Char ranges of `[[page links]]` and web addresses.
 pub fn link_ranges(text: &str) -> Vec<(usize, usize, String)> {
     let chars: Vec<char> = text.chars().collect();
@@ -261,6 +287,7 @@ pub fn build_job(text: &str, fmt: &[CharFmt], style: ParaStyle, jc: &JobCtx, wra
     let mut job = LayoutJob { wrap: egui::text::TextWrapping { max_width: wrap, ..Default::default() }, ..Default::default() };
     let hits = find_ranges(text, jc.search);
     let links = link_ranges_fmt(text, fmt);
+    let tags = if style == ParaStyle::Code { vec![] } else { hashtag_ranges(text) };
     let syntax = if style == ParaStyle::Code && lang > 0 { crate::syntax::colors(text, lang, luminance_dark(jc.text_color)) } else { vec![] };
     let chars: Vec<char> = text.chars().collect();
     if chars.is_empty() {
@@ -292,6 +319,9 @@ pub fn build_job(text: &str, fmt: &[CharFmt], style: ParaStyle, jc: &JobCtx, wra
         if links.iter().any(|(a, b, _)| i >= *a && i < *b) {
             tf.color = Color32::from_rgb(0x00, 0x66, 0xCC);
             tf.underline = Stroke::new(1.0, tf.color);
+        }
+        if tags.iter().any(|(a, b)| i >= *a && i < *b) {
+            tf.color = style::accent();
         }
         if hits.iter().any(|(a, b)| i >= *a && i < *b) {
             tf.background = Color32::from_rgb(0xFF, 0xD8, 0x69);
@@ -387,6 +417,13 @@ mod tests {
         let back: crate::model::Paragraph = serde_json::from_str(&json).unwrap();
         assert_eq!(back, para);
         assert!(json.contains("https://a.de/x"));
+    }
+
+    #[test]
+    fn hashtags() {
+        let t = "Heute #Idee und (#todo-liste), nicht a#b, nicht # leer, #";
+        let found: Vec<String> = hashtag_ranges(t).into_iter().map(|(a, b)| t.chars().skip(a).take(b - a).collect()).collect();
+        assert_eq!(found, vec!["#Idee", "#todo-liste"]);
     }
 
     #[test]
