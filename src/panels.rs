@@ -691,7 +691,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                     }
                 }
                 let tx = indent + if has_children { 14.0 } else { 0.0 };
-                let title = page_title(pg);
+                let title = crate::app::page_label(pg);
                 let font = if level == 0 { mac::semibold(13.0) } else { mac::font(13.0) };
                 let tcol = if pg.title.trim().is_empty() { mac::mix_col(p.secondary, p.on_accent, sel) } else { title_col };
                 let clip = ui.painter().with_clip_rect(r.shrink2(vec2(4.0, 0.0)));
@@ -770,6 +770,12 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                         item("In der geöffneten Seite einbetten", Cmd::EmbedPage(id)),
                         item(if app.lib.settings.start_page == Some(id) { "Nicht mehr als Startseite" } else { "Als Startseite festlegen" }, Cmd::StartPage(id)),
                         item(if sec.pages[pi].favorite { "Aus Favoriten entfernen" } else { "Zu Favoriten hinzufügen" }, Cmd::PageFavorite(id)),
+                        MItem::Sub("Symbol".into(), {
+                            let mut v: Vec<MItem> = ["📌", "⭐", "💡", "📖", "✅", "📅", "🔬", "🧮", "🎯", "❤️", "🔒", "🏠"].iter().map(|e| item(&format!("{e}"), Cmd::PageIcon(id, e.to_string()))).collect();
+                            v.push(MItem::Sep);
+                            v.push(item("Kein Symbol", Cmd::PageIcon(id, String::new())));
+                            v
+                        }),
                         MItem::Sub("Verschieben nach".into(), moves),
                         MItem::Sep,
                         item("Seite löschen", Cmd::PageDelete(id)),

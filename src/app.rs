@@ -750,6 +750,11 @@ impl App {
         }
     }
 
+    pub fn set_page_icon(&mut self, id: u64, icon: &str) {
+        let Some((n, s, p)) = self.lib.find_page(id) else { return };
+        self.lib.notebooks[n].sections[s].pages[p].icon = icon.to_string();
+    }
+
     pub fn toggle_favorite(&mut self, id: u64) {
         let Some((n, s, p)) = self.lib.find_page(id) else { return };
         let page = &mut self.lib.notebooks[n].sections[s].pages[p];
@@ -2526,6 +2531,11 @@ pub fn search_hits(app: &App, query: &str, scope: Scope) -> Vec<(u64, String, St
     }
     out.append(&mut near);
     out
+}
+
+/// Title with the page's symbol in front, for the lists.
+pub fn page_label(p: &Page) -> String {
+    if p.icon.is_empty() { page_title(p) } else { format!("{} {}", p.icon, page_title(p)) }
 }
 
 pub fn page_title(p: &Page) -> String {
