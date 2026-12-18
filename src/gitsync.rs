@@ -255,7 +255,7 @@ mod tests {
         assert!(files.contains(&format!("{pid}.nbp")), "{files}");
         assert!(!files.contains(secret));
         // Mit dem Kennwort lässt sich die Seite wieder öffnen.
-        let path = std::fs::read_dir(&dir).unwrap().flatten().find(|e| e.path().is_dir() && e.file_name() != ".git").unwrap().path().join(format!("{pid}.nbp"));
+        let path = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.path().join(format!("{pid}.nbp"))).find(|p| p.is_file()).unwrap();
         let sealed: Sealed = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
         assert_eq!(crate::store::open_page(&key, &sealed).unwrap().title, format!("{secret} 2"));
         // Gesperrt (kein Schlüssel im Speicher): die schon verschlüsselten Seiten kommen mit.
