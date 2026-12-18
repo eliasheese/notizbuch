@@ -1733,6 +1733,112 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
     }
 }
 
+/// A range of cells: drag from one cell into another. Copy gives tab-separated text (for spreadsheets too),
+/// cut and delete empty the cells, paste of such text fills them from the first cell of the range.
+fn select_cells(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>, rects: &[Vec<Rect>], style: &TableStyle) {
+    let ctx = ui.ctx().clone();
+    let (pos, down, pressed) = ctx.input(|i| (i.pointer.interact_pos(), i.pointer.primary_down(), i.pointer.primary_pressed()));
+    let rows = cells.len();
+    let cols = rects.first().map_or(0, |r| r.len());
+    let at = |p: egui::Pos2| {
+        for (r, row) in rects.iter().enumerate() {
+            for (c, rc) in row.iter().enumerate() {
+                if rc.width() > 0.0 && style.covered_by(r, c).is_none() && rc.contains(p) {
+                    return Some((r, c));
+                }
+            }
+        }
+        None
+    };
+    if pressed {
+        match pos.and_then(at) {
+            Some((r, c)) => app.press_cell = Some((cid, r, c)),
+            None if app.press_cell.is_some_and(|p| p.0 == cid) => app.press_cell = None,
+            None => {}
+        }
+        if app.cell_sel.is_some_and(|s| s.0 == cid) {
+            app.cell_sel = None;
+        }
+    }
+    if !down {
+        if !pressed && app.press_cell.is_some_and(|p| p.0 == cid) {
+            app.press_cell = None;
+        }
+    } else if let (Some((pc, r0, c0)), Some(p)) = (app.press_cell, pos) {
+        if pc == cid {
+            if let Some((r1, c1)) = at(p) {
+                if (r1, c1) != (r0, c0) {
+                    app.cell_sel = Some((cid, r0.min(r1), c0.min(c1), r0.max(r1), c0.max(c1)));
+                    for r in 0..rows {
+                        for c in 0..cols {
+                            ctx.memory_mut(|m| m.surrender_focus(Id::new(("cell", cid, r, c))));
+                        }
+                    }
+                } else if app.cell_sel.is_some_and(|s| s.0 == cid) {
+                    app.cell_sel = None;
+                }
+            }
+        }
+    }
+    let Some((sc, r0, c0, r1, c1)) = app.cell_sel else { return };
+    if sc != cid {
+        return;
+    }
+    if r1 >= rows || c1 >= cols {
+        app.cell_sel = None;
+        return;
+    }
+    let acc = crate::mac::pal().accent;
+    for r in r0..=r1 {
+        for c in c0..=c1 {
+            if style.covered_by(r, c).is_none() && rects[r][c].width() > 0.0 {
+                ui.painter().rect_filled(rects[r][c], 0.0, acc.gamma_multiply(0.22));
+            }
+        }
+    }
+    if ctx.memory(|m| m.focused().is_some()) {
+        return;
+    }
+    let events = ctx.input(|i| i.events.clone());
+    let (mut copy, mut cut, mut del, mut esc) = (false, false, false, false);
+    let mut pasted: Option<String> = None;
+    for e in &events {
+        match e {
+            egui::Event::Copy => copy = true,
+            egui::Event::Cut => cut = true,
+            egui::Event::Key { key: Key::Backspace | Key::Delete, pressed: true, modifiers, .. } if !modifiers.command => del = true,
+            egui::Event::Key { key: Key::Escape, pressed: true, .. } => esc = true,
+            egui::Event::Paste(t) => pasted = Some(t.clone()),
+            _ => {}
+        }
+    }
+    if copy || cut {
+        let text = (r0..=r1).map(|r| (c0..=c1).map(|c| crate::sheet::display(cells, r, c)).collect::<Vec<_>>().join("\t")).collect::<Vec<_>>().join("\n");
+        ctx.copy_text(text);
+    }
+    if cut || del {
+        ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Cut | egui::Event::Key { key: Key::Backspace | Key::Delete, .. })));
+        for r in r0..=r1 {
+            for c in c0..=c1 {
+                cells[r][c].clear();
+            }
+        }
+    }
+    if let Some(t) = pasted {
+        ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Paste(_))));
+        for (dr, line) in t.trim_end_matches('\n').lines().enumerate() {
+            for (dc, text) in line.split('\t').enumerate() {
+                if let Some(cell) = cells.get_mut(r0 + dr).and_then(|row| row.get_mut(c0 + dc)) {
+                    *cell = text.to_string();
+                }
+            }
+        }
+    }
+    if esc {
+        app.cell_sel = None;
+    }
+}
+
 /// Another page inside this one: title and the start of its text, a click opens it.
 #[allow(clippy::too_many_arguments)]
 fn embed_body(app: &mut App, ui: &mut Ui, cid: u64, page: u64, w: f32, h: f32, z: f32, text_color: Color32) {
@@ -2116,6 +2222,9 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
     });
     if add_row {
         cells.push(vec![String::new(); cols]);
+    }
+    if !app.printing && rows > 0 && cols > 0 {
+        select_cells(app, ui, cid, cells, &rects, style);
     }
     if rows > 0 && cols > 0 {
         // Shading lies behind the text and fills the cell down to the end of its row.

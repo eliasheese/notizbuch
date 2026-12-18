@@ -290,6 +290,9 @@ pub struct App {
     pub pending_cmd: Option<crate::commands::Cmd>,
     /// Pages shown in extra windows of this same program.
     pub windows: Vec<u64>,
+    /// Cells of a table selected as a range: (table, first row, first column, last row, last column).
+    pub cell_sel: Option<(u64, usize, usize, usize, usize)>,
+    pub press_cell: Option<(u64, usize, usize)>,
     /// The ruler on the page (centre in page units, angle in radians) and how it is held right now; neither is saved.
     pub ruler: Option<([f32; 2], f32)>,
     pub ruler_grab: Option<RulerGrab>,
@@ -488,6 +491,8 @@ impl App {
             store,
             keys: Default::default(),
             windows: vec![],
+            cell_sel: None,
+            press_cell: None,
             ruler: None,
             ruler_grab: None,
             ruler_edge: None,
