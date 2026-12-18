@@ -386,6 +386,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                                     let mut m = vec![
                                         item("Umbenennen", Cmd::RenameSection(sid)),
                                         item("Duplizieren", Cmd::DuplicateSection(sid)),
+                                        item("Link zum Abschnitt kopieren", Cmd::SectionCopyLink(sid)),
                                         item("Ausschneiden", Cmd::SectionClip(sid, true)),
                                         item("Kopieren", Cmd::SectionClip(sid, false)),
                                         item("Einsetzen", Cmd::ListPaste),

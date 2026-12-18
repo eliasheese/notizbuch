@@ -22,3 +22,7 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Suche
 - [ ] Suchleiste rechts: „Aa“ beachtet Groß-/Kleinschreibung, „.*“ liest den Begriff als regulären Ausdruck (z. B. `\d+`); ungültiger Ausdruck zeigt „Ungültiger Ausdruck“, nichts stürzt ab; Treffer auf der Seite, in der Trefferliste und beim Ersetzen mit `$1` stimmen (#198)
+
+## Links auf Abschnitte
+- [ ] Im Text „[[“ tippen: unter den Seiten stehen Abschnitte („Abschnitt: …“); Wahl fügt `[[Abschnitt: Name]]` ein, ⌘-Klick springt in den Abschnitt (#177)
+- [ ] Rechtsklick auf Abschnitt › „Link zum Abschnitt kopieren“, in einen Text einsetzen, ⌘-Klick
