@@ -8,3 +8,8 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Untermenüs
 - [ ] Menüleiste Ablage › „Exportieren“ ist anwählbar und klappt auf (ebenso „Eigene Formatvorlagen“ im Menü Format); Rechtsklick auf Abschnitt/Seite › „Verschieben nach“, im Text › „Schrift“, „Absatz“ und „Code-Sprache“ nicht mehr ausgegraut
+
+## Word, Excel und Ordner
+- [ ] Datei › Exportieren › „Als Word-Datei (.docx) …“ und Reiter Datei › „Seite als Word“: Datei öffnet sich in Word/Pages ohne Fehler, Überschriften, fett/kursiv, Tabellen und Aufgaben stehen drin (#115)
+- [ ] Ablage › „Dateien importieren …“ mit einer .docx, .xlsx, .html, .txt, einem Bild und einer .pdf: je eine Seite, Texte und Tabellen stimmen (#112, #174)
+- [ ] Ablage › „Ordner importieren …“ mit Unterordnern: jeder Ordner wird ein Abschnitt („Ordner › Unterordner“, Unterordner in der Abschnittsgruppe des Hauptordners), alle Dateien darin werden Seiten (#211)

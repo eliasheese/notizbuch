@@ -4,11 +4,11 @@ use crate::app::{date_text, page_title, App};
 use crate::model::*;
 use crate::style::TAGS;
 
-fn esc(s: &str) -> String {
+pub(crate) fn esc(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
-fn runs(p: &Paragraph) -> Vec<(String, CharFmt)> {
+pub(crate) fn runs(p: &Paragraph) -> Vec<(String, CharFmt)> {
     let mut out: Vec<(String, CharFmt)> = vec![];
     for (i, ch) in p.text.chars().enumerate() {
         let f = p.fmt.get(i).copied().unwrap_or_default();
@@ -20,7 +20,7 @@ fn runs(p: &Paragraph) -> Vec<(String, CharFmt)> {
     out
 }
 
-fn tag_prefix(p: &Paragraph, md: bool) -> String {
+pub(crate) fn tag_prefix(p: &Paragraph, md: bool) -> String {
     p.tags
         .iter()
         .filter_map(|t| TAGS.get(t.kind).map(|d| (d, t.done)))
@@ -219,6 +219,15 @@ pub fn export_page(app: &mut App, kind: &str) {
     let (filter, text) = match kind {
         "md" => ("Markdown", page_markdown(&page)),
         "html" => ("Webseite", page_html(&page)),
+        "docx" => {
+            if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{name}.docx")).add_filter("Word", &["docx"]).save_file() {
+                app.status = match crate::docx::page_docx(&page).and_then(|b| std::fs::write(&path, b)) {
+                    Ok(_) => format!("Exportiert: {}", path.display()),
+                    Err(e) => format!("Export fehlgeschlagen: {e}"),
+                };
+            }
+            return;
+        }
         _ => ("Text", page.all_text()),
     };
     if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{name}.{kind}")).add_filter(filter, &[kind]).save_file() {

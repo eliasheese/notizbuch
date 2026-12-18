@@ -250,3 +250,22 @@ fn pages_and_sections_cut_copy_paste() {
     app.list_paste();
     assert_eq!(app.lib.notebooks[0].sections.len(), before + 1);
 }
+
+#[test]
+fn folder_import_keeps_structure() {
+    let (mut app, dir) = start("ordner");
+    let src = dir.0.join("quelle");
+    std::fs::create_dir_all(src.join("unter")).unwrap();
+    std::fs::write(src.join("a.txt"), "Hallo\nWelt").unwrap();
+    std::fs::write(src.join("unter/b.html"), "<h1>Kopf</h1><p>Text</p>").unwrap();
+    std::fs::write(src.join("egal.bin"), "x").unwrap();
+    let before = app.lib.notebooks[0].sections.len();
+    app.import_markdown_folder(&src);
+    let secs = &app.lib.notebooks[0].sections;
+    assert_eq!(secs.len(), before + 2);
+    assert_eq!(secs[before].name, "quelle");
+    assert_eq!(secs[before].pages[0].title, "a");
+    assert_eq!(secs[before + 1].name, "quelle › unter");
+    assert_eq!(app.lib.secmeta.get(&secs[before + 1].id).map(|m| m.group.as_str()), Some("quelle"));
+    assert_eq!(secs[before + 1].pages[0].title, "b");
+}

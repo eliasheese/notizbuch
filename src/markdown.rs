@@ -223,28 +223,38 @@ fn formulas_in(page: &mut Page, p: &mut Paragraph) {
     }
 }
 
-/// Alle Markdown-Dateien im Ordner und darunter, nach Namen sortiert.
-fn markdown_files(dir: &Path, depth: u8, out: &mut Vec<PathBuf>) {
+/// Alle importierbaren Dateien im Ordner und darunter, nach Namen sortiert, je Ordner gesammelt.
+fn folder_files(dir: &Path, depth: u8, rel: &mut Vec<String>, out: &mut Vec<(Vec<String>, Vec<PathBuf>)>) {
     let mut entries: Vec<PathBuf> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
     entries.sort();
-    for p in entries {
-        let hidden = p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with('.'));
+    let mut here = vec![];
+    for p in &entries {
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
         // Verknüpfungen auf Ordner nicht verfolgen, sie können im Kreis führen.
-        if hidden {
+        if name.starts_with('.') {
             continue;
-        } else if std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_dir()) {
-            if depth < 6 {
-                markdown_files(&p, depth + 1, out);
-            }
-        } else if p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("md") || e.eq_ignore_ascii_case("markdown")) {
-            out.push(p);
+        } else if std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir()) {
+            continue;
+        } else if crate::importer::supported(p) {
+            here.push(p.clone());
+        }
+    }
+    if !here.is_empty() {
+        out.push((rel.clone(), here));
+    }
+    for p in entries {
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+        if !name.starts_with('.') && depth < 6 && std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_dir()) {
+            rel.push(name);
+            folder_files(&p, depth + 1, rel, out);
+            rel.pop();
         }
     }
 }
 
 impl App {
     pub fn choose_markdown(&mut self) {
-        if let Some(files) = rfd::FileDialog::new().add_filter("Markdown", &["md", "markdown"]).pick_files() {
+        if let Some(files) = rfd::FileDialog::new().add_filter("Dokumente und Bilder", &crate::importer::EXTENSIONS).pick_files() {
             self.import_markdown(&files);
         }
     }
@@ -256,21 +266,31 @@ impl App {
 
     /// Ein Ordner wird ein neuer Abschnitt, jede Datei darin eine Seite.
     pub fn import_markdown_folder(&mut self, dir: &Path) {
-        let mut files = vec![];
-        markdown_files(dir, 0, &mut files);
-        if files.is_empty() {
-            self.status = "In diesem Ordner liegen keine Markdown-Dateien".into();
+        let root = dir.file_name().and_then(|n| n.to_str()).unwrap_or("Import").to_string();
+        let mut groups = vec![];
+        folder_files(dir, 0, &mut vec![], &mut groups);
+        if groups.is_empty() {
+            self.status = "In diesem Ordner liegen keine Dateien, die sich importieren lassen".into();
             return;
         }
         self.clamp_nav();
-        let id = self.lib.new_id();
-        let name = dir.file_name().and_then(|n| n.to_str()).unwrap_or("Import").to_string();
-        let nb = &mut self.lib.notebooks[self.nb];
-        let color = (nb.sections.len() + 1) % 16;
-        nb.sections.push(Section { id, name, color, pages: vec![], sealed: vec![] });
-        let s = nb.sections.len() - 1;
-        self.go(self.nb, s, 0);
-        self.import_markdown(&files);
+        // Jeder Ordner wird ein Abschnitt; Unterordner heißen „Ordner › Unterordner“ und liegen in der Abschnittsgruppe des Hauptordners.
+        let mut made = 0;
+        for (rel, files) in groups {
+            let id = self.lib.new_id();
+            let name = std::iter::once(root.clone()).chain(rel.iter().cloned()).collect::<Vec<_>>().join(" › ");
+            let nb = &mut self.lib.notebooks[self.nb];
+            let color = (nb.sections.len() + 1) % 16;
+            nb.sections.push(Section { id, name, color, pages: vec![], sealed: vec![] });
+            let s = nb.sections.len() - 1;
+            if !rel.is_empty() {
+                self.lib.secmeta.entry(id).or_default().group = root.clone();
+            }
+            self.go(self.nb, s, 0);
+            self.import_markdown(&files);
+            made += 1;
+        }
+        self.status = format!("{made} Abschnitt(e) aus dem Ordner angelegt");
     }
 
     /// Hängt die Dateien als Seiten an den offenen Abschnitt an.
@@ -282,11 +302,23 @@ impl App {
         }
         let (mut done, mut failed, mut pictures) = (0, 0, 0);
         for path in files {
-            let Ok(text) = std::fs::read_to_string(path) else {
+            if crate::importer::extension(path) == "pdf" {
+                // PDF-Dateien kommen als Ausdruck auf eine eigene Seite.
+                let id = self.lib.new_id();
+                let title = path.file_stem().and_then(|n| n.to_str()).unwrap_or("PDF").to_string();
+                if let Some((n, s)) = self.cur_section().map(|_| (self.nb, self.sec)) {
+                    self.lib.notebooks[n].sections[s].pages.push(Page::new(id, &title));
+                    let at = self.lib.notebooks[n].sections[s].pages.len() - 1;
+                    self.go(n, s, at);
+                    self.insert_pdf(path);
+                    done += 1;
+                }
+                continue;
+            }
+            let Some((title, blocks)) = crate::importer::load(path) else {
                 failed += 1;
                 continue;
             };
-            let (title, blocks) = parse(&text);
             let title = title.unwrap_or_else(|| path.file_stem().and_then(|n| n.to_str()).unwrap_or("").to_string());
             let id = self.lib.new_id();
             let mut page = Page::new(id, &title);
