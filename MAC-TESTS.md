@@ -31,3 +31,4 @@
 - [ ] #37 Tabellen: Am linken Rand einer Zeile und über einer Spalte erscheint beim Darüberfahren ein kleiner Griff. Ziehen verschiebt Zeile oder Spalte (Einfügemarke als Linie), ⌘Z macht es rückgängig.
 - [ ] #73 LaTeX einfügen: Text wie `\(x^2\)`, `\[\frac{1}{2}\]` oder `$$a_1$$` kopieren und in eine Seite einsetzen – wird zur Formel (wie bei `$…$`).
 - [ ] #81 Seitensymbol: Rechtsklick auf eine Seite › Symbol › Emoji wählen; es steht in der Seitenliste vor dem Titel (Notizbücher/Abschnitte noch nicht). „Kein Symbol“ entfernt es.
+- [ ] #101 Vorlagen verwalten: Einstellungen › Seiten › „Eigene Vorlagen“: Umbenennen, ↑/↓ sortieren, Vorschau beim Darüberfahren, „Bearbeiten“ öffnet eine Seite daraus (mit gleichem Titel wieder als Vorlage speichern ersetzt sie).
