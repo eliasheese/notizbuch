@@ -340,6 +340,15 @@ fn contents(app: &mut App, ui: &mut Ui) {
         ui.add_space(8.0);
         note(ui, &format!("Deine Notizen liegen in {}", app.data_dir.display()));
         ui.horizontal(|ui| {
+            if mac::push_button(ui, "Speicherort ändern …", mac::ButtonKind::Normal).on_hover_text("Kopiert deine Notizen in einen anderen Ordner (z. B. iCloud Drive). Die alten Dateien bleiben liegen.").clicked() {
+                move_data(app);
+            }
+            if crate::app::data_dir() != crate::app::default_data_dir() && mac::push_button(ui, "Zurück zum Standardort", mac::ButtonKind::Normal).clicked() {
+                let _ = std::fs::remove_file(crate::app::default_data_dir().join("ort.txt"));
+                app.status = "Beim nächsten Start liegen die Notizen wieder im Standardordner".into();
+            }
+        });
+        ui.horizontal(|ui| {
             if mac::push_button(ui, "Sicherungen zeigen", mac::ButtonKind::Normal).clicked() {
                 app.open_backups();
             }
@@ -543,4 +552,29 @@ fn shortcuts_section(app: &mut App, ui: &mut Ui) {
             }
         });
     });
+}
+
+/// Copies all notes to a folder the user picks and makes the next start use it.
+fn move_data(app: &mut App) {
+    let Some(dir) = rfd::FileDialog::new().set_title("Neuer Speicherort für die Notizen").pick_folder() else { return };
+    let target = dir.join("Notizbuch");
+    let here = crate::app::data_dir();
+    if target == here {
+        return;
+    }
+    if target.exists() && std::fs::read_dir(&target).map_or(false, |mut d| d.next().is_some()) {
+        app.status = "Der Ordner „Notizbuch“ dort ist nicht leer – es wurde nichts kopiert".into();
+        return;
+    }
+    app.autosave(0.0, true);
+    match crate::app::copy_data(&here, &target) {
+        Ok(n) => {
+            let _ = std::fs::create_dir_all(crate::app::default_data_dir());
+            match std::fs::write(crate::app::default_data_dir().join("ort.txt"), target.to_string_lossy().as_bytes()) {
+                Ok(()) => app.status = format!("{n} Dateien kopiert. Beim nächsten Start liegen die Notizen in {}", target.display()),
+                Err(e) => app.status = format!("Verweis nicht gespeichert: {e}"),
+            }
+        }
+        Err(e) => app.status = format!("Kopieren fehlgeschlagen: {e}"),
+    }
 }
