@@ -2260,6 +2260,58 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
             }
         }
     }
+    // Grips at the left and top edge: drag a row or a column to another place.
+    if rows > 0 && cols > 0 && app.tool == Tool::Type && !app.printing {
+        let all = rects.iter().flatten().filter(|r| r.width() > 0.0).fold(Rect::NOTHING, |a, r| a.union(*r));
+        let mine = app.table_drag.is_some_and(|d| d.0 == cid);
+        if mine || ui.rect_contains_pointer(all.expand2(vec2(20.0, 16.0) * z)) {
+            let pal = crate::mac::pal();
+            let x0 = rects[0][0].left();
+            let xs: Vec<f32> = std::iter::once(0.0).chain(widths.iter().scan(0.0, |a, w| { *a += w * z; Some(*a) })).map(|d| x0 + d).collect();
+            let row_top = |r: usize| rects[r].iter().filter(|x| x.width() > 0.0).map(|x| x.top()).fold(f32::INFINITY, f32::min);
+            let row_bottom = |r: usize| rects[r].iter().map(|x| x.bottom()).fold(f32::NEG_INFINITY, f32::max);
+            for r in 0..rows {
+                let grip = Rect::from_min_max(pos2(x0 - 15.0 * z, row_top(r)), pos2(x0 - 3.0 * z, row_bottom(r)));
+                let resp = ui.interact(grip, Id::new(("rowgrip", cid, r)), Sense::drag());
+                let active = resp.hovered() || resp.dragged();
+                ui.painter().rect_filled(Rect::from_center_size(grip.center(), vec2(4.0, 14.0) * z), 2.0, if active { pal.accent } else { pal.tertiary.gamma_multiply(0.6) });
+                if resp.hovered() || resp.dragged() {
+                    ui.ctx().set_cursor_icon(if resp.dragged() { CursorIcon::Grabbing } else { CursorIcon::Grab });
+                }
+                if resp.dragged() {
+                    if let Some(p) = ui.input(|i| i.pointer.interact_pos()) {
+                        let target = (0..rows).find(|k| p.y < (row_top(*k) + row_bottom(*k)) / 2.0).unwrap_or(rows);
+                        let y = if target < rows { row_top(target) } else { row_bottom(rows - 1) };
+                        ui.painter().line_segment([pos2(xs[0], y), pos2(*xs.last().unwrap(), y)], EStroke::new(2.5, pal.accent));
+                        app.table_drag = Some((cid, true, r, target));
+                    }
+                }
+                if resp.drag_stopped() {
+                    app.table_move = app.table_drag.take().filter(|d| d.0 == cid && d.1);
+                }
+            }
+            let top = row_top(0);
+            for k in 0..cols {
+                let grip = Rect::from_min_max(pos2(xs[k], top - 14.0 * z), pos2(xs[k + 1], top - 3.0 * z));
+                let resp = ui.interact(grip, Id::new(("colgrip", cid, k)), Sense::drag());
+                let active = resp.hovered() || resp.dragged();
+                ui.painter().rect_filled(Rect::from_center_size(grip.center(), vec2(14.0, 4.0) * z), 2.0, if active { pal.accent } else { pal.tertiary.gamma_multiply(0.6) });
+                if resp.hovered() || resp.dragged() {
+                    ui.ctx().set_cursor_icon(if resp.dragged() { CursorIcon::Grabbing } else { CursorIcon::Grab });
+                }
+                if resp.dragged() {
+                    if let Some(p) = ui.input(|i| i.pointer.interact_pos()) {
+                        let target = (0..cols).find(|j| p.x < (xs[*j] + xs[*j + 1]) / 2.0).unwrap_or(cols);
+                        ui.painter().line_segment([pos2(xs[target], top), pos2(xs[target], row_bottom(rows - 1))], EStroke::new(2.5, pal.accent));
+                        app.table_drag = Some((cid, false, k, target));
+                    }
+                }
+                if resp.drag_stopped() {
+                    app.table_move = app.table_drag.take().filter(|d| d.0 == cid && !d.1);
+                }
+            }
+        }
+    }
     if borders && rows > 0 && cols > 0 {
         let painter = ui.painter();
         let stroke = EStroke::new(1.0, line_col);

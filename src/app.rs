@@ -290,6 +290,9 @@ pub struct App {
     pub pending_cmd: Option<crate::commands::Cmd>,
     /// Pages shown in extra windows of this same program.
     pub windows: Vec<u64>,
+    /// A row or column being dragged to a new place in a table: (table, is row, from, target index before the move).
+    pub table_drag: Option<(u64, bool, usize, usize)>,
+    pub table_move: Option<(u64, bool, usize, usize)>,
     /// Cells of a table selected as a range: (table, first row, first column, last row, last column).
     pub cell_sel: Option<(u64, usize, usize, usize, usize)>,
     pub press_cell: Option<(u64, usize, usize)>,
@@ -491,6 +494,8 @@ impl App {
             store,
             keys: Default::default(),
             windows: vec![],
+            table_drag: None,
+            table_move: None,
             cell_sel: None,
             press_cell: None,
             ruler: None,
@@ -1112,6 +1117,38 @@ impl App {
         let mut p = crate::model::Paragraph::new("");
         p.rule = true;
         self.new_container_with(p);
+    }
+
+    /// Puts a row or column of a table at another place (after it was dragged there).
+    pub fn move_table_line(&mut self, cid: u64, is_row: bool, from: usize, target: usize) {
+        let Some(Body::Table { cells, widths, style, .. }) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == cid)).map(|c| c.body.clone()) else { return };
+        let (len, to) = if is_row { (cells.len(), if target > from { target - 1 } else { target }) } else { (widths.len(), if target > from { target - 1 } else { target }) };
+        if from >= len || to >= len || from == to {
+            return;
+        }
+        self.push_page_undo();
+        let Some(Body::Table { cells, widths, style, .. }) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|c| c.id == cid)).map(|c| &mut c.body) else { return };
+        let cols = widths.len();
+        style.fit(cells.len(), cols);
+        style.spans.clear();
+        if is_row {
+            let r = cells.remove(from);
+            cells.insert(to, r);
+            let s = style.cells.remove(from);
+            style.cells.insert(to, s);
+        } else {
+            for row in cells.iter_mut() {
+                let v = row.remove(from);
+                row.insert(to, v);
+            }
+            for row in style.cells.iter_mut() {
+                let v = row.remove(from);
+                row.insert(to, v);
+            }
+            let w = widths.remove(from);
+            widths.insert(to, w);
+        }
+        let _ = style;
     }
 
     /// Moves the paragraph with the caret one place up (-1) or down (1) inside its note.
@@ -2261,6 +2298,9 @@ impl App {
         self.take_recognized();
         self.index_ink(now);
         self.handle_opened();
+        if let Some((cid, is_row, from, target)) = self.table_move.take() {
+            self.move_table_line(cid, is_row, from, target);
+        }
         if now - self.dock_t > 5.0 {
             self.dock_t = now;
             let mut pages: Vec<(i64, u64, String)> = self.lib.notebooks.iter().flat_map(|n| &n.sections).flat_map(|s| &s.pages).map(|p| (p.modified, p.id, page_title(p))).collect();
