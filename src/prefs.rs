@@ -323,6 +323,7 @@ fn help_rows(app: &App, query: &str) -> Vec<(String, String)> {
                         ("^  _  in der Formel", "Hoch- und tiefstellen"),
                         ("12*3= Leertaste", "Ergebnis einsetzen"),
                         ("[[Seitentitel]]", "Link, ⌘-Klick öffnet"),
+                        ("[[Abschnitt: Name]]", "Link zu einem Abschnitt"),
                         ("⌘V", "Auch Bilder und Screenshots"),
                         ("⇥ / ⇧⇥", "Einzug"),
                         ("⌥⇧↑ / ⌥⇧↓", "Absatz verschieben"),
