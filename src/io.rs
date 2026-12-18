@@ -262,6 +262,7 @@ impl App {
             margin: s.print_margin as f32,
             numbers: s.print_numbers,
             header: s.print_header.then(|| self.cur_page().map(crate::app::page_title).unwrap_or_default()),
+            hidden: self.cur_page().map(|p| hidden_text(p, &self.heights)).unwrap_or_default(),
         };
         Some(crate::render::pdf_pages_with(&[(&img, bg)], &opts))
     }
@@ -301,6 +302,24 @@ impl App {
         self.spell_cache.insert(text.to_string(), found.clone());
         found
     }
+}
+
+/// The words of a page with their place, as lines one below the other starting where each note starts.
+fn hidden_text(page: &Page, heights: &HashMap<u64, f32>) -> Vec<(f32, f32, String)> {
+    let mut out = vec![];
+    let title = page.title.trim();
+    if !title.is_empty() {
+        out.push((48.0, 20.0, title.to_string()));
+    }
+    for it in &page.items {
+        let text = it.plain_text(&page.maths);
+        let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+        let step = heights.get(&it.id).copied().unwrap_or(18.0 * lines.len() as f32) / lines.len().max(1) as f32;
+        for (i, l) in lines.iter().enumerate() {
+            out.push((it.x, it.y + step * i as f32, l.to_string()));
+        }
+    }
+    out
 }
 
 #[cfg(test)]
