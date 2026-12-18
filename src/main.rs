@@ -39,6 +39,7 @@ mod model;
 mod nav;
 mod palette;
 mod panels;
+mod plugins;
 mod prefs;
 mod render;
 mod ribbon;
