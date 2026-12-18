@@ -104,6 +104,7 @@ pub enum Cmd {
     CardFill(u64, Option<Rgb>),
     CardBorder(u64),
     CardBack(u64),
+    PageCopyUrl(u64),
     InkToText,
     PluginRun(usize, usize),
     PluginsFolder,
@@ -1066,6 +1067,10 @@ impl App {
                         self.lib.notebooks[n].sections[s].pages[p].favorite = on;
                     }
                 }
+            }
+            Cmd::PageCopyUrl(id) => {
+                ctx.copy_text(format!("notizbuch://seite/{id}"));
+                self.status = "Link „notizbuch://…“ kopiert: öffnet die Seite von außen".into();
             }
             Cmd::PageCopyLink(id) => {
                 if let Some((n, s, p)) = self.page_loc(id) {

@@ -30,6 +30,19 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>CFBundleURLTypes</key>
+  <array><dict>
+    <key>CFBundleURLName</key><string>Notizbuch-Link</string>
+    <key>CFBundleURLSchemes</key><array><string>notizbuch</string></array>
+  </dict></array>
+  <key>CFBundleDocumentTypes</key>
+  <array><dict>
+    <key>CFBundleTypeName</key><string>Bild, PDF oder Datei zum Einfügen</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key>
+    <array><string>public.image</string><string>com.adobe.pdf</string><string>public.plain-text</string><string>public.audio</string><string>public.movie</string></array>
+  </dict></array>
 </dict>
 </plist>
 EOF

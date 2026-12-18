@@ -138,6 +138,28 @@ impl App {
         });
     }
 
+    /// Files and links that other programs handed over: `notizbuch://seite/<Nummer>` or `notizbuch://<Seitentitel>` opens a page,
+    /// a file is put on the shown page.
+    pub fn handle_opened(&mut self) {
+        for s in macos::take_opened() {
+            if let Some(rest) = s.strip_prefix("notizbuch://") {
+                let rest = rest.trim_matches('/');
+                let rest = rest.strip_prefix("seite/").unwrap_or(rest);
+                let id = rest.parse::<u64>().ok().filter(|id| self.lib.find_page(*id).is_some());
+                let id = id.or_else(|| {
+                    let want = percent_decode(rest).to_lowercase();
+                    self.lib.notebooks.iter().flat_map(|n| &n.sections).flat_map(|s| &s.pages).find(|p| p.title.to_lowercase() == want).map(|p| p.id)
+                });
+                match id {
+                    Some(id) => self.go_page_id(id),
+                    None => self.status = "Diese Seite gibt es nicht".into(),
+                }
+            } else if !self.read_only && !self.no_save {
+                self.insert_file(std::path::Path::new(&s));
+            }
+        }
+    }
+
     /// Reads the handwriting of the shown page (the lassoed strokes, else all pen strokes) and turns it into a text note.
     pub fn ink_to_text(&mut self) {
         let sel = self.sel_strokes.clone();
@@ -372,6 +394,26 @@ impl App {
     }
 }
 
+/// `%20` and friends in a link back to the characters.
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = vec![];
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            let hex = std::str::from_utf8(&b[i + 1..i + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok());
+            if let Some(v) = hex {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 /// The words of a page with their place, as lines one below the other starting where each note starts.
 fn hidden_text(page: &Page, heights: &HashMap<u64, f32>) -> Vec<(f32, f32, String)> {
     let mut out = vec![];
@@ -388,6 +430,15 @@ fn hidden_text(page: &Page, heights: &HashMap<u64, f32>) -> Vec<(f32, f32, Strin
         }
     }
     out
+}
+
+#[cfg(test)]
+mod link_tests {
+    #[test]
+    fn links_decode() {
+        assert_eq!(super::percent_decode("Mein%20Tag%C3%A4"), "Mein Tagä");
+        assert_eq!(super::percent_decode("100%"), "100%");
+    }
 }
 
 #[cfg(test)]
