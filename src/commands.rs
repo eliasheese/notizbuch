@@ -135,6 +135,10 @@ pub enum Cmd {
     PageDelete(u64),
     /// Open a page in a tab (0: the shown page again).
     PageTab(u64),
+    /// Pages picked together: delete, move, favourite.
+    PagesDelete(Vec<u64>),
+    PagesMoveTo(Vec<u64>, u64),
+    PagesFavorite(Vec<u64>),
     /// Open a page beside the shown one (0 ends the split view).
     Split(u64),
     /// Chart of the table at the cursor: 0 bars, 1 lines, 2 pie.
@@ -905,6 +909,46 @@ impl App {
             Cmd::PageDelete(id) => {
                 if let Some((n, s, p)) = self.page_loc(id) {
                     self.delete_page(n, s, p);
+                }
+            }
+            Cmd::PagesDelete(ids) => {
+                let n = ids.len();
+                for id in ids {
+                    if let Some((n, s, p)) = self.page_loc(id) {
+                        self.delete_page(n, s, p);
+                    }
+                }
+                self.page_sel.clear();
+                self.status = format!("{n} Seiten in den Papierkorb verschoben");
+            }
+            Cmd::PagesMoveTo(ids, sid) => {
+                let mut moved = 0;
+                if let Some((tn, ts)) = self.section_loc(sid) {
+                    for id in &ids {
+                        if let Some(from) = self.page_loc(*id) {
+                            if (from.0, from.1) == (tn, ts) {
+                                continue;
+                            }
+                            self.remember("Seiten verschoben");
+                            if self.move_page(from, (tn, ts)) {
+                                moved += 1;
+                            } else {
+                                self.moves.pop();
+                            }
+                        }
+                    }
+                }
+                self.page_sel.clear();
+                self.reset_focus();
+                self.clamp_nav();
+                self.status = format!("{moved} Seiten verschoben");
+            }
+            Cmd::PagesFavorite(ids) => {
+                let on = !ids.iter().all(|id| self.lib.find_page(*id).is_some_and(|(n, s, p)| self.lib.notebooks[n].sections[s].pages[p].favorite));
+                for id in ids {
+                    if let Some((n, s, p)) = self.page_loc(id) {
+                        self.lib.notebooks[n].sections[s].pages[p].favorite = on;
+                    }
                 }
             }
             Cmd::PageCopyLink(id) => {
