@@ -747,6 +747,7 @@ pub fn segmented(ui: &mut Ui, id: Id, labels: &[&str], current: usize, height: f
     for (i, w) in seg_w.iter().enumerate() {
         let r = Rect::from_min_size(pos2(x, rect.top() + 2.0), vec2(*w, height - 4.0));
         let resp = ui.interact(r, id.with(i), Sense::click());
+        focus_ring(ui, &resp, r);
         if resp.clicked() && i == current {
             // Clicking the shown segment again: read by the caller with `clicked_again`.
             ui.ctx().data_mut(|d| d.insert_temp(id.with("again"), true));
@@ -829,6 +830,7 @@ pub fn section_header(ui: &mut Ui, text: &str) {
 
 /// Paints the hover background of a list row with a fade.
 pub fn row_hover(ui: &Ui, resp: &Response, rect: Rect, selected: bool) {
+    focus_ring(ui, resp, rect);
     let hv = anim(ui.ctx(), resp.id.with("hv"), resp.hovered() && !selected, 0.12);
     if hv > 0.0 {
         ui.painter().rect_filled(rect, 7.0, pal().hover.gamma_multiply(hv));
@@ -1022,5 +1024,45 @@ mod contrast_tests {
         let s = Pal::dark().stronger();
         assert!((luma(d.page) - luma(s.secondary)).abs() > (luma(d.page) - luma(d.secondary)).abs());
         assert!((luma(d.page) - luma(s.separator)).abs() > (luma(d.page) - luma(d.separator)).abs());
+    }
+}
+
+#[cfg(test)]
+mod focus_tests {
+    use super::*;
+
+    fn tab() -> egui::RawInput {
+        let mut raw = egui::RawInput::default();
+        raw.events.push(egui::Event::Key { key: egui::Key::Tab, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE });
+        raw
+    }
+
+    /// Tab walks through our own buttons, also inside a scroll area like the ribbon.
+    #[test]
+    fn tab_reaches_buttons() {
+        let ctx = egui::Context::default();
+        let mut ids = vec![];
+        let mut ui_fn = |ctx: &egui::Context, ids: &mut Vec<egui::Id>| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ids.push(icon_button(ui, Icon::Plus, false).id);
+                    egui::ScrollArea::horizontal().id_salt("s").show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ids.push(tool_button(ui, "A", false).id);
+                            ids.push(sym_button(ui, "bold", false, None).id);
+                            ids.push(big_button(ui, "bold", "Fett", false, true).id);
+                        });
+                    });
+                });
+            });
+        };
+        let _ = ctx.run(egui::RawInput::default(), |c| { ids.clear(); ui_fn(c, &mut ids) });
+        let mut seen = vec![];
+        for _ in 0..4 {
+            let _ = ctx.run(tab(), |c| { ids.clear(); ui_fn(c, &mut ids) });
+            let f = ctx.memory(|m| m.focused());
+            seen.push(ids.iter().position(|i| Some(*i) == f));
+        }
+        assert_eq!(seen, vec![Some(0), Some(1), Some(2), Some(3)], "Tab-Reihenfolge: {seen:?}");
     }
 }
