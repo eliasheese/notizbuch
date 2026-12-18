@@ -40,7 +40,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **23** · M · ~~Autokorrektur und Textersetzungen (eigene Kürzel, z. B. „mfg“)~~
 - **24** · S · ~~Automatisch typografische Anführungszeichen, Gedankenstriche und Pfeile (abschaltbar)~~
 - **25** · S · ~~Wort- und Zeichenzähler, Lesezeit~~
-- **26** · M ⭐ · Weblinks mit eigenem Anzeigetext einfügen (⌘K)
+- **26** · M ⭐ · ~~Weblinks mit eigenem Anzeigetext einfügen (⌘K)~~
 - **27** · M ⭐ · ~~Beim Tippen von [[ Seitentitel vorschlagen~~
 - **28** · S · ~~Zeilenabstand und Absatzabstand einstellbar~~
 - **29** · M · ~~Listen: weitere Symbole und Nummernformate (a, b, c / i, ii), Startnummer festlegen~~
