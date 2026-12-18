@@ -40,6 +40,61 @@ impl App {
         let locked = self.lib.notebooks.iter().flat_map(|n| &n.sections).any(|s| self.is_locked(s.id));
         self.report = Some(check(&self.data_dir, &self.lib, self.versions.values().flatten().map(|v| &v.page), locked));
     }
+
+    /// Moves files no page, trash entry, template or old version uses into the hidden folder `.aufgeraeumt`.
+    /// Nothing is deleted; with a locked section the list of used files is incomplete, so nothing happens then.
+    pub fn clean_unused(&mut self) {
+        if self.no_save || self.read_only {
+            return;
+        }
+        let now = self.last_save;
+        self.autosave(now, true);
+        if self.lib.notebooks.iter().flat_map(|n| &n.sections).any(|s| self.is_locked(s.id)) {
+            self.status = "Erst alle geschützten Abschnitte entsperren, sonst ist nicht sicher, was benutzt wird".into();
+            return;
+        }
+        if self.lib.trash.iter().any(|t| matches!(t.what, Trashed::SealedPage { .. })) {
+            self.status = "Im Papierkorb liegen geschützte Seiten: erst den Papierkorb leeren, sonst ist nicht sicher, was benutzt wird".into();
+            return;
+        }
+        let moved = move_unused(&self.data_dir, &self.lib, self.versions.values().flatten().map(|v| &v.page));
+        self.status = if moved == 0 { "Keine überflüssigen Dateien".into() } else { format!("{moved} überflüssige Datei(en) in den Ordner „.aufgeraeumt“ verschoben") };
+        self.check_library();
+    }
+}
+
+/// Dateien in `bilder` und `dateien`, die keine Seite benutzt.
+fn unused_files<'a>(dir: &Path, lib: &'a Library, versions: impl Iterator<Item = &'a Page>) -> Vec<(&'static str, String)> {
+    let used: BTreeSet<String> = pages(lib)
+        .chain(versions)
+        .flat_map(|p| &p.items)
+        .filter_map(|c| match &c.body {
+            Body::Image { file, .. } => Some(format!("bilder/{file}")),
+            Body::File { file, .. } => Some(format!("dateien/{file}")),
+            _ => None,
+        })
+        .collect();
+    let mut out = vec![];
+    for folder in ["bilder", "dateien"] {
+        for e in std::fs::read_dir(dir.join(folder)).into_iter().flatten().flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if e.path().is_file() && !name.starts_with('.') && !used.contains(&format!("{folder}/{name}")) {
+                out.push((folder, name));
+            }
+        }
+    }
+    out
+}
+
+fn move_unused<'a>(dir: &Path, lib: &'a Library, versions: impl Iterator<Item = &'a Page>) -> usize {
+    let mut n = 0;
+    for (folder, name) in unused_files(dir, lib, versions) {
+        let to = dir.join(".aufgeraeumt").join(folder);
+        if std::fs::create_dir_all(&to).is_ok() && std::fs::rename(dir.join(folder).join(&name), to.join(&name)).is_ok() {
+            n += 1;
+        }
+    }
+    n
 }
 
 fn pages<'a>(lib: &'a Library) -> impl Iterator<Item = &'a Page> {
@@ -116,6 +171,9 @@ mod tests {
         lib.notebooks[0].sections[0].pages[0].items.push(Container { id, x: 0.0, y: 0.0, w: 10.0, body: Body::Image { file: "weg.png".into(), h: 10.0, text: String::new() } });
         let report = check(&dir, &lib, none(), true);
         assert!(report.contains("bilder/weg.png") && report.contains("entsperrt"));
+        let n = move_unused(&dir, &lib, none());
+        assert_eq!(n, 1);
+        assert!(dir.join(".aufgeraeumt/bilder/uebrig.png").is_file() && !dir.join("bilder/uebrig.png").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
