@@ -578,6 +578,16 @@ pub fn chevron(painter: &Painter, c: egui::Pos2, openness: f32, color: Color32) 
 // ------------------------------------------------------------------ controls
 
 /// Borderless toolbar button: hover and selection fade in, a soft press state.
+/// A small button at a fixed place; true when it was clicked.
+pub fn tool_button_at(ui: &mut Ui, rect: Rect, label: &str, tip: &str) -> bool {
+    let resp = ui.interact(rect, Id::new(("tool_at", label, rect.min.x as i32)), Sense::click());
+    let p = pal();
+    let hv = anim(ui.ctx(), resp.id.with("hv"), resp.hovered(), 0.14);
+    ui.painter().rect_filled(rect, 7.0, p.hover.gamma_multiply(0.4 + 0.6 * hv));
+    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(14.0), p.secondary);
+    resp.on_hover_text(tip).clicked()
+}
+
 pub fn tool_button(ui: &mut Ui, text: impl Into<WidgetText>, selected: bool) -> Response {
     let text: WidgetText = text.into();
     let galley = text.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, TextStyle::Button);
