@@ -69,7 +69,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **46** · S · ~~Eigene Lieblingsstifte speichern~~
 - **47** · M · ~~Mehr Formen (Stern, Vieleck, abgerundetes Rechteck, Verbinder)~~
 - **48** · S · ~~Formen mit Füllfarbe und gestrichelten Linien~~
-- **49** · L · Textfelder an Pfeile koppeln (kleine Mindmaps und Flussdiagramme)
+- **49** · L · ~~Textfelder an Pfeile koppeln (kleine Mindmaps und Flussdiagramme)~~
 - **50** · M · Handschrift in Text umwandeln (Apple Vision)
 - **51** · M · Handschrift durchsuchbar machen
 - **52** · S · Zeichnung als Wiedergabe abspielen
@@ -217,8 +217,8 @@ Langfristig:
 - **185** · M · ~~#Schlagwörter im Text mit Übersicht~~
 - **186** · M · Eine Seite in eine andere einbetten (![[Seite]])
 - **187** · S · ~~Platzhalter in Vorlagen (Datum, Uhrzeit, Titel)~~
-- **188** · L · Diagramme aus Text (Ablauf, Sequenz, wie Mermaid)
-- **190** · M · Mindmap aus einer Gliederung erzeugen
+- **188** · L · ~~Diagramme aus Text (Ablauf, Sequenz, wie Mermaid)~~
+- **190** · M · ~~Mindmap aus einer Gliederung erzeugen~~
 - **191** · S · ~~Wochennotiz und frei wählbare Startseite~~
 - **192** · S · ~~Unverlinkte Erwähnungen: Seiten, die diesen Titel nennen~~
 - **231** · M · ~~Geschützte Abschnitte verschlüsselt in Exporte und Git-Repository mitnehmen~~

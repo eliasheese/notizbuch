@@ -212,7 +212,7 @@ impl App {
         let Some(page) = self.cur_page_mut() else { return };
         let guess = |c: &Container| match &c.body {
             Body::Text { paras } => paras.len() as f32 * 20.0 + 14.0,
-            Body::Image { h, .. } | Body::Graph { h, .. } | Body::Chart { h, .. } => *h,
+            Body::Image { h, .. } | Body::Graph { h, .. } | Body::Chart { h, .. } | Body::Embed { h, .. } => *h,
             _ => 80.0,
         };
         let y0 = page.items.iter().map(|c| c.y + heights.get(&c.id).copied().unwrap_or_else(|| guess(c))).fold(120.0f32, f32::max) + 70.0;
