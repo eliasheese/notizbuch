@@ -938,6 +938,9 @@ pub struct Settings {
     /// The ribbon is folded away; only the tabs stay.
     #[serde(default)]
     pub ribbon_folded: bool,
+    /// An icon in the menu bar for a quick note.
+    #[serde(default)]
+    pub menubar_icon: bool,
     /// Own menu shortcuts: (menu item title, key, modifiers). An empty key removes the shortcut.
     #[serde(default)]
     pub custom_keys: Vec<(String, String, u8)>,
@@ -1043,6 +1046,7 @@ impl Default for Settings {
             print_header: false,
             fav_formulas: vec![],
             ribbon_folded: false,
+            menubar_icon: false,
             custom_keys: vec![],
             trusted_plugins: vec![],
             spellcheck: true,

@@ -311,6 +311,7 @@ pub struct App {
     pub para_sel: Option<(u64, usize, usize)>,
     pub press_para: Option<(u64, usize)>,
     pub dock_t: f64,
+    pub status_on: bool,
     /// Videos whose first picture could not be made.
     pub failed_posters: std::collections::BTreeSet<String>,
     /// (page, stroke count/points) last seen, when it changed, and whether it has been read already.
@@ -510,6 +511,7 @@ impl App {
             para_sel: None,
             press_para: None,
             dock_t: -100.0,
+            status_on: false,
             failed_posters: Default::default(),
             ink_seen: ((0, 0), 0.0, true),
             eq_nums: Default::default(),
@@ -2317,6 +2319,10 @@ impl App {
         self.handle_opened();
         if let Some((cid, is_row, from, target)) = self.table_move.take() {
             self.move_table_line(cid, is_row, from, target);
+        }
+        if !self.no_save && self.status_on != self.lib.settings.menubar_icon {
+            self.status_on = self.lib.settings.menubar_icon;
+            crate::macos::set_status_item(self.status_on);
         }
         if now - self.dock_t > 5.0 {
             self.dock_t = now;

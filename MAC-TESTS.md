@@ -36,3 +36,4 @@
 - [ ] #130 Zoomen: Mit Zwei-Finger-Spreizen (oder ⌘+Mausrad) auf der Seite bleibt die Stelle unter dem Mauszeiger an ihrem Platz, statt zur linken oberen Ecke zu wandern. (Wischen zum Zurückgehen gibt es noch nicht.)
 - [ ] #180 Verschlüsselung umgebaut (gleiche Bytes wie vorher): Einen geschützten Abschnitt sperren und mit Kennwort wieder öffnen; auch einen schon vorhandenen geschützten Abschnitt entsperren – beides muss wie bisher klappen.
 - [ ] #40 Tabellenkopf: Eine hohe Tabelle mit Kopfzeile nach oben aus dem Bild scrollen – die Kopfzeile bleibt oben stehen, bis die Tabelle endet. (PDF-Seitenumbruch noch nicht.)
+- [ ] #138 Menüleisten-Symbol: Einstellungen › Allgemein › „Menüleiste“ einschalten – ein ✎ erscheint oben rechts in der Menüleiste; Klick zeigt „Schnelle Notiz“ (holt Notizbuch nach vorn, neue Seite) und „Notizbuch öffnen“. Ausschalten entfernt das Symbol. (Globales Kürzel gibt es noch nicht.)

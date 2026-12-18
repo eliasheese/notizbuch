@@ -91,6 +91,45 @@ mod imp {
     }
 
     /// Entries of the Dock menu below the fixed ones: (title, command).
+    static STATUS: Mutex<usize> = Mutex::new(0);
+
+    /// Brings the app to the front.
+    pub fn activate() {
+        unsafe {
+            let app = shared_app();
+            let _: () = msg_send![&app, activateIgnoringOtherApps: true];
+        }
+    }
+
+    /// Shows or removes the icon in the menu bar with “Neue Notiz” and “Notizbuch öffnen”.
+    pub fn set_status_item(on: bool) {
+        let mut cur = STATUS.lock().unwrap();
+        unsafe {
+            let bar: *mut AnyObject = msg_send![class!(NSStatusBar), systemStatusBar];
+            if on && *cur == 0 {
+                let item: *mut AnyObject = msg_send![bar, statusItemWithLength: -1.0f64];
+                if item.is_null() {
+                    return;
+                }
+                let _: *mut AnyObject = msg_send![item, retain];
+                let button: *mut AnyObject = msg_send![item, button];
+                if !button.is_null() {
+                    let title = NSString::from_str("✎");
+                    let _: () = msg_send![button, setTitle: &*title];
+                }
+                let items = vec![MItem::Item { title: "Schnelle Notiz".into(), cmd: Cmd::QuickNote, key: "", mods: 0, checked: false }, MItem::Item { title: "Notizbuch öffnen".into(), cmd: Cmd::Activate, key: "", mods: 0, checked: false }];
+                let menu = build(&items, "");
+                let _: () = msg_send![item, setMenu: &*menu];
+                *cur = item as usize;
+            } else if !on && *cur != 0 {
+                let item = *cur as *mut AnyObject;
+                let _: () = msg_send![bar, removeStatusItem: item];
+                let _: () = msg_send![item, release];
+                *cur = 0;
+            }
+        }
+    }
+
     pub fn set_dock_items(items: Vec<(String, Cmd)>) {
         *DOCK.lock().unwrap() = items;
     }
@@ -822,6 +861,8 @@ mod other {
         vec![]
     }
     pub fn set_dock_items(_: Vec<(String, Cmd)>) {}
+    pub fn set_status_item(_: bool) {}
+    pub fn activate() {}
     pub fn install_delegate_hooks() {}
     pub fn set_menu_bar(_: &egui::Context, _: Vec<MItem>, _: Vec<(&str, Vec<MItem>)>) {}
     pub fn about_panel() {}
