@@ -158,6 +158,14 @@ fn contents(app: &mut App, ui: &mut Ui) {
                     }
                 });
             });
+            row(ui, "Zeilenabstand", |ui| {
+                let name = |v: f32| if (v - 1.0).abs() < 0.01 { "Einfach".to_string() } else { format!("{v:.2}").trim_end_matches('0').trim_end_matches('.').replace('.', ",") + "-fach" };
+                egui::ComboBox::from_id_salt("prefs_spacing").icon(mac::combo_icon).width(100.0).selected_text(name(s.line_spacing)).show_ui(ui, |ui| {
+                    for v in [0.9_f32, 1.0, 1.15, 1.5, 2.0] {
+                        ui.selectable_value(&mut s.line_spacing, v, name(v));
+                    }
+                });
+            });
             ui.label("");
             note(ui, "Gilt für Text ohne eigene Schriftart oder Größe.");
             ui.end_row();

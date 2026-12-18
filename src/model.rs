@@ -741,6 +741,9 @@ pub struct Settings {
     pub default_size: f32,
     #[serde(default = "one")]
     pub default_zoom: f32,
+    /// Line spacing factor of all text; 1.0 is the font's own.
+    #[serde(default = "one")]
+    pub line_spacing: f32,
     #[serde(default = "yes")]
     pub spellcheck: bool,
     /// `* `, `- `, `+ ` and `1. ` start a list.
@@ -826,6 +829,7 @@ impl Default for Settings {
             default_font: None,
             default_size: 11.0,
             default_zoom: 1.0,
+            line_spacing: 1.0,
             spellcheck: true,
             auto_lists: true,
             auto_calc: true,
