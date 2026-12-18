@@ -81,7 +81,7 @@ pub fn due_label(date: NaiveDate, today: NaiveDate) -> String {
 }
 
 pub fn is_task(kind: usize) -> bool {
-    TAGS.get(kind).is_some_and(|d| d.icon == TagIcon::Check)
+    crate::style::tag_def(kind).is_some_and(|d| d.icon == TagIcon::Check)
 }
 
 /// Überschriften der Überfälligen, Heutigen usw. und in welche Gruppe ein Datum gehört.
@@ -226,7 +226,7 @@ pub fn tasks_pane(app: &mut App, ui: &mut egui::Ui) {
                 .vertical(|ui| {
                     ui.horizontal(|ui| {
                         let (r, resp) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::click());
-                        crate::canvas::paint_tag(ui.painter(), r, &TAGS[h.kind], false, 1.0);
+                        crate::canvas::paint_tag(ui.painter(), r, crate::style::tag_def(h.kind).unwrap_or(&TAGS[0]), false, 1.0);
                         if resp.clicked() {
                             done = Some(key);
                         }

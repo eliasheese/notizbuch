@@ -388,7 +388,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
         }
         ui.menu_button("Tags ▾", |ui| {
             egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
-                for (i, def) in TAGS.iter().enumerate() {
+                for (i, def) in style::tag_list().into_iter().enumerate() {
                     let resp = ui.horizontal(|ui| {
                         let (r, _) = ui.allocate_exact_size(vec2(20.0, 18.0), Sense::hover());
                         if let Some(h) = def.highlight {

@@ -1316,7 +1316,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
         if i > 0 && props.space_before > 0.0 {
             ui.add_space(props.space_before * z);
         }
-        let tag_hl = para.tags.iter().find_map(|t| TAGS.get(t.kind).and_then(|d| d.highlight));
+        let tag_hl = para.tags.iter().find_map(|t| crate::style::tag_def(t.kind).and_then(|d| d.highlight));
         let line_h = props.size_pt * PT_TO_PX * z * 1.22;
         let marker = markers[i].clone();
         let pending = if focused { app.pending_fmt } else { None };
@@ -1336,7 +1336,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 ui.add_space(26.0 * z);
             }
             for t in para.tags.iter_mut() {
-                let def = &TAGS[t.kind.min(TAGS.len() - 1)];
+                let def = crate::style::tag_def(t.kind).unwrap_or(&TAGS[0]);
                 if def.icon == TagIcon::Highlight {
                     continue;
                 }

@@ -588,3 +588,35 @@ fn setup_fonts_mac(ctx: &egui::Context) -> bool {
     ctx.set_fonts(fonts);
     true
 }
+
+static CUSTOM_TAGS: std::sync::Mutex<Vec<&'static TagDef>> = std::sync::Mutex::new(Vec::new());
+
+/// Own tags follow the standard ones. The definitions are kept for the whole run (they are tiny).
+pub fn set_custom_tags(list: &[(String, String, Rgb)]) {
+    let mut cur = CUSTOM_TAGS.lock().unwrap();
+    let mut next: Vec<&'static TagDef> = vec![];
+    for (i, (name, glyph, color)) in list.iter().enumerate() {
+        let same = cur.get(i).filter(|d| d.name == name.as_str() && d.color == *color && matches!(d.icon, TagIcon::Glyph(g) if g == glyph.as_str()));
+        next.push(match same {
+            Some(d) => *d,
+            None => {
+                let glyph: &'static str = Box::leak(glyph.clone().into_boxed_str());
+                let name: &'static str = Box::leak(name.clone().into_boxed_str());
+                Box::leak(Box::new(TagDef { name, icon: TagIcon::Glyph(glyph), color: *color, highlight: None }))
+            }
+        });
+    }
+    *cur = next;
+}
+
+pub fn tag_count() -> usize {
+    TAGS.len() + CUSTOM_TAGS.lock().unwrap().len()
+}
+
+pub fn tag_def(kind: usize) -> Option<&'static TagDef> {
+    TAGS.get(kind).or_else(|| CUSTOM_TAGS.lock().unwrap().get(kind - TAGS.len()).copied())
+}
+
+pub fn tag_list() -> Vec<&'static TagDef> {
+    TAGS.iter().chain(CUSTOM_TAGS.lock().unwrap().iter().copied()).collect()
+}
