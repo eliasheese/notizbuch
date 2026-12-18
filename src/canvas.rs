@@ -1608,6 +1608,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                     app.focus = Some((cid, i));
                     app.last_focus = Some((cid, i));
                     out.response.request_focus();
+                    app.menu_rec = para.rec.clone();
                     crate::macos::popup(app.text_menu(cid, i, &para.text, at, style == ParaStyle::Code, para.list == ListKind::Number));
                 }
             }
@@ -2160,6 +2161,7 @@ fn split_lines(mut p: Paragraph, cursor: usize) -> (Vec<Paragraph>, usize, usize
                 list_fmt: p.list_fmt,
                 list_start: if j == 0 { p.list_start } else { 0 },
                 folded: false,
+                rec: if j == 0 { p.rec.clone() } else { None },
             };
             if j > 0 {
                 if p.style.is_heading() {

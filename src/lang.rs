@@ -404,4 +404,5 @@ const TABLE: &[(&str, &str)] = &[
     ("Register zeigen", "Show Tabs"),
     ("Trackpad", "Trackpad"),
     ("Mit zwei Fingern wischen: Zurück / Vor", "Swipe with two fingers: Back / Forward"),
+    ("Aufnahme ab hier abspielen", "Play Recording from Here"),
 ];
