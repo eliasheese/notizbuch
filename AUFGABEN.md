@@ -42,7 +42,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **25** · S · ~~Wort- und Zeichenzähler, Lesezeit~~
 - **26** · M ⭐ · Weblinks mit eigenem Anzeigetext einfügen (⌘K)
 - **27** · M ⭐ · ~~Beim Tippen von [[ Seitentitel vorschlagen~~
-- **28** · S · Zeilenabstand und Absatzabstand einstellbar
+- **28** · S · ~~Zeilenabstand und Absatzabstand einstellbar~~
 - **29** · M · Listen: weitere Symbole und Nummernformate (a, b, c / i, ii), Startnummer festlegen
 - **30** · S · ~~Emoji- und Sonderzeichenauswahl über Menü und Ribbon~~
 - **31** · M · Fußnoten
