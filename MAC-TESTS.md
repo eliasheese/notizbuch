@@ -13,3 +13,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Mehrere Notizfelder auswählen
 - [ ] Auf leerer Fläche einen Rahmen aufziehen: alle berührten Notizfelder bekommen den blauen Rand; Ziehen am Griff eines davon bewegt alle, Rücktaste löscht alle; ⇧-Klick auf die Griffe geht weiterhin (#104)
+
+## Seiten-Tabs
+- [ ] Rechtsklick auf eine Seite › „In neuem Tab öffnen“ (oder Darstellung › „Seite in neuem Tab öffnen“): unter dem Ribbon erscheint eine Tab-Leiste mit beiden Seiten; Klick wechselt, „×“ schließt, beim letzten verbleibenden Tab verschwindet die Leiste; eine andere Seite in der Liste anklicken ersetzt die Seite des aktiven Tabs (#83)
