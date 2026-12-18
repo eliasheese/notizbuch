@@ -161,6 +161,28 @@ pub fn link_ranges(text: &str) -> Vec<(usize, usize, String)> {
     out
 }
 
+/// Like `link_ranges`, plus text carrying a web address of its own.
+pub fn link_ranges_fmt(text: &str, fmt: &[CharFmt]) -> Vec<(usize, usize, String)> {
+    let mut out = link_ranges(text);
+    let mut i = 0;
+    while i < fmt.len() {
+        if let Some(id) = fmt[i].link {
+            let mut j = i;
+            while j < fmt.len() && fmt[j].link == Some(id) {
+                j += 1;
+            }
+            if let Some(u) = crate::model::link_url(id) {
+                out.retain(|(a, b, _)| *b <= i || *a >= j);
+                out.push((i, j, u));
+            }
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
 pub struct JobCtx<'a> {
     pub zoom: f32,
     pub text_color: Color32,
@@ -238,7 +260,7 @@ fn luminance_dark(col: Color32) -> bool {
 pub fn build_job(text: &str, fmt: &[CharFmt], style: ParaStyle, jc: &JobCtx, wrap: f32, lang: u8) -> LayoutJob {
     let mut job = LayoutJob { wrap: egui::text::TextWrapping { max_width: wrap, ..Default::default() }, ..Default::default() };
     let hits = find_ranges(text, jc.search);
-    let links = link_ranges(text);
+    let links = link_ranges_fmt(text, fmt);
     let syntax = if style == ParaStyle::Code && lang > 0 { crate::syntax::colors(text, lang, luminance_dark(jc.text_color)) } else { vec![] };
     let chars: Vec<char> = text.chars().collect();
     if chars.is_empty() {
@@ -352,6 +374,19 @@ mod tests {
         assert_eq!(fuzzy_at(text, "montg besprechung"), Some(23));
         assert_eq!(fuzzy_at(text, "amm"), None);
         assert_eq!(fuzzy_at(text, "Dienstag"), None);
+    }
+
+    #[test]
+    fn link_with_own_text() {
+        let mut para = crate::model::Paragraph::new("siehe Doku hier");
+        let id = crate::model::link_id("https://a.de/x");
+        para.format_range(5, 9, |f| f.link = Some(id));
+        let r = link_ranges_fmt(&para.text, &para.fmt);
+        assert_eq!(r, vec![(5, 9, "https://a.de/x".to_string())]);
+        let json = serde_json::to_string(&para).unwrap();
+        let back: crate::model::Paragraph = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, para);
+        assert!(json.contains("https://a.de/x"));
     }
 
     #[test]

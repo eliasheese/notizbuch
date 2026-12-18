@@ -1262,6 +1262,35 @@ pub fn dialogs(app: &mut App, ctx: &egui::Context) {
             None => {}
         }
     }
+    if let Some(mut d) = app.link_dlg.clone() {
+        let done = alert(ctx, "link_dlg", "Link", "Text und Adresse. Mit ⌘-Klick öffnet sich der Link. Eine Adresse wie page:Seitenname führt zu einer Seite.", |ui| {
+            let r = ui.add(egui::TextEdit::singleline(&mut d.text).hint_text("Angezeigter Text").margin(Margin::symmetric(8.0, 5.0)).desired_width(f32::INFINITY));
+            ui.add_space(4.0);
+            let u = ui.add(egui::TextEdit::singleline(&mut d.url).hint_text("Adresse, z. B. https://…").margin(Margin::symmetric(8.0, 5.0)).desired_width(f32::INFINITY));
+            if !r.has_focus() && !u.has_focus() && !r.lost_focus() && !u.lost_focus() {
+                if d.text.is_empty() { r.request_focus() } else { u.request_focus() }
+            }
+            ui.add_space(8.0);
+            let mut out = alert_buttons(ui, "OK", ButtonKind::Primary);
+            if d.existing && out.is_none() {
+                ui.add_space(2.0);
+                if ui.link("Link entfernen").clicked() {
+                    d.url.clear();
+                    out = Some(true);
+                }
+            }
+            out
+        })
+        .flatten();
+        match done {
+            Some(true) => {
+                app.link_dlg = None;
+                app.apply_link(ctx, d);
+            }
+            Some(false) => app.link_dlg = None,
+            None => app.link_dlg = Some(d),
+        }
+    }
     if let Some((sid, mut text)) = app.group_edit.clone() {
         let done = alert(
             ctx,
