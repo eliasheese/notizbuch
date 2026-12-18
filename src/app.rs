@@ -1697,6 +1697,13 @@ fn open_library(dir: &std::path::Path) -> (Library, crate::store::Store, bool, O
         return match Store::load(dir) {
             Ok(Some((lib, st, broken))) => {
                 crate::extras::daily_backup(dir, &lib, days(&lib));
+                if !lib.settings.git_notebooks.is_empty() {
+                    // Beim Start festhalten, was das letzte Mal übrig blieb; Fehler zeigt „Jetzt festhalten“.
+                    let (dir, lib) = (dir.to_path_buf(), lib.clone());
+                    std::thread::spawn(move || {
+                        crate::gitsync::commit_all(&dir, &lib, &format!("Stand vom {}", chrono::Local::now().format("%d.%m.%Y %H:%M")));
+                    });
+                }
                 let note = (broken > 0).then(|| format!("{broken} Seite(n) ließen sich nicht lesen; die Dateien bleiben unangetastet."));
                 (lib, st, false, note)
             }
