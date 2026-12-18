@@ -2158,6 +2158,14 @@ mod tests {
     }
 
     #[test]
+    fn own_formula_names() {
+        crate::mathtex::set_custom(&[("zzqq".into(), "\\frac{a}{b}".into())]);
+        assert_eq!(t("\\zzqq "), "(a)/(b)");
+        assert_eq!(t("x+\\zzqq "), "x+(a)/(b)");
+        crate::mathtex::set_custom(&[]);
+    }
+
+    #[test]
     fn navigation_and_backspace() {
         assert_eq!(t("1/⌫"), "1");
         assert_eq!(t("1/2↑3"), "(13)/(2)");
