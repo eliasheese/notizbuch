@@ -455,7 +455,7 @@ mod tests {
         let sid = lib.notebooks[0].sections[0].id;
         let page = &mut lib.notebooks[0].sections[0].pages[0];
         page.title = "Streng geheim".into();
-        page.items.push(Container { id: 9000, x: 0.0, y: 0.0, w: 10.0, body: Body::Image { file: "x.png".into(), h: 10.0, text: String::new() } });
+        page.items.push(Container { id: 9000, x: 0.0, y: 0.0, w: 10.0, body: Body::Image { file: "x.png".into(), h: 10.0, text: String::new(), caption: String::new() } });
         let pid = page.id;
         let mut store = Store::default();
         let mut keys = Keys::new();

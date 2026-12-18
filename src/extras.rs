@@ -365,7 +365,7 @@ impl App {
         let (w, body) = match dims {
             Some((iw, ih)) => {
                 let w = (iw as f32).min(600.0);
-                (w, Body::Image { file, h: w * ih as f32 / iw.max(1) as f32, text: String::new() })
+                (w, Body::Image { file, h: w * ih as f32 / iw.max(1) as f32, text: String::new(), caption: String::new() })
             }
             None => (250.0, Body::File { file, name, size: std::fs::metadata(path).map(|m| m.len()).unwrap_or(0) }),
         };
