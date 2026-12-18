@@ -180,15 +180,19 @@ fn contents(app: &mut App, ui: &mut Ui) {
                 });
             });
             row(ui, "Drucken und PDF", |ui| {
-                ui.vertical(|ui| {
-                    mac::switch(ui, &mut s.print_landscape, "Querformat");
-                    mac::switch(ui, &mut s.print_numbers, "Seitenzahlen unten");
-                    mac::switch(ui, &mut s.print_header, "Seitentitel in der Kopfzeile");
-                    egui::ComboBox::from_id_salt("prefs_margin").icon(mac::combo_icon).width(150.0).selected_text(format!("Rand {} pt", s.print_margin)).show_ui(ui, |ui| {
-                        for v in [14u8, 28, 42, 56] {
-                            ui.selectable_value(&mut s.print_margin, v, format!("Rand {v} pt"));
-                        }
-                    });
+                mac::switch(ui, &mut s.print_landscape, "Querformat");
+            });
+            row(ui, "", |ui| {
+                mac::switch(ui, &mut s.print_numbers, "Seitenzahlen unten");
+            });
+            row(ui, "", |ui| {
+                mac::switch(ui, &mut s.print_header, "Seitentitel in der Kopfzeile");
+            });
+            row(ui, "Rand beim Drucken", |ui| {
+                egui::ComboBox::from_id_salt("prefs_margin").icon(mac::combo_icon).width(150.0).selected_text(format!("{} pt", s.print_margin)).show_ui(ui, |ui| {
+                    for v in [14u8, 28, 42, 56] {
+                        ui.selectable_value(&mut s.print_margin, v, format!("{v} pt"));
+                    }
                 });
             });
             row(ui, "Linien neuer Seiten", |ui| {
