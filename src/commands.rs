@@ -114,6 +114,10 @@ pub enum Cmd {
     OpenPage(u64),
     PageLevel(u64, i8),
     PageDuplicate(u64),
+    PageClip(u64, bool),
+    SectionClip(u64, bool),
+    ListPaste,
+    PageExportPdf(u64),
     PageDelete(u64),
     PageCopyLink(u64),
     PageMoveTo(u64, u64),
@@ -135,6 +139,7 @@ pub enum Cmd {
     TableToText,
     StyleSave,
     StyleApply(u8),
+    StyleDelete(u8),
     TextToTable,
     Favorite,
     DuplicateSection(u64),
@@ -309,6 +314,10 @@ impl App {
             own_styles.push(MItem::Sep);
         }
         own_styles.push(item("Aus der Auswahl sichern", Cmd::StyleSave));
+        if !self.lib.settings.styles.is_empty() {
+            let del = self.lib.settings.styles.iter().take(9).enumerate().map(|(i, s)| item(s.name.clone(), Cmd::StyleDelete(i as u8))).collect();
+            own_styles.push(MItem::Sub("Löschen".into(), del));
+        }
         let format = vec![
             MItem::Sub("Eigene Formatvorlagen".into(), own_styles),
             MItem::Sep,
@@ -391,6 +400,9 @@ impl App {
                 }
             }
             Cmd::Redo => self.redo(),
+            Cmd::Cut if self.list_clip_active(ctx) => self.list_cut(),
+            Cmd::Copy if self.list_clip_active(ctx) => self.list_copy(),
+            Cmd::Paste if self.list_clip_active(ctx) && self.clip.is_some() => self.list_paste(),
             Cmd::Cut => self.inject.push(Event::Cut),
             Cmd::Copy => self.inject.push(Event::Copy),
             Cmd::Paste | Cmd::PastePlain => self.paste(ctx),
@@ -438,6 +450,13 @@ impl App {
             Cmd::ThisWeek => self.open_week(),
             Cmd::TableToText => self.table_to_text(),
             Cmd::StyleSave => self.save_style(ctx),
+            Cmd::StyleDelete(i) => {
+                if (i as usize) < self.lib.settings.styles.len() {
+                    let name = self.lib.settings.styles.remove(i as usize).name;
+                    self.menu_dirty = true;
+                    self.status = format!("Formatvorlage „{name}“ gelöscht");
+                }
+            }
             Cmd::StyleApply(i) => self.apply_style(ctx, i as usize),
             Cmd::TextToTable => self.text_to_table(),
             Cmd::ReadAloud => self.read_aloud(),
@@ -620,6 +639,27 @@ impl App {
                     self.remember("Seite umgestuft");
                     let pg = &mut self.lib.notebooks[n].sections[s].pages[p];
                     pg.level = (pg.level as i8 + d).clamp(0, 2) as u8;
+                }
+            }
+            Cmd::PageClip(id, cut) => {
+                if let Some(loc) = self.page_loc(id) {
+                    self.go(loc.0, loc.1, loc.2);
+                    self.list_focus = crate::structure::ListFocus::Page;
+                    if cut { self.list_cut() } else { self.list_copy() }
+                }
+            }
+            Cmd::SectionClip(id, cut) => {
+                if let Some((n, s)) = self.section_loc(id) {
+                    self.go(n, s, 0);
+                    self.list_focus = crate::structure::ListFocus::Section;
+                    if cut { self.list_cut() } else { self.list_copy() }
+                }
+            }
+            Cmd::ListPaste => self.list_paste(),
+            Cmd::PageExportPdf(id) => {
+                if let Some(loc) = self.page_loc(id) {
+                    self.go(loc.0, loc.1, loc.2);
+                    self.export_pdf();
                 }
             }
             Cmd::PageDuplicate(id) => {

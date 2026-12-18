@@ -3,6 +3,24 @@
 use crate::app::App;
 use crate::model::*;
 
+/// Which list ⌘C/⌘X/⌘V act on.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub enum ListFocus {
+    #[default]
+    None,
+    Page,
+    Section,
+}
+
+/// Cut things stay where they are until pasted.
+#[derive(Clone, Debug)]
+pub enum ListClip {
+    CopyPage(Box<Page>),
+    CutPage(u64),
+    CopySection(Box<Section>),
+    CutSection(u64),
+}
+
 /// Wo alles lag, bevor etwas verschoben oder gelöscht wurde. Enthält keine Inhalte, nur Nummern.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Arrangement {
@@ -169,6 +187,133 @@ impl App {
         if let Some(page) = page {
             self.lib.trash.remove(i);
             self.lib.notebooks[n].sections[s].pages.push(page);
+        }
+    }
+
+    // ------------------------------------------------------------ ausschneiden, kopieren, einfügen
+
+    /// ⌘C, ⌘X and ⌘V belong to the page or section list when it was clicked last and no text is being edited.
+    pub fn list_clip_active(&self, ctx: &eframe::egui::Context) -> bool {
+        self.list_focus != ListFocus::None && ctx.memory(|m| m.focused().is_none())
+    }
+
+    pub fn list_copy(&mut self) {
+        match self.list_focus {
+            ListFocus::Page => {
+                let Some(sid) = self.cur_section().map(|s| s.id) else { return };
+                if self.protected(sid) {
+                    self.status = "Seiten geschützter Abschnitte lassen sich nicht kopieren".into();
+                    return;
+                }
+                if let Some(p) = self.cur_page().cloned() {
+                    self.clip = Some(ListClip::CopyPage(Box::new(p)));
+                    self.status = "Seite kopiert – ⌘V fügt sie ein".into();
+                }
+            }
+            ListFocus::Section => {
+                let Some(sec) = self.cur_section().cloned() else { return };
+                if self.protected(sec.id) {
+                    self.status = "Geschützte Abschnitte lassen sich nicht kopieren".into();
+                    return;
+                }
+                self.clip = Some(ListClip::CopySection(Box::new(sec)));
+                self.status = "Abschnitt kopiert – ⌘V fügt ihn ein".into();
+            }
+            ListFocus::None => {}
+        }
+    }
+
+    /// Cutting only marks; the page or section moves when it is pasted, so nothing is lost on the way.
+    pub fn list_cut(&mut self) {
+        match self.list_focus {
+            ListFocus::Page => {
+                if let Some(id) = self.cur_page().map(|p| p.id) {
+                    self.clip = Some(ListClip::CutPage(id));
+                    self.status = "Seite ausgeschnitten – ⌘V fügt sie an anderer Stelle ein".into();
+                }
+            }
+            ListFocus::Section => {
+                if let Some(id) = self.cur_section().map(|s| s.id) {
+                    self.clip = Some(ListClip::CutSection(id));
+                    self.status = "Abschnitt ausgeschnitten – ⌘V fügt ihn an anderer Stelle ein".into();
+                }
+            }
+            ListFocus::None => {}
+        }
+    }
+
+    pub fn list_paste(&mut self) {
+        let Some(clip) = self.clip.clone() else {
+            self.status = "Nichts zum Einsetzen: erst eine Seite oder einen Abschnitt kopieren".into();
+            return;
+        };
+        let (n, s) = (self.nb, self.sec);
+        let Some(target) = self.lib.notebooks.get(n).and_then(|nb| nb.sections.get(s)).map(|x| x.id) else { return };
+        match clip {
+            ListClip::CopyPage(_) | ListClip::CutPage(_) if self.protected(target) || self.is_locked(target) => {
+                self.status = "In geschützte Abschnitte lässt sich nichts einsetzen".into();
+            }
+            ListClip::CopyPage(page) => {
+                let mut copy = *page;
+                copy.id = self.lib.new_id();
+                for c in copy.items.iter_mut() {
+                    c.id = self.lib.new_id();
+                }
+                copy.level = 0;
+                self.remember("Seite eingesetzt");
+                let at = (self.page + 1).min(self.lib.notebooks[n].sections[s].pages.len());
+                self.lib.notebooks[n].sections[s].pages.insert(at, copy);
+                self.go(n, s, at);
+                self.status = "Seite eingesetzt".into();
+            }
+            ListClip::CutPage(id) => {
+                let Some((pn, ps, pp)) = self.lib.find_page(id) else {
+                    self.clip = None;
+                    return;
+                };
+                if self.protected(self.lib.notebooks[pn].sections[ps].id) {
+                    self.status = "Seiten geschützter Abschnitte lassen sich nur über „Verschieben nach“ bewegen".into();
+                    return;
+                }
+                if (pn, ps) == (n, s) {
+                    self.status = "Die Seite liegt schon in diesem Abschnitt".into();
+                    return;
+                }
+                self.remember("Seite verschoben");
+                if self.move_page((pn, ps, pp), (n, s)) {
+                    let last = self.lib.notebooks[n].sections[s].pages.len() - 1;
+                    self.go(n, s, last);
+                    self.clip = None;
+                    self.status = "Seite eingesetzt".into();
+                } else {
+                    self.moves.pop();
+                }
+            }
+            ListClip::CopySection(sec) => {
+                let mut copy = self.copy_section(*sec);
+                self.remember("Abschnitt eingesetzt");
+                copy.name = format!("{} (Kopie)", copy.name);
+                self.lib.notebooks[n].sections.insert(s + 1, copy);
+                self.go(n, s + 1, 0);
+                self.status = "Abschnitt eingesetzt".into();
+            }
+            ListClip::CutSection(id) => {
+                let Some((pn, ps)) = section_at(&self.lib, id) else {
+                    self.clip = None;
+                    return;
+                };
+                if (pn, ps) == (n, s) || pn == n {
+                    self.status = "Der Abschnitt liegt schon in diesem Notizbuch".into();
+                    return;
+                }
+                self.remember("Abschnitt verschoben");
+                let sec = self.lib.notebooks[pn].sections.remove(ps);
+                let at = s + 1;
+                self.lib.notebooks[n].sections.insert(at, sec);
+                self.go(n, at, 0);
+                self.clip = None;
+                self.status = "Abschnitt eingesetzt".into();
+            }
         }
     }
 
