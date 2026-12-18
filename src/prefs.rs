@@ -119,6 +119,9 @@ fn contents(app: &mut App, ui: &mut Ui) {
             row(ui, "Rahmen der Notizfelder", |ui| {
                 mac::switch(ui, &mut s.always_show_containers, "Immer anzeigen");
             });
+            row(ui, "Gesperrte Abschnitte", |ui| {
+                mac::switch(ui, &mut s.hide_locked_names, "Namen in der Liste verbergen");
+            });
             row(ui, "Menüleiste", |ui| {
                 mac::switch(ui, &mut s.menubar_icon, "Symbol für schnelle Notiz");
             });
