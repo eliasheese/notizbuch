@@ -283,6 +283,9 @@ pub struct App {
     pub pending_cmd: Option<crate::commands::Cmd>,
     /// Pages shown in extra windows of this same program.
     pub windows: Vec<u64>,
+    /// Paragraphs of one note selected as a whole: (note, first, last).
+    pub para_sel: Option<(u64, usize, usize)>,
+    pub press_para: Option<(u64, usize)>,
     pub dock_t: f64,
     /// Videos whose first picture could not be made.
     pub failed_posters: std::collections::BTreeSet<String>,
@@ -471,6 +474,8 @@ impl App {
             store,
             keys: Default::default(),
             windows: vec![],
+            para_sel: None,
+            press_para: None,
             dock_t: -100.0,
             failed_posters: Default::default(),
             ink_seen: ((0, 0), 0.0, true),
@@ -1144,7 +1149,16 @@ impl App {
     }
 
     pub fn apply_char(&mut self, ctx: &egui::Context, op: CharOp) {
-        let targets: Vec<(u64, usize, usize, usize)> = if let Some((cid, pi)) = self.target_para() {
+        let across = self.para_sel.and_then(|(cid, a, b)| {
+            let page = self.cur_page()?;
+            match page.items.iter().find(|c| c.id == cid).map(|c| &c.body) {
+                Some(Body::Text { paras }) if b < paras.len() => Some((a..=b).map(|i| (cid, i, 0, paras[i].char_len())).collect::<Vec<_>>()),
+                _ => None,
+            }
+        });
+        let targets: Vec<(u64, usize, usize, usize)> = if let Some(t) = across {
+            t
+        } else if let Some((cid, pi)) = self.target_para() {
             let len = self.with_para(cid, pi, |p| p.char_len()).unwrap_or(0);
             let (a, b) = self.selection(ctx, cid, pi, len);
             if a == b {
@@ -1234,6 +1248,14 @@ impl App {
     }
 
     pub fn apply_para(&mut self, f: impl Fn(&mut Paragraph)) {
+        if let Some((cid, a, b)) = self.para_sel {
+            if let Some(Body::Text { paras }) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|c| c.id == cid)).map(|c| &mut c.body) {
+                for p in paras.iter_mut().take(b + 1).skip(a) {
+                    f(p);
+                }
+            }
+            return;
+        }
         if let Some((cid, pi)) = self.target_para() {
             self.with_para(cid, pi, f);
             self.refocus();

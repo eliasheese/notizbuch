@@ -1234,6 +1234,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
     }
     let hidden = folded_away(paras);
     let mut act: Option<ParaAct> = None;
+    let mut rects: Vec<(usize, Rect)> = vec![];
     let search = if app.right == crate::app::RightPanel::Search { app.search_text() } else { String::new() };
 
     for i in 0..n {
@@ -1666,6 +1667,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 }
             }
         });
+        rects.push((i, row.response.rect));
         if para.style.outline_level().is_some() && !app.printing && i + 1 < n {
             let r = row.response.rect;
             let hit = Rect::from_min_size(pos2(r.left() - 18.0 * z, r.top()), vec2(16.0 * z, 20.0 * z));
@@ -1692,6 +1694,10 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             ]));
             ui.painter().text(badge.center(), egui::Align2::CENTER_CENTER, symbol, FontId::proportional(10.5 * z), Color32::WHITE);
         }
+    }
+
+    if !app.printing {
+        select_across(app, ui, cid, paras, &rects, &mut act.is_some());
     }
 
     match act {
@@ -1722,6 +1728,111 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             app.want_focus = Some(FocusReq { cid, para: j, cursor: None });
         }
         None => {}
+    }
+}
+
+/// Selecting over several paragraphs of one note: drag from one paragraph into another, or ⇧-click in another one.
+/// The paragraphs in between are highlighted as a whole; copy, cut, delete, typing and formatting work on all of them.
+fn select_across(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, rects: &[(usize, Rect)], busy: &mut bool) {
+    let ctx = ui.ctx().clone();
+    let (pos, down, pressed, shift) = ctx.input(|i| (i.pointer.interact_pos(), i.pointer.primary_down(), i.pointer.primary_pressed(), i.modifiers.shift));
+    let at = |p: egui::Pos2| rects.iter().find(|(_, r)| p.y >= r.top() && p.y <= r.bottom() && p.x >= r.left() - 30.0 && p.x <= r.right() + 30.0).map(|(i, _)| *i);
+    let n = paras.len();
+    if pressed {
+        let hit = pos.and_then(at);
+        let shifted = shift && hit.is_some();
+        if let (true, Some(j)) = (shifted, hit) {
+            // ⇧-click: from the paragraph that has the caret to this one.
+            let from = app.focus.or(app.last_focus).filter(|f| f.0 == cid).map(|f| f.1).or(app.para_sel.filter(|s| s.0 == cid).map(|s| s.1));
+            if let Some(k) = from.filter(|k| *k != j) {
+                app.para_sel = Some((cid, k.min(j), k.max(j)));
+                ctx.memory_mut(|m| m.surrender_focus(Id::new(("para", cid, j))));
+            }
+        } else if app.para_sel.is_some_and(|s| s.0 == cid) {
+            app.para_sel = None;
+        }
+        match hit {
+            Some(k) => app.press_para = Some((cid, k)),
+            None if app.press_para.is_some_and(|p| p.0 == cid) => app.press_para = None,
+            None => {}
+        }
+    }
+    if !down {
+        if app.press_para.is_some_and(|p| p.0 == cid) && !pressed {
+            app.press_para = None;
+        }
+    } else if let (Some((pc, k)), Some(p)) = (app.press_para, pos) {
+        if pc == cid {
+            if let Some(j) = at(p) {
+                if j != k {
+                    app.para_sel = Some((cid, k.min(j), k.max(j)));
+                    for q in 0..n {
+                        ctx.memory_mut(|m| m.surrender_focus(Id::new(("para", cid, q))));
+                    }
+                } else if app.para_sel.is_some_and(|s| s.0 == cid) {
+                    app.para_sel = None;
+                }
+            }
+        }
+    }
+    let Some((sc, a, b)) = app.para_sel else { return };
+    if sc != cid {
+        return;
+    }
+    if b >= n {
+        app.para_sel = None;
+        return;
+    }
+    let acc = crate::mac::pal().accent;
+    for (i, r) in rects {
+        if *i >= a && *i <= b {
+            ui.painter().rect_filled(r.expand2(vec2(4.0, 0.0)), 3.0, acc.gamma_multiply(0.22));
+        }
+    }
+    // Keys: only while no text field has the keyboard.
+    if ctx.memory(|m| m.focused().is_some()) || *busy {
+        return;
+    }
+    let plain = |paras: &[Paragraph]| paras[a..=b].iter().map(|p| resolve(&p.text, &app.maths, |r| math::to_text(r))).collect::<Vec<_>>().join("\n");
+    let events = ctx.input(|i| i.events.clone());
+    let mut copy = false;
+    let mut cut = false;
+    let mut del = false;
+    let mut typed = String::new();
+    let mut esc = false;
+    for e in &events {
+        match e {
+            egui::Event::Copy => copy = true,
+            egui::Event::Cut => cut = true,
+            egui::Event::Key { key: Key::Backspace | Key::Delete, pressed: true, modifiers, .. } if !modifiers.command => del = true,
+            egui::Event::Key { key: Key::Escape, pressed: true, .. } => esc = true,
+            egui::Event::Text(t) if !t.chars().all(char::is_control) => typed.push_str(t),
+            _ => {}
+        }
+    }
+    if copy || cut {
+        let text = plain(paras);
+        app.copied_tex = String::new();
+        ctx.copy_text(text);
+    }
+    if esc {
+        app.para_sel = None;
+    }
+    if cut || del || !typed.is_empty() {
+        ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Cut | egui::Event::Text(_) | egui::Event::Key { key: Key::Backspace | Key::Delete, .. })));
+        paras.drain(a..=b);
+        let mut at_i = a;
+        if !typed.is_empty() {
+            paras.insert(a, Paragraph::new(&typed));
+        } else if paras.is_empty() {
+            paras.push(Paragraph::new(""));
+            at_i = 0;
+        }
+        let at_i = at_i.min(paras.len() - 1);
+        let cursor = if typed.is_empty() { 0 } else { typed.chars().count() };
+        app.want_focus = Some(FocusReq { cid, para: at_i, cursor: Some(cursor) });
+        app.para_sel = None;
+        *busy = true;
     }
 }
 
