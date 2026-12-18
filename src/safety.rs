@@ -34,6 +34,46 @@ impl App {
         }
     }
 
+    /// Daily backups (named by date) that still hold the readable pages of a section that is protected now.
+    pub fn plaintext_backups(&self) -> Vec<std::path::PathBuf> {
+        let protected: BTreeSet<u64> = self.lib.notebooks.iter().flat_map(|n| &n.sections).map(|s| s.id).filter(|s| self.protected(*s)).collect();
+        let mut out = vec![];
+        if protected.is_empty() {
+            return out;
+        }
+        for e in std::fs::read_dir(self.data_dir.join("sicherungen")).into_iter().flatten().flatten() {
+            let path = e.path();
+            let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+            let dated = path.extension().is_some_and(|x| x == "json") && stem.len() == 10 && stem.chars().filter(|c| *c == '-').count() == 2 && stem.chars().all(|c| c.is_ascii_digit() || c == '-');
+            if !dated {
+                continue;
+            }
+            let Some(lib) = std::fs::read(&path).ok().and_then(|d| serde_json::from_slice::<Library>(&d).ok()) else { continue };
+            if lib.notebooks.iter().flat_map(|n| &n.sections).any(|s| protected.contains(&s.id) && !s.pages.is_empty()) {
+                out.push(path);
+            }
+        }
+        out
+    }
+
+    /// Asks, then deletes those backups (they were made before the section got its password).
+    pub fn remove_plaintext_backups(&mut self) {
+        let list = self.plaintext_backups();
+        if list.is_empty() {
+            self.status = "Keine unverschlüsselten Sicherungen geschützter Abschnitte gefunden".into();
+            return;
+        }
+        let ok = rfd::MessageDialog::new()
+            .set_title("Alte Sicherungen entfernen?")
+            .set_description(format!("{} Tagessicherung(en) enthalten Seiten geschützter Abschnitte unverschlüsselt. Sie werden gelöscht; die heutigen Sicherungen entstehen neu und enthalten nur Verschlüsseltes.", list.len()))
+            .set_buttons(rfd::MessageButtons::OkCancel)
+            .show();
+        if matches!(ok, rfd::MessageDialogResult::Ok) {
+            let n = list.iter().filter(|p| std::fs::remove_file(p).is_ok()).count();
+            self.status = format!("{n} alte Sicherung(en) entfernt");
+        }
+    }
+
     pub fn check_library(&mut self) {
         let now = self.last_save;
         self.autosave(now, true);

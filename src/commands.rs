@@ -811,7 +811,8 @@ impl App {
             Cmd::SectionPassword(id) => {
                 self.pw_repeat.clear();
                 self.pw_entry.clear();
-                self.pw_dialog = Some((id, String::new(), false));
+                let hint = self.lib.secmeta.get(&id).map(|m| m.hint.clone()).unwrap_or_default();
+                self.pw_dialog = Some((id, hint, false));
             }
             Cmd::SectionTemplate(id, key) => {
                 self.status = if key.is_some() { "Neue Seiten dieses Abschnitts beginnen mit der Vorlage".into() } else { "Neue Seiten bleiben leer".into() };
