@@ -2291,6 +2291,7 @@ impl App {
         }
         // Only notes and cells can hold formulas, not titles or the search field.
         crate::style::set_default_font(self.lib.settings.default_font, self.lib.settings.default_size);
+        crate::mathtex::set_custom(&self.lib.settings.formula_keys);
         if crate::lang::english() != self.lib.settings.english {
             crate::lang::set_english(self.lib.settings.english);
             self.menu_dirty = true;

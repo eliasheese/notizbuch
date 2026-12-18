@@ -215,7 +215,26 @@ fn symbol(name: &str) -> Option<char> {
 }
 
 /// What `\name` inserts, as LaTeX with empty fields.
+static CUSTOM: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+
+/// Sets the user's own formula names (letters only); called whenever the settings change.
+pub fn set_custom(keys: &[(String, String)]) {
+    let ok: Vec<(String, String)> = keys.iter().filter(|(n, t)| !n.is_empty() && !t.trim().is_empty() && n.chars().all(|c| c.is_ascii_alphabetic())).cloned().collect();
+    if let Ok(mut g) = CUSTOM.lock() {
+        if *g != ok {
+            *g = ok;
+        }
+    }
+}
+
+fn custom_tex(name: &str) -> Option<String> {
+    CUSTOM.lock().ok()?.iter().find(|(n, _)| n == name).map(|(_, t)| t.clone())
+}
+
 pub fn command_tex(name: &str) -> Option<String> {
+    if let Some(t) = custom_tex(name) {
+        return Some(t);
+    }
     if let Some((_, t)) = ALIASES.iter().find(|(n, _)| *n == name) {
         return Some(t.to_string());
     }

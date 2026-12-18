@@ -976,6 +976,9 @@ pub struct Settings {
     /// Saved formulas (LaTeX) to insert again.
     #[serde(default)]
     pub fav_formulas: Vec<String>,
+    /// Own short names for saved formulas: (name, LaTeX); `\name` plus space types the formula.
+    #[serde(default)]
+    pub formula_keys: Vec<(String, String)>,
     /// Plugins that the user allowed to run.
     #[serde(default)]
     pub trusted_plugins: Vec<String>,
@@ -1095,6 +1098,7 @@ impl Default for Settings {
             print_numbers: false,
             print_header: false,
             fav_formulas: vec![],
+            formula_keys: vec![],
             ribbon_folded: false,
             menubar_icon: false,
             english: false,
