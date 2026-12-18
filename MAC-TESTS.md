@@ -26,3 +26,5 @@
 - [ ] **Seite einbetten (#186)**: Rechtsklick auf eine andere Seite in der Seitenliste › „In der geöffneten Seite einbetten“: ein Kasten mit Titel und Anfang des Textes der anderen Seite erscheint; Klick darauf öffnet sie, Änderungen dort zeigen sich im Kasten. Liegt die Seite in einem gesperrten Abschnitt, steht ein Hinweis statt Text.
 
 - [ ] **Lineal (#43)**: Zeichnen › „Lineal“ (oder Einfügen-Menü): ein Lineal mit Millimeterskala erscheint. Mit der Maus (oder Stift) in der Mitte verschieben, am blauen Punkt rechts drehen (rastet sanft bei 0°/45°/90°, ⇧ auf 15°, Winkel wird angezeigt). Mit dem Stift am oberen oder unteren Rand ansetzen und ziehen: die Linie wird gerade am Rand entlang. Nochmal „Lineal“ blendet es aus. Ein Geodreieck gibt es noch nicht.
+
+- [ ] **Zellbereich markieren (#36)**: In einer Tabelle von einer Zelle in eine andere ziehen: der Bereich ist blau. ⌘C kopiert ihn als Tabulator-Text (lässt sich in Numbers/Excel einsetzen), ⌘X und ⌫ leeren die Zellen, ⌘V mit Tabellentext aus Numbers/Excel füllt ab der ersten markierten Zelle; Esc oder Klick hebt auf. Das Markieren innerhalb einer Zelle bleibt wie gehabt.
