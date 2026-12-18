@@ -33,6 +33,7 @@ impl App {
 
     /// Crops or flips a picture into a new file (the old one stays for undo); the width stays, the height follows.
     pub fn edit_image(&mut self, cid: u64, op: &str) {
+        self.push_page_undo();
         let Some(file) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == cid)).and_then(|c| match &c.body {
             Body::Image { file, .. } => Some(file.clone()),
             _ => None,
@@ -77,6 +78,7 @@ impl App {
 
     /// Makes a picture bigger or smaller, keeping its proportions.
     pub fn scale_image(&mut self, cid: u64, f: f32) {
+        self.push_page_undo();
         if let Some(c) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|c| c.id == cid)) {
             let w = (c.w * f).clamp(40.0, 4000.0);
             let f = w / c.w.max(1.0);
@@ -95,6 +97,7 @@ impl App {
 
     /// Dreht ein Bild um 90° nach rechts. Die alte Datei bleibt liegen, damit Rückgängig geht.
     pub fn rotate_image(&mut self, cid: u64) {
+        self.push_page_undo();
         let Some((file, w, h)) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == cid)).and_then(|c| match &c.body {
             Body::Image { file, h, .. } => Some((file.clone(), c.w, *h)),
             _ => None,
