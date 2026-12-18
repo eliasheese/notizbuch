@@ -52,6 +52,7 @@ fn slash_items() -> Vec<(&'static str, &'static str, Pick)> {
         ("Aufgabe", "todo kästchen", Pick::Task),
         ("Tabelle", "table", Pick::Run(Cmd::InsertTable)),
         ("Bild …", "foto", Pick::Run(Cmd::InsertImage)),
+        ("Bildschirmfoto aufnehmen …", "screenshot", Pick::Run(Cmd::Screenshot)),
         ("Formel", "mathe gleichung", Pick::Run(Cmd::InsertFormula)),
         ("Funktionsgraph", "graph plot", Pick::Run(Cmd::InsertGraph)),
         ("Trennlinie", "linie", Pick::Run(Cmd::InsertRule)),
