@@ -768,6 +768,9 @@ pub struct CardLook {
     pub bright: i8,
     #[serde(default)]
     pub contrast: i8,
+    /// Website on the page: 0 free, 1 stay on the same site, 2 no links followed at all.
+    #[serde(default)]
+    pub web_nav: u8,
 }
 
 impl CardLook {
