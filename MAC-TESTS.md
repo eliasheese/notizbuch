@@ -19,3 +19,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Vorlagen verwalten
 - [ ] Einstellungen › Seiten › „Eigene Vorlagen“: umbenennen und mit „−“ löschen; die Vorlagenliste unter Einfügen/Neue Seite zeigt die neuen Namen (#101 teilweise)
+
+## Bildunterschriften
+- [ ] Bild anklicken: darunter erscheint „Bildunterschrift“ zum Tippen; mit Text bleibt sie immer sichtbar, Bild ziehen und vergrößern nimmt sie mit, Suche findet sie (#55)

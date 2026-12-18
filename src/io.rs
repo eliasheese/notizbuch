@@ -23,7 +23,7 @@ impl App {
         let h = w * ih as f32 / iw.max(1) as f32;
         let needs_ocr = text.trim().is_empty();
         let page = self.cur_page_mut()?;
-        page.items.push(Container { id: cid, x: 48.0, y, w, body: Body::Image { file: file.clone(), h, text } });
+        page.items.push(Container { id: cid, x: 48.0, y, w, body: Body::Image { file: file.clone(), h, text, caption: String::new() } });
         let pid = page.id;
         if needs_ocr {
             self.recognize(pid, cid, png.to_vec());

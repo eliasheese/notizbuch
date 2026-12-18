@@ -304,6 +304,9 @@ pub enum Body {
         /// Words found in the picture, for the search.
         #[serde(default, skip_serializing_if = "String::is_empty")]
         text: String,
+        /// Caption below the picture.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        caption: String,
     },
     /// A function plot.
     Graph {
@@ -375,7 +378,7 @@ impl Container {
         match &self.body {
             Body::Text { paras } => resolve(&paras.iter().map(|p| p.text.as_str()).collect::<Vec<_>>().join("\n"), maths, |r| crate::math::to_text(r)),
             Body::Table { cells, .. } => resolve(&cells.iter().map(|r| r.join("\t")).collect::<Vec<_>>().join("\n"), maths, |r| crate::math::to_text(r)),
-            Body::Image { text, .. } => text.clone(),
+            Body::Image { text, caption, .. } => format!("{caption} {text}").trim().to_string(),
             Body::Graph { expr, .. } => expr.clone(),
             Body::File { name, .. } => name.clone(),
             Body::Math { row } => crate::math::to_text(row),
