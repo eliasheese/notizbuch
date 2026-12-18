@@ -80,7 +80,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **54** · S ⭐ · ~~Bild per Doppelklick groß ansehen~~
 - **55** · S · ~~Bildunterschriften~~
 - **56** · M · Bild als Seitenhintergrund festlegen und darauf schreiben
-- **57** · M · Vorschau für Anhänge (PDF, Bild) direkt auf der Seite, Quick Look mit Leertaste
+- **57** · M · ~~Vorschau für Anhänge (PDF, Bild) direkt auf der Seite, Quick Look mit Leertaste~~
 - **58** · S ⭐ · Bildschirmfoto direkt aus der App aufnehmen und einfügen
 - **59** · S · ~~Große Bilder beim Einfügen verkleinern (abschaltbar)~~
 - **60** · M · ~~Nicht mehr verwendete Bilder und Anhänge finden und aufräumen~~
