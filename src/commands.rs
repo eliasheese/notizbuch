@@ -206,9 +206,10 @@ impl App {
             item("Markdown-Ordner als Abschnitt importieren …", Cmd::ImportMarkdownFolder),
             item("Sicherung importieren …", Cmd::ImportBackup),
             MItem::Sep,
+            keyed("Seite als PDF exportieren …", Cmd::ExportPdf, "e", CMD | SHIFT),
             MItem::Sub(
                 "Exportieren".into(),
-                vec![keyed("Als PDF …", Cmd::ExportPdf, "e", CMD | SHIFT), item("Als Markdown …", Cmd::ExportMd), item("Als Webseite …", Cmd::ExportHtml), item("Als Text …", Cmd::ExportTxt), item("Als Bild (PNG) …", Cmd::ExportPng), MItem::Sep, item("Abschnitt als PDF …", Cmd::ExportManyPdf(false)), item("Notizbuch als PDF …", Cmd::ExportManyPdf(true)), item("Abschnitt als Markdown …", Cmd::ExportMany(false, false)), item("Abschnitt als Webseite …", Cmd::ExportMany(false, true)), item("Notizbuch als Markdown …", Cmd::ExportMany(true, false)), item("Notizbuch als Webseite …", Cmd::ExportMany(true, true))],
+                vec![item("Seite als PDF …", Cmd::ExportPdf), item("Als Markdown …", Cmd::ExportMd), item("Als Webseite …", Cmd::ExportHtml), item("Als Text …", Cmd::ExportTxt), item("Als Bild (PNG) …", Cmd::ExportPng), MItem::Sep, item("Abschnitt als PDF …", Cmd::ExportManyPdf(false)), item("Notizbuch als PDF …", Cmd::ExportManyPdf(true)), item("Abschnitt als Markdown …", Cmd::ExportMany(false, false)), item("Abschnitt als Webseite …", Cmd::ExportMany(false, true)), item("Notizbuch als Markdown …", Cmd::ExportMany(true, false)), item("Notizbuch als Webseite …", Cmd::ExportMany(true, true))],
             ),
             item("Sicherung speichern …", Cmd::Backup),
             item("Sicherung mit Bildern und Anhängen (ZIP) …", Cmd::FullBackup),
@@ -858,7 +859,7 @@ impl App {
     }
 
     /// The context menu inside a paragraph: spelling first, then editing.
-    pub fn text_menu(&mut self, cid: u64, pi: usize, text: &str, at: usize) -> Vec<MItem> {
+    pub fn text_menu(&mut self, cid: u64, pi: usize, text: &str, at: usize, code: bool) -> Vec<MItem> {
         let mut m = vec![];
         if self.lib.settings.spellcheck {
             if let Some((a, b)) = self.misspelled(text).into_iter().find(|(a, b)| at >= *a && at <= *b) {
@@ -874,7 +875,8 @@ impl App {
                 m.push(MItem::Sep);
             }
         }
-        if self.code_block(cid, pi).is_some() {
+        // `code` comes from the caller: while a page is drawn it is not in the library to look up.
+        if code {
             m.push(item("Code kopieren", Cmd::CodeCopy(cid, pi)));
             m.push(MItem::Sub("Code-Sprache".into(), crate::syntax::LANGS.iter().enumerate().map(|(i, n)| item(*n, Cmd::CodeLang(cid, pi, i as u8))).collect()));
             m.push(MItem::Sep);
