@@ -865,6 +865,15 @@ pub struct Settings {
     /// Line spacing factor of all text; 1.0 is the font's own.
     #[serde(default = "one")]
     pub line_spacing: f32,
+    /// Printing and PDF: sheet turned sideways, margin in points, page numbers, title in the header.
+    #[serde(default)]
+    pub print_landscape: bool,
+    #[serde(default = "margin28")]
+    pub print_margin: u8,
+    #[serde(default)]
+    pub print_numbers: bool,
+    #[serde(default)]
+    pub print_header: bool,
     #[serde(default = "yes")]
     pub spellcheck: bool,
     /// `* `, `- `, `+ ` and `1. ` start a list.
@@ -930,6 +939,9 @@ pub struct Settings {
     pub ribbon_labels: bool,
 }
 
+fn margin28() -> u8 {
+    28
+}
 fn eleven() -> f32 {
     11.0
 }
@@ -957,6 +969,10 @@ impl Default for Settings {
             default_size: 11.0,
             default_zoom: 1.0,
             line_spacing: 1.0,
+            print_landscape: false,
+            print_margin: 28,
+            print_numbers: false,
+            print_header: false,
             spellcheck: true,
             auto_lists: true,
             auto_calc: true,
