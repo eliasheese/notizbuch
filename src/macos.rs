@@ -142,7 +142,7 @@ mod imp {
     static WEBS_SEEN: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 
     /// Shows a web view at `rect` (x, y, width, height in window points, from the top left).
-    pub fn web_view(id: u64, url: &str, rect: [f32; 4]) {
+    pub fn web_view(id: u64, url: &str, rect: [f32; 4], nav: u8) {
         use objc2_foundation::{NSPoint, NSRect, NSSize};
         let local = url.starts_with("file://");
         if !(local || url.starts_with("https://") || url.starts_with("http://")) {
@@ -166,7 +166,8 @@ mod imp {
             let y = if flipped { rect[1] as f64 } else { bounds.size.height - rect[1] as f64 - rect[3] as f64 };
             let frame = NSRect::new(NSPoint::new(rect[0] as f64, y), NSSize::new(rect[2].max(10.0) as f64, rect[3].max(10.0) as f64));
             let mut webs = WEBS.lock().unwrap();
-            let view = match webs.iter().find(|w| w.0 == id && w.2 == url) {
+            let key = format!("{url}\u{1}{nav}");
+            let view = match webs.iter().find(|w| w.0 == id && w.2 == key) {
                 Some(w) => w.1 as *mut AnyObject,
                 None => {
                     // The address changed or the view is new: a fresh one.
@@ -177,6 +178,14 @@ mod imp {
                     }
                     let config: *mut AnyObject = msg_send![class!(WKWebViewConfiguration), new];
                     let alloc: *mut AnyObject = msg_send![class!(WKWebView), alloc];
+                    if nav > 0 && !local {
+                        // Keeps clicks from leaving: 1 only links of the same site, 2 no link or form at all.
+                        let js = format!("(function(p){{function stop(e){{e.preventDefault();e.stopPropagation();}}document.addEventListener('click',function(e){{var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;if(p==2||a.hostname!==location.hostname)stop(e);}},true);document.addEventListener('submit',function(e){{if(p==2)stop(e);}},true);if(p==2)window.open=function(){{return null;}};}})({nav});");
+                        let script: *mut AnyObject = msg_send![class!(WKUserScript), alloc];
+                        let script: *mut AnyObject = msg_send![script, initWithSource: &*NSString::from_str(&js), injectionTime: 0isize, forMainFrameOnly: false];
+                        let ucc: *mut AnyObject = msg_send![config, userContentController];
+                        let _: () = msg_send![ucc, addUserScript: script];
+                    }
                     let v: *mut AnyObject = msg_send![alloc, initWithFrame: frame, configuration: config];
                     if v.is_null() {
                         return;
@@ -185,14 +194,23 @@ mod imp {
                     if !nsurl.is_null() {
                         if local {
                             // A video file of the notebook: the web view plays it with its own controls.
-                            let _: *mut AnyObject = msg_send![v, loadFileURL: nsurl, allowingReadAccessToURL: nsurl];
+                            // Own page around the video: a bare video document sits off-centre in a small view.
+                            let page = std::env::temp_dir().join(format!("notizbuch-video-{id}.html"));
+                            let html = format!("<!DOCTYPE html><html><body style=\"margin:0;background:#000;overflow:hidden\"><video src=\"{url}\" controls autoplay playsinline style=\"position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain\"></video></body></html>");
+                            let wrapper: *mut AnyObject = if std::fs::write(&page, html).is_ok() {
+                                msg_send![class!(NSURL), fileURLWithPath: &*NSString::from_str(&page.to_string_lossy())]
+                            } else {
+                                nsurl
+                            };
+                            let root: *mut AnyObject = msg_send![class!(NSURL), fileURLWithPath: &*NSString::from_str("/")];
+                            let _: *mut AnyObject = msg_send![v, loadFileURL: wrapper, allowingReadAccessToURL: root];
                         } else {
                             let req: *mut AnyObject = msg_send![class!(NSURLRequest), requestWithURL: nsurl];
                             let _: *mut AnyObject = msg_send![v, loadRequest: req];
                         }
                     }
                     let _: () = msg_send![content, addSubview: v];
-                    webs.push((id, v as usize, url.to_string()));
+                    webs.push((id, v as usize, key));
                     // Keep at most a few alive.
                     while webs.len() > 6 {
                         let old = webs.remove(0).1 as *mut AnyObject;
@@ -205,6 +223,27 @@ mod imp {
             let _: () = msg_send![view, setFrame: frame];
             let _: () = msg_send![view, setHidden: false];
             WEBS_SEEN.lock().unwrap().push(id);
+        }
+    }
+
+    /// Back (0), forward (1) or reload (2) in the web view of a note.
+    pub fn web_do(id: u64, op: u8) {
+        let webs = WEBS.lock().unwrap();
+        if let Some(w) = webs.iter().find(|w| w.0 == id) {
+            let v = w.1 as *mut AnyObject;
+            unsafe {
+                match op {
+                    0 => {
+                        let _: *mut AnyObject = msg_send![v, goBack];
+                    }
+                    1 => {
+                        let _: *mut AnyObject = msg_send![v, goForward];
+                    }
+                    _ => {
+                        let _: *mut AnyObject = msg_send![v, reload];
+                    }
+                }
+            }
         }
     }
 
@@ -1005,7 +1044,8 @@ mod other {
     pub fn set_dock_items(_: Vec<(String, Cmd)>) {}
     pub fn set_status_item(_: bool) {}
     pub fn set_status_recent(_: Vec<(String, Cmd)>) {}
-    pub fn web_view(_: u64, _: &str, _: [f32; 4]) {}
+    pub fn web_view(_: u64, _: &str, _: [f32; 4], _: u8) {}
+    pub fn web_do(_: u64, _: u8) {}
     pub fn web_end_frame() {}
     pub fn activate() {}
     pub fn install_delegate_hooks() {}

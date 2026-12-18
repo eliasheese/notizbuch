@@ -2,14 +2,6 @@
 
 (Alles bisher Gemergte ist am Mac bestätigt, außer den Punkten unten.)
 
-- [ ] Tab-Fokusring (#136): zeigt sich jetzt auch an Zeilen der Seitenleiste und Seitenliste, an den Reitern (Datei, Start …) und an allen Knöpfen des Menübands; Tab wandert der Reihe nach durch alles, Leertaste/Eingabe löst aus (PR 347)
-
-- [ ] Ton (#62): Tonaufnahme starten, während der Aufnahme in zwei Absätze schreiben, Aufnahme stoppen; Rechtsklick in einen dieser Absätze: „Aufnahme ab hier abspielen (m:ss)“ springt zur Stelle; nach Neustart noch da; bei einer Seite in geschütztem Abschnitt ebenso (PR 348)
-
-## Video auf der Seite (#63)
-- Eine Videodatei auf der Seite anklicken: das Video spielt direkt darunter mit Bedienleiste ab.
-- Doppelklick auf das Vorschaubild öffnet es wie bisher im Player.
-- Beim Wegscrollen pausiert das Video; auch ein verschlüsselter Abschnitt sollte abspielen.
-
-## Menüs neu gruppiert
-- Menüleiste Ablage, Darstellung, Einfügen und die Kontextmenüs von Notizbuch, Abschnitt, Seite und Notizfeld: Einträge liegen jetzt in Untermenüs (z. B. Importieren, Sicherung und Pflege, Bereiche, Anordnen). Nichts fehlt, alle Kurzbefehle (⌘N, ⇧⌘T, ⇧⌘E, ⌘P, ⌥⌘R usw.) funktionieren wie vorher.
+- [ ] Tab (PR 351): Fokusring liegt jetzt immer oben auf (auch auf ausgewählten Zeilen); die untere Leiste der Seitenleiste (Favoriten … Papierkorb) wird mit Tab von oben nach unten durchlaufen
+- [ ] Video auf der Seite: Video sitzt jetzt bündig im Feld (nicht mehr um 50 % nach rechts verschoben), füllt das Feld, spielt mit Bedienleiste
+- [ ] Website auf der Seite: dünne Leiste oben mit Adresse und „⋯“; „⋯“ (oder Rechtsklick auf die Leiste, oder Menü des Feldes) bietet Zurück, Vor, Neu laden, „Links frei folgen / Nur auf dieser Website bleiben / Keine Links und Formulare folgen“, Im Browser öffnen, Adresse kopieren; Auswahl bleibt nach Neustart erhalten und sperrt Link-Klicks entsprechend (Eingaben per Skript der Seite selbst werden nicht blockiert)
