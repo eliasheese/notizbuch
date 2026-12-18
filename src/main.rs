@@ -3,6 +3,7 @@
 mod app;
 mod bulk;
 mod crypto;
+mod diff;
 mod docx;
 mod importer;
 mod csv;
