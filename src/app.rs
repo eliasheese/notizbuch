@@ -2263,6 +2263,7 @@ impl App {
             crate::lang::set_english(self.lib.settings.english);
             self.menu_dirty = true;
         }
+        crate::macos::web_end_frame();
         if self.menu_dirty && !self.no_save && self.frame > 2 {
             self.menu_dirty = false;
             self.install_menu_bar(ctx);

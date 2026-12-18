@@ -100,7 +100,7 @@ pub fn page(app: &mut App) -> Option<(image::RgbImage, [u8; 3])> {
     let mut height = 200.0f32;
     for it in &page.items {
         let h = match &it.body {
-            crate::model::Body::Image { h, .. } | crate::model::Body::Graph { h, .. } | crate::model::Body::Chart { h, .. } | crate::model::Body::Embed { h, .. } => *h + 40.0,
+            crate::model::Body::Image { h, .. } | crate::model::Body::Graph { h, .. } | crate::model::Body::Chart { h, .. } | crate::model::Body::Embed { h, .. } | crate::model::Body::Web { h, .. } => *h + 40.0,
             _ => app.heights.get(&it.id).copied().unwrap_or(60.0),
         };
         width = width.max(it.x + if matches!(it.body, crate::model::Body::Math { .. }) { 500.0 } else { it.w });

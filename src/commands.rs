@@ -54,6 +54,8 @@ pub enum Cmd {
     ZoomIn,
     ZoomOut,
     ZoomReset,
+    /// A web page from the clipboard address as an embedded view on the page.
+    InsertWeb,
     /// A QR code picture from the clipboard text or the current line.
     InsertQr,
     /// A date block (see `DATE_FORMS`).
@@ -348,6 +350,7 @@ impl App {
             item("Bildschirmfoto aufnehmen …", Cmd::Screenshot),
             item("Handschrift in Text umwandeln", Cmd::InkToText),
             item("Lineal ein-/ausblenden", Cmd::Ruler),
+            item("Website aus Zwischenablage einbetten", Cmd::InsertWeb),
             item("QR-Code aus Zwischenablage oder Zeile", Cmd::InsertQr),
             item("Inhaltsverzeichnis des Abschnitts", Cmd::InsertToc),
             MItem::Sub("Diagramm".into(), vec![
@@ -621,6 +624,20 @@ impl App {
             Cmd::ZoomIn => self.zoom = (self.zoom * 1.1).min(4.0),
             Cmd::ZoomOut => self.zoom = (self.zoom / 1.1).max(0.25),
             Cmd::InsertQr => self.insert_qr(),
+            Cmd::InsertWeb => {
+                let url = macos::clipboard_string().map(|s| s.trim().to_string()).filter(|s| s.starts_with("https://") || s.starts_with("http://"));
+                let Some(url) = url else {
+                    self.status = "Kopiere zuerst die Adresse der Webseite (https://…)".into();
+                    return;
+                };
+                self.push_page_undo();
+                let cid = self.lib.new_id();
+                let y = self.below_all();
+                if let Some(page) = self.cur_page_mut() {
+                    page.items.push(Container { id: cid, x: 48.0, y, w: 560.0, body: Body::Web { url, h: 340.0 } });
+                }
+                self.selected = Some(cid);
+            }
             Cmd::ZoomReset => self.zoom = self.lib.settings.default_zoom,
             Cmd::ZoomFit => {
                 let right = self.cur_page().map_or(0.0, |p| p.items.iter().map(|c| c.x + c.w).fold(0.0f32, f32::max));

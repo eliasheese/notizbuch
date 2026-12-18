@@ -620,6 +620,7 @@ fn container(
                 Body::File { file, name, size } => file_body(app, ui, cid, file, name, *size, w, z),
                 Body::Image { file, h, caption, .. } => moved = image_body(app, ui, cid, file, w, *h * z, caption, z, page_looks.get(&cid).copied().unwrap_or_default()),
                 Body::Embed { page, h } => embed_body(app, ui, cid, *page, w, *h * z, z, text_color),
+                Body::Web { url, h } => web_body(app, ui, cid, url, w, *h * z, z),
                 Body::Chart { source, kind, h } => chart_body(app, ui, cid, *source, *kind, w, *h * z, z, text_color),
                 Body::Graph { expr, h, range, center } => graph_body(app, ui, cid, expr, range, center, w, *h * z, z, text_color),
             }
@@ -816,6 +817,20 @@ fn container(
             }
             if r.dragged() {
                 cont.w = (cont.w + r.drag_delta().x / z).clamp(160.0, 1400.0);
+            }
+        }
+        // A web page: the corner at the bottom right sets width and height.
+        if let Body::Web { h, .. } = &mut cont.body {
+            let at = pos2(frame.right(), pos.y + *h * z);
+            let r = ui.interact(Rect::from_center_size(at, vec2(16.0, 16.0)), Id::new(("webh", cont.id)), Sense::drag());
+            painter.rect_filled(Rect::from_center_size(at, vec2(9.0, 9.0)), 2.0, Color32::WHITE);
+            painter.rect_stroke(Rect::from_center_size(at, vec2(9.0, 9.0)), 2.0, EStroke::new(1.5, style::accent()));
+            if r.hovered() || r.dragged() {
+                ui.ctx().set_cursor_icon(CursorIcon::ResizeNwSe);
+            }
+            if r.dragged() {
+                cont.w = (cont.w + r.drag_delta().x / z).clamp(200.0, 1400.0);
+                *h = (*h + r.drag_delta().y / z).clamp(120.0, 1400.0);
             }
         }
         if let Body::Image { h, .. } = &mut cont.body {
@@ -3360,5 +3375,22 @@ mod fold_tests {
         p[0].folded = false;
         p[2].folded = true;
         assert_eq!(folded_away(&p), [false, false, false, true, false, false]);
+    }
+}
+
+/// A web page on the page: a native web view lies over the space; here only its place and a placeholder.
+fn web_body(app: &mut App, ui: &mut Ui, cid: u64, url: &str, w: f32, h: f32, z: f32) {
+    let pal = crate::mac::pal();
+    let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
+    ui.painter().rect_filled(r, 8.0 * z, pal.group);
+    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, format!("🌐 {url}"), FontId::proportional(12.0 * z), pal.secondary);
+    resp.on_hover_text(url);
+    if !app.printing && ui.is_rect_visible(r) && ui.clip_rect().contains(r.center()) {
+        // Only what is really on screen gets a view; a note picked up for dragging or a pop-up hides it.
+        let clip = ui.clip_rect();
+        let shown = r.intersect(clip);
+        if shown.width() > 20.0 && shown.height() > 20.0 {
+            crate::macos::web_view(cid, url, [shown.left(), shown.top(), shown.width(), shown.height()]);
+        }
     }
 }
