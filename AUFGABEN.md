@@ -125,7 +125,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **90** · M · ~~Suchfilter: Tag, Datum, Notizbuch, „enthält Bild/Datei“~~
 - **91** · M · ~~Unscharfe Suche, die Tippfehler verzeiht~~
 - **92** · S · ~~Gespeicherte Suchen~~
-- **93** · M ⭐ · Eigene Tags mit Name, Farbe und Symbol
+- **93** · M ⭐ · ~~Eigene Tags mit Name, Farbe und Symbol~~
 - **94** · M ⭐ · ~~Aufgaben mit Fälligkeitsdatum~~
 - **95** · M ⭐ · ~~Aufgabenübersicht: offen, heute, überfällig~~
 - **97** · S · ~~Aufgaben als .ics-Datei für den Kalender exportieren~~
