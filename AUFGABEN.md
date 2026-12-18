@@ -173,7 +173,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 
 - **129** · S ⭐ · ~~Fenstergröße, Position, Leisten und Zoom beim Neustart merken~~
 - **130** · M · Trackpad-Gesten: Zwei-Finger-Zurück, sanftes Zoomen um den Mauszeiger
-- **131** · M · Eigene Tastenkürzel festlegen
+- **131** · M · ~~Eigene Tastenkürzel festlegen~~
 - **132** · M ⭐ · ~~Befehlspalette: jede Funktion per Suche aufrufen~~
 - **133** · M · Ribbon anpassbar und einklappbar, kompakte Werkzeugleiste als Alternative
 - **134** · S · ~~Akzentfarbe aus den Systemeinstellungen übernehmen~~
