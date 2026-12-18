@@ -215,9 +215,12 @@ fn contents(app: &mut App, ui: &mut Ui) {
                     }
                 });
             });
-            if !templates.is_empty() {
+            {
                 row(ui, "Eigene Vorlagen", |ui| {
                     ui.vertical(|ui| {
+                        if templates.is_empty() {
+                            note(ui, "Noch keine. Seite öffnen, dann Einfügen › Als Vorlage.");
+                        }
                         let mut gone = None;
                         let mut swap = None;
                         let count = templates.len();

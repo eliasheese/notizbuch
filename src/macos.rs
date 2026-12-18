@@ -114,8 +114,18 @@ mod imp {
                 let _: *mut AnyObject = msg_send![item, retain];
                 let button: *mut AnyObject = msg_send![item, button];
                 if !button.is_null() {
-                    let title = NSString::from_str("✎");
-                    let _: () = msg_send![button, setTitle: &*title];
+                    // The app's own icon, small, as the symbol.
+                    let app = shared_app();
+                    let icon: *mut AnyObject = msg_send![&app, applicationIconImage];
+                    let copy: *mut AnyObject = if icon.is_null() { std::ptr::null_mut() } else { msg_send![icon, copy] };
+                    if copy.is_null() {
+                        let title = NSString::from_str("✎");
+                        let _: () = msg_send![button, setTitle: &*title];
+                    } else {
+                        let size = objc2_foundation::NSSize::new(18.0, 18.0);
+                        let _: () = msg_send![copy, setSize: size];
+                        let _: () = msg_send![button, setImage: copy];
+                    }
                 }
                 let items = vec![MItem::Item { title: "Schnelle Notiz".into(), cmd: Cmd::QuickNote, key: "", mods: 0, checked: false }, MItem::Item { title: "Notizbuch öffnen".into(), cmd: Cmd::Activate, key: "", mods: 0, checked: false }];
                 let menu = build(&items, "");

@@ -249,9 +249,11 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
                     }
                 }
                 let avail = ui.available_size();
-                let size = vec2((ext.x * z).max(avail.x), (ext.y * z).max(avail.y));
+                let size = vec2((ext.x * z).max(avail.x * z.max(1.0)), (ext.y * z).max(avail.y * z.max(1.0)));
                 let (rect, bg_resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
                 let origin = rect.min;
+                let vc = ui.clip_rect().center();
+                app.view_center = [(vc.x - origin.x) / z, (vc.y - origin.y) / z];
                 let painter = ui.painter().clone();
 
                 draw_lines(&painter, ui.clip_rect(), origin, z, page);
@@ -801,6 +803,19 @@ fn container(
         && ui.rect_contains_pointer(frame);
     // A selected picture: handles at corners and sides scale it, the one above turns it.
     if app.selected == Some(cont.id) && app.tool == Tool::Type && !app.printing {
+        // A file with a picture (video, document): a handle at the right edge sets the width.
+        if let Body::File { .. } = &cont.body {
+            let at = pos2(frame.right(), frame.center().y);
+            let r = ui.interact(Rect::from_center_size(at, vec2(14.0, 14.0)), Id::new(("fileh", cont.id)), Sense::drag());
+            painter.rect_filled(Rect::from_center_size(at, vec2(8.0, 8.0)), 2.0, Color32::WHITE);
+            painter.rect_stroke(Rect::from_center_size(at, vec2(8.0, 8.0)), 2.0, EStroke::new(1.5, style::accent()));
+            if r.hovered() || r.dragged() {
+                ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+            }
+            if r.dragged() {
+                cont.w = (cont.w + r.drag_delta().x / z).clamp(160.0, 1400.0);
+            }
+        }
         if let Body::Image { h, .. } = &mut cont.body {
             let img = Rect::from_min_size(pos, vec2(w, *h * z));
             let acc = style::accent();
@@ -1376,6 +1391,10 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 if i + 1 < n {
                     act = Some(ParaAct::Swap(i, i + 1));
                 }
+            }
+            // ⌘A: first the paragraph (the text field's own), pressed again all of the note.
+            if n > 1 && a == 0 && b == len && take(Modifiers::COMMAND, Key::A) {
+                app.para_sel = Some((cid, 0, n - 1));
             }
             if a == 0 && b == 0 && take(Modifiers::NONE, Key::Backspace) {
                 let p = &mut paras[i];
@@ -2684,7 +2703,7 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
         }
         if let Some(tex) = app.textures.get(&key) {
             let size = tex.size_vec2();
-            let ph = ((w - 8.0 * z) * size.y / size.x.max(1.0)).min(420.0 * z);
+            let ph = ((w - 8.0 * z) * size.y / size.x.max(1.0)).min(1200.0 * z);
             let pw = ph * size.x / size.y.max(1.0);
             let (pr, presp) = ui.allocate_exact_size(vec2(w, ph + 6.0 * z), Sense::click());
             let img = Rect::from_min_size(pr.left_top() + vec2(4.0, 3.0) * z, vec2(pw, ph));
@@ -3013,6 +3032,11 @@ fn ruler_ui(app: &mut App, ui: &mut Ui, ov: &egui::Response, origin: egui::Pos2,
 
 fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32, page: &mut Page) {
     if app.tool == Tool::Type {
+        // The ruler stays where it is when changing the mode; it only takes the pointer over itself.
+        if app.ruler.is_some() {
+            let ov = ui.interact(Rect::NOTHING, Id::new(("ink", page.id)), Sense::hover());
+            ruler_ui(app, ui, &ov, origin, z);
+        }
         return;
     }
     let ov = ui.interact(rect, Id::new(("ink", page.id)), Sense::click_and_drag());

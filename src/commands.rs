@@ -775,7 +775,7 @@ impl App {
                     self.ruler = None;
                 } else {
                     // In the middle of what is shown, a little turned so that it is obvious it can be turned.
-                    self.ruler = Some(([420.0, 300.0], 0.0));
+                    self.ruler = Some((self.view_center, 0.0));
                     if matches!(self.tool, crate::app::Tool::Type) {
                         self.tool = crate::app::Tool::Ink(crate::model::InkKind::Pen);
                     }
