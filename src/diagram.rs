@@ -308,3 +308,26 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+mod copy_tests {
+    use crate::model::*;
+
+    #[test]
+    fn copied_pages_keep_arrows_and_looks_on_their_own_notes() {
+        let mut lib = Library::sample();
+        let mut page = Page::new(1, "x");
+        let (a, b) = (lib.new_id(), lib.new_id());
+        for id in [a, b] {
+            page.items.push(Container { id, x: 0.0, y: 0.0, w: 100.0, body: Body::Text { paras: vec![Paragraph::new("t")] } });
+        }
+        page.looks.insert(a, CardLook { border: true, ..Default::default() });
+        page.connectors.push(Connector { from: a, to: b, label: String::new() });
+        let mut copy = page.clone();
+        lib.fresh_note_ids(&mut copy);
+        let (na, nb) = (copy.items[0].id, copy.items[1].id);
+        assert!(na != a && nb != b);
+        assert!(copy.looks.contains_key(&na) && !copy.looks.contains_key(&a));
+        assert_eq!((copy.connectors[0].from, copy.connectors[0].to), (na, nb));
+    }
+}

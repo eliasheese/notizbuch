@@ -1132,6 +1132,27 @@ impl Library {
         self.next_id
     }
 
+    /// Gives every note of a copied page its own id and keeps what refers to notes (looks, arrows,
+    /// charts, embedded notes) pointing at the copies.
+    pub fn fresh_note_ids(&mut self, page: &mut Page) {
+        let map: std::collections::BTreeMap<u64, u64> = page.items.iter().map(|c| c.id).collect::<Vec<_>>().into_iter().map(|old| (old, self.new_id())).collect();
+        for c in page.items.iter_mut() {
+            if let Some(n) = map.get(&c.id) {
+                c.id = *n;
+            }
+            if let Body::Chart { source, .. } = &mut c.body {
+                if let Some(n) = map.get(source) {
+                    *source = *n;
+                }
+            }
+        }
+        page.looks = std::mem::take(&mut page.looks).into_iter().map(|(k, v)| (map.get(&k).copied().unwrap_or(k), v)).collect();
+        for k in page.connectors.iter_mut() {
+            k.from = map.get(&k.from).copied().unwrap_or(k.from);
+            k.to = map.get(&k.to).copied().unwrap_or(k.to);
+        }
+    }
+
     /// Notebook, section and page given by ids, if they still exist.
     pub fn find_page(&self, page: u64) -> Option<(usize, usize, usize)> {
         for (ni, nb) in self.notebooks.iter().enumerate() {
