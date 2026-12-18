@@ -26,3 +26,7 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 ## Links auf Abschnitte
 - [ ] Im Text „[[“ tippen: unter den Seiten stehen Abschnitte („Abschnitt: …“); Wahl fügt `[[Abschnitt: Name]]` ein, ⌘-Klick springt in den Abschnitt (#177)
 - [ ] Rechtsklick auf Abschnitt › „Link zum Abschnitt kopieren“, in einen Text einsetzen, ⌘-Klick
+
+## Codeblöcke
+- [ ] Absatz im Stil „Code“ (oder „/Code“): Rechtsklick › „Code-Sprache“ › Rust/Python/…, Farben für Schlüsselwörter, Texte, Kommentare, Zahlen; hell und dunkel; aus Markdown importiertes ```rust bekommt die Sprache selbst (#21)
+- [ ] Beim Überfahren des ersten Codeabsatzes erscheint „Kopieren“ und kopiert den ganzen Block; auch Rechtsklick › „Code kopieren“

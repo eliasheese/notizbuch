@@ -868,6 +868,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             }
         }
         let focused = ctx.memory(|m| m.has_focus(id));
+        let first_in_block = i == 0 || paras[i - 1].style != ParaStyle::Code;
 
         // Formulas standing in this paragraph.
         let base_pt = paras[i].style.props().size_pt;
@@ -1050,10 +1051,11 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             let old_text = para.text.clone();
             let old_fmt = para.fmt.clone();
             let style = para.style;
+            let lang = para.lang;
             let jc = JobCtx { zoom: z, text_color, search: &search, para_highlight: tag_hl, strike_all: false, objs: Some(&inl.objs) };
             let mut layouter = |ui: &Ui, s: &str, wrap: f32| {
                 let f = richtext::edit_fmt(&old_text, s, &old_fmt, pending);
-                let job = richtext::build_job(s, &f, style, &jc, wrap);
+                let job = richtext::build_job(s, &f, style, &jc, wrap, lang);
                 ui.fonts(|fo| fo.layout_job(job))
             };
             let w = ui.available_width().max(30.0);
@@ -1083,6 +1085,21 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                     // The word still being typed is left alone.
                     if typing != Some(b) {
                         squiggle(ui.painter(), &out.galley, out.galley_pos, a, b);
+                    }
+                }
+            }
+            if style == ParaStyle::Code && !app.printing && first_in_block {
+                let r = out.response.rect;
+                let hot = Rect::from_min_size(pos2(r.right() - 150.0 * z, r.top()), vec2(150.0 * z, r.height().max(20.0 * z)));
+                let show = ui.rect_contains_pointer(hot.union(r));
+                let t = crate::mac::anim(ui.ctx(), Id::new(("codecopy", cid, i)), show, 0.15);
+                if t > 0.01 {
+                    let pal = crate::mac::pal();
+                    let br = Rect::from_min_size(pos2(r.right() - 64.0, r.top() - 2.0), vec2(62.0, 18.0));
+                    ui.painter().rect_filled(br, 6.0, pal.group.gamma_multiply(t));
+                    ui.painter().text(br.center(), egui::Align2::CENTER_CENTER, "Kopieren", crate::mac::font(10.5), pal.secondary.gamma_multiply(t));
+                    if ui.interact(br, Id::new(("codecopy_btn", cid, i)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                        app.pending_cmd = Some(crate::commands::Cmd::CodeCopy(cid, i));
                     }
                 }
             }
@@ -1316,6 +1333,7 @@ fn split_lines(mut p: Paragraph, cursor: usize) -> (Vec<Paragraph>, usize, usize
                 tags: p.tags.clone(),
                 align: p.align,
                 rule: p.rule && j == 0,
+                lang: p.lang,
             };
             if j > 0 {
                 if p.style.is_heading() {
@@ -1401,8 +1419,8 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                 let mut layouter = |ui: &Ui, s: &str, wrap: f32| {
                     // Solange die Zelle nicht bearbeitet wird, steht dort das Ergebnis der Formel.
                     let job = match shown[r][col].as_ref().filter(|_| !ui.memory(|m| m.has_focus(id))) {
-                        Some(result) => richtext::build_job(result, &cell_fmt, ParaStyle::Normal, &jc, wrap),
-                        None => richtext::build_job(s, &cell_fmt, ParaStyle::Normal, &jc, wrap),
+                        Some(result) => richtext::build_job(result, &cell_fmt, ParaStyle::Normal, &jc, wrap, 0),
+                        None => richtext::build_job(s, &cell_fmt, ParaStyle::Normal, &jc, wrap, 0),
                     };
                     ui.fonts(|f| f.layout_job(job))
                 };

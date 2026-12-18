@@ -221,11 +221,17 @@ pub fn char_format(style: ParaStyle, f: &CharFmt, jc: &JobCtx) -> TextFormat {
     }
 }
 
+/// Light text means a dark page.
+fn luminance_dark(col: Color32) -> bool {
+    (col.r() as u32 * 3 + col.g() as u32 * 6 + col.b() as u32) / 10 > 128
+}
+
 /// Builds the laid-out text for a paragraph.
-pub fn build_job(text: &str, fmt: &[CharFmt], style: ParaStyle, jc: &JobCtx, wrap: f32) -> LayoutJob {
+pub fn build_job(text: &str, fmt: &[CharFmt], style: ParaStyle, jc: &JobCtx, wrap: f32, lang: u8) -> LayoutJob {
     let mut job = LayoutJob { wrap: egui::text::TextWrapping { max_width: wrap, ..Default::default() }, ..Default::default() };
     let hits = find_ranges(text, jc.search);
     let links = link_ranges(text);
+    let syntax = if style == ParaStyle::Code && lang > 0 { crate::syntax::colors(text, lang, luminance_dark(jc.text_color)) } else { vec![] };
     let chars: Vec<char> = text.chars().collect();
     if chars.is_empty() {
         let f = fmt.first().copied().unwrap_or_default();
@@ -249,6 +255,9 @@ pub fn build_job(text: &str, fmt: &[CharFmt], style: ParaStyle, jc: &JobCtx, wra
                 tf.line_height = Some(2.0 * (asc - o.mid).max(desc + o.mid));
                 tf.italics = false;
             }
+        }
+        if let Some(Some(rgb)) = syntax.get(i) {
+            tf.color = c(*rgb);
         }
         if links.iter().any(|(a, b, _)| i >= *a && i < *b) {
             tf.color = Color32::from_rgb(0x00, 0x66, 0xCC);

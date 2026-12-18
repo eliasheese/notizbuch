@@ -114,15 +114,20 @@ pub fn parse(source: &str) -> (Option<String>, Vec<Block>) {
         }
     };
     let mut code = false;
+    let mut code_lang = 0u8;
     while let Some(line) = lines.next() {
         let t = line.trim_start();
         if t.starts_with("```") {
             code = !code;
+            if code {
+                code_lang = crate::syntax::lang_from_name(t.trim_start_matches('`'));
+            }
             continue;
         }
         if code {
             let mut p = Paragraph::new(line);
             p.style = ParaStyle::Code;
+            p.lang = code_lang;
             paras.push(p);
             continue;
         }
