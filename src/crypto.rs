@@ -1,17 +1,77 @@
-//! Encryption of protected sections with the system's CommonCrypto: the key comes from the password
+//! Encryption of protected sections with the system's CommonCrypto (pure Rust on other systems): the key comes from the password
 //! through PBKDF2-SHA256, data is sealed with AES-256-CBC and authenticated with HMAC-SHA256.
 //! Without the password nothing can be recovered.
-
-use std::ffi::c_void;
 
 const MAGIC: &[u8; 6] = b"NBENC1";
 const ROUNDS: u32 = 600_000;
 
-extern "C" {
-    fn CCKeyDerivationPBKDF(alg: u32, password: *const u8, password_len: usize, salt: *const u8, salt_len: usize, prf: u32, rounds: u32, out: *mut u8, out_len: usize) -> i32;
-    fn CCCrypt(op: u32, alg: u32, options: u32, key: *const c_void, key_len: usize, iv: *const c_void, input: *const c_void, input_len: usize, out: *mut c_void, out_cap: usize, moved: *mut usize) -> i32;
-    fn CCHmac(alg: u32, key: *const c_void, key_len: usize, data: *const c_void, data_len: usize, mac: *mut c_void);
-    fn arc4random_buf(buf: *mut c_void, n: usize);
+/// The three primitives, from CommonCrypto on the Mac and from pure Rust everywhere else.
+/// Both produce the same bytes, so a library works on both.
+#[cfg(target_os = "macos")]
+mod prim {
+    use std::ffi::c_void;
+    extern "C" {
+        fn CCKeyDerivationPBKDF(alg: u32, password: *const u8, password_len: usize, salt: *const u8, salt_len: usize, prf: u32, rounds: u32, out: *mut u8, out_len: usize) -> i32;
+        fn CCCrypt(op: u32, alg: u32, options: u32, key: *const c_void, key_len: usize, iv: *const c_void, input: *const c_void, input_len: usize, out: *mut c_void, out_cap: usize, moved: *mut usize) -> i32;
+        fn CCHmac(alg: u32, key: *const c_void, key_len: usize, data: *const c_void, data_len: usize, mac: *mut c_void);
+        fn arc4random_buf(buf: *mut c_void, n: usize);
+    }
+
+    pub fn random(b: &mut [u8]) {
+        // SAFETY: the buffer has exactly its length.
+        unsafe { arc4random_buf(b.as_mut_ptr() as *mut c_void, b.len()) };
+    }
+
+    pub fn pbkdf2(password: &str, salt: &[u8; 16], rounds: u32, out: &mut [u8; 64]) {
+        // SAFETY: all pointers come with their lengths. PBKDF2 (2) with HMAC-SHA256 (3).
+        let status = unsafe { CCKeyDerivationPBKDF(2, password.as_ptr(), password.len(), salt.as_ptr(), salt.len(), 3, rounds, out.as_mut_ptr(), out.len()) };
+        assert_eq!(status, 0, "key derivation failed");
+    }
+
+    pub fn hmac(key: &[u8; 32], data: &[u8]) -> [u8; 32] {
+        let mut out = [0u8; 32];
+        // SAFETY: SHA-256 (2) writes 32 bytes.
+        unsafe { CCHmac(2, key.as_ptr() as *const c_void, 32, data.as_ptr() as *const c_void, data.len(), out.as_mut_ptr() as *mut c_void) };
+        out
+    }
+
+    pub fn aes(decrypt: bool, key: &[u8; 32], iv: &[u8], input: &[u8]) -> Option<Vec<u8>> {
+        let mut out = vec![0u8; input.len() + 16];
+        let mut moved = 0usize;
+        // SAFETY: the output holds the input plus one block, the most PKCS7 can add.
+        let status = unsafe { CCCrypt(decrypt as u32, 0, 1, key.as_ptr() as *const c_void, 32, iv.as_ptr() as *const c_void, input.as_ptr() as *const c_void, input.len(), out.as_mut_ptr() as *mut c_void, out.len(), &mut moved) };
+        out.truncate(moved);
+        (status == 0).then_some(out)
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+mod prim {
+    use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, BlockEncryptMut, KeyIvInit};
+    use hmac::{Hmac, Mac};
+    use sha2::Sha256;
+
+    pub fn random(b: &mut [u8]) {
+        getrandom::getrandom(b).expect("no random numbers available");
+    }
+
+    pub fn pbkdf2(password: &str, salt: &[u8; 16], rounds: u32, out: &mut [u8; 64]) {
+        pbkdf2::pbkdf2_hmac::<Sha256>(password.as_bytes(), salt, rounds, out);
+    }
+
+    pub fn hmac(key: &[u8; 32], data: &[u8]) -> [u8; 32] {
+        let mut m = <Hmac<Sha256> as Mac>::new_from_slice(key).expect("key length");
+        m.update(data);
+        m.finalize().into_bytes().into()
+    }
+
+    pub fn aes(decrypt: bool, key: &[u8; 32], iv: &[u8], input: &[u8]) -> Option<Vec<u8>> {
+        if decrypt {
+            cbc::Decryptor::<aes::Aes256>::new_from_slices(key, iv).ok()?.decrypt_padded_vec_mut::<Pkcs7>(input).ok()
+        } else {
+            Some(cbc::Encryptor::<aes::Aes256>::new_from_slices(key, iv).ok()?.encrypt_padded_vec_mut::<Pkcs7>(input))
+        }
+    }
 }
 
 #[derive(Clone, PartialEq)]
@@ -24,8 +84,7 @@ pub struct Key {
 
 fn random<const N: usize>() -> [u8; N] {
     let mut b = [0u8; N];
-    // SAFETY: the buffer has exactly N bytes.
-    unsafe { arc4random_buf(b.as_mut_ptr() as *mut c_void, N) };
+    prim::random(&mut b);
     b
 }
 
@@ -36,9 +95,7 @@ pub fn new_salt() -> [u8; 16] {
 impl Key {
     pub fn derive(password: &str, salt: [u8; 16]) -> Key {
         let mut out = [0u8; 64];
-        // SAFETY: all pointers come with their lengths. PBKDF2 (2) with HMAC-SHA256 (3).
-        let status = unsafe { CCKeyDerivationPBKDF(2, password.as_ptr(), password.len(), salt.as_ptr(), salt.len(), 3, ROUNDS, out.as_mut_ptr(), out.len()) };
-        assert_eq!(status, 0, "key derivation failed");
+        prim::pbkdf2(password, &salt, ROUNDS, &mut out);
         let mut k = Key { enc: [0; 32], mac: [0; 32], salt };
         k.enc.copy_from_slice(&out[..32]);
         k.mac.copy_from_slice(&out[32..]);
@@ -46,21 +103,11 @@ impl Key {
     }
 
     fn mac(&self, data: &[u8]) -> [u8; 32] {
-        let mut out = [0u8; 32];
-        // SAFETY: SHA-256 (2) writes 32 bytes.
-        unsafe { CCHmac(2, self.mac.as_ptr() as *const c_void, 32, data.as_ptr() as *const c_void, data.len(), out.as_mut_ptr() as *mut c_void) };
-        out
+        prim::hmac(&self.mac, data)
     }
 
     fn aes(&self, decrypt: bool, iv: &[u8], input: &[u8]) -> Option<Vec<u8>> {
-        let mut out = vec![0u8; input.len() + 16];
-        let mut moved = 0usize;
-        // SAFETY: the output holds the input plus one block, the most PKCS7 can add.
-        let status = unsafe {
-            CCCrypt(decrypt as u32, 0, 1, self.enc.as_ptr() as *const c_void, 32, iv.as_ptr() as *const c_void, input.as_ptr() as *const c_void, input.len(), out.as_mut_ptr() as *mut c_void, out.len(), &mut moved)
-        };
-        out.truncate(moved);
-        (status == 0).then_some(out)
+        prim::aes(decrypt, &self.enc, iv, input)
     }
 
     pub fn seal(&self, plain: &[u8]) -> Vec<u8> {
@@ -140,5 +187,16 @@ mod tests {
         }
         assert_eq!(to_b64(b"Man"), "TWFu");
         assert_eq!(to_b64(b"Ma"), "TWE=");
+    }
+
+    /// Fixed values from an independent PBKDF2/HMAC implementation: the same on every system.
+    #[test]
+    fn derives_the_same_key_everywhere() {
+        let salt: [u8; 16] = std::array::from_fn(|i| i as u8);
+        let key = Key::derive("geheim", salt);
+        let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+        assert_eq!(hex(&key.enc), "ad8f54e4549cadae456e2bbfddb46078be8cf594ad6d971b87d5a8d78a93b6a7");
+        assert_eq!(hex(&key.mac), "61762efc8a95e9047a8451708117607f0a16f3a36e7b97f457f4868cfe57f047");
+        assert_eq!(hex(&key.mac(b"abc")), "54b7707dc6bca4864f492daa5c37d41efc0116409f69d331146c501979be4755");
     }
 }
