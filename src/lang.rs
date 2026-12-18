@@ -313,4 +313,8 @@ const TABLE: &[(&str, &str)] = &[
     ("Pfeile dieses Feldes entfernen", "Remove Arrows of This Note"),
     ("Nummerierung ab hier als", "Number from Here as"),
     ("Nummerierung beginnt bei", "Numbering Starts at"),
+    ("Groß-/Kleinschreibung", "Change Case"),
+    ("GROSSBUCHSTABEN", "UPPERCASE"),
+    ("kleinbuchstaben", "lowercase"),
+    ("Jedes Wort Groß", "Capitalize Each Word"),
 ];
