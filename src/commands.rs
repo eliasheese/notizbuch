@@ -61,6 +61,7 @@ pub enum Cmd {
     InsertNote,
     InsertTable,
     InsertImage,
+    Screenshot,
     InsertFile,
     InsertGraph,
     InsertRule,
@@ -307,6 +308,7 @@ impl App {
             item("Tabelle in Text umwandeln", Cmd::TableToText),
             item("CSV als Tabelle …", Cmd::ImportCsv),
             item("Bild …", Cmd::InsertImage),
+            item("Bildschirmfoto aufnehmen …", Cmd::Screenshot),
             item("Datei anhängen …", Cmd::InsertFile),
             item("PDF als Ausdruck …", Cmd::ImportPdf),
             MItem::Sep,
@@ -574,6 +576,19 @@ impl App {
             Cmd::InsertNote => self.new_container_with(Paragraph::new("")),
             Cmd::InsertTable => self.insert_table(3, 3),
             Cmd::InsertImage => self.insert_image(),
+            Cmd::Screenshot => {
+                // The system's own selection tool; Esc cancels and leaves no file.
+                let tmp = std::env::temp_dir().join(format!("notizbuch-foto-{}.png", std::process::id()));
+                let _ = std::fs::remove_file(&tmp);
+                match std::process::Command::new("screencapture").arg("-i").arg("-x").arg(&tmp).status() {
+                    Ok(_) if tmp.exists() => {
+                        self.insert_file(&tmp);
+                        let _ = std::fs::remove_file(&tmp);
+                    }
+                    Ok(_) => self.status = "Bildschirmfoto abgebrochen".into(),
+                    Err(_) => self.status = "Das Bildschirmfoto ließ sich nicht aufnehmen".into(),
+                }
+            }
             Cmd::InsertFile => self.attach_file(),
             Cmd::InsertGraph => self.insert_graph(),
             Cmd::InsertRule => self.insert_rule(),

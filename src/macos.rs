@@ -626,6 +626,48 @@ mod imp {
 
     static RECORDER: Mutex<Option<usize>> = Mutex::new(None);
     static PLAYER: Mutex<Option<(usize, String)>> = Mutex::new(None);
+    static RATE: Mutex<f32> = Mutex::new(1.0);
+
+    /// Position and length in seconds of the file that is playing.
+    pub fn play_pos(path: &Path) -> Option<(f64, f64)> {
+        let g = PLAYER.lock().unwrap();
+        let (p, name) = g.as_ref()?;
+        if *name != path.to_string_lossy() {
+            return None;
+        }
+        unsafe {
+            let pl = *p as *const AnyObject;
+            let playing: bool = msg_send![pl, isPlaying];
+            if !playing {
+                return None;
+            }
+            let t: f64 = msg_send![pl, currentTime];
+            let d: f64 = msg_send![pl, duration];
+            Some((t, d))
+        }
+    }
+
+    pub fn play_seek(t: f64) {
+        if let Some((p, _)) = PLAYER.lock().unwrap().as_ref() {
+            unsafe {
+                let _: () = msg_send![*p as *const AnyObject, setCurrentTime: t];
+            }
+        }
+    }
+
+    /// Playback speed, kept for the next recording as well.
+    pub fn play_rate(r: f32) {
+        *RATE.lock().unwrap() = r;
+        if let Some((p, _)) = PLAYER.lock().unwrap().as_ref() {
+            unsafe {
+                let _: () = msg_send![*p as *const AnyObject, setRate: r];
+            }
+        }
+    }
+
+    pub fn rate() -> f32 {
+        *RATE.lock().unwrap()
+    }
 
     pub fn record_start(path: &Path) -> bool {
         unsafe {
@@ -683,6 +725,8 @@ mod imp {
             let mut err: *const AnyObject = std::ptr::null();
             let pl: Option<Retained<AnyObject>> = msg_send_id![a, initWithContentsOfURL: &*url, error: &mut err as *mut *const AnyObject];
             if let Some(pl) = pl {
+                let _: () = msg_send![&pl, setEnableRate: true];
+                let _: () = msg_send![&pl, setRate: *RATE.lock().unwrap()];
                 let _: bool = msg_send![&pl, play];
                 *PLAYER.lock().unwrap() = Some((Retained::into_raw(pl) as usize, key));
             }
@@ -752,6 +796,14 @@ mod other {
     }
     pub fn record_stop() {}
     pub fn play_toggle(_: &Path) {}
+    pub fn play_pos(_: &Path) -> Option<(f64, f64)> {
+        None
+    }
+    pub fn play_seek(_: f64) {}
+    pub fn play_rate(_: f32) {}
+    pub fn rate() -> f32 {
+        1.0
+    }
     pub fn stop_playing() {}
     pub fn playing(_: &Path) -> bool {
         false
