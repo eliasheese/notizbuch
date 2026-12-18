@@ -281,6 +281,8 @@ pub struct App {
     pub palette: Option<crate::palette::Palette>,
     /// Ein in der Befehlspalette gewählter Befehl, ausgeführt im nächsten Bild.
     pub pending_cmd: Option<crate::commands::Cmd>,
+    /// Pages shown in extra windows of this same program.
+    pub windows: Vec<u64>,
     /// Der angesprungene Suchtreffer: Seite und Stelle.
     pub spot: Option<(u64, crate::find::Spot)>,
     pub replacement: String,
@@ -457,6 +459,7 @@ impl App {
             data_dir,
             store,
             keys: Default::default(),
+            windows: vec![],
             read_only,
             pw_repeat: String::new(),
             last_save: 0.0,
@@ -1970,7 +1973,39 @@ impl eframe::App for App {
 }
 
 impl App {
+    /// Extra windows of the same program (like several windows of one browser), showing a page each.
+    fn page_windows(&mut self, ctx: &egui::Context) {
+        let mut closed = vec![];
+        for &id in &self.windows {
+            let Some((n, s, p)) = self.lib.find_page(id) else { closed.push(id); continue };
+            let page = &self.lib.notebooks[n].sections[s].pages[p];
+            let title = if page.title.is_empty() { "Ohne Titel".to_string() } else { page.title.clone() };
+            let texts: Vec<String> = page.items.iter().map(|c| c.plain_text(&page.maths)).filter(|t| !t.trim().is_empty()).collect();
+            let vid = egui::ViewportId::from_hash_of(("seite", id));
+            let builder = egui::ViewportBuilder::default().with_title(title.clone()).with_inner_size([620.0, 720.0]);
+            ctx.show_viewport_immediate(vid, builder, |ctx, _| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        ui.heading(&title);
+                        ui.add_space(8.0);
+                        for t in &texts {
+                            ui.label(t);
+                            ui.add_space(10.0);
+                        }
+                        ui.separator();
+                        ui.weak("Ansicht zum Lesen – bearbeitet wird im Hauptfenster.");
+                    });
+                });
+                if ctx.input(|i| i.viewport().close_requested()) {
+                    closed.push(id);
+                }
+            });
+        }
+        self.windows.retain(|w| !closed.contains(w));
+    }
+
     fn show_frame(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.page_windows(ctx);
         #[cfg(target_os = "macos")]
         crate::mac::place_traffic_lights(_frame, 20.0, crate::panels::TOOLBAR_H as f64 / 2.0);
         #[cfg(target_os = "macos")]
