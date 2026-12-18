@@ -34,7 +34,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **17** · M ⭐ · ~~Markdown beim Tippen: # für Überschriften, > für Zitat, ``` für Code, **fett**~~
 - **18** · S ⭐ · ~~[ ] und Leertaste erzeugt eine Aufgaben-Checkbox~~
 - **19** · S · ~~Trennlinie durch Tippen von --- oder über Einfügen~~
-- **20** · M · Hinweisboxen (Info, Warnung, Merke) mit Farbe und Symbol
+- **20** · M · ~~Hinweisboxen (Info, Warnung, Merke) mit Farbe und Symbol~~
 - **21** · M · ~~Codeblöcke mit Syntaxfarben und Kopieren-Knopf~~
 - **22** · M ⭐ · ~~Slash-Menü: / tippen und Element einfügen~~
 - **23** · M · ~~Autokorrektur und Textersetzungen (eigene Kürzel, z. B. „mfg“)~~
