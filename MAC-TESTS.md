@@ -7,3 +7,6 @@ Issue oder wird direkt behoben und bleibt bis zum nächsten Test stehen.
 Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 (Alles bisher Gemergte ist am Mac bestätigt. Neue Einträge kommen mit den nächsten Änderungen.)
+
+## Notizfeld: Hintergrund und Rahmen
+- [ ] Rechtsklick auf den Griff eines Notizfelds › „Hintergrund“ (Farbe wählen oder „Kein Hintergrund“) und „Rahmen ein/aus“: Feld bekommt Farbe bzw. dauerhaften Rahmen, auch im Dunkelmodus lesbar; bleibt nach Neustart (#105)
