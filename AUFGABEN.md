@@ -107,7 +107,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **75** · M ⭐ · ~~Schnellwechsler (⌘K oder ⌘O): Seite nach Namen suchen und öffnen~~
 - **76** · S ⭐ · ~~Zurück und Vor zwischen zuletzt besuchten Seiten (⌘[ und ⌘])~~
 - **77** · S ⭐ · ~~Favoriten / angeheftete Seiten~~
-- **78** · M · Mehrere Seiten auswählen und gemeinsam verschieben, löschen, exportieren
+- **78** · M · ~~Mehrere Seiten auswählen und gemeinsam verschieben, löschen, exportieren~~
 - **79** · S · ~~Abschnitte und Notizbücher duplizieren~~
 - **80** · S · ~~Notizbücher archivieren / ausblenden~~
 - **81** · S · Symbol oder Emoji für Seiten und Notizbücher
