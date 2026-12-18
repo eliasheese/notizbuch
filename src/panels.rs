@@ -35,7 +35,7 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 ui.add_space(TRAFFIC_W * (1.0 - side_t));
-                if mac::icon_button(ui, Icon::Sidebar, false).on_hover_text("Seitenleiste ein-/ausblenden (⌃⌘S)").clicked() {
+                if mac::hint(mac::icon_button(ui, Icon::Sidebar, false), "Seitenleiste ein-/ausblenden (⌃⌘S)").clicked() {
                     if app.full_page {
                         app.full_page = false;
                         app.nav_hidden = false;
@@ -47,7 +47,7 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                 for (back, icon, tip) in [(true, Icon::Back, "Zurück (⌘[)"), (false, Icon::Forward, "Vor (⌘])")] {
                     let can = app.history.can(back, |id| app.lib.find_page(id).is_some());
                     ui.add_enabled_ui(can, |ui| {
-                        if mac::icon_button(ui, icon, false).on_hover_text(tip).clicked() {
+                        if mac::hint(mac::icon_button(ui, icon, false), tip).clicked() {
                             app.navigate(back);
                         }
                     });
@@ -93,7 +93,7 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     let icon = if app.full_page { Icon::Collapse } else { Icon::Expand };
-                    if mac::icon_button(ui, icon, app.full_page).on_hover_text("Ganzseitenansicht (⌃⌘F)").clicked() {
+                    if mac::hint(mac::icon_button(ui, icon, app.full_page), "Ganzseitenansicht (⌃⌘F)").clicked() {
                         app.full_page = !app.full_page;
                     }
                     ui.add_space(4.0);
@@ -109,12 +109,12 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                     }
                     ui.add_space(6.0);
                     ui.add_enabled_ui(!app.redo.is_empty(), |ui| {
-                        if mac::icon_button(ui, Icon::Redo, false).on_hover_text("Wiederholen (⇧⌘Z)").clicked() {
+                        if mac::hint(mac::icon_button(ui, Icon::Redo, false), "Wiederholen (⇧⌘Z)").clicked() {
                             app.redo();
                         }
                     });
                     ui.add_enabled_ui(app.can_undo(), |ui| {
-                        if mac::icon_button(ui, Icon::Undo, false).on_hover_text("Widerrufen (⌘Z)").clicked() {
+                        if mac::hint(mac::icon_button(ui, Icon::Undo, false), "Widerrufen (⌘Z)").clicked() {
                             app.undo();
                         }
                     });
@@ -285,7 +285,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                     ui.add_space(6.0);
                     mac::section_header(ui, "Notizbücher");
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if mac::icon_button(ui, Icon::Plus, false).on_hover_text("Neues Notizbuch").clicked() {
+                        if mac::hint(mac::icon_button(ui, Icon::Plus, false), "Neues Notizbuch").clicked() {
                             app.add_notebook();
                         }
                     });
@@ -316,6 +316,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                             }
                         }
                         mac::row_hover(ui, &resp, r, false);
+                        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name.clone()));
                         let openness = mac::anim(ui.ctx(), Id::new(("nbopen", id)), expanded, 0.22);
                         let chev_hit = Rect::from_min_size(r.min, vec2(22.0, r.height()));
                         mac::chevron(ui.painter(), pos2(r.left() + 11.0, r.center().y), openness, p.secondary);
@@ -400,6 +401,8 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                                     }
                                 }
                                 let on = ni == app.nb && si == app.sec;
+                                let spoken = if locked_mark && app.lib.settings.hide_locked_names && app.is_locked(sid) { "Geschützter Abschnitt".to_string() } else { sname.clone() };
+                                resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, spoken.clone()));
                                 if on {
                                     sel_rect = Some(r);
                                 }
@@ -670,7 +673,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                 ui.label(RichText::new(if n == 1 { "1 Seite".to_string() } else { format!("{n} Seiten") }).font(mac::font(11.0)).color(p.secondary));
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let plus = mac::icon_button(ui, Icon::Plus, false).on_hover_text("Neue Seite (⌘N), Rechtsklick für Vorlagen");
+                let plus = mac::hint(mac::icon_button(ui, Icon::Plus, false), "Neue Seite (⌘N), Rechtsklick für Vorlagen");
                 if plus.clicked() {
                     app.add_page(0, "");
                 }
@@ -692,7 +695,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                 }
                 crate::macos::popup(m);
             }
-                let resp = mac::icon_button(ui, Icon::Sort, false).on_hover_text("Seiten sortieren");
+                let resp = mac::hint(mac::icon_button(ui, Icon::Sort, false), "Seiten sortieren");
                 let pop = ui.make_persistent_id("sort_popup");
                 if resp.clicked() {
                     ui.memory_mut(|m| m.toggle_popup(pop));
@@ -768,6 +771,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                 }
                 let tx = indent + if has_children { 14.0 } else { 0.0 };
                 let title = crate::app::page_label(pg);
+                resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, title.clone()));
                 let font = if level == 0 { mac::semibold(13.0) } else { mac::font(13.0) };
                 let tcol = if pg.title.trim().is_empty() { mac::mix_col(p.secondary, p.on_accent, sel) } else { title_col };
                 let clip = ui.painter().with_clip_rect(r.shrink2(vec2(4.0, 0.0)));
@@ -988,7 +992,7 @@ pub fn right_panel(app: &mut App, ctx: &egui::Context) {
             let title = &crate::lang::tr(title);
             ui.label(RichText::new(title).font(mac::semibold(17.0)).color(p.label));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if mac::icon_button(ui, Icon::Close, false).on_hover_text("Schließen").clicked() {
+                if mac::hint(mac::icon_button(ui, Icon::Close, false), "Schließen").clicked() {
                     if app.right == RightPanel::Search {
                         app.search.clear();
                     }

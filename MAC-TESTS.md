@@ -10,3 +10,5 @@
 - [ ] Menüband (#133): Einstellungen › „Eingeklapptes Menüband“ › „Schmale Werkzeugleiste zeigen“ einschalten, dann das Menüband einklappen (Tab zweimal anklicken): darunter bleibt eine schmale Leiste mit Fett, Kursiv, Unterstrichen, Listen, Aufgabe, Bild, Tabelle, Stift (PR 341)
 
 - [ ] Tastatur (#136): Klick ins Leere, dann Tab mehrmals drücken: Knöpfe im Menüband und oben bekommen einen blauen Fokusring, Leertaste/Eingabe löst sie aus; nach einem Mausklick ist der Ring weg. Bitte sagen, welche Stellen noch keinen Ring zeigen (PR 342)
+
+- [ ] VoiceOver (#137): ⌘F5 einschalten, durch Menüband, Seitenleiste und Seitenliste mit Ctrl+Option+Pfeil gehen: Knöpfe sagen ihren Namen („Fett“, „Neue Seite“ …), Abschnitte und Seiten nennen ihren Titel und ob sie gewählt sind; ein geschützter Abschnitt mit verborgenem Namen nennt nur „Geschützter Abschnitt“ (PR 343)
