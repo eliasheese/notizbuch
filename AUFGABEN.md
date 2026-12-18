@@ -221,6 +221,7 @@ Langfristig:
 - **190** · M · Mindmap aus einer Gliederung erzeugen
 - **191** · S · ~~Wochennotiz und frei wählbare Startseite~~
 - **192** · S · ~~Unverlinkte Erwähnungen: Seiten, die diesen Titel nennen~~
+- **231** · M · Geschützte Abschnitte verschlüsselt in Exporte und Git-Repository mitnehmen
 
 ## Bewusst nicht dabei
 
