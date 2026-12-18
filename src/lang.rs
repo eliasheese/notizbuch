@@ -278,4 +278,13 @@ const TABLE: &[(&str, &str)] = &[
     ("Einstellungen", "Settings"),
     ("Notizbücher", "Notebooks"),
     ("Seiten", "Pages"),
+    ("Suchen", "Search"),
+    ("Speichert …", "Saving …"),
+    ("Gespeichert", "Saved"),
+    ("Geändert", "Edited"),
+    ("Abschnitt hinzufügen", "Add Section"),
+    ("Seitenversionen", "Page Versions"),
+    ("Gliederung", "Outline"),
+    ("Verknüpfungen", "Links"),
+    ("Papierkorb  ·", "Trash  ·"),
 ];
