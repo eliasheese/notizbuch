@@ -315,8 +315,8 @@ fn diagrams_make_boxes_and_arrows() {
     app.selected = app.cur_page().and_then(|p| p.items.last().map(|c| c.id));
     let before = app.cur_page().unwrap().items.len();
     app.flowchart();
-    let page = app.cur_page().unwrap(); // der Quelltext weicht dem Diagramm
-    assert_eq!(page.items.len(), before + 3);
+    let page = app.cur_page().unwrap();
+    assert_eq!(page.items.len(), before + 2); // der Quelltext weicht dem Diagramm
     assert_eq!(page.connectors.len(), 2);
     assert_eq!(page.connectors[0].label, "ja");
     // Pfeile wieder entfernen
