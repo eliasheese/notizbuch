@@ -157,6 +157,9 @@ fn file_tab(app: &mut App, ui: &mut Ui) {
         if btn(ui, "Seite als PDF", "Aktuelle Seite als PDF speichern (⇧⌘E)") {
             app.export_pdf();
         }
+        if btn(ui, "Seite als Word", "Aktuelle Seite als Word-Datei (.docx) speichern") {
+            crate::export::export_page(app, "docx");
+        }
     });
     group(ui, "Sicherung", |ui| {
         if btn(ui, "Alles sichern …", "Alle Notizbücher in eine Datei sichern") {

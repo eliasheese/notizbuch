@@ -86,9 +86,56 @@ pub fn read(data: &[u8]) -> Option<Vec<(String, &[u8])>> {
     (!out.is_empty()).then_some(out)
 }
 
+/// Liest beliebige ZIP-Archive (auch gepackte, wie .docx, .xlsx) über das Verzeichnis am Ende.
+/// Einträge über 64 MB und fremde Packverfahren werden übersprungen.
+pub fn read_any(data: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
+    let le16 = |at: usize| data.get(at..at + 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize);
+    let le32 = |at: usize| data.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
+    let eocd = (0..=data.len().checked_sub(22)?).rev().take(70_000).find(|&i| data[i..i + 4] == *b"PK\x05\x06")?;
+    let (count, mut at) = (le16(eocd + 10)?, le32(eocd + 16)?);
+    let mut out = vec![];
+    for _ in 0..count {
+        if data.get(at..at + 4) != Some(b"PK\x01\x02") {
+            return None;
+        }
+        let (method, csize, usize_, nlen, xlen, clen, local) = (le16(at + 10)?, le32(at + 20)?, le32(at + 24)?, le16(at + 28)?, le16(at + 30)?, le16(at + 32)?, le32(at + 42)?);
+        let name = String::from_utf8_lossy(data.get(at + 46..at + 46 + nlen)?).into_owned();
+        at += 46 + nlen + xlen + clen;
+        if usize_ > 64 << 20 || data.get(local..local + 4) != Some(b"PK\x03\x04") {
+            continue;
+        }
+        let from = local + 30 + le16(local + 26)? + le16(local + 28)?;
+        let raw = data.get(from..from.checked_add(csize)?)?;
+        let body = match method {
+            0 => raw.to_vec(),
+            8 => match miniz_oxide::inflate::decompress_to_vec_with_limit(raw, 64 << 20) {
+                Ok(b) => b,
+                Err(_) => continue,
+            },
+            _ => continue,
+        };
+        out.push((name, body));
+    }
+    (!out.is_empty()).then_some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn w2() -> Vec<u8> {
+        let mut w = Writer::default();
+        w.add("x.txt", b"hallo").unwrap();
+        w.finish().unwrap()
+    }
+
+    #[test]
+    fn reads_packed_archives() {
+        let hex = "504b0304140000000800bd4d925d49b924830a0000001700000007000000612f622e747874cb48ccc9c957c8402701504b01021403140000000800bd4d925d49b924830a00000017000000070000000000000000000000800100000000612f622e747874504b05060000000001000100350000002f0000000000";
+        let bytes: Vec<u8> = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect();
+        let files = read_any(&bytes).unwrap();
+        assert_eq!(files, [("a/b.txt".to_string(), b"hallo hallo hallo hallo".to_vec())]);
+    }
 
     #[test]
     fn writes_and_reads() {
@@ -104,5 +151,7 @@ mod tests {
         zip[at] = b'[';
         assert!(read(&zip).is_none());
         assert!(read(b"keine zip").is_none());
+        let any = read_any(&w2()).unwrap();
+        assert_eq!(any[0], ("x.txt".to_string(), b"hallo".to_vec()));
     }
 }
