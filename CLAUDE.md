@@ -108,6 +108,15 @@ PBKDF2-SHA256, AES-256-CBC + HMAC. Kein Zurücksetzen möglich.
 - macOS-Minuten in Actions zählen zehnfach: vor dem Pushen lokal `cargo test`.
 - Release: Version in `Cargo.toml` erhöhen, mergen, `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
+## Keine GitHub Actions mehr
+Die Workflows (CI, Release „latest“, Fortschritt) sind abgeschaltet (`gh workflow disable`), weil GitHub-Minuten begrenzt sind und Fehler-Mails kamen. Wieder an: `gh workflow enable CI` (usw.).
+Was früher automatisch lief, läuft jetzt lokal:
+- **Tests und Bau:** `cargo test` (Linux, ohne Crypto-Tests) plus `cargo check --target aarch64-apple-darwin`; am Mac `sh scripts/lokal-aktualisieren.sh` (testet, baut, installiert).
+- **Release „latest“:** entfällt; die App entsteht am Mac mit dem Skript. Für ein Release `sh scripts/build-mac.sh` und `gh release create` von Hand.
+- **README-Fortschritt und AUFGABEN.md:** `sh scripts/fortschritt.sh` vor dem Commit der Änderung (aktualisiert beide Dateien).
+- **MAC-TESTS.md:** wie bisher von Hand im selben Pull Request.
+Pull Requests werden ohne CI gemergt, nachdem die Tests lokal grün waren.
+
 ## Fertig heißt
 `cargo test` grün, `sh scripts/build-mac.sh` baut, Änderung an der Oberfläche per Bildschirmfoto
 angesehen, und ehrlich gesagt, was nicht ausprobiert wurde.
