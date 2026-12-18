@@ -1782,6 +1782,16 @@ impl App {
         if ctx.input(|i| i.pointer.any_pressed()) {
             self.list_focus = Default::default();
         }
+        // A selected page goes to the trash with backspace, as with the menu entry.
+        if self.list_focus == crate::structure::ListFocus::Page
+            && !self.read_only
+            && ctx.memory(|m| m.focused().is_none())
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Backspace) || i.consume_key(egui::Modifiers::NONE, egui::Key::Delete))
+        {
+            if let Some(id) = self.cur_page().map(|p| p.id) {
+                self.pending_cmd = Some(crate::commands::Cmd::PageDelete(id));
+            }
+        }
         if self.focused_cell.is_some() {
             self.last_cell = self.focused_cell;
         }

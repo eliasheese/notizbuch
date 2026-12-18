@@ -1118,7 +1118,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                     app.focus = Some((cid, i));
                     app.last_focus = Some((cid, i));
                     out.response.request_focus();
-                    crate::macos::popup(app.text_menu(cid, i, &para.text, at));
+                    crate::macos::popup(app.text_menu(cid, i, &para.text, at, style == ParaStyle::Code));
                 }
             }
             if inline_paint(app, ui, &inl, &out.galley, out.galley_pos, ink) {
