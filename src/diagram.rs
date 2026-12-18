@@ -77,7 +77,7 @@ pub fn tree(items: &[(usize, String)]) -> (Vec<[f32; 2]>, Vec<(usize, usize)>) {
 pub fn flow(text: &str) -> (Vec<String>, Vec<(usize, usize, String)>) {
     let mut names: Vec<String> = vec![];
     let mut edges: Vec<(usize, usize, String)> = vec![];
-    let mut id = |name: &str, names: &mut Vec<String>| -> usize {
+    let id = |name: &str, names: &mut Vec<String>| -> usize {
         let name = name.trim().to_string();
         match names.iter().position(|n| *n == name) {
             Some(i) => i,

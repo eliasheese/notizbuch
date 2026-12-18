@@ -5,7 +5,7 @@ use crate::app::{date_text, time_text, page_title, search_hits, short_date, tag_
 use crate::canvas::paint_tag;
 use crate::mac::{self, ButtonKind, Icon};
 use crate::model::*;
-use crate::style::{c, BASE_COLORS, COLOR_NAMES, NAV_COLORS, TAGS};
+use crate::style::{c, BASE_COLORS, COLOR_NAMES, NAV_COLORS};
 use eframe::egui::{self, pos2, vec2, Align2, Color32, Id, Margin, Rect, RichText, Sense, Shape};
 
 /// Height of the unified toolbar (the traffic lights sit in it).
@@ -228,7 +228,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
         ui.add_space(TOOLBAR_H - 10.0);
         let mut nav: Option<(usize, usize)> = None;
         let mut cmd: Option<(&'static str, usize, usize)> = None;
-        let mut set_color: Option<(usize, Option<usize>, usize)> = None;
+        let set_color: Option<(usize, Option<usize>, usize)> = None;
 
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
             // Pinned rows at the bottom of the sidebar.
@@ -250,7 +250,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
             }
             ui.add_space(4.0);
             let y = ui.cursor().bottom();
-            ui.painter().hline(ui.max_rect().x_range(), y, egui::Stroke::new(1.0, p.separator));
+            ui.painter().hline(ui.max_rect().x_range(), y, egui::Stroke::new(1.0_f32, p.separator));
             ui.add_space(8.0);
 
             ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
@@ -263,7 +263,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                         }
                     });
                 });
-                egui::ScrollArea::vertical().id_source("nbtree").auto_shrink([false, false]).show(ui, |ui| {
+                egui::ScrollArea::vertical().id_salt("nbtree").auto_shrink([false, false]).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 1.0;
                     let origin = ui.min_rect().min;
                     let pill = ui.painter().add(Shape::Noop);
@@ -424,8 +424,8 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                             let hv = mac::anim(ui.ctx(), resp.id.with("hv2"), resp.hovered(), 0.14);
                             let col = mac::mix_col(p.tertiary, p.secondary, hv);
                             let pc = pos2(r.left() + 30.0, r.center().y);
-                            ui.painter().line_segment([pc - vec2(4.0, 0.0), pc + vec2(4.0, 0.0)], egui::Stroke::new(1.3, col));
-                            ui.painter().line_segment([pc - vec2(0.0, 4.0), pc + vec2(0.0, 4.0)], egui::Stroke::new(1.3, col));
+                            ui.painter().line_segment([pc - vec2(4.0, 0.0), pc + vec2(4.0, 0.0)], egui::Stroke::new(1.3_f32, col));
+                            ui.painter().line_segment([pc - vec2(0.0, 4.0), pc + vec2(0.0, 4.0)], egui::Stroke::new(1.3_f32, col));
                             mac::text_in(ui.painter(), r, 42.0, &crate::lang::tr("Abschnitt hinzufügen"), mac::font(12.0), col);
                             if resp.clicked() {
                                 cmd = Some(("new_section", ni, 0));
@@ -539,7 +539,7 @@ pub fn tab_strip(app: &mut App, ctx: &egui::Context) {
     let mut go = None;
     let mut close = None;
     egui::TopBottomPanel::top("tab_strip").exact_height(30.0).show_separator_line(true).frame(egui::Frame::none().fill(p.window).inner_margin(Margin::symmetric(10.0, 1.0))).show(ctx, |ui| {
-        egui::ScrollArea::horizontal().id_source("tab_strip_scroll").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
+        egui::ScrollArea::horizontal().id_salt("tab_strip_scroll").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
                 for (i, t) in titles.iter().enumerate() {
@@ -642,7 +642,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
         ui.add_space(6.0);
         let order = visible_pages(&sec, app.lib.settings.page_sort);
         let mut act: Option<(&'static str, usize)> = None;
-        let mut move_to: Option<(usize, usize, usize)> = None;
+        let move_to: Option<(usize, usize, usize)> = None;
         let targets: Vec<(usize, usize, String)> = app
             .lib
             .notebooks
@@ -650,7 +650,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
             .enumerate()
             .flat_map(|(n, nb)| nb.sections.iter().enumerate().map(move |(s, sc)| (n, s, format!("{} › {}", nb.name, sc.name))))
             .collect();
-        egui::ScrollArea::vertical().id_source("pagelist").auto_shrink([false, false]).show(ui, |ui| {
+        egui::ScrollArea::vertical().id_salt("pagelist").auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             let origin = ui.min_rect().min;
             let pill = ui.painter().add(Shape::Noop);
@@ -801,7 +801,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                     if let Some(&(to, rr)) = row_rects.iter().find(|(_, rr)| pt.y >= rr.top() - 1.0 && pt.y <= rr.bottom() + 1.0) {
                         let below = pt.y > rr.center().y;
                         let y = if below { rr.bottom() + 1.0 } else { rr.top() - 1.0 };
-                        ui.painter().line_segment([pos2(rr.left() + 8.0, y), pos2(rr.right() - 8.0, y)], egui::Stroke::new(2.0, p.accent));
+                        ui.painter().line_segment([pos2(rr.left() + 8.0, y), pos2(rr.right() - 8.0, y)], egui::Stroke::new(2.0_f32, p.accent));
                         if done && to != from {
                             let target = if below { to + 1 } else { to };
                             act = Some(("reorder", from * 10000 + target));
@@ -956,7 +956,7 @@ fn card_sense(ui: &mut egui::Ui, id: Id, sense: Sense, add: impl FnOnce(&mut egu
     let hv = mac::anim(ui.ctx(), id.with("hv"), resp.hovered(), 0.14);
     ui.painter().set(slot, Shape::rect_filled(inner.response.rect, 9.0, mac::mix_col(p.group, p.hover, hv)));
     if hv > 0.0 {
-        ui.painter().rect_stroke(inner.response.rect, 9.0, egui::Stroke::new(1.0, p.accent.gamma_multiply(0.35 * hv)));
+        ui.painter().rect_stroke(inner.response.rect, 9.0, egui::Stroke::new(1.0_f32, p.accent.gamma_multiply(0.35 * hv)));
     }
     resp
 }
