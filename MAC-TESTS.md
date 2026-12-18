@@ -10,3 +10,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Notizfeld: Hintergrund und Rahmen
 - [ ] Rechtsklick auf den Griff eines Notizfelds › „Hintergrund“ (Farbe wählen oder „Kein Hintergrund“) und „Rahmen ein/aus“: Feld bekommt Farbe bzw. dauerhaften Rahmen, auch im Dunkelmodus lesbar; bleibt nach Neustart (#105)
+
+## Präsentationsmodus
+- [ ] Darstellung › „Präsentation starten/beenden“: Fenster geht in den Vollbildmodus, Menüband und Seitenleisten verschwinden; ←/→, Leertaste und Bild↑/↓ blättern durch die Seiten des Abschnitts (nicht, solange man in einem Text schreibt); Esc beendet (#110)

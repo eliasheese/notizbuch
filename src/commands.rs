@@ -98,6 +98,7 @@ pub enum Cmd {
     CardDelete(u64),
     CardCopy(u64),
     CardFront(u64),
+    Present,
     CardFill(u64, Option<Rgb>),
     CardBorder(u64),
     CardBack(u64),
@@ -254,6 +255,7 @@ impl App {
         let view = vec![
             keyed("Seitenleiste ein-/ausblenden", Cmd::Sidebar, "s", CMD | CTRL),
             keyed("Ganze Seite", Cmd::FullPage, "f", CMD | CTRL),
+            item("Präsentation starten/beenden", Cmd::Present),
             item("Seitenliste links/rechts", Cmd::PagesLeft),
             MItem::Sep,
             keyed("Seite öffnen …", Cmd::QuickSwitch, "o", CMD),
@@ -522,6 +524,12 @@ impl App {
             }
             Cmd::Sidebar => self.nav_hidden = !self.nav_hidden,
             Cmd::FullPage => self.full_page = !self.full_page,
+            Cmd::Present => {
+                self.presenting = !self.presenting;
+                self.full_page = self.presenting;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.presenting));
+                self.status = if self.presenting { "Präsentation: ←/→ blättern, Esc beendet".into() } else { String::new() };
+            }
             Cmd::ZoomIn => self.zoom = (self.zoom * 1.1).min(4.0),
             Cmd::ZoomOut => self.zoom = (self.zoom / 1.1).max(0.25),
             Cmd::ZoomReset => self.zoom = self.lib.settings.default_zoom,
