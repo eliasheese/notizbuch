@@ -128,6 +128,9 @@ pub enum Cmd {
     ListPaste,
     PageExportPdf(u64),
     PageDelete(u64),
+    /// Open a page in a tab (0: the shown page again).
+    PageTab(u64),
+    TabClose(usize),
     PageCopyLink(u64),
     PageMoveTo(u64, u64),
     PageMove(u64, i8),
@@ -252,6 +255,7 @@ impl App {
             item("Seitenliste links/rechts", Cmd::PagesLeft),
             MItem::Sep,
             keyed("Seite öffnen …", Cmd::QuickSwitch, "o", CMD),
+            item("Seite in neuem Tab öffnen", Cmd::PageTab(0)),
             keyed("Befehlspalette …", Cmd::Commands, "p", CMD | SHIFT),
             keyed("Zurück", Cmd::Back, "[", CMD),
             keyed("Vor", Cmd::Forward, "]", CMD),
@@ -810,6 +814,11 @@ impl App {
                     self.go(n, s, p + 1);
                 }
             }
+            Cmd::PageTab(id) => {
+                let id = if id == 0 { self.cur_page().map(|p| p.id).unwrap_or(0) } else { id };
+                self.open_in_tab(id);
+            }
+            Cmd::TabClose(i) => self.close_tab(i),
             Cmd::PageDelete(id) => {
                 if let Some((n, s, p)) = self.page_loc(id) {
                     self.delete_page(n, s, p);

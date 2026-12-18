@@ -523,6 +523,43 @@ fn visible_pages(sec: &Section, sort: PageSort) -> Vec<usize> {
     }
 }
 
+/// Strip of open pages under the ribbon; only there from two tabs on.
+pub fn tab_strip(app: &mut App, ctx: &egui::Context) {
+    let show = app.tabs.len() >= 2 && !app.full_page;
+    if !show {
+        return;
+    }
+    let p = mac::pal();
+    let titles: Vec<String> = app.tabs.iter().map(|id| app.lib.find_page(*id).and_then(|(n, s, i)| app.lib.notebooks.get(n)?.sections.get(s)?.pages.get(i).map(crate::app::page_title)).unwrap_or_else(|| app.cur_page().filter(|c| c.id == *id).map(crate::app::page_title).unwrap_or_default())).collect();
+    let mut go = None;
+    let mut close = None;
+    egui::TopBottomPanel::top("tab_strip").exact_height(30.0).show_separator_line(true).frame(egui::Frame::none().fill(p.window).inner_margin(Margin::symmetric(10.0, 1.0))).show(ctx, |ui| {
+        egui::ScrollArea::horizontal().id_source("tab_strip_scroll").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
+            ui.horizontal_centered(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for (i, t) in titles.iter().enumerate() {
+                    let name: String = if t.chars().count() > 22 { format!("{}…", t.chars().take(21).collect::<String>()) } else { t.clone() };
+                    let name = if name.is_empty() { "Ohne Titel".to_string() } else { name };
+                    if mac::tool_button(ui, RichText::new(name).color(if i == app.tab_idx { p.label } else { p.secondary }), i == app.tab_idx).clicked() {
+                        go = Some(i);
+                    }
+                    if mac::tool_button(ui, RichText::new("×").color(p.secondary), false).on_hover_text("Tab schließen").clicked() {
+                        close = Some(i);
+                    }
+                    ui.add_space(6.0);
+                }
+            });
+        });
+    });
+    if let Some(i) = close {
+        app.close_tab(i);
+    } else if let Some(i) = go {
+        app.tab_idx = i;
+        let id = app.tabs[i];
+        app.go_page_id(id);
+    }
+}
+
 pub fn page_panel(app: &mut App, ctx: &egui::Context) {
     let open = !app.full_page && !app.nav_hidden;
     let p0 = mac::pal();
@@ -670,6 +707,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                         item("Nach oben", Cmd::PageMove(id, -1)),
                         item("Nach unten", Cmd::PageMove(id, 1)),
                         MItem::Sep,
+                        item("In neuem Tab öffnen", Cmd::PageTab(id)),
                         item("Neue Unterseite darunter", Cmd::PageNewSub(id)),
                         item("Seite duplizieren", Cmd::PageDuplicate(id)),
                         item("Ausschneiden", Cmd::PageClip(id, true)),

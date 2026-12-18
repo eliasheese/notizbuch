@@ -138,6 +138,9 @@ pub struct App {
     pub focused_cell: Option<(u64, usize, usize)>,
     pub last_cell: Option<(u64, usize, usize)>,
     pub selected: Option<u64>,
+    /// Pages open in tabs (shown from two on) and the one that is shown.
+    pub tabs: Vec<u64>,
+    pub tab_idx: usize,
     /// More selected note containers (⇧-click on the handle); they move and get deleted together.
     pub group: Vec<u64>,
     /// Last drag of a group member, for the others to follow: (member, distance in page units).
@@ -363,6 +366,8 @@ impl App {
             focused_cell: None,
             last_cell: None,
             selected: None,
+            tabs: vec![],
+            tab_idx: 0,
             group: vec![],
             group_move: None,
             pending_fmt: None,
@@ -902,6 +907,63 @@ impl App {
             }
         }
         self.status = "Wiederhergestellt".into();
+    }
+
+    /// Keeps the page tabs in step with the page that is shown and with deleted pages.
+    pub fn sync_tabs(&mut self) {
+        if self.tabs.is_empty() {
+            return;
+        }
+        let ids: Vec<u64> = self.tabs.clone();
+        let shown = self.cur_page().map(|p| p.id);
+        let was = ids.get(self.tab_idx).copied();
+        self.tabs.retain(|id| Some(*id) == shown || self.lib.find_page(*id).is_some());
+        if self.tabs.len() < 2 && !self.tabs.is_empty() && shown.is_some() {
+            self.tabs.clear();
+            return;
+        }
+        let Some(cur) = shown else { return };
+        if let Some(j) = self.tabs.iter().position(|t| *t == cur) {
+            self.tab_idx = j;
+        } else if !self.tabs.is_empty() {
+            // Going to another page in the list changes the page of the active tab.
+            let at = was.and_then(|w| self.tabs.iter().position(|t| *t == w)).unwrap_or(0);
+            self.tabs[at] = cur;
+            self.tab_idx = at;
+        }
+    }
+
+    /// Opens a page in a tab of its own.
+    pub fn open_in_tab(&mut self, id: u64) {
+        if self.tabs.is_empty() {
+            if let Some(cur) = self.cur_page().map(|p| p.id) {
+                self.tabs.push(cur);
+            }
+        }
+        if !self.tabs.contains(&id) {
+            self.tabs.push(id);
+        }
+        self.tab_idx = self.tabs.iter().position(|t| *t == id).unwrap_or(0);
+        self.go_page_id(id);
+    }
+
+    pub fn close_tab(&mut self, i: usize) {
+        if i >= self.tabs.len() {
+            return;
+        }
+        self.tabs.remove(i);
+        if self.tabs.len() < 2 {
+            let left = self.tabs.pop();
+            self.tabs.clear();
+            if let Some(id) = left {
+                self.go_page_id(id);
+            }
+            return;
+        }
+        let at = if i < self.tab_idx { self.tab_idx - 1 } else { self.tab_idx.min(self.tabs.len() - 1) };
+        self.tab_idx = at;
+        let id = self.tabs[at];
+        self.go_page_id(id);
     }
 
     /// The tab that belongs to what is selected: table or picture.
@@ -2021,6 +2083,8 @@ impl App {
         crate::panels::right_panel(self, ctx);
         crate::panels::top_bar(self, ctx);
         crate::ribbon::ribbon(self, ctx);
+        self.sync_tabs();
+        crate::panels::tab_strip(self, ctx);
         crate::panels::page_panel(self, ctx);
         crate::panels::status_bar(self, ctx);
         egui::CentralPanel::default().frame(egui::Frame::none()).show(ctx, |ui| {

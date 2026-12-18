@@ -269,3 +269,28 @@ fn folder_import_keeps_structure() {
     assert_eq!(app.lib.secmeta.get(&secs[before + 1].id).map(|m| m.group.as_str()), Some("quelle"));
     assert_eq!(secs[before + 1].pages[0].title, "b");
 }
+
+#[test]
+fn page_tabs() {
+    let (mut app, _dir) = start("tabs");
+    app.go(0, 0, 0);
+    let a = app.cur_page().unwrap().id;
+    app.add_page(0, "Zweite");
+    let b = app.cur_page().unwrap().id;
+    app.go_page_id(a);
+    app.sync_tabs();
+    assert!(app.tabs.is_empty(), "ohne Tabs bleibt alles wie vorher");
+    app.open_in_tab(b);
+    app.sync_tabs();
+    assert_eq!(app.tabs, vec![a, b]);
+    assert_eq!(app.tab_idx, 1);
+    // Eine andere Seite aus der Liste ersetzt die Seite des aktiven Tabs.
+    app.add_page(0, "Dritte");
+    let c = app.cur_page().unwrap().id;
+    app.sync_tabs();
+    assert_eq!(app.tabs, vec![a, c]);
+    // Schließen lässt eine Seite übrig: die Leiste verschwindet.
+    app.close_tab(1);
+    assert!(app.tabs.is_empty());
+    assert_eq!(app.cur_page().unwrap().id, a);
+}
