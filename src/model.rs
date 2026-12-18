@@ -380,6 +380,9 @@ pub struct TableStyle {
     /// Shading and alignment per cell; missing entries are plain.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cells: Vec<Vec<CellStyle>>,
+    /// Merged cells: (row, column, number of columns); the cells to the right are covered.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spans: Vec<(usize, usize, usize)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Default, Serialize, Deserialize)]
@@ -391,6 +394,46 @@ pub struct CellStyle {
 }
 
 impl TableStyle {
+    /// Number of columns the cell at (r, c) spans, when a merged cell starts there.
+    pub fn span(&self, r: usize, c: usize) -> Option<usize> {
+        self.spans.iter().find(|s| s.0 == r && s.1 == c).map(|s| s.2)
+    }
+    /// Start column of the merged cell that covers (r, c) from the left.
+    pub fn covered_by(&self, r: usize, c: usize) -> Option<usize> {
+        self.spans.iter().find(|s| s.0 == r && c > s.1 && c < s.1 + s.2).map(|s| s.1)
+    }
+    /// Merges (r, c) with the cell to its right; texts are joined into the first cell.
+    pub fn merge_right(&mut self, cells: &mut [Vec<String>], r: usize, c: usize) -> bool {
+        let cols = cells.first().map_or(0, |x| x.len());
+        let start = self.covered_by(r, c).unwrap_or(c);
+        let n = self.span(r, start).unwrap_or(1);
+        if start + n >= cols {
+            return false;
+        }
+        let next = start + n;
+        let add = self.span(r, next).unwrap_or(1);
+        self.spans.retain(|s| !(s.0 == r && s.1 == next));
+        self.spans.retain(|s| !(s.0 == r && s.1 == start));
+        self.spans.push((r, start, n + add));
+        for k in next..next + add {
+            let t = std::mem::take(&mut cells[r][k]);
+            if !t.trim().is_empty() {
+                let first = &mut cells[r][start];
+                if !first.is_empty() {
+                    first.push(' ');
+                }
+                first.push_str(&t);
+            }
+        }
+        true
+    }
+    /// Splits the merged cell at (r, c) into single cells again.
+    pub fn split(&mut self, r: usize, c: usize) -> bool {
+        let start = self.covered_by(r, c).unwrap_or(c);
+        let before = self.spans.len();
+        self.spans.retain(|s| !(s.0 == r && s.1 == start));
+        self.spans.len() != before
+    }
     pub fn cell(&self, r: usize, c: usize) -> CellStyle {
         self.cells.get(r).and_then(|x| x.get(c)).copied().unwrap_or_default()
     }
@@ -1091,7 +1134,7 @@ impl Library {
                 ],
                 widths: vec![110.0, 160.0, 110.0],
                 borders: true,
-                style: TableStyle { header: true, cells: vec![] },
+                style: TableStyle { header: true, cells: vec![], spans: vec![] },
             },
         });
         let mid = lib.new_id();
@@ -1197,5 +1240,25 @@ impl Library {
             archived: false,
         });
         lib
+    }
+}
+
+#[cfg(test)]
+mod merge_tests {
+    use super::*;
+    #[test]
+    fn merge_and_split() {
+        let mut cells = vec![vec!["a".to_string(), "b".into(), "c".into()], vec!["x".into(), "y".into(), "z".into()]];
+        let mut st = TableStyle::default();
+        assert!(st.merge_right(&mut cells, 0, 0));
+        assert_eq!(cells[0], vec!["a b", "", "c"]);
+        assert_eq!(st.span(0, 0), Some(2));
+        assert_eq!(st.covered_by(0, 1), Some(0));
+        assert!(st.merge_right(&mut cells, 0, 1));
+        assert_eq!(st.span(0, 0), Some(3));
+        assert!(!st.merge_right(&mut cells, 0, 0));
+        assert!(st.split(0, 2));
+        assert_eq!(st.covered_by(0, 1), None);
+        assert_eq!(st.span(1, 0), None);
     }
 }
