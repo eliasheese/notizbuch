@@ -1627,6 +1627,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 }
                 app.focus = Some((cid, i));
                 app.last_focus = Some((cid, i));
+                app.cell_fmt_target = None;
                 app.single_row.insert((cid, i), out.galley.rows.len() <= 1);
             }
             if out.response.changed() {
@@ -2243,7 +2244,7 @@ fn split_lines(mut p: Paragraph, cursor: usize) -> (Vec<Paragraph>, usize, usize
     (out, k, off)
 }
 
-fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>, widths: &mut [f32], borders: bool, style: &TableStyle, z: f32, text_color: Color32) {
+fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>, widths: &mut [f32], borders: bool, style: &mut TableStyle, z: f32, text_color: Color32) {
     let ctx = ui.ctx().clone();
     let font = FontId::new(11.0 * PT_TO_PX * z, style::fam_body());
     let rows = cells.len();
@@ -2251,6 +2252,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
     for row in cells.iter_mut() {
         row.resize(cols, String::new());
     }
+    style.reanchor(cells);
     let mut rects: Vec<Vec<Rect>> = vec![vec![Rect::NOTHING; cols]; rows];
     let mut spans_w: Vec<Vec<f32>> = vec![vec![0.0; cols]; rows];
     let mut add_row = false;
@@ -2305,6 +2307,9 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                     None => text_color,
                 };
                 let cell_fmt = [CharFmt { bold: head, ..Default::default() }];
+                let old_text = cell.clone();
+                let old_fmt: Vec<CharFmt> = style.rich_fmt(r, col, &old_text).map(|f| f.to_vec()).unwrap_or_default();
+                let pending = if ctx.memory(|m| m.has_focus(id)) { app.pending_fmt } else { None };
                 let (inl, back) = inline_begin(app, &ctx, cell, font.clone(), |_| font.size);
                 if let Some((at, empty)) = back {
                     if empty {
@@ -2322,7 +2327,12 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                     // Solange die Zelle nicht bearbeitet wird, steht dort das Ergebnis der Formel.
                     let job = match shown[r][col].as_ref().filter(|_| !ui.memory(|m| m.has_focus(id))) {
                         Some(result) => richtext::build_job(result, &cell_fmt, ParaStyle::Normal, &jc, wrap, 0),
-                        None => richtext::build_job(s, &cell_fmt, ParaStyle::Normal, &jc, wrap, 0),
+                        None if old_fmt.is_empty() && pending.is_none() => richtext::build_job(s, &cell_fmt, ParaStyle::Normal, &jc, wrap, 0),
+                        None => {
+                            let mut f = richtext::edit_fmt(&old_text, s, &old_fmt, pending);
+                            f.iter_mut().for_each(|x| x.bold |= head);
+                            richtext::build_job(s, &f, ParaStyle::Normal, &jc, wrap, 0)
+                        }
                     };
                     ui.fonts(|f| f.layout_job(job))
                 };
@@ -2347,6 +2357,10 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                     })
                     .inner;
                 let resp = out.response;
+                if resp.changed() {
+                    let f = richtext::edit_fmt(&old_text, cell, &old_fmt, pending);
+                    style.set_rich(r, col, cell, f);
+                }
                 if inline_paint(app, ui, &inl, &out.galley, out.galley_pos, |_| ink) {
                     app.last_cell = Some((cid, r, col));
                 }
@@ -2385,6 +2399,10 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                     }
                     app.focused_cell = Some((cid, r, col));
                     app.last_cell = Some((cid, r, col));
+                    if app.cell_fmt_target != Some((cid, r, col)) {
+                        app.pending_fmt = None;
+                    }
+                    app.cell_fmt_target = Some((cid, r, col));
                 }
                 // The response covers only the text, not the margin around it.
                 rects[r][col] = resp.rect.expand2(vec2(5.0, 3.0) * z);

@@ -18,10 +18,6 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **4** · S ⭐ · Jeden Eintrag der Mac-Menüleiste durchklicken und Fehler beheben
 - **5** · S ⭐ · ⌘V mit Bild, Drucken, Tonaufnahme und Texterkennung in Bildern real testen
 
-## Text schreiben und bearbeiten
-
-- **13** · L ⭐ · Text über mehrere Absätze hinweg markieren, kopieren, löschen und formatieren
-
 ## Tabellen
 
 - **33** · L ⭐ · Formatierter Text und Formeln in Tabellenzellen
@@ -72,6 +68,7 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **10** · M · ~~Prüffunktion „Bibliothek prüfen“: fehlende oder verwaiste Dateien finden und anzeigen~~
 - **11** · M · ~~Leistung mit 1000+ Seiten messen und Suche, Speichern, Start beschleunigen~~
 - **12** · S · ~~Compiler-Warnungen aufräumen~~
+- **13** · L ⭐ · ~~Text über mehrere Absätze hinweg markieren, kopieren, löschen und formatieren~~
 - **14** · M ⭐ · ~~Suchen und Ersetzen (Seite, Abschnitt, Notizbuch)~~
 - **15** · M · ~~Absätze und Listenblöcke per Ziehen verschieben~~
 - **16** · M ⭐ · ~~Gliederung ein- und ausklappen (Unterpunkte, Abschnitte unter Überschriften)~~
