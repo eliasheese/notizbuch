@@ -991,7 +991,7 @@ fn tags_pane(app: &mut App, ui: &mut egui::Ui) {
     let mut toggle: Option<(u64, u64, usize, usize)> = None;
     let mut go: Option<(u64, u64, usize)> = None;
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-        for (kind, def) in TAGS.iter().enumerate() {
+        for (kind, def) in crate::style::tag_list().into_iter().enumerate() {
             let items: Vec<_> = hits.iter().filter(|h| h.kind == kind && !(app.hide_done && h.done)).collect();
             if items.is_empty() {
                 continue;

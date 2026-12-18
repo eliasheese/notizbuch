@@ -160,6 +160,34 @@ fn contents(app: &mut App, ui: &mut Ui) {
             });
             row(ui, "Eigene Farben", |ui| colors(ui, "color", &mut s.own_colors));
             row(ui, "Eigene Markerfarben", |ui| colors(ui, "highlight", &mut s.own_highlights));
+            row(ui, "Eigene Tags", |ui| {
+                ui.vertical(|ui| {
+                    let mut gone = false;
+                    let last = s.custom_tags.len().saturating_sub(1);
+                    for (i, (name, glyph, col)) in s.custom_tags.iter_mut().enumerate() {
+                        ui.horizontal(|ui| {
+                            ui.add(egui::TextEdit::singleline(glyph).desired_width(26.0));
+                            ui.add(egui::TextEdit::singleline(name).desired_width(130.0).hint_text("Name"));
+                            let shown = style::BASE_COLORS.iter().position(|b| b == col).map_or("Eigene Farbe", |k| style::COLOR_NAMES[k]);
+                            egui::ComboBox::from_id_salt(("ctag_color", i)).icon(mac::combo_icon).width(90.0).selected_text(shown).show_ui(ui, |ui| {
+                                for (k, b) in style::BASE_COLORS.iter().enumerate() {
+                                    ui.selectable_value(col, *b, style::COLOR_NAMES[k]);
+                                }
+                            });
+                            if i == last && ui.small_button("−").on_hover_text("Letzten Tag löschen (Markierungen verschwinden)").clicked() {
+                                gone = true;
+                            }
+                        });
+                    }
+                    if gone {
+                        s.custom_tags.pop();
+                    }
+                    if ui.small_button("＋ Neuer Tag").clicked() {
+                        s.custom_tags.push((format!("Tag {}", s.custom_tags.len() + 1), "●".into(), style::BASE_COLORS[4]));
+                    }
+                    ui.label(egui::RichText::new("Neue Tags stehen im Ribbon unter Start › Tags, in der Menüleiste nach einem Neustart.").size(11.0));
+                });
+            });
             row(ui, "Standard-Schriftgröße", |ui| {
                 egui::ComboBox::from_id_salt("prefs_size").icon(mac::combo_icon).width(80.0).selected_text(format!("{}", s.default_size)).show_ui(ui, |ui| {
                     for v in style::FONT_SIZES {

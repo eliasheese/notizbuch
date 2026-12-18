@@ -74,7 +74,7 @@ impl Filter {
             return false;
         }
         let tagged = |name: &str| {
-            page.items.iter().any(|c| matches!(&c.body, Body::Text { paras } if paras.iter().any(|p| p.tags.iter().any(|t| crate::style::TAGS.get(t.kind).is_some_and(|d| d.name.to_lowercase().contains(name))))))
+            page.items.iter().any(|c| matches!(&c.body, Body::Text { paras } if paras.iter().any(|p| p.tags.iter().any(|t| crate::style::tag_def(t.kind).is_some_and(|d| d.name.to_lowercase().contains(name))))))
         };
         if !self.tags.iter().all(|t| tagged(t)) {
             return false;

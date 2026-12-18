@@ -881,6 +881,9 @@ pub struct Settings {
     #[serde(default = "one")]
     pub line_spacing: f32,
     /// Printing and PDF: sheet turned sideways, margin in points, page numbers, title in the header.
+    /// Own tags after the standard ones: name, symbol, colour.
+    #[serde(default)]
+    pub custom_tags: Vec<(String, String, Rgb)>,
     #[serde(default)]
     pub print_landscape: bool,
     #[serde(default = "margin28")]
@@ -984,6 +987,7 @@ impl Default for Settings {
             default_size: 11.0,
             default_zoom: 1.0,
             line_spacing: 1.0,
+            custom_tags: vec![],
             print_landscape: false,
             print_margin: 28,
             print_numbers: false,

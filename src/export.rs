@@ -23,7 +23,7 @@ pub(crate) fn runs(p: &Paragraph) -> Vec<(String, CharFmt)> {
 pub(crate) fn tag_prefix(p: &Paragraph, md: bool) -> String {
     p.tags
         .iter()
-        .filter_map(|t| TAGS.get(t.kind).map(|d| (d, t.done)))
+        .filter_map(|t| crate::style::tag_def(t.kind).map(|d| (d, t.done)))
         .map(|(d, done)| match d.icon {
             crate::style::TagIcon::Check if md => if done { "[x] ".to_string() } else { "[ ] ".to_string() },
             crate::style::TagIcon::Check => if done { "☑ ".to_string() } else { "☐ ".to_string() },
@@ -68,7 +68,7 @@ pub fn page_markdown(page: &Page) -> String {
                         ListKind::Bullet => "- ",
                         ListKind::Number => "1. ",
                         ListKind::None => {
-                            if p.tags.iter().any(|t| TAGS.get(t.kind).map(|d| d.icon == crate::style::TagIcon::Check).unwrap_or(false)) {
+                            if p.tags.iter().any(|t| crate::style::tag_def(t.kind).map(|d| d.icon == crate::style::TagIcon::Check).unwrap_or(false)) {
                                 "- "
                             } else {
                                 ""
