@@ -2287,6 +2287,45 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
             }
         }
     }
+    // A video shows its first picture; a click plays it in the system's preview.
+    if ["mov", "mp4", "m4v"].contains(&ext_low.as_str()) && !app.printing {
+        let key = format!("poster:{file}");
+        if !app.textures.contains_key(&key) && !app.failed_posters.contains(&key) {
+            let plain = app.plain_path("dateien", file);
+            let dir = app.data_dir.join(".offen");
+            let _ = std::fs::create_dir_all(&dir);
+            let shot = std::process::Command::new("qlmanage").arg("-t").arg("-s").arg("720").arg("-o").arg(&dir).arg(&plain).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+            let png = dir.join(format!("{}.png", plain.file_name().and_then(|n| n.to_str()).unwrap_or("")));
+            let loaded = shot.ok().and_then(|_| std::fs::read(&png).ok()).and_then(|d| image::load_from_memory(&d).ok()).map(|i| i.to_rgba8());
+            let _ = std::fs::remove_file(&png);
+            match loaded {
+                Some(img) => {
+                    let ci = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
+                    let tex = ui.ctx().load_texture(&key, ci, egui::TextureOptions::LINEAR);
+                    app.textures.insert(key.clone(), tex);
+                }
+                None => {
+                    app.failed_posters.insert(key.clone());
+                }
+            }
+        }
+        if let Some(tex) = app.textures.get(&key) {
+            let size = tex.size_vec2();
+            let ph = ((w - 8.0 * z) * size.y / size.x.max(1.0)).min(420.0 * z);
+            let pw = ph * size.x / size.y.max(1.0);
+            let (pr, presp) = ui.allocate_exact_size(vec2(w, ph + 6.0 * z), Sense::click());
+            let img = Rect::from_min_size(pr.left_top() + vec2(4.0, 3.0) * z, vec2(pw, ph));
+            ui.painter().image(tex.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+            let hv = crate::mac::anim(ui.ctx(), presp.id.with("hv"), presp.hovered(), 0.14);
+            ui.painter().circle_filled(img.center(), (22.0 + 3.0 * hv) * z, Color32::from_black_alpha(150));
+            let c = img.center();
+            ui.painter().add(Shape::convex_polygon(vec![c + vec2(-6.0, -10.0) * z, c + vec2(-6.0, 10.0) * z, c + vec2(11.0, 0.0) * z], Color32::WHITE, EStroke::NONE));
+            if presp.on_hover_text("Klicken spielt das Video ab").clicked() {
+                select(app, ui, cid);
+                app.quick_look(file);
+            }
+        }
+    }
     // While a recording plays: a bar to jump around in it and the speed.
     if audio {
         if let Some((t, d)) = crate::macos::play_pos(&path) {

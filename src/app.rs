@@ -283,6 +283,8 @@ pub struct App {
     pub pending_cmd: Option<crate::commands::Cmd>,
     /// Pages shown in extra windows of this same program.
     pub windows: Vec<u64>,
+    /// Videos whose first picture could not be made.
+    pub failed_posters: std::collections::BTreeSet<String>,
     /// (page, stroke count/points) last seen, when it changed, and whether it has been read already.
     pub ink_seen: ((u64, u64), f64, bool),
     pub plugins: Vec<crate::plugins::Plugin>,
@@ -468,6 +470,7 @@ impl App {
             store,
             keys: Default::default(),
             windows: vec![],
+            failed_posters: Default::default(),
             ink_seen: ((0, 0), 0.0, true),
             eq_nums: Default::default(),
             restore_plan: None,
