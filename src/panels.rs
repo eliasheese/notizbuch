@@ -1498,6 +1498,9 @@ pub fn dialogs(app: &mut App, ctx: &egui::Context) {
                 first.request_focus();
             }
             field(ui, &mut app.pw_repeat, "Kennwort wiederholen");
+            if let Some(d) = app.pw_dialog.as_mut() {
+                ui.add(egui::TextEdit::singleline(&mut d.1).hint_text("Hinweis (optional, ohne Kennwort lesbar)").margin(Margin::symmetric(8.0, 5.0)).desired_width(f32::INFINITY));
+            }
             if mismatch {
                 ui.colored_label(mac::pal().destructive, "Die Eingaben stimmen nicht überein");
             }
@@ -1508,10 +1511,13 @@ pub fn dialogs(app: &mut App, ctx: &egui::Context) {
         let ok = done == Some(true) && app.pw_entry == app.pw_repeat && (has || !app.pw_entry.is_empty());
         if ok {
             let entry = app.pw_entry.clone();
+            let hint = app.pw_dialog.as_ref().map(|d| d.1.trim().to_string()).unwrap_or_default();
             if entry.is_empty() {
                 app.remove_password(sid);
+                app.lib.secmeta.entry(sid).or_default().hint.clear();
             } else {
                 app.set_password(sid, &entry);
+                app.lib.secmeta.entry(sid).or_default().hint = hint;
             }
         }
         if ok || done == Some(false) {
