@@ -156,6 +156,15 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
         !it.is_empty_text() || Some(it.id) == keep || Some(it.id) == want || Some(it.id) == sel || Some(it.id) == mathc || Some(it.id) == wantm
     });
 
+    // The others of a selected group follow the one that was dragged (one frame behind).
+    if let Some((from, d)) = app.group_move.take() {
+        if app.group.contains(&from) {
+            for it in page.items.iter_mut().filter(|it| it.id != from && app.group.contains(&it.id)) {
+                it.x = (it.x + d.x).max(0.0);
+                it.y = (it.y + d.y).max(0.0);
+            }
+        }
+    }
     let dark = app.lib.settings.dark;
     let _ = dark;
     let pal = crate::mac::pal();
@@ -218,6 +227,20 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
                 // Loslassen selbst. Klicks in Menüs und Leisten darüber zählen nicht.
                 let pressed = ui.input(|i| i.pointer.primary_pressed().then(|| i.pointer.interact_pos()).flatten());
                 if pressed.is_some_and(|p| ui.clip_rect().contains(p) && ui.ctx().layer_id_at(p).map_or(true, |l| l == ui.layer_id())) {
+                    let p = pressed.unwrap();
+                    let shift = ui.input(|i| i.modifiers.shift);
+                    if shift {
+                        if let Some(s) = app.selected.filter(|s| !app.group.contains(s)) {
+                            app.group.push(s);
+                        }
+                    } else {
+                        let on_member = page.items.iter().any(|c| {
+                            app.group.contains(&c.id) && Rect::from_min_size(origin + vec2(c.x, c.y) * z, vec2(c.w, app.heights.get(&c.id).copied().unwrap_or(30.0)) * z).expand(12.0).contains(p)
+                        });
+                        if !on_member {
+                            app.group.clear();
+                        }
+                    }
                     app.selected = None;
                     if app.tool == Tool::Type {
                         app.sel_strokes.clear();
@@ -525,7 +548,7 @@ fn container(
             painter.circle_filled(bar.center() + vec2(i as f32 * 5.0, 0.0), 1.2, grip.gamma_multiply(vis));
         }
     }
-    if app.selected == Some(cont.id) {
+    if app.selected == Some(cont.id) || app.group.contains(&cont.id) {
         painter.rect_stroke(frame.expand(1.0), 7.0, EStroke::new(2.0, style::accent()));
     }
     if bar_resp.hovered() || bar_resp.dragged() {
@@ -538,8 +561,20 @@ fn container(
         let d = bar_resp.drag_delta() / z;
         cont.x = (cont.x + d.x).max(0.0);
         cont.y = (cont.y + d.y).max(0.0);
+        if app.group.contains(&cont.id) {
+            let (f, old) = app.group_move.take().filter(|m| m.0 == cont.id).unwrap_or((cont.id, Vec2::ZERO));
+            app.group_move = Some((f, old + d));
+        }
     }
     if bar_resp.clicked() || bar_resp.drag_started() {
+        if ui.input(|i| i.modifiers.shift) {
+            // ⇧ adds the container to the group, or takes it out again.
+            if let Some(i) = app.group.iter().position(|g| *g == cont.id) {
+                app.group.remove(i);
+            } else {
+                app.group.push(cont.id);
+            }
+        }
         select(app, ui, cont.id);
     }
     if edge_resp.dragged() {
@@ -654,7 +689,8 @@ fn delete_selection(app: &mut App, ui: &Ui, page: &mut Page) {
             keep
         });
     } else if let Some(id) = app.selected.take() {
-        page.items.retain(|c| c.id != id);
+        let group = std::mem::take(&mut app.group);
+        page.items.retain(|c| c.id != id && !group.contains(&c.id));
     }
 }
 

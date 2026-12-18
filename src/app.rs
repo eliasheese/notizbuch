@@ -134,6 +134,10 @@ pub struct App {
     pub focused_cell: Option<(u64, usize, usize)>,
     pub last_cell: Option<(u64, usize, usize)>,
     pub selected: Option<u64>,
+    /// More selected note containers (⇧-click on the handle); they move and get deleted together.
+    pub group: Vec<u64>,
+    /// Last drag of a group member, for the others to follow: (member, distance in page units).
+    pub group_move: Option<(u64, egui::Vec2)>,
     pub pending_fmt: Option<CharFmt>,
     pub single_row: HashMap<(u64, usize), bool>,
     pub heights: HashMap<u64, f32>,
@@ -355,6 +359,8 @@ impl App {
             focused_cell: None,
             last_cell: None,
             selected: None,
+            group: vec![],
+            group_move: None,
             pending_fmt: None,
             single_row: HashMap::new(),
             heights: HashMap::new(),
