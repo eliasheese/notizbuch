@@ -35,3 +35,4 @@
 - [ ] #131 Eigene Tastenkürzel: Einstellungen › Allgemein › „Tastenkürzel der Menüs“ aufklappen, bei einem Eintrag „Ändern“ und neue Kombination (mit ⌘/⌃/⌥) drücken; erscheint in der Menüleiste und gilt sofort. ⌫ entfernt, „Zurücksetzen“ stellt her, doppelte Kürzel sind rot. Bitte prüfen, ob beim Aufnehmen das alte Kürzel (z. B. ⌘N) trotzdem auslöst.
 - [ ] #130 Zoomen: Mit Zwei-Finger-Spreizen (oder ⌘+Mausrad) auf der Seite bleibt die Stelle unter dem Mauszeiger an ihrem Platz, statt zur linken oberen Ecke zu wandern. (Wischen zum Zurückgehen gibt es noch nicht.)
 - [ ] #180 Verschlüsselung umgebaut (gleiche Bytes wie vorher): Einen geschützten Abschnitt sperren und mit Kennwort wieder öffnen; auch einen schon vorhandenen geschützten Abschnitt entsperren – beides muss wie bisher klappen.
+- [ ] #40 Tabellenkopf: Eine hohe Tabelle mit Kopfzeile nach oben aus dem Bild scrollen – die Kopfzeile bleibt oben stehen, bis die Tabelle endet. (PDF-Seitenumbruch noch nicht.)

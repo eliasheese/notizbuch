@@ -2249,6 +2249,28 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
         }
         ui.painter().set(shade_slot, Shape::Vec(fills));
     }
+    // The header row stays at the top of the view while the table scrolls under it.
+    if style.header && rows > 1 && cols > 0 && !app.printing {
+        let clip = ui.clip_rect();
+        let top = rects[0].iter().map(|r| r.top()).fold(f32::INFINITY, f32::min);
+        let head_h = rects[0].iter().map(|r| r.height()).fold(0.0f32, f32::max);
+        let bottom = rects[rows - 1].iter().map(|r| r.bottom()).fold(f32::NEG_INFINITY, f32::max);
+        if head_h > 0.0 && top < clip.top() - 1.0 && clip.top() < bottom - head_h {
+            let y = clip.top().min(bottom - head_h);
+            let left = rects[0][0].left();
+            let right = left + widths.iter().sum::<f32>() * z;
+            let painter = ui.painter().with_clip_rect(clip);
+            painter.rect_filled(Rect::from_min_max(pos2(left, y), pos2(right, y + head_h)), 0.0, head_col);
+            painter.line_segment([pos2(left, y + head_h), pos2(right, y + head_h)], EStroke::new(1.0, line_col));
+            for (col, text) in cells[0].iter().enumerate() {
+                if style.covered_by(0, col).is_some() || rects[0][col].width() <= 0.0 {
+                    continue;
+                }
+                let first = text.lines().next().unwrap_or("");
+                painter.text(pos2(rects[0][col].left() + 6.0 * z, y + head_h / 2.0), egui::Align2::LEFT_CENTER, first, FontId::proportional(14.0 * z), text_color);
+            }
+        }
+    }
     if rows > 0 && cols > 0 && app.tool == Tool::Type && !app.printing {
         let top = rects[0].iter().map(|r| r.top()).fold(f32::INFINITY, f32::min);
         let bottom = rects[rows - 1].iter().map(|r| r.bottom()).fold(f32::NEG_INFINITY, f32::max);
