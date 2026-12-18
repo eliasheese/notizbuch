@@ -276,6 +276,8 @@ pub struct App {
     pub menu_dirty: bool,
     /// Zoom step of this frame (factor, pointer position) so the page can keep the spot under the pointer.
     pub zoom_anchor: Option<(f32, egui::Pos2)>,
+    /// Sideways wipe of the current gesture: (sum in points, time of the last movement, already used).
+    pub swipe: (f32, f64, bool),
     /// The menu item whose new shortcut is being recorded in the settings.
     pub key_capture: Option<String>,
     pub spell_cache: HashMap<String, Vec<(usize, usize)>>,
@@ -587,6 +589,7 @@ impl App {
             show_help: false,
             menu_dirty: true,
             zoom_anchor: None,
+            swipe: (0.0, 0.0, false),
             key_capture: None,
             spell_cache: HashMap::new(),
             ocr_tx,
@@ -2094,6 +2097,25 @@ impl App {
                 self.tool = Tool::Type;
                 self.selected = None;
                 self.sel_strokes.clear();
+            }
+        }
+        // Two fingers wiped far to the side: back / forward (only if switched on in the settings).
+        if self.lib.settings.swipe_nav {
+            let (dx, dy, now) = ctx.input(|i| (i.raw_scroll_delta.x, i.raw_scroll_delta.y, i.time));
+            if dx != 0.0 || dy != 0.0 {
+                if now - self.swipe.1 > 0.35 {
+                    self.swipe = (0.0, now, false);
+                }
+                if dx.abs() > dy.abs() * 2.0 {
+                    self.swipe.0 += dx;
+                } else {
+                    self.swipe.0 = 0.0;
+                }
+                self.swipe.1 = now;
+                if !self.swipe.2 && self.swipe.0.abs() > 240.0 {
+                    self.swipe.2 = true;
+                    self.pending_cmd = Some(if self.swipe.0 > 0.0 { crate::commands::Cmd::Back } else { crate::commands::Cmd::Forward });
+                }
             }
         }
         // Ctrl + mouse wheel zooms the page.

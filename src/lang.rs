@@ -402,4 +402,6 @@ const TABLE: &[(&str, &str)] = &[
     ("Eingeklapptes Menüband", "Folded Ribbon"),
     ("Schmale Werkzeugleiste zeigen", "Show slim toolbar"),
     ("Register zeigen", "Show Tabs"),
+    ("Trackpad", "Trackpad"),
+    ("Mit zwei Fingern wischen: Zurück / Vor", "Swipe with two fingers: Back / Forward"),
 ];

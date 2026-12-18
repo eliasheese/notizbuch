@@ -1040,6 +1040,9 @@ pub struct Settings {
     /// While the ribbon is folded away, a slim bar with the most used tools stays.
     #[serde(default)]
     pub compact_bar: bool,
+    /// Wiping sideways with two fingers goes back / forward in the page history.
+    #[serde(default)]
+    pub swipe_nav: bool,
     /// An icon in the menu bar for a quick note.
     #[serde(default)]
     pub menubar_icon: bool,
@@ -1159,6 +1162,7 @@ impl Default for Settings {
             formula_keys: vec![],
             ribbon_folded: false,
             compact_bar: false,
+            swipe_nav: false,
             menubar_icon: false,
             hidden_tabs: vec![],
             english: false,
