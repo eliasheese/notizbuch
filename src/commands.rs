@@ -65,6 +65,7 @@ pub enum Cmd {
     InsertGraph,
     InsertRule,
     Link,
+    Footnote,
     Emoji,
     Today,
     ReadAloud,
@@ -288,6 +289,7 @@ impl App {
             item("Funktionsgraph", Cmd::InsertGraph),
             item("Trennlinie", Cmd::InsertRule),
             keyed("Link …", Cmd::Link, "k", CMD),
+            keyed("Fußnote", Cmd::Footnote, "f", CMD | ALT),
             item("Emoji und Symbole …", Cmd::Emoji),
             item("Tonaufnahme starten/stoppen", Cmd::Record),
             MItem::Sep,
@@ -371,6 +373,23 @@ impl App {
 
     fn section_loc(&self, id: u64) -> Option<(usize, usize)> {
         self.lib.notebooks.iter().enumerate().find_map(|(n, nb)| nb.sections.iter().position(|s| s.id == id).map(|s| (n, s)))
+    }
+
+    /// Fußnote: a raised number at the cursor and a small note with the same number at the foot of the page.
+    pub fn insert_footnote(&mut self, ctx: &egui::Context) {
+        let Some((cid, pi)) = self.target_para() else {
+            self.status = "Klicke zuerst in einen Text".into();
+            return;
+        };
+        let n = self.cur_page().map(|p| footnote_count(p) + 1).unwrap_or(1);
+        let mark = sup_number(n);
+        let len = self.with_para(cid, pi, |p| p.char_len()).unwrap_or(0);
+        let (_, b) = self.selection(ctx, cid, pi, len);
+        self.with_para(cid, pi, |p| p.insert_text(b, &mark));
+        let mut note = Paragraph::new(&format!("{mark} "));
+        note.format_range(0, note.char_len(), |f| f.size = Some(10.0));
+        self.new_container_with(note);
+        self.status = format!("Fußnote {n} eingefügt: Text unten auf der Seite");
     }
 
     /// ⌘K: asks for a web address for the selected text, or for text and address.
@@ -526,6 +545,7 @@ impl App {
             Cmd::InsertGraph => self.insert_graph(),
             Cmd::InsertRule => self.insert_rule(),
             Cmd::Link => self.open_link_dialog(ctx),
+            Cmd::Footnote => self.insert_footnote(ctx),
             Cmd::Emoji => crate::macos::character_palette(),
             Cmd::Today => self.open_today(),
             Cmd::ThisWeek => self.open_week(),
@@ -1000,4 +1020,41 @@ fn replace_chars(p: &mut Paragraph, a: usize, b: usize, word: &str) {
     let f = p.fmt.get(a).copied().unwrap_or_default();
     p.text = chars[..a].iter().copied().chain(word.chars()).chain(chars[b..].iter().copied()).collect();
     p.fmt.splice(a..b, std::iter::repeat(f).take(word.chars().count()));
+}
+
+const SUP: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+
+/// 12 as „¹²“.
+pub fn sup_number(n: usize) -> String {
+    n.to_string().chars().map(|d| SUP[d.to_digit(10).unwrap_or(0) as usize]).collect()
+}
+
+/// Number of footnotes at the foot of a page: notes that start with a raised number and a space.
+pub fn footnote_count(page: &crate::model::Page) -> usize {
+    page.items
+        .iter()
+        .filter(|c| match &c.body {
+            Body::Text { paras } => paras.first().is_some_and(|p| {
+                let digits = p.text.chars().take_while(|ch| SUP.contains(ch)).count();
+                digits > 0 && p.text.chars().nth(digits) == Some(' ')
+            }),
+            _ => false,
+        })
+        .count()
+}
+
+#[cfg(test)]
+mod footnote_tests {
+    use super::*;
+    #[test]
+    fn numbers() {
+        assert_eq!(sup_number(12), "¹²");
+        let mut page = crate::model::Page::new(1, "T");
+        page.items.clear();
+        assert_eq!(footnote_count(&page), 0);
+        page.items.push(crate::model::Container { id: 1, x: 0.0, y: 0.0, w: 100.0, body: Body::Text { paras: vec![Paragraph::new("¹ Quelle")] } });
+        page.items.push(crate::model::Container { id: 2, x: 0.0, y: 0.0, w: 100.0, body: Body::Text { paras: vec![Paragraph::new("² x")] } });
+        page.items.push(crate::model::Container { id: 3, x: 0.0, y: 0.0, w: 100.0, body: Body::Text { paras: vec![Paragraph::new("Text¹ Quelle")] } });
+        assert_eq!(footnote_count(&page), 2);
+    }
 }

@@ -13,3 +13,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Links mit eigenem Text
 - [ ] Text markieren, ⌘K (oder Einfügen › Link …): Fenster mit „Angezeigter Text“ und Adresse; OK macht den Text blau und unterstrichen, ⌘-Klick öffnet die Adresse; ohne Markierung wird der Text samt Link eingefügt; ⌘K im Link zeigt „Link entfernen“; nach Neustart bleibt der Link (#26)
+
+## Fußnoten
+- [ ] Cursor in einen Text, Einfügen › Fußnote (⌥⌘F): hochgestellte Zahl am Cursor, darunter ein kleines Notizfeld „¹ “ zum Ausfüllen; die zweite Fußnote bekommt „²“ (#31)
