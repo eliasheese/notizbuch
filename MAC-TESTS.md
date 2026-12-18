@@ -13,3 +13,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 - [ ] Bild anklicken: Ziehen an den acht Anfassern ändert die Größe (die gegenüberliegende Seite bleibt stehen), die Mauszeiger zeigen die richtige Diagonale (oben links ↘, oben rechts ↙); der Punkt darüber dreht; ⌘Z macht es rückgängig (#53)
 - [ ] Notizfeld am Griff ziehen: beim Einrasten an Kanten oder Mitten anderer Felder erscheint eine blaue Hilfslinie und der Trackpad-Motor „klickt“; ⌥ schaltet es ab (#103)
 - [ ] Standard-Hilfslinien: Beim Ziehen eines Notizfelds stehen blasse Linien links (Schreibposition unter dem Titel) und oben (Seitenrand und unter dem Titel); das Feld rastet daran ein (#246)
+
+## Eigene Tags
+- [ ] Einstellungen › Schreiben › „Eigene Tags“: „＋ Neuer Tag“, Symbol, Name und Farbe ändern; der Tag steht im Ribbon unter Start › Tags (Menüleiste nach Neustart) und lässt sich setzen, in der Tag-Übersicht finden; „−“ löscht den letzten (#93)

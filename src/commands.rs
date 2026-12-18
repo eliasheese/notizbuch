@@ -308,8 +308,8 @@ impl App {
         ];
         let mut styles: Vec<MItem> = ParaStyle::ALL.iter().enumerate().map(|(i, st)| item(st.label(), Cmd::Style(i as u8))).collect();
         styles.insert(0, MItem::Label("⌥⌘1 … ⌥⌘6 für Überschriften".into()));
-        let mut tags: Vec<MItem> = crate::style::TAGS
-            .iter()
+        let mut tags: Vec<MItem> = crate::style::tag_list()
+            .into_iter()
             .enumerate()
             .map(|(i, t)| {
                 const DIGITS: [&str; 9] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];

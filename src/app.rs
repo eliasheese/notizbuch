@@ -2098,6 +2098,7 @@ impl App {
             self.right_shown = self.right;
         }
 
+        crate::style::set_custom_tags(&self.lib.settings.custom_tags);
         let before = self.cur_page().cloned();
 
         // Window background behind the floating sidebar and inspector.
@@ -2334,7 +2335,7 @@ pub fn tag_hits(app: &App, scope: Scope) -> Vec<TagHit> {
                     if let Body::Text { paras } = &c.body {
                         for (i, para) in paras.iter().enumerate() {
                             for (ti, t) in para.tags.iter().enumerate() {
-                                if t.kind < TAGS.len() {
+                                if t.kind < crate::style::tag_count() {
                                     out.push(TagHit {
                                         page: p.id,
                                         cid: c.id,
