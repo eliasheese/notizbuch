@@ -1680,6 +1680,24 @@ impl App {
                     style.spans.clear();
                     crate::extras::sort_rows(cells, style, c, op == "sort_down");
                 }
+                "clean" => {
+                    let n = crate::extras::clean_cells(cells);
+                    note = Some(if n > 0 { "Zellen bereinigt" } else { "Alle Zellen waren schon sauber" });
+                }
+                "dedupe" => {
+                    let n = crate::extras::dedupe_rows(cells, style);
+                    note = Some(if n > 0 { "Doppelte Zeilen entfernt" } else { "Keine doppelten Zeilen gefunden" });
+                }
+                "drop_empty" => {
+                    let n = crate::extras::drop_empty_rows(cells, style);
+                    note = Some(if n > 0 { "Leere Zeilen entfernt" } else { "Keine leeren Zeilen gefunden" });
+                    to = (r.min(cells.len() - 1), c);
+                }
+                "equal_cols" => {
+                    let w = widths.iter().sum::<f32>() / cols.max(1) as f32;
+                    widths.iter_mut().for_each(|x| *x = w);
+                    note = Some("Spalten gleich breit");
+                }
                 "sum_row" => {
                     // A last row that adds up every column that holds numbers.
                     let first = style.header as usize;

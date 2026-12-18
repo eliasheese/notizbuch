@@ -571,6 +571,58 @@ fn number(s: &str) -> Option<f64> {
     if t.contains(',') { t.replace('.', "").replace(',', ".").parse().ok() } else { t.parse().ok() }
 }
 
+/// Trims every cell and collapses runs of blanks; returns how many cells changed.
+pub fn clean_cells(cells: &mut [Vec<String>]) -> usize {
+    let mut n = 0;
+    for cell in cells.iter_mut().flatten() {
+        let t = cell.split_whitespace().collect::<Vec<_>>().join(" ");
+        if t != *cell {
+            *cell = t;
+            n += 1;
+        }
+    }
+    n
+}
+
+/// Removes rows below the header that repeat an earlier row (compared without regard to case); returns how many went.
+pub fn dedupe_rows(cells: &mut Vec<Vec<String>>, style: &mut TableStyle) -> usize {
+    let first = style.header as usize;
+    let mut seen = std::collections::HashSet::new();
+    let keep: Vec<bool> = cells
+        .iter()
+        .enumerate()
+        .map(|(i, r)| i < first || seen.insert(r.iter().map(|c| c.trim().to_lowercase()).collect::<Vec<_>>()))
+        .collect();
+    remove_rows(cells, style, &keep)
+}
+
+/// Removes rows below the header in which every cell is empty; returns how many went.
+pub fn drop_empty_rows(cells: &mut Vec<Vec<String>>, style: &mut TableStyle) -> usize {
+    let first = style.header as usize;
+    let keep: Vec<bool> = cells.iter().enumerate().map(|(i, r)| i < first || r.iter().any(|c| !c.trim().is_empty())).collect();
+    remove_rows(cells, style, &keep)
+}
+
+fn remove_rows(cells: &mut Vec<Vec<String>>, style: &mut TableStyle, keep: &[bool]) -> usize {
+    let gone = keep.iter().filter(|k| !**k).count();
+    if gone == 0 || gone == cells.len() {
+        return 0;
+    }
+    style.spans.clear();
+    style.fit(cells.len(), cells.first().map_or(0, |r| r.len()));
+    let mut i = 0;
+    cells.retain(|_| {
+        i += 1;
+        keep[i - 1]
+    });
+    let mut j = 0;
+    style.cells.retain(|_| {
+        j += 1;
+        keep.get(j - 1).copied().unwrap_or(true)
+    });
+    gone
+}
+
 /// Sorts whole rows by one column: numbers by value, text by the alphabet, empty cells last.
 pub fn sort_rows(cells: &mut Vec<Vec<String>>, style: &mut TableStyle, col: usize, down: bool) {
     use std::cmp::Ordering;
@@ -797,6 +849,20 @@ pub fn recognize(p: &[[f32; 2]]) -> Option<Vec<[f32; 2]>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn table_cleanup() {
+        let mut cells: Vec<Vec<String>> = [["Name", "Wert"], ["a", "1"], ["  A ", "1"], ["", ""], ["b", " 2   x"]].iter().map(|r| r.iter().map(|c| c.to_string()).collect()).collect();
+        let mut st = TableStyle { header: true, ..Default::default() };
+        assert_eq!(clean_cells(&mut cells), 2);
+        assert_eq!(cells[4][1], "2 x");
+        assert_eq!(dedupe_rows(&mut cells, &mut st), 1);
+        assert_eq!(cells.len(), 4);
+        assert_eq!(drop_empty_rows(&mut cells, &mut st), 1);
+        assert_eq!(cells.len(), 3);
+        assert_eq!(cells[0][0], "Name");
+        assert_eq!(st.cells.len(), 3);
+    }
+
     use super::*;
 
     /// A shape as a hand would draw it: many points, all a little off.
