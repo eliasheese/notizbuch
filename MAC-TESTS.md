@@ -7,3 +7,6 @@ Issue oder wird direkt behoben und bleibt bis zum nächsten Test stehen.
 Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 (Alles bisher Gemergte ist am Mac bestätigt. Neue Einträge kommen mit den nächsten Änderungen.)
+
+## Erster Start
+- [ ] Neue Bibliothek (z. B. App mit leerem Datenordner starten): Die Anleitungen öffnen sich einmal von selbst, beim zweiten Start nicht mehr; bestehende Bibliotheken zeigen sie nicht (#143)
