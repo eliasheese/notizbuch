@@ -31,6 +31,50 @@ impl App {
         Some(h)
     }
 
+    /// Crops or flips a picture into a new file (the old one stays for undo); the width stays, the height follows.
+    pub fn edit_image(&mut self, cid: u64, op: &str) {
+        let Some(file) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == cid)).and_then(|c| match &c.body {
+            Body::Image { file, .. } => Some(file.clone()),
+            _ => None,
+        }) else {
+            return;
+        };
+        let Some(img) = crate::store::read_file(&self.data_dir.join("bilder").join(&file), self.keys.values()).and_then(|d| image::load_from_memory(&d).ok()) else {
+            self.status = "Das Bild lässt sich nicht lesen".into();
+            return;
+        };
+        let (w, h) = (img.width(), img.height());
+        let ratio_crop = |rw: u32, rh: u32| {
+            // Largest centred part with the ratio rw : rh.
+            let (cw, ch) = if w * rh > h * rw { (h * rw / rh, h) } else { (w, w * rh / rw) };
+            img.crop_imm((w - cw) / 2, (h - ch) / 2, cw.max(1), ch.max(1))
+        };
+        let out = match op {
+            "square" => ratio_crop(1, 1),
+            "wide" => ratio_crop(16, 9),
+            "photo" => ratio_crop(4, 3),
+            "edge" => img.crop_imm(w / 20, h / 20, (w - w / 10).max(1), (h - h / 10).max(1)),
+            "flip_h" => img.fliph(),
+            "flip_v" => img.flipv(),
+            _ => return,
+        };
+        let Some(png) = encode_png(&out) else { return };
+        let new = format!("bild-{}.png", self.lib.new_id());
+        if !self.no_save && std::fs::write(self.data_dir.join("bilder").join(&new), png).is_err() {
+            self.status = "Das Bild ließ sich nicht speichern".into();
+            return;
+        }
+        let ratio = out.height() as f32 / out.width().max(1) as f32;
+        if let Some(c) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|c| c.id == cid)) {
+            let width = c.w;
+            if let Body::Image { file, h, text, .. } = &mut c.body {
+                *file = new;
+                *h = width * ratio;
+                text.clear();
+            }
+        }
+    }
+
     /// Makes a picture bigger or smaller, keeping its proportions.
     pub fn scale_image(&mut self, cid: u64, f: f32) {
         if let Some(c) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|c| c.id == cid)) {

@@ -758,6 +758,23 @@ fn picture_tab(app: &mut App, ui: &mut Ui) {
             }
         });
     });
+    group(ui, "Zuschneiden", |ui| {
+        ui.horizontal(|ui| {
+            for (label, op, tip) in [("Quadrat", "square", "Mittig quadratisch zuschneiden"), ("16:9", "wide", "Mittig auf 16:9 zuschneiden"), ("4:3", "photo", "Mittig auf 4:3 zuschneiden"), ("Rand", "edge", "Rundum 5 % abschneiden")] {
+                if btn(ui, label, tip) {
+                    app.edit_image(id, op);
+                }
+            }
+        });
+        ui.horizontal(|ui| {
+            if btn(ui, "Spiegeln ↔", "Waagerecht spiegeln") {
+                app.edit_image(id, "flip_h");
+            }
+            if btn(ui, "Spiegeln ↕", "Senkrecht spiegeln") {
+                app.edit_image(id, "flip_v");
+            }
+        });
+    });
     group(ui, "Größe", |ui| {
         ui.horizontal(|ui| {
             for (label, f, tip) in [("Kleiner", 0.8, "20 % kleiner"), ("Größer", 1.25, "25 % größer")] {
