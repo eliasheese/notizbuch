@@ -153,7 +153,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **114** · M ⭐ · ~~Ganzen Abschnitt oder Notizbuch als PDF/Markdown/HTML exportieren~~
 - **115** · M · ~~Export als Word-Datei (.docx)~~
 - **116** · S · ~~Einzelne Seite als Bild (PNG) exportieren~~
-- **117** · L ⭐ · PDF-Export mit durchsuchbarem, markierbarem Text
+- **117** · L ⭐ · ~~PDF-Export mit durchsuchbarem, markierbarem Text~~
 - **118** · M · ~~Druckoptionen: Seitenzahlen, Kopfzeile, Ränder, Querformat~~
 - **119** · M ⭐ · ~~Sicherung inklusive Bildern und Anhängen als eine .zip-Datei~~
 - **120** · M · Sicherung wiederherstellen: auswählen, was zurückkommt, mit Vorschau
