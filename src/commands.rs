@@ -1041,9 +1041,7 @@ impl App {
                 if let Some((n, s, p)) = self.page_loc(id) {
                     let mut copy = self.lib.notebooks[n].sections[s].pages[p].clone();
                     copy.id = self.lib.new_id();
-                    for c in copy.items.iter_mut() {
-                        c.id = self.lib.new_id();
-                    }
+                    self.lib.fresh_note_ids(&mut copy);
                     copy.title = format!("{} (Kopie)", copy.title);
                     self.lib.notebooks[n].sections[s].pages.insert(p + 1, copy);
                     self.go(n, s, p + 1);
