@@ -30,7 +30,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **13** · L ⭐ · Text über mehrere Absätze hinweg markieren, kopieren, löschen und formatieren
 - **14** · M ⭐ · ~~Suchen und Ersetzen (Seite, Abschnitt, Notizbuch)~~
 - **15** · M · Absätze und Listenblöcke per Ziehen verschieben
-- **16** · M ⭐ · Gliederung ein- und ausklappen (Unterpunkte, Abschnitte unter Überschriften)
+- **16** · M ⭐ · ~~Gliederung ein- und ausklappen (Unterpunkte, Abschnitte unter Überschriften)~~
 - **17** · M ⭐ · ~~Markdown beim Tippen: # für Überschriften, > für Zitat, ``` für Code, **fett**~~
 - **18** · S ⭐ · ~~[ ] und Leertaste erzeugt eine Aufgaben-Checkbox~~
 - **19** · S · ~~Trennlinie durch Tippen von --- oder über Einfügen~~
@@ -62,7 +62,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 ## Zeichnen und Stift
 
 - **41** · S ⭐ · ~~Gezeichnetes nachträglich umfärben und Strichstärke ändern~~
-- **42** · M ⭐ · Auswahl (Lasso) skalieren, drehen, kopieren, duplizieren
+- **42** · M ⭐ · ~~Auswahl (Lasso) skalieren, drehen, kopieren, duplizieren~~
 - **43** · M · Lineal und Geodreieck
 - **44** · S ⭐ · ~~Striche glätten~~
 - **45** · M · ~~Radierer wahlweise punktgenau statt ganzer Strich~~
