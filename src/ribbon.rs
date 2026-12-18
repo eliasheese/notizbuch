@@ -848,6 +848,22 @@ fn table_group(app: &mut App, ui: &mut Ui) {
                 }
             }
         });
+        ui.menu_button("Ausfüllen ▾", |ui| {
+            for (label, op) in [("Nach unten ausfüllen", "fill_down"), ("Nach rechts ausfüllen", "fill_right")] {
+                if ui.button(label).clicked() {
+                    app.table_op(op);
+                    ui.close_menu();
+                }
+            }
+            ui.separator();
+            ui.label("Zahlenformat der Formeln");
+            for (i, name) in crate::sheet::NUMBER_FORMATS.iter().enumerate() {
+                if ui.button(*name).clicked() {
+                    app.table_op(&format!("numfmt_{i}"));
+                    ui.close_menu();
+                }
+            }
+        });
         ui.menu_button("Sortieren ▾", |ui| {
             for (label, op) in [("Aufsteigend nach dieser Spalte", "sort_up"), ("Absteigend nach dieser Spalte", "sort_down")] {
                 if ui.button(label).clicked() {
