@@ -76,7 +76,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 
 ## Bilder, Dateien, Medien
 
-- **53** · M ⭐ · Bilder zuschneiden und drehen
+- **53** · M ⭐ · ~~Bilder zuschneiden und drehen~~
 - **54** · S ⭐ · ~~Bild per Doppelklick groß ansehen~~
 - **55** · S · ~~Bildunterschriften~~
 - **56** · M · Bild als Seitenhintergrund festlegen und darauf schreiben
