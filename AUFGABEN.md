@@ -164,10 +164,10 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 ## Datenschutz
 
 - **124** · S ⭐ · ~~Geschützte Abschnitte nach Inaktivität und beim Ruhezustand automatisch sperren~~
-- **125** · M ⭐ · Alte unverschlüsselte Sicherungen nach Rückfrage entfernen oder verschlüsseln
+- **125** · M ⭐ · ~~Alte unverschlüsselte Sicherungen nach Rückfrage entfernen oder verschlüsseln~~
 - **126** · M · Ganze Bibliothek optional mit Kennwort verschlüsseln
 - **127** · M · Abschnittsnamen geschützter Abschnitte verbergen (optional)
-- **128** · M · Kennwort-Hinweis und druckbarer Wiederherstellungsschlüssel
+- **128** · M · ~~Kennwort-Hinweis und druckbarer Wiederherstellungsschlüssel~~
 
 ## Mac-Gefühl und Design
 
