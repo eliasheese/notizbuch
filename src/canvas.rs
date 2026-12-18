@@ -770,6 +770,8 @@ fn inline_paint(app: &mut App, ui: &mut Ui, inl: &Inline, galley: &egui::Galley,
 /// Bullet or number shown in front of each list paragraph.
 fn list_markers(paras: &[Paragraph]) -> Vec<String> {
     let mut counters = [0usize; 10];
+    // Welches Format gerade je Ebene gilt (0 = nach Ebene).
+    let mut fmt_at = [0u8; 10];
     let mut out = Vec::with_capacity(paras.len());
     for p in paras {
         let lvl = (p.indent as usize).min(9);
@@ -782,13 +784,17 @@ fn list_markers(paras: &[Paragraph]) -> Vec<String> {
                 out.push(["•", "◦", "▪"][lvl % 3].to_string());
             }
             ListKind::Number => {
+                if counters[lvl] == 0 && p.list_start > 1 {
+                    counters[lvl] = p.list_start as usize - 1;
+                }
                 counters[lvl] += 1;
                 let n = counters[lvl];
-                out.push(match lvl % 3 {
-                    0 => format!("{n}."),
-                    1 => format!("{}.", (b'a' + ((n - 1) % 26) as u8) as char),
-                    _ => format!("{}.", roman(n)),
-                });
+                if p.list_fmt != 0 {
+                    fmt_at[lvl] = p.list_fmt;
+                } else if counters[lvl] == 1 || (p.list_start > 1 && counters[lvl] == p.list_start as usize) {
+                    fmt_at[lvl] = 0;
+                }
+                out.push(number_marker(n, if fmt_at[lvl] != 0 { fmt_at[lvl] } else { [1, 2, 5][lvl % 3] }));
             }
             ListKind::None => {
                 counters[lvl] = 0;
@@ -797,6 +803,19 @@ fn list_markers(paras: &[Paragraph]) -> Vec<String> {
         }
     }
     out
+}
+
+/// „1.“, „a.“, „A.“, „i.“, „I.“ oder „1)“.
+pub fn number_marker(n: usize, fmt: u8) -> String {
+    let letter = |base: u8| (base + ((n.max(1) - 1) % 26) as u8) as char;
+    match fmt {
+        2 => format!("{}.", letter(b'a')),
+        3 => format!("{}.", letter(b'A')),
+        4 => format!("{}.", roman(n)),
+        5 => format!("{}.", roman(n).to_uppercase()),
+        6 => format!("{n})"),
+        _ => format!("{n}."),
+    }
 }
 
 fn roman(mut n: usize) -> String {
@@ -1138,7 +1157,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                     app.focus = Some((cid, i));
                     app.last_focus = Some((cid, i));
                     out.response.request_focus();
-                    crate::macos::popup(app.text_menu(cid, i, &para.text, at, style == ParaStyle::Code));
+                    crate::macos::popup(app.text_menu(cid, i, &para.text, at, style == ParaStyle::Code, para.list == ListKind::Number));
                 }
             }
             if inline_paint(app, ui, &inl, &out.galley, out.galley_pos, ink) {
@@ -1374,6 +1393,8 @@ fn split_lines(mut p: Paragraph, cursor: usize) -> (Vec<Paragraph>, usize, usize
                 align: p.align,
                 rule: p.rule && j == 0,
                 lang: p.lang,
+                list_fmt: p.list_fmt,
+                list_start: if j == 0 { p.list_start } else { 0 },
             };
             if j > 0 {
                 if p.style.is_heading() {
@@ -2079,5 +2100,28 @@ mod mention_tests {
         assert!(!super::mentions("planung", "plan"));
         assert!(!super::mentions("der bauplan", "plan"));
         assert!(super::mentions("planung und plan", "plan"));
+    }
+}
+
+#[cfg(test)]
+mod list_tests {
+    use super::*;
+
+    fn numbered(n: usize) -> Vec<Paragraph> {
+        (0..n).map(|i| Paragraph::new(&format!("p{i}")).with_list(ListKind::Number, 0)).collect()
+    }
+
+    #[test]
+    fn number_formats_and_start() {
+        assert_eq!(number_marker(3, 2), "c.");
+        assert_eq!(number_marker(4, 5), "IV.");
+        assert_eq!(number_marker(2, 6), "2)");
+        let mut p = numbered(3);
+        assert_eq!(list_markers(&p), ["1.", "2.", "3."]);
+        p[0].list_fmt = 2;
+        assert_eq!(list_markers(&p), ["a.", "b.", "c."]);
+        p[0].list_fmt = 0;
+        p[0].list_start = 5;
+        assert_eq!(list_markers(&p), ["5.", "6.", "7."]);
     }
 }

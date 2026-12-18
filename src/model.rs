@@ -48,6 +48,10 @@ fn is_zero(n: &u8) -> bool {
     *n == 0
 }
 
+fn is_zero16(n: &u16) -> bool {
+    *n == 0
+}
+
 // ---------------------------------------------------------------- paragraphs
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -106,6 +110,10 @@ pub struct Paragraph {
     pub rule: bool,
     /// Programmiersprache eines Codeabsatzes (Nummer in `syntax::LANGS`).
     pub lang: u8,
+    /// Nummerierung: 0 nach Ebene, 1 „1.“, 2 „a.“, 3 „A.“, 4 „i.“, 5 „I.“, 6 „1)“; gilt ab diesem Absatz.
+    pub list_fmt: u8,
+    /// Nummer des ersten Punkts, 0 heißt 1.
+    pub list_start: u16,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -134,6 +142,10 @@ pub struct ParagraphData {
     rule: bool,
     #[serde(default, skip_serializing_if = "is_zero")]
     lang: u8,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    list_fmt: u8,
+    #[serde(default, skip_serializing_if = "is_zero16")]
+    list_start: u16,
 }
 
 impl From<ParagraphData> for Paragraph {
@@ -152,6 +164,8 @@ impl From<ParagraphData> for Paragraph {
             align: d.align,
             rule: d.rule,
             lang: d.lang,
+            list_fmt: d.list_fmt,
+            list_start: d.list_start,
         };
         p.normalize();
         p
@@ -180,6 +194,8 @@ impl From<Paragraph> for ParagraphData {
             align: p.align,
             rule: p.rule,
             lang: p.lang,
+            list_fmt: p.list_fmt,
+            list_start: p.list_start,
         }
     }
 }
@@ -249,6 +265,8 @@ impl Paragraph {
             align: self.align,
             rule: false,
             lang: self.lang,
+            list_fmt: self.list_fmt,
+            list_start: 0,
         }
     }
     pub fn append(&mut self, other: Paragraph) {
