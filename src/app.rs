@@ -175,6 +175,8 @@ pub struct App {
     pub group_edit: Option<(u64, String)>,
     /// Window for ⌘K: where the link goes, its text and address.
     pub link_dlg: Option<LinkDlg>,
+    /// Several pages picked in the page list (⌘-click, ⇧-click).
+    pub page_sel: Vec<u64>,
     /// Window for the properties of the page: the list being edited.
     pub props_dlg: Option<Vec<(String, String)>>,
     /// Ergebnis von „Bibliothek prüfen“, solange der Hinweis offen ist.
@@ -409,6 +411,7 @@ impl App {
             pw_error: false,
             group_edit: None,
             link_dlg: None,
+            page_sel: vec![],
             props_dlg: None,
             report: None,
             guide: None,
