@@ -21,3 +21,5 @@
 - [ ] Einstellungen › Menüband › „Register zeigen“: Datei, Einfügen, Zeichnen, Ansicht einzeln aus- und einblendbar; Start bleibt immer, bleibt nach Neustart (PR 335)
 
 - [ ] Tabelle: Ribbon › Tabelle › „Farben nach Wert ▾“ (für die Spalte mit der Einfügemarke): Farbskala, negative Zahlen rot, Höchster grün/niedrigster rot, Aus; wirkt auch in Hell/Dunkel gut lesbar, bleibt nach Neustart (PR 336)
+
+- [ ] Tabelle: „Aufräumen ▾“ › „Zeilen und Spalten tauschen“ (PR 337); Formeln mit Zellbezügen danach prüfen

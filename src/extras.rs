@@ -571,6 +571,12 @@ fn number(s: &str) -> Option<f64> {
     if t.contains(',') { t.replace('.', "").replace(',', ".").parse().ok() } else { t.parse().ok() }
 }
 
+/// Rows become columns and columns rows.
+pub fn transpose(cells: &[Vec<String>]) -> Vec<Vec<String>> {
+    let cols = cells.iter().map(|r| r.len()).max().unwrap_or(0);
+    (0..cols).map(|c| cells.iter().map(|r| r.get(c).cloned().unwrap_or_default()).collect()).collect()
+}
+
 /// Trims every cell and collapses runs of blanks; returns how many cells changed.
 pub fn clean_cells(cells: &mut [Vec<String>]) -> usize {
     let mut n = 0;
@@ -851,6 +857,8 @@ pub fn recognize(p: &[[f32; 2]]) -> Option<Vec<[f32; 2]>> {
 mod tests {
     #[test]
     fn table_cleanup() {
+        let t = vec![vec!["a".to_string(), "b".into(), "c".into()], vec!["d".into(), "e".into(), "f".into()]];
+        assert_eq!(transpose(&t), vec![vec!["a", "d"], vec!["b", "e"], vec!["c", "f"]]);
         let mut cells: Vec<Vec<String>> = [["Name", "Wert"], ["a", "1"], ["  A ", "1"], ["", ""], ["b", " 2   x"]].iter().map(|r| r.iter().map(|c| c.to_string()).collect()).collect();
         let mut st = TableStyle { header: true, ..Default::default() };
         assert_eq!(clean_cells(&mut cells), 2);
