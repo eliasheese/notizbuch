@@ -283,6 +283,8 @@ pub struct App {
     pub pending_cmd: Option<crate::commands::Cmd>,
     /// Pages shown in extra windows of this same program.
     pub windows: Vec<u64>,
+    pub show_graph: bool,
+    pub graph_pos: Vec<[f32; 2]>,
     /// Paragraphs of one note selected as a whole: (note, first, last).
     pub para_sel: Option<(u64, usize, usize)>,
     pub press_para: Option<(u64, usize)>,
@@ -474,6 +476,8 @@ impl App {
             store,
             keys: Default::default(),
             windows: vec![],
+            show_graph: false,
+            graph_pos: vec![],
             para_sel: None,
             press_para: None,
             dock_t: -100.0,
@@ -2122,6 +2126,7 @@ impl App {
             use crate::commands::Cmd;
             match c.as_str() {
                 "prefs" => self.run(ctx, Cmd::Prefs),
+                "linkgraph" => self.run(ctx, Cmd::LinkGraph),
                 "prefs2" => {
                     self.prefs_tab = 2;
                     self.run(ctx, Cmd::Prefs)
@@ -2286,6 +2291,7 @@ impl App {
             self.go_page_id(id);
         }
         crate::prefs::windows(self, ctx);
+        crate::overview::graph_window(self, ctx);
         if let Some(id) = self.cur_page().map(|p| p.id) {
             self.lib.settings.last_page = id;
             self.history.visit(id);
