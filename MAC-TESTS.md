@@ -28,3 +28,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Vorschau für Anhänge auf der Seite
 - [ ] Angehängtes PDF oder Bild (png/jpg): der Pfeil rechts in der Dateileiste klappt eine Vorschau (bei PDF die erste Seite) direkt unter der Leiste auf und wieder zu; in geschützten Abschnitten klappt es ebenso (#57)
+
+## Geschützte Abschnitte im Git-Repository
+- [ ] Einstellungen › Sicherung › Git für ein Notizbuch mit geschütztem Abschnitt einschalten, „Jetzt festhalten“: im Repository liegt für den geschützten Abschnitt ein Ordner mit `<Nummer>.nbp`-Dateien (verschlüsselt, kein Klartext, auch nicht in `git log -p`); ohne Änderung ergibt ein weiteres „Jetzt festhalten“ keinen neuen Commit; auch bei gesperrtem Abschnitt kommen die verschlüsselten Seiten mit (#231)
