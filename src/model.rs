@@ -652,10 +652,16 @@ pub struct Page {
     pub lines: Lines,
     #[serde(default)]
     pub line_color: Option<Rgb>,
+    /// Fixed sheet size: 0 free, 1 A4, 2 A5, 3 Letter.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub size: u8,
     /// Formulas inside text, by the number of their placeholder character.
     #[serde(default, skip_serializing_if = "Maths::is_empty")]
     pub maths: Maths,
 }
+
+/// Names and sizes (width, height in page units) of the fixed sheet sizes.
+pub const SHEETS: [(&str, f32, f32); 4] = [("Frei", 0.0, 0.0), ("A4", 794.0, 1123.0), ("A5", 559.0, 794.0), ("Letter", 816.0, 1056.0)];
 
 impl Page {
     pub fn new(id: u64, title: &str) -> Self {
@@ -673,6 +679,7 @@ impl Page {
             color: None,
             lines: Lines::None,
             line_color: None,
+            size: 0,
             maths: Maths::new(),
         }
     }
