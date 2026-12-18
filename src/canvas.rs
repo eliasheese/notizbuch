@@ -29,6 +29,47 @@ enum ContAct {
     Front(u64),
 }
 
+/// The page area, or two pages side by side when a second page is open next to the shown one.
+pub fn panes(app: &mut App, ui: &mut Ui) {
+    let second = app.split.and_then(|id| app.lib.find_page(id).map(|loc| (id, loc)));
+    let Some((id2, (n2, s2, p2))) = second.filter(|(id, _)| app.cur_page().map_or(true, |c| c.id != *id)) else {
+        if app.split.is_some() && second.is_none() {
+            app.split = None;
+        }
+        page_area(app, ui);
+        return;
+    };
+    let full = ui.max_rect();
+    let half = (full.width() / 2.0).floor();
+    let left = Rect::from_min_size(full.min, vec2(half - 1.0, full.height()));
+    let right = Rect::from_min_size(full.min + vec2(half + 1.0, 0.0), vec2(full.width() - half - 1.0, full.height()));
+    ui.allocate_new_ui(UiBuilder::new().max_rect(left).id_salt("pane_left"), |ui| {
+        ui.set_clip_rect(left.intersect(ui.clip_rect()));
+        page_area(app, ui);
+    });
+    let saved = (app.nb, app.sec, app.page);
+    (app.nb, app.sec, app.page) = (n2, s2, p2);
+    ui.allocate_new_ui(UiBuilder::new().max_rect(right).id_salt("pane_right"), |ui| {
+        ui.set_clip_rect(right.intersect(ui.clip_rect()));
+        page_area(app, ui);
+    });
+    (app.nb, app.sec, app.page) = saved;
+    let pal = crate::mac::pal();
+    ui.painter().rect_filled(Rect::from_min_size(pos2(full.left() + half - 1.0, full.top()), vec2(2.0, full.height())), 0.0, pal.separator);
+    // Clicking the right page makes it the page that the ribbon and the menus work on.
+    let pressed = ui.input(|i| i.pointer.primary_pressed().then(|| i.pointer.interact_pos()).flatten());
+    if pressed.is_some_and(|p| right.contains(p)) {
+        if let Some(cur) = app.cur_page().map(|p| p.id) {
+            app.split = Some(cur);
+            app.go_later = Some(id2);
+        }
+    }
+    let close = Rect::from_min_size(pos2(right.right() - 30.0, right.top() + 6.0), vec2(24.0, 24.0));
+    if crate::mac::tool_button_at(ui, close, "×", "Geteilte Ansicht beenden") {
+        app.split = None;
+    }
+}
+
 pub fn page_area(app: &mut App, ui: &mut Ui) {
     let pal = crate::mac::pal();
     ui.painter().rect_filled(ui.max_rect(), 0.0, pal.page);
@@ -70,7 +111,7 @@ pub fn page_area(app: &mut App, ui: &mut Ui) {
     // Switching pages cross-fades the new page in instead of cutting hard.
     let pid = app.lib.notebooks[n].sections[s].pages[p].id;
     let now = ui.input(|i| i.time);
-    let key = Id::new("page_fade");
+    let key = Id::new(("page_fade", ui.id()));
     let (last, since) = ui.ctx().data(|d| d.get_temp::<(u64, f64)>(key)).unwrap_or((pid, -10.0));
     let since = if last != pid { now } else { since };
     ui.ctx().data_mut(|d| d.insert_temp(key, (pid, since)));

@@ -707,6 +707,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                         item("Nach oben", Cmd::PageMove(id, -1)),
                         item("Nach unten", Cmd::PageMove(id, 1)),
                         MItem::Sep,
+                        item("Daneben öffnen (geteilte Ansicht)", Cmd::Split(id)),
                         item("In neuem Tab öffnen", Cmd::PageTab(id)),
                         item("In neuem Fenster öffnen", Cmd::PageWindow(id)),
                         item("Neue Unterseite darunter", Cmd::PageNewSub(id)),

@@ -22,3 +22,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Diagramm aus Tabelle
 - [ ] In einer Tabelle (Spalte 1 Beschriftungen, weitere Spalten Zahlen, mit Kopfzeile) Reiter „Tabelle“ › „Diagramm ▾“ › Balken/Linien/Kreis (oder Einfügen › Diagramm aus Tabelle): unter der Seite entsteht ein Diagramm mit Achse, Legende und Farben; ändert man Zahlen in der Tabelle, folgt das Diagramm; Rechtsklick auf den Griff wechselt die Art; hell und dunkel lesbar (#39)
+
+## Geteilte Ansicht
+- [ ] Rechtsklick auf eine andere Seite › „Daneben öffnen (geteilte Ansicht)“: zwei Seiten stehen nebeneinander, beide lassen sich lesen und bearbeiten; ein Klick in die rechte macht sie zur aktuellen (Menüband, Seitenliste); „×“ oben rechts oder Darstellung › „Geteilte Ansicht beenden“ beendet; Rückgängig gilt nur für die linke Seite (#84)
