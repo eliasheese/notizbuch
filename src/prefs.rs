@@ -321,6 +321,11 @@ fn contents(app: &mut App, ui: &mut Ui) {
                 crate::export::backup(app);
             }
         });
+        ui.horizontal(|ui| {
+            if mac::push_button(ui, "Unverschlüsselte Altsicherungen entfernen …", mac::ButtonKind::Normal).on_hover_text("Tagessicherungen, die Seiten inzwischen geschützter Abschnitte noch lesbar enthalten").clicked() {
+                app.remove_plaintext_backups();
+            }
+        });
         git_section(app, ui);
     }
     let s = &app.lib.settings;

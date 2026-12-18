@@ -7,3 +7,6 @@
 
 - [ ] **Seitenhintergrund (#56)**: Rechtsklick auf ein Bild › „Als Seitenhintergrund (zum Daraufschreiben)“: Bild füllt die Seite hinter dem Text, darauf lässt sich schreiben/zeichnen. ⌘Z macht es rückgängig.
 - [ ] **Seiten per Ziehen sortieren (#74, nur Seiten)**: In der Seitenliste (Sortierung „Manuell“) eine Seite ziehen: Linie zeigt die Zielstelle, Loslassen verschiebt. Klicken, ⌘/⇧-Auswahl und Rechtsklick gehen weiter.
+
+- [ ] **Kennwort-Hinweis (#128)**: Abschnitt › Kennwort festlegen: Feld „Hinweis (optional …)“. Gesperrter Abschnitt zeigt über dem Kennwortfeld „Hinweis: …“.
+- [ ] **Altsicherungen entfernen (#125)**: ⌘, › Sicherung › „Unverschlüsselte Altsicherungen entfernen …“: Rückfrage, löscht nur Tagessicherungen mit lesbaren Seiten inzwischen geschützter Abschnitte (an einer Kopie testen).

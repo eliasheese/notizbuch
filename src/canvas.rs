@@ -81,6 +81,9 @@ pub fn page_area(app: &mut App, ui: &mut Ui) {
             ui.add_space(6.0);
             ui.label(egui::RichText::new("Dieser Abschnitt ist geschützt").font(crate::mac::semibold(17.0)).color(pal.label));
             ui.label(egui::RichText::new("Gib das Kennwort ein, um ihn zu öffnen.").color(pal.secondary));
+            if let Some(h) = app.lib.secmeta.get(&sid).map(|m| m.hint.clone()).filter(|h| !h.is_empty()) {
+                ui.label(egui::RichText::new(format!("Hinweis: {h}")).color(pal.secondary));
+            }
             ui.add_space(10.0);
             let r = ui.add(TextEdit::singleline(&mut app.pw_entry).password(true).hint_text("Kennwort").desired_width(220.0));
             // Asked before focus is handed back below, which would hide that Enter was pressed.
