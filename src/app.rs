@@ -16,6 +16,10 @@ pub enum RibbonTab {
     View,
     /// Only there while a formula is being edited.
     Math,
+    /// Only there while a table is selected or being edited.
+    Table,
+    /// Only there while a picture is selected.
+    Picture,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -898,6 +902,19 @@ impl App {
             }
         }
         self.status = "Wiederhergestellt".into();
+    }
+
+    /// The tab that belongs to what is selected: table or picture.
+    pub fn context_tab(&self) -> Option<RibbonTab> {
+        let page = self.cur_page()?;
+        let body = |id: u64| page.items.iter().find(|c| c.id == id).map(|c| &c.body);
+        if let Some(Body::Image { .. }) = self.selected.and_then(body) {
+            return Some(RibbonTab::Picture);
+        }
+        if matches!(self.selected.and_then(body), Some(Body::Table { .. })) || self.last_cell.or(self.focused_cell).is_some_and(|(cid, ..)| matches!(body(cid), Some(Body::Table { .. }))) {
+            return Some(RibbonTab::Table);
+        }
+        None
     }
 
     /// The formula tab comes with a formula and goes with it, like the one in OneNote.

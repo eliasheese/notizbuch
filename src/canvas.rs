@@ -198,7 +198,7 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
                 }
                 let avail = ui.available_size();
                 let size = vec2((ext.x * z).max(avail.x), (ext.y * z).max(avail.y));
-                let (rect, bg_resp) = ui.allocate_exact_size(size, Sense::click());
+                let (rect, bg_resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
                 let origin = rect.min;
                 let painter = ui.painter().clone();
 
@@ -244,6 +244,23 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
                     app.selected = None;
                     if app.tool == Tool::Type {
                         app.sel_strokes.clear();
+                    }
+                }
+
+                // Dragging a frame over empty paper selects the note containers it touches.
+                if app.tool == Tool::Type && !app.printing {
+                    if let (true, Some(a), Some(b)) = (bg_resp.dragged(), ui.input(|i| i.pointer.press_origin()), ui.input(|i| i.pointer.interact_pos())) {
+                        let band = Rect::from_two_pos(a, b);
+                        ui.painter().rect_filled(band, 2.0, style::accent().gamma_multiply(0.12));
+                        ui.painter().rect_stroke(band, 2.0, EStroke::new(1.0, style::accent()));
+                        let hit: Vec<u64> = page
+                            .items
+                            .iter()
+                            .filter(|c| Rect::from_min_size(origin + vec2(c.x, c.y) * z, vec2(c.w, app.heights.get(&c.id).copied().unwrap_or(30.0)) * z).intersects(band))
+                            .map(|c| c.id)
+                            .collect();
+                        app.selected = hit.first().copied();
+                        app.group = hit;
                     }
                 }
 

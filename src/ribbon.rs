@@ -118,6 +118,8 @@ pub fn ribbon(app: &mut App, ctx: &egui::Context) {
                         RibbonTab::Draw => draw_tab(app, ui),
                         RibbonTab::View => view_tab(app, ui),
                         RibbonTab::Math => math_tab(app, ui),
+                        RibbonTab::Table => table_tab(app, ui),
+                        RibbonTab::Picture => picture_tab(app, ui),
                     }
                 });
             });
@@ -682,9 +684,6 @@ fn insert_tab(app: &mut App, ui: &mut Ui) {
             app.toggle_recording();
         }
     });
-    if app.cur_table().is_some() {
-        table_group(app, ui);
-    }
     group(ui, "Seite", |ui| {
         let own: Vec<String> = app.lib.templates.iter().map(|t| t.title.clone()).collect();
         big_menu(app, ui, "doc.on.doc", "Vorlagen", "Neue Seite aus einer Vorlage", || template_items(&own));
@@ -735,6 +734,55 @@ pub fn template_items(own: &[String]) -> Vec<MItem> {
         m.push(MItem::Sub("Eigene Vorlage entfernen".into(), remove));
     }
     m
+}
+
+/// The tab that shows with a table: everything for rows, columns and cells.
+fn table_tab(app: &mut App, ui: &mut Ui) {
+    table_group(app, ui);
+}
+
+/// The tab that shows with a selected picture.
+fn picture_tab(app: &mut App, ui: &mut Ui) {
+    let Some(id) = app.selected else { return };
+    let ctx = ui.ctx().clone();
+    group(ui, "Bild", |ui| {
+        ui.horizontal(|ui| {
+            if big(app, ui, false, "rotate.right", "Drehen", "Nach rechts drehen").clicked() {
+                app.run(&ctx, crate::commands::Cmd::RotateImage(id));
+            }
+            if big(app, ui, false, "text.viewfinder", "Text kopieren", "Erkannten Text aus dem Bild kopieren").clicked() {
+                app.run(&ctx, crate::commands::Cmd::CopyImageText(id));
+            }
+            if big(app, ui, false, "square.and.arrow.down", "Sichern", "Bild sichern unter …").clicked() {
+                app.run(&ctx, crate::commands::Cmd::SaveImage(id));
+            }
+        });
+    });
+    group(ui, "Größe", |ui| {
+        ui.horizontal(|ui| {
+            for (label, f, tip) in [("Kleiner", 0.8, "20 % kleiner"), ("Größer", 1.25, "25 % größer")] {
+                if btn(ui, label, tip) {
+                    app.scale_image(id, f);
+                }
+            }
+            if btn(ui, "Seitenbreite", "Auf die Breite der Seite") {
+                app.scale_image_to(id, 640.0);
+            }
+        });
+    });
+    group(ui, "Anordnen", |ui| {
+        ui.horizontal(|ui| {
+            if btn(ui, "Nach vorn", "In den Vordergrund") {
+                app.run(&ctx, crate::commands::Cmd::CardFront(id));
+            }
+            if btn(ui, "Nach hinten", "In den Hintergrund") {
+                app.run(&ctx, crate::commands::Cmd::CardBack(id));
+            }
+            if btn(ui, "Löschen", "Bild löschen") {
+                app.run(&ctx, crate::commands::Cmd::CardDelete(id));
+            }
+        });
+    });
 }
 
 /// Tools for the table the cursor is in.

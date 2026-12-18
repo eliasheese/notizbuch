@@ -31,6 +31,24 @@ impl App {
         Some(h)
     }
 
+    /// Makes a picture bigger or smaller, keeping its proportions.
+    pub fn scale_image(&mut self, cid: u64, f: f32) {
+        if let Some(c) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|c| c.id == cid)) {
+            let w = (c.w * f).clamp(40.0, 4000.0);
+            let f = w / c.w.max(1.0);
+            c.w = w;
+            if let Body::Image { h, .. } = &mut c.body {
+                *h *= f;
+            }
+        }
+    }
+
+    pub fn scale_image_to(&mut self, cid: u64, w: f32) {
+        if let Some(cur) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == cid)).map(|c| c.w) {
+            self.scale_image(cid, w / cur.max(1.0));
+        }
+    }
+
     /// Dreht ein Bild um 90° nach rechts. Die alte Datei bleibt liegen, damit Rückgängig geht.
     pub fn rotate_image(&mut self, cid: u64) {
         let Some((file, w, h)) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == cid)).and_then(|c| match &c.body {
