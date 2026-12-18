@@ -2070,7 +2070,9 @@ pub fn search_hits(app: &App, query: &str, scope: Scope) -> Vec<(u64, String, St
     let mut out = vec![];
     // Treffer mit Tippfehlern stehen hinter den genauen.
     let mut near = vec![];
-    if query.trim().is_empty() {
+    let (query, filter) = crate::find::split_query(query);
+    let query = query.as_str();
+    if query.trim().is_empty() && filter.is_empty() {
         return out;
     }
     for (ni, nb) in app.lib.notebooks.iter().enumerate() {
@@ -2088,7 +2090,15 @@ pub fn search_hits(app: &App, query: &str, scope: Scope) -> Vec<(u64, String, St
                 if scope == Scope::Page && pi != app.page {
                     continue;
                 }
+                if !filter.pass(p, &nb.name) {
+                    continue;
+                }
                 let text = p.all_text();
+                if query.trim().is_empty() {
+                    // Nur Filter: alle passenden Seiten, mit dem Anfang des Textes.
+                    out.push((p.id, page_title(p), format!("{} › {}", nb.name, s.name), text.chars().take(70).collect::<String>().replace('\n', " · ")));
+                    continue;
+                }
                 let hits = richtext::find_ranges(&text, query);
                 let exact = hits.first().map(|&(a, _)| a);
                 if let Some(a) = exact.or_else(|| if app.search_regex { None } else { richtext::fuzzy_at(&text, query) }) {

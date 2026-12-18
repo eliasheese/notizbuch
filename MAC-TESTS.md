@@ -22,3 +22,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Bildunterschriften
 - [ ] Bild anklicken: darunter erscheint „Bildunterschrift“ zum Tippen; mit Text bleibt sie immer sichtbar, Bild ziehen und vergrößern nimmt sie mit, Suche findet sie (#55)
+
+## Suchfilter
+- [ ] Suchfeld: `hat:bild`, `hat:tabelle`, `seit:2026-12-01`, `tag:wichtig`, `notizbuch:Name` allein (listet alle passenden Seiten) und mit Suchwort zusammen; die Trefferliste und das Gelbmarkieren richten sich nur nach dem Suchwort (#90)
