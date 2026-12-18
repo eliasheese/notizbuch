@@ -2803,10 +2803,33 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
             } else {
                 ui.painter().rect_stroke(img, 2.0, EStroke::new(1.0_f32, pal.separator));
             }
-            if presp.on_hover_text(if is_video { "Klicken spielt das Video ab" } else { "Klicken zeigt das ganze Dokument" }).clicked() {
+            let presp = presp.on_hover_text(if is_video { "Klick spielt das Video hier ab, Doppelklick öffnet es im Player" } else { "Klicken zeigt das ganze Dokument" });
+            if is_video && presp.double_clicked() {
+                select(app, ui, cid);
+                app.video_open.remove(&cid);
+                app.quick_look(file);
+            } else if is_video && presp.clicked() {
+                select(app, ui, cid);
+                app.video_open.insert(cid);
+            } else if !is_video && presp.clicked() {
                 select(app, ui, cid);
                 app.quick_look(file);
             }
+        }
+        // A video that was clicked plays right on the page, in a web view over the picture.
+        if is_video && app.video_open.contains(&cid) && !app.printing {
+            let ph = (w * 9.0 / 16.0).min(900.0 * z);
+            let (vr, vresp) = ui.allocate_exact_size(vec2(w, ph), Sense::click());
+            ui.painter().rect_filled(vr, 8.0 * z, Color32::BLACK);
+            let close = Rect::from_min_size(vr.right_top() + vec2(-26.0, 4.0) * z, vec2(22.0, 22.0) * z);
+            if ui.is_rect_visible(vr) && ui.clip_rect().contains(vr.center()) {
+                let shown = vr.intersect(ui.clip_rect());
+                if shown.width() > 20.0 && shown.height() > 20.0 {
+                    let plain = app.plain_path("dateien", file);
+                    crate::macos::web_view(cid, &format!("file://{}", plain.to_string_lossy().replace(' ', "%20")), [shown.left(), shown.top(), shown.width(), shown.height()]);
+                }
+            }
+            let _ = (vresp, close);
         }
     }
     // While a recording plays: a bar to jump around in it and the speed.
