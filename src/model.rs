@@ -143,6 +143,8 @@ pub struct Paragraph {
     pub list_start: u16,
     /// A folded heading hides the paragraphs below it up to the next heading of its level or higher.
     pub folded: bool,
+    /// Written while a recording ran: (file of the recording, second); a click can jump there.
+    pub rec: Option<(String, f32)>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -177,6 +179,8 @@ pub struct ParagraphData {
     list_start: u16,
     #[serde(default, skip_serializing_if = "is_false")]
     folded: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rec: Option<(String, f32)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     links: Vec<(u32, String)>,
 }
@@ -203,6 +207,7 @@ impl From<ParagraphData> for Paragraph {
             list_fmt: d.list_fmt,
             list_start: d.list_start,
             folded: d.folded,
+            rec: d.rec,
         };
         p.normalize();
         p
@@ -243,6 +248,7 @@ impl From<Paragraph> for ParagraphData {
             list_fmt: p.list_fmt,
             list_start: p.list_start,
             folded: p.folded,
+            rec: p.rec,
         }
     }
 }
@@ -317,6 +323,7 @@ impl Paragraph {
             list_fmt: self.list_fmt,
             list_start: 0,
             folded: false,
+            rec: None,
         }
     }
     pub fn append(&mut self, other: Paragraph) {
@@ -1489,6 +1496,20 @@ impl Library {
 #[cfg(test)]
 mod merge_tests {
     use super::*;
+    #[test]
+    fn recording_mark_survives_saving_and_old_files_load() {
+        let mut p = Paragraph::new("Notiz");
+        assert!(serde_json::to_string(&p).unwrap().find("rec").is_none());
+        p.rec = Some(("Aufnahme.m4a".into(), 12.5));
+        let json = serde_json::to_string(&p).unwrap();
+        let back: Paragraph = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.rec, Some(("Aufnahme.m4a".to_string(), 12.5)));
+        let old: Paragraph = serde_json::from_str(r#"{"text":"alt"}"#).unwrap();
+        assert!(old.rec.is_none() && old.text == "alt");
+        let (_, second) = p.split_off(2).rec.map_or((0, 0.0), |r| (1, r.1));
+        assert_eq!(second, 0.0);
+    }
+
     #[test]
     fn column_rules_colour_cells() {
         let cells: Vec<Vec<String>> = [["Wert"], ["-2"], ["5"], ["10"]].iter().map(|r| r.iter().map(|c| c.to_string()).collect()).collect();

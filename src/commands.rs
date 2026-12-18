@@ -115,6 +115,8 @@ pub enum Cmd {
     CardBack(u64),
     Ruler,
     Protractor,
+    /// Play a recording of the page from the second a note was written at (file, tenths of seconds).
+    PlayFrom(String, u32),
     /// A new quick note with the text of the clipboard.
     ClipNote,
     /// 0 = UPPER, 1 = lower, 2 = Each Word.
@@ -582,6 +584,13 @@ impl App {
             Cmd::QuickNote => {
                 macos::activate();
                 self.quick_note()
+            }
+            Cmd::PlayFrom(file, tenths) => {
+                let path = self.plain_path("dateien", &file);
+                if !macos::playing(&path) {
+                    macos::play_toggle(&path);
+                }
+                macos::play_seek(tenths as f64 / 10.0);
             }
             Cmd::ClipNote => {
                 macos::activate();
@@ -1534,6 +1543,11 @@ impl App {
         if code {
             m.push(item("Code kopieren", Cmd::CodeCopy(cid, pi)));
             m.push(MItem::Sub("Code-Sprache".into(), crate::syntax::LANGS.iter().enumerate().map(|(i, n)| item(*n, Cmd::CodeLang(cid, pi, i as u8))).collect()));
+            m.push(MItem::Sep);
+        }
+        if let Some((file, secs)) = self.menu_rec.take() {
+            let s = secs as u32;
+            m.push(item(format!("Aufnahme ab hier abspielen ({}:{:02})", s / 60, s % 60), Cmd::PlayFrom(file, (secs * 10.0) as u32)));
             m.push(MItem::Sep);
         }
         m.extend([item("Ausschneiden", Cmd::Cut), item("Kopieren", Cmd::Copy), item("Einsetzen", Cmd::Paste), item("Alles auswählen", Cmd::SelectAll), MItem::Sep]);
