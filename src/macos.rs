@@ -210,7 +210,11 @@ mod imp {
                     add(&menu, &i);
                 }
                 MItem::Sub(t, sub) => {
-                    let i = new_item(t, None, "");
+                    // With no action and no target the menu bar greys a submenu's title out; a harmless
+                    // action on our target (its tag matches no command) keeps it enabled.
+                    let i = new_item(t, Some(sel!(menuAction:)), "");
+                    let _: () = msg_send![&i, setTarget: target()];
+                    let _: () = msg_send![&i, setTag: -1isize];
                     let s = build(sub, t);
                     let _: () = msg_send![&i, setSubmenu: &*s];
                     add(&menu, &i);
