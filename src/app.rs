@@ -283,6 +283,7 @@ pub struct App {
     pub pending_cmd: Option<crate::commands::Cmd>,
     /// Pages shown in extra windows of this same program.
     pub windows: Vec<u64>,
+    pub dock_t: f64,
     /// Videos whose first picture could not be made.
     pub failed_posters: std::collections::BTreeSet<String>,
     /// (page, stroke count/points) last seen, when it changed, and whether it has been read already.
@@ -470,6 +471,7 @@ impl App {
             store,
             keys: Default::default(),
             windows: vec![],
+            dock_t: -100.0,
             failed_posters: Default::default(),
             ink_seen: ((0, 0), 0.0, true),
             eq_nums: Default::default(),
@@ -527,6 +529,9 @@ impl App {
         if screenshot.is_some() {
             // Secondary windows must appear in the picture.
             cc.egui_ctx.set_embed_viewports(true);
+        }
+        if screenshot.is_none() {
+            crate::macos::install_delegate_hooks();
         }
         let data_dir = data_dir();
         let no_save = screenshot.is_some();
@@ -2202,6 +2207,13 @@ impl App {
         self.shortcuts(ctx);
         self.take_recognized();
         self.index_ink(now);
+        self.handle_opened();
+        if now - self.dock_t > 5.0 {
+            self.dock_t = now;
+            let mut pages: Vec<(i64, u64, String)> = self.lib.notebooks.iter().flat_map(|n| &n.sections).flat_map(|s| &s.pages).map(|p| (p.modified, p.id, page_title(p))).collect();
+            pages.sort_by(|a, b| b.0.cmp(&a.0));
+            crate::macos::set_dock_items(pages.into_iter().take(5).map(|(_, id, t)| (t, crate::commands::Cmd::OpenPage(id))).collect());
+        }
         self.formula_tab(now);
         if self.math.is_none() && takes_formulas && ctx.memory(|m| m.focused().is_some()) {
             let pasted = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(t) if t.contains('$'))));

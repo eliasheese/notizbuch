@@ -10,3 +10,7 @@
 - [ ] **Handschrift durchsuchbar (#51)**: Etwas Handschriftliches schreiben, ca. 5 Sekunden warten, dann in die Suche ein erkanntes Wort tippen: die Seite wird gefunden (nur wenn „Text in Bildern erkennen“ in den Einstellungen an ist).
 
 - [ ] **Videos (#63)**: Eine .mov/.mp4-Datei anhängen (Einfügen › Datei anhängen oder hineinziehen): unter der Dateizeile erscheint das erste Bild mit Abspielknopf; Klick öffnet die Schnellansicht mit Wiedergabe (Leertaste spielt/pausiert). Doppelklick auf die Dateizeile öffnet im Standardplayer.
+
+- [ ] **Dock-Menü (#139)**: Rechtsklick (oder gedrückt halten) auf das Dock-Symbol von Notizbuch: „Neue Seite“ und darunter „Zuletzt bearbeitet“ mit bis zu fünf Seiten; ein Klick öffnet sie.
+- [ ] **Öffnen mit Notizbuch (#140)**: Ein Bild/PDF im Finder auf das Dock-Symbol ziehen oder Rechtsklick › Öffnen mit › Notizbuch: die Datei wird auf der gezeigten Seite eingefügt. Falls die Dateien nicht angeboten werden, nach `sh scripts/lokal-aktualisieren.sh` noch einmal prüfen (Info.plist).
+- [ ] **notizbuch://-Links (#141)**: Seite › Rechtsklick in der Seitenliste › „Link für andere Programme kopieren (notizbuch://)“, im Terminal `open "notizbuch://seite/…"` (eingefügter Link): die Seite öffnet sich. Auch `open "notizbuch://Seitentitel"` mit genauem Titel (Leerzeichen als %20).
