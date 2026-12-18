@@ -2127,6 +2127,11 @@ impl App {
             match c.as_str() {
                 "prefs" => self.run(ctx, Cmd::Prefs),
                 "linkgraph" => self.run(ctx, Cmd::LinkGraph),
+                "demoflow" => {
+                    self.new_container_with(Paragraph::new("Start -> Prüfen\nPrüfen -> Fertig: ja\nPrüfen -> Überarbeiten: nein\nÜberarbeiten -> Prüfen"));
+                    self.selected = self.cur_page().and_then(|p| p.items.last().map(|c| c.id));
+                    self.flowchart();
+                }
                 "prefs2" => {
                     self.prefs_tab = 2;
                     self.run(ctx, Cmd::Prefs)

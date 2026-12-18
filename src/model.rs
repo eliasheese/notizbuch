@@ -664,6 +664,9 @@ pub struct Page {
     /// Background colour and permanent frame of single note containers, by container number.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub looks: std::collections::BTreeMap<u64, CardLook>,
+    /// Arrows between notes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub connectors: Vec<Connector>,
     /// Fixed sheet size: 0 free, 1 A4, 2 A5, 3 Letter.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub size: u8,
@@ -684,6 +687,15 @@ pub struct CardLook {
     /// A formula that carries a running number (n) at its right.
     #[serde(default)]
     pub numbered: bool,
+}
+
+/// An arrow from one note to another; it follows the notes when they are moved.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Connector {
+    pub from: u64,
+    pub to: u64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub label: String,
 }
 
 /// Names and sizes (width, height in page units) of the fixed sheet sizes.
@@ -708,6 +720,7 @@ impl Page {
             line_color: None,
             size: 0,
             looks: Default::default(),
+            connectors: vec![],
             props: vec![],
             maths: Maths::new(),
         }

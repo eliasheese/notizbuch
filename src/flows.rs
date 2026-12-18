@@ -307,3 +307,29 @@ fn link_graph_finds_links() {
     let titles: Vec<&str> = nodes.iter().map(|n| n.1.as_str()).collect();
     assert!(titles.contains(&"Ziel A") && titles.contains(&"Quelle B"));
 }
+
+#[test]
+fn diagrams_make_boxes_and_arrows() {
+    let (mut app, _sb) = start("diagramm");
+    app.new_container_with(Paragraph::new("A -> B: ja\nB -> C"));
+    app.selected = app.cur_page().and_then(|p| p.items.last().map(|c| c.id));
+    let before = app.cur_page().unwrap().items.len();
+    app.flowchart();
+    let page = app.cur_page().unwrap();
+    assert_eq!(page.items.len(), before + 3);
+    assert_eq!(page.connectors.len(), 2);
+    assert_eq!(page.connectors[0].label, "ja");
+    // Pfeile wieder entfernen
+    let first = page.connectors[0].from;
+    app.selected = Some(first);
+    app.disconnect_selected();
+    assert_eq!(app.cur_page().unwrap().connectors.len(), 1);
+    app.undo();
+    assert_eq!(app.cur_page().unwrap().connectors.len(), 2);
+    // Gliederung als Mindmap
+    app.new_container_with(Paragraph::styled("Thema", crate::model::ParaStyle::H1));
+    let c = app.cur_page().unwrap().items.last().unwrap().id;
+    app.selected = Some(c);
+    app.mindmap();
+    assert!(app.cur_page().unwrap().items.len() > before + 3);
+}
