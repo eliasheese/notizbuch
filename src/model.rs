@@ -68,6 +68,10 @@ pub enum ParaStyle {
     Citation,
     Quote,
     Code,
+    /// Hinweisboxen mit Farbe und Symbol.
+    Info,
+    Warning,
+    Note,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -1084,6 +1088,7 @@ impl Library {
                     Paragraph::styled("Beschlüsse", ParaStyle::H2),
                     Paragraph::new("Nächstes Treffen in zwei Wochen.").with_tag(4, false),
                     Paragraph::styled("Gute Notizen sparen später Zeit.", ParaStyle::Quote),
+                    Paragraph::styled("Tipp: Tippe „/“ und wähle „Hinweis“ für eine farbige Box.", ParaStyle::Info),
                 ],
             },
         });
