@@ -2285,6 +2285,35 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                     if let Some((key, _)) = app.math {
                         app.leave_math(&ctx, key);
                     }
+                    // Names of functions while a formula is typed: click (or Tab) takes the first.
+                    let caret = out.cursor_range.map(|c| c.primary.ccursor.index).unwrap_or(0);
+                    if let Some((start, found)) = crate::sheet::hints(cell, caret) {
+                        let pal = crate::mac::pal();
+                        let mut take: Option<&str> = if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Tab)) { Some(found[0].0) } else { None };
+                        egui::Area::new(Id::new(("fhint", cid, r, col))).order(egui::Order::Foreground).fixed_pos(resp.rect.left_bottom() + vec2(0.0, 4.0)).show(&ctx, |ui| {
+                            egui::Frame::popup(ui.style()).rounding(8.0).show(ui, |ui| {
+                                for (name, syntax, what) in &found {
+                                    let row = ui.horizontal(|ui| {
+                                        ui.label(egui::RichText::new(*syntax).font(crate::mac::semibold(12.0)).color(pal.label));
+                                        ui.label(egui::RichText::new(*what).font(crate::mac::font(11.5)).color(pal.secondary));
+                                    });
+                                    if ui.interact(row.response.rect, Id::new(("fhint_row", *name)), Sense::click()).clicked() {
+                                        take = Some(name);
+                                    }
+                                }
+                                ui.label(egui::RichText::new("Tab übernimmt den ersten Vorschlag").font(crate::mac::font(10.5)).color(pal.tertiary));
+                            });
+                        });
+                        if let Some(name) = take {
+                            let b0 = crate::model::char_to_byte(cell, start);
+                            let b1 = crate::model::char_to_byte(cell, caret);
+                            cell.replace_range(b0..b1, &format!("{name}("));
+                            let mut st = egui::text_edit::TextEditState::load(&ctx, id).unwrap_or_default();
+                            st.cursor.set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(start + name.chars().count() + 1))));
+                            st.store(&ctx, id);
+                            resp.request_focus();
+                        }
+                    }
                     app.focused_cell = Some((cid, r, col));
                     app.last_cell = Some((cid, r, col));
                 }
