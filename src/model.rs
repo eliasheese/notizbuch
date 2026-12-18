@@ -938,6 +938,9 @@ pub struct Settings {
     /// The ribbon is folded away; only the tabs stay.
     #[serde(default)]
     pub ribbon_folded: bool,
+    /// Own menu shortcuts: (menu item title, key, modifiers). An empty key removes the shortcut.
+    #[serde(default)]
+    pub custom_keys: Vec<(String, String, u8)>,
     #[serde(default = "yes")]
     pub spellcheck: bool,
     /// `* `, `- `, `+ ` and `1. ` start a list.
@@ -1040,6 +1043,7 @@ impl Default for Settings {
             print_header: false,
             fav_formulas: vec![],
             ribbon_folded: false,
+            custom_keys: vec![],
             trusted_plugins: vec![],
             spellcheck: true,
             auto_lists: true,

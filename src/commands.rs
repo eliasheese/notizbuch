@@ -223,6 +223,9 @@ fn key_events(key: Key, shift: bool) -> [Event; 2] {
 impl App {
     pub fn install_menu_bar(&self, ctx: &egui::Context) {
         let mut menus = self.menus();
+        for (_, items) in menus.iter_mut() {
+            apply_keys(items, &self.lib.settings.custom_keys);
+        }
         let app_menu = menus.remove(0).1;
         macos::set_menu_bar(ctx, app_menu, menus);
     }
@@ -1388,4 +1391,46 @@ mod footnote_tests {
         page.items.push(crate::model::Container { id: 3, x: 0.0, y: 0.0, w: 100.0, body: Body::Text { paras: vec![Paragraph::new("Text¹ Quelle")] } });
         assert_eq!(footnote_count(&page), 2);
     }
+}
+
+/// Puts the user's own shortcuts onto the menu entries (matched by title).
+fn apply_keys(items: &mut [MItem], custom: &[(String, String, u8)]) {
+    for it in items.iter_mut() {
+        match it {
+            MItem::Sub(_, sub) => apply_keys(sub, custom),
+            MItem::Item { title, key, mods, .. } => {
+                if let Some((_, k, m)) = custom.iter().find(|(t, _, _)| t == title) {
+                    *key = Box::leak(k.clone().into_boxed_str());
+                    *mods = *m;
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// "⌃⌥⇧⌘N" for a key and its modifiers.
+pub fn key_label(key: &str, mods: u8) -> String {
+    if key.is_empty() {
+        return String::new();
+    }
+    format!("{}{}{}{}{}", if mods & CTRL != 0 { "⌃" } else { "" }, if mods & ALT != 0 { "⌥" } else { "" }, if mods & SHIFT != 0 { "⇧" } else { "" }, if mods & CMD != 0 { "⌘" } else { "" }, key.to_uppercase())
+}
+
+/// Every menu entry with its standard shortcut: (menu, title, key, mods).
+pub fn menu_keys(app: &App) -> Vec<(String, String, String, u8)> {
+    fn walk(out: &mut Vec<(String, String, String, u8)>, menu: &str, items: &[MItem]) {
+        for it in items {
+            match it {
+                MItem::Sub(t, sub) => walk(out, &format!("{menu} › {t}"), sub),
+                MItem::Item { title, key, mods, .. } => out.push((menu.to_string(), title.clone(), key.to_string(), *mods)),
+                _ => {}
+            }
+        }
+    }
+    let mut out = vec![];
+    for (name, items) in app.menus() {
+        walk(&mut out, name, &items);
+    }
+    out
 }
