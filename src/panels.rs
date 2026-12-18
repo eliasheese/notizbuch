@@ -793,13 +793,19 @@ pub fn right_panel(app: &mut App, ctx: &egui::Context) {
 
 /// A clickable card row in the inspector with a fading hover background.
 fn card(ui: &mut egui::Ui, id: Id, add: impl FnOnce(&mut egui::Ui)) -> egui::Response {
+    card_sense(ui, id, Sense::click(), add)
+}
+
+/// Like `card`, but with a chosen sense: a card holding its own buttons must only hover,
+/// or the card's interaction (added last) swallows their clicks.
+fn card_sense(ui: &mut egui::Ui, id: Id, sense: Sense, add: impl FnOnce(&mut egui::Ui)) -> egui::Response {
     let p = mac::pal();
     let slot = ui.painter().add(Shape::Noop);
     let inner = egui::Frame::none().inner_margin(Margin::symmetric(10.0, 7.0)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         add(ui)
     });
-    let resp = ui.interact(inner.response.rect, id, Sense::click());
+    let resp = ui.interact(inner.response.rect, id, sense);
     let hv = mac::anim(ui.ctx(), id.with("hv"), resp.hovered(), 0.14);
     ui.painter().set(slot, Shape::rect_filled(inner.response.rect, 9.0, mac::mix_col(p.group, p.hover, hv)));
     if hv > 0.0 {
@@ -1093,7 +1099,7 @@ fn versions_pane(app: &mut App, ui: &mut egui::Ui) {
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
         for (i, at, text) in &list {
-            card(ui, Id::new(("version", *i, *at)), |ui| {
+            card_sense(ui, Id::new(("version", *i, *at)), Sense::hover(), |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.label(RichText::new(format!("{}, {}", date_text(*at), time_text(*at))).font(mac::semibold(12.0)).color(p.label));
                 let short: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(160).collect();
@@ -1150,7 +1156,7 @@ fn trash_pane(app: &mut App, ui: &mut egui::Ui) {
                 Trashed::Section { section, .. } => ("Abschnitt", section.name.clone()),
                 Trashed::SealedPage { section_name, .. } => ("Seite", format!("Geschützte Seite (aus {section_name})")),
             };
-            card(ui, Id::new(("trash", i, t.deleted)), |ui| {
+            card_sense(ui, Id::new(("trash", i, t.deleted)), Sense::hover(), |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.label(RichText::new(name).font(mac::semibold(13.0)).color(p.label));
                 ui.label(RichText::new(format!("{kind} · gelöscht am {}", short_date(t.deleted))).font(mac::font(11.0)).color(p.secondary));
