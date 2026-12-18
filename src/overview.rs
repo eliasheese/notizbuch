@@ -194,6 +194,130 @@ pub fn links_pane(app: &mut App, ui: &mut egui::Ui) {
     }
 }
 
+/// Every open page that links or is linked to: (page, title) and the links as index pairs.
+pub fn link_graph(app: &App) -> (Vec<(u64, String)>, Vec<(usize, usize)>) {
+    let mut titles: HashMap<String, u64> = HashMap::new();
+    let mut pages: Vec<(u64, String, Vec<String>)> = vec![];
+    for nb in &app.lib.notebooks {
+        for sec in nb.sections.iter().filter(|s| !app.is_locked(s.id)) {
+            for page in &sec.pages {
+                titles.insert(page.title.to_lowercase(), page.id);
+                pages.push((page.id, page_title(page), link_targets(&page.all_text())));
+            }
+        }
+    }
+    let index: HashMap<u64, usize> = pages.iter().enumerate().map(|(i, p)| (p.0, i)).collect();
+    let mut edges: Vec<(usize, usize)> = vec![];
+    for (i, (_, _, targets)) in pages.iter().enumerate() {
+        for t in targets {
+            if let Some(&j) = titles.get(&t.to_lowercase()).and_then(|id| index.get(id)) {
+                if j != i && !edges.contains(&(i, j)) {
+                    edges.push((i, j));
+                }
+            }
+        }
+    }
+    // Only pages that take part in a link are drawn.
+    let used: Vec<usize> = (0..pages.len()).filter(|i| edges.iter().any(|e| e.0 == *i || e.1 == *i)).collect();
+    let remap: HashMap<usize, usize> = used.iter().enumerate().map(|(n, i)| (*i, n)).collect();
+    let nodes = used.iter().map(|i| (pages[*i].0, pages[*i].1.clone())).collect();
+    (nodes, edges.iter().map(|(a, b)| (remap[a], remap[b])).collect())
+}
+
+/// One step of a spring layout: linked nodes pull together, all nodes push apart. Returns how far things moved.
+pub fn layout_step(pos: &mut [[f32; 2]], edges: &[(usize, usize)], size: [f32; 2]) -> f32 {
+    let n = pos.len();
+    let mut force = vec![[0.0f32; 2]; n];
+    let k = (size[0] * size[1] / n.max(1) as f32).sqrt() * 0.6;
+    for i in 0..n {
+        for j in 0..n {
+            if i != j {
+                let (dx, dy) = (pos[i][0] - pos[j][0], pos[i][1] - pos[j][1]);
+                let d = dx.hypot(dy).max(1.0);
+                let f = k * k / d;
+                force[i][0] += dx / d * f;
+                force[i][1] += dy / d * f;
+            }
+        }
+    }
+    for &(a, b) in edges {
+        let (dx, dy) = (pos[a][0] - pos[b][0], pos[a][1] - pos[b][1]);
+        let d = dx.hypot(dy).max(1.0);
+        let f = d * d / k;
+        for (i, s) in [(a, -1.0), (b, 1.0)] {
+            force[i][0] += s * dx / d * f;
+            force[i][1] += s * dy / d * f;
+        }
+    }
+    let mut moved = 0.0;
+    for i in 0..n {
+        // A weak pull to the middle keeps loose groups on the sheet.
+        force[i][0] -= (pos[i][0] - size[0] / 2.0) * 0.5;
+        force[i][1] -= (pos[i][1] - size[1] / 2.0) * 0.5;
+        let len = force[i][0].hypot(force[i][1]).max(0.001);
+        let step = len.min(8.0) * 0.5;
+        pos[i][0] = (pos[i][0] + force[i][0] / len * step).clamp(30.0, size[0] - 30.0);
+        pos[i][1] = (pos[i][1] + force[i][1] / len * step).clamp(20.0, size[1] - 20.0);
+        moved += step;
+    }
+    moved
+}
+
+/// The window with all page links as a graph: click a page to open it.
+pub fn graph_window(app: &mut App, ctx: &egui::Context) {
+    if !app.show_graph {
+        return;
+    }
+    let (nodes, edges) = link_graph(app);
+    let size = [640.0f32, 440.0];
+    if app.graph_pos.len() != nodes.len() {
+        // Start on a circle; the layout then settles over a few frames.
+        let n = nodes.len().max(1) as f32;
+        app.graph_pos = (0..nodes.len()).map(|i| {
+            let a = i as f32 / n * std::f32::consts::TAU;
+            [size[0] / 2.0 + a.cos() * 160.0, size[1] / 2.0 + a.sin() * 120.0]
+        }).collect();
+    }
+    let moved = layout_step(&mut app.graph_pos, &edges, size);
+    if moved > 0.5 {
+        ctx.request_repaint();
+    }
+    let p = mac::pal();
+    let cur = app.cur_page().map(|c| c.id);
+    let mut open = true;
+    let mut go = None;
+    egui::Window::new("Verknüpfungsgraph").open(&mut open).collapsible(false).default_size(vec2(size[0] + 20.0, size[1] + 60.0)).show(ctx, |ui| {
+        if nodes.is_empty() {
+            ui.label(RichText::new("Noch keine Seite verweist per [[Seitentitel]] auf eine andere.").color(p.secondary));
+            return;
+        }
+        let (rect, _) = ui.allocate_exact_size(vec2(size[0], size[1]), Sense::hover());
+        let at = |i: usize| rect.min + vec2(app.graph_pos[i][0], app.graph_pos[i][1]);
+        let painter = ui.painter_at(rect);
+        painter.rect_filled(rect, 8.0, p.field);
+        for &(a, b) in &edges {
+            painter.line_segment([at(a), at(b)], egui::Stroke::new(1.2, p.separator));
+        }
+        for (i, (id, title)) in nodes.iter().enumerate() {
+            let c = at(i);
+            let hit = egui::Rect::from_center_size(c, vec2(18.0, 18.0));
+            let resp = ui.interact(hit, Id::new(("graph_node", *id)), Sense::click()).on_hover_text(title);
+            let here = Some(*id) == cur;
+            let r = if here { 8.0 } else if resp.hovered() { 7.0 } else { 6.0 };
+            painter.circle_filled(c, r, if here { p.accent } else { mac::mix_col(p.accent, p.field, 0.45) });
+            painter.text(c + vec2(0.0, r + 3.0), egui::Align2::CENTER_TOP, title, egui::FontId::proportional(11.0), p.label);
+            if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                go = Some(*id);
+            }
+        }
+        ui.label(RichText::new(format!("{} Seiten, {} Verweise", nodes.len(), edges.len())).font(mac::font(11.0)).color(p.secondary));
+    });
+    app.show_graph = open;
+    if let Some(id) = go {
+        app.go_page_id(id);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -202,6 +326,13 @@ mod tests {
         assert_eq!(days_in(2026, 2), 28);
         assert_eq!(days_in(2028, 2), 29);
         assert_eq!(days_in(2026, 12), 31);
+        let mut pos = vec![[100.0, 100.0], [102.0, 100.0], [500.0, 300.0]];
+        for _ in 0..200 {
+            layout_step(&mut pos, &[(0, 1)], [640.0, 440.0]);
+        }
+        let d01 = (pos[0][0] - pos[1][0]).hypot(pos[0][1] - pos[1][1]);
+        assert!(d01 > 10.0 && d01 < 400.0, "linked nodes end up apart but not far: {d01}");
+        assert!(pos.iter().all(|p| p[0] >= 30.0 && p[0] <= 610.0 && p[1] >= 20.0 && p[1] <= 420.0));
         assert_eq!(link_targets("siehe [[Plan A]] und [[Plan B]], https://x.de"), vec!["Plan A", "Plan B"]);
     }
 }

@@ -294,3 +294,16 @@ fn page_tabs() {
     assert!(app.tabs.is_empty());
     assert_eq!(app.cur_page().unwrap().id, a);
 }
+
+#[test]
+fn link_graph_finds_links() {
+    let (mut app, _sb) = start("graph");
+    app.add_page(0, "Ziel A");
+    app.add_page(0, "Quelle B");
+    app.new_container_with(Paragraph::new("siehe [[Ziel A]] und [[Gibt es nicht]]"));
+    let (nodes, edges) = crate::overview::link_graph(&app);
+    assert_eq!(nodes.len(), 2, "nur Seiten mit einem Link zu einer vorhandenen Seite");
+    assert_eq!(edges.len(), 1);
+    let titles: Vec<&str> = nodes.iter().map(|n| n.1.as_str()).collect();
+    assert!(titles.contains(&"Ziel A") && titles.contains(&"Quelle B"));
+}
