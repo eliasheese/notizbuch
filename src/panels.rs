@@ -811,7 +811,8 @@ fn card(ui: &mut egui::Ui, id: Id, add: impl FnOnce(&mut egui::Ui)) -> egui::Res
 fn search_pane(app: &mut App, ui: &mut egui::Ui) {
     let p = mac::pal();
     let w = ui.available_width();
-    mac::search_field(ui, &mut app.search, "Suchbegriff", w, Id::new("pane_search"));
+    mac::search_field(ui, &mut app.search, "Suchbegriff oder Filter", w, Id::new("pane_search"));
+    ui.label(RichText::new("Filter: hat:bild · hat:datei · hat:tabelle · hat:formel · hat:aufgabe · tag:Wichtig · seit:2026-12-01 · bis:… · notizbuch:Name").font(mac::font(10.5)).color(p.secondary));
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         if ui.selectable_label(app.search_case, "Aa").on_hover_text("Groß- und Kleinschreibung beachten").clicked() {
@@ -820,7 +821,7 @@ fn search_pane(app: &mut App, ui: &mut egui::Ui) {
         if ui.selectable_label(app.search_regex, ".*").on_hover_text("Als regulären Ausdruck lesen; beim Ersetzen stehen $1, $2 … für Gruppen").clicked() {
             app.search_regex = !app.search_regex;
         }
-        if !crate::richtext::pattern_ok(&app.search) {
+        if !crate::richtext::pattern_ok(&app.search_text()) {
             ui.label(egui::RichText::new("Ungültiger Ausdruck").color(p.secondary).size(11.5));
         }
     });

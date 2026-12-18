@@ -869,7 +869,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
     let markers = list_markers(paras);
     let n = paras.len();
     let mut act: Option<ParaAct> = None;
-    let search = if app.right == crate::app::RightPanel::Search { app.search.clone() } else { String::new() };
+    let search = if app.right == crate::app::RightPanel::Search { app.search_text() } else { String::new() };
 
     for i in 0..n {
         let id = Id::new(("para", cid, i));
@@ -1475,7 +1475,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                     app.want_cell = Some((cid, r, col));
                     ctx.request_repaint();
                 }
-                let search = app.search.clone();
+                let search = app.search_text();
                 let jc = JobCtx { zoom: z, text_color: ink, search: &search, para_highlight: None, strike_all: false, objs: Some(&inl.objs) };
                 let mut layouter = |ui: &Ui, s: &str, wrap: f32| {
                     // Solange die Zelle nicht bearbeitet wird, steht dort das Ergebnis der Formel.
