@@ -134,6 +134,9 @@ fn contents(app: &mut App, ui: &mut Ui) {
             row(ui, "Menüband", |ui| {
                 mac::switch(ui, &mut s.ribbon_labels, "Symbole beschriften");
             });
+            row(ui, "Eingeklapptes Menüband", |ui| {
+                mac::switch(ui, &mut s.compact_bar, "Schmale Werkzeugleiste zeigen");
+            });
             row(ui, "Register zeigen", |ui| {
                 ui.horizontal_wrapped(|ui| {
                     for (i, name) in [(0u8, "Datei"), (2, "Einfügen"), (3, "Zeichnen"), (4, "Ansicht")] {

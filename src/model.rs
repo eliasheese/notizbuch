@@ -1037,6 +1037,9 @@ pub struct Settings {
     /// The ribbon is folded away; only the tabs stay.
     #[serde(default)]
     pub ribbon_folded: bool,
+    /// While the ribbon is folded away, a slim bar with the most used tools stays.
+    #[serde(default)]
+    pub compact_bar: bool,
     /// An icon in the menu bar for a quick note.
     #[serde(default)]
     pub menubar_icon: bool,
@@ -1155,6 +1158,7 @@ impl Default for Settings {
             fav_formulas: vec![],
             formula_keys: vec![],
             ribbon_folded: false,
+            compact_bar: false,
             menubar_icon: false,
             hidden_tabs: vec![],
             english: false,
