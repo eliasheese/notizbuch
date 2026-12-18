@@ -367,6 +367,8 @@ pub enum Body {
         #[serde(default)]
         center: [f32; 2],
     },
+    /// A chart of a table on the same page: kind 0 bars, 1 lines, 2 pie.
+    Chart { source: u64, kind: u8, h: f32 },
     /// An attached file, copied into the app's folder.
     File { file: String, name: String, size: u64 },
     /// A formula written in the formula editor.
@@ -473,6 +475,7 @@ impl Container {
             Body::Table { cells, .. } => resolve(&cells.iter().map(|r| r.join("\t")).collect::<Vec<_>>().join("\n"), maths, |r| crate::math::to_text(r)),
             Body::Image { text, caption, .. } => format!("{caption} {text}").trim().to_string(),
             Body::Graph { expr, .. } => expr.clone(),
+            Body::Chart { .. } => String::new(),
             Body::File { name, .. } => name.clone(),
             Body::Math { row } => crate::math::to_text(row),
         }

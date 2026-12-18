@@ -290,6 +290,7 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
                     }
                 }
 
+                app.chart_tables = page.items.iter().filter_map(|c| match &c.body { Body::Table { cells, style, .. } => Some((c.id, (cells.clone(), style.header))), _ => None }).collect();
                 app.snap_rects = page.items.iter().map(|c| (c.id, c.x, c.y, c.w, app.heights.get(&c.id).copied().unwrap_or(30.0))).collect();
                 let mut acts = vec![];
                 for idx in 0..page.items.len() {
@@ -546,6 +547,7 @@ fn container(
                 }
                 Body::File { file, name, size } => file_body(app, ui, cid, file, name, *size, w, z),
                 Body::Image { file, h, caption, .. } => moved = image_body(app, ui, cid, file, w, *h * z, caption, z, page_looks.get(&cid).map_or(0.0, |l| l.rot)),
+                Body::Chart { source, kind, h } => chart_body(app, ui, cid, *source, *kind, w, *h * z, z, text_color),
                 Body::Graph { expr, h, range, center } => graph_body(app, ui, cid, expr, range, center, w, *h * z, z, text_color),
             }
         })
@@ -703,13 +705,13 @@ fn container(
         let ratio = new_w / cont.w.max(1.0);
         match &mut cont.body {
             Body::Table { widths, .. } => widths.iter_mut().for_each(|x| *x *= ratio),
-            Body::Image { h, .. } | Body::Graph { h, .. } => *h *= ratio,
+            Body::Image { h, .. } | Body::Graph { h, .. } | Body::Chart { h, .. } => *h *= ratio,
             _ => {}
         }
         cont.w = new_w;
     }
     // Right click on the handle, or anywhere on a picture, file or plot: the macOS menu.
-    let body_menu = matches!(cont.body, Body::Image { .. } | Body::File { .. } | Body::Graph { .. })
+    let body_menu = matches!(cont.body, Body::Image { .. } | Body::File { .. } | Body::Graph { .. } | Body::Chart { .. })
         && ui.input(|i| i.pointer.secondary_clicked())
         && ui.rect_contains_pointer(frame);
     // A selected picture: handles at corners and sides scale it, the one above turns it.
@@ -1910,6 +1912,103 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
 
 /// An attached file: its name and size next to a small sheet; a double click opens it.
 #[allow(clippy::too_many_arguments)]
+/// A chart of a table on the same page.
+fn chart_body(app: &mut App, ui: &mut Ui, cid: u64, source: u64, kind: u8, w: f32, h: f32, z: f32, text_color: Color32) {
+    let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click_and_drag());
+    if resp.clicked() || resp.drag_started() {
+        select(app, ui, cid);
+    }
+    let p = ui.painter().clone();
+    let pal = crate::mac::pal();
+    let Some((cells, header)) = app.chart_tables.get(&source) else {
+        p.text(r.center(), egui::Align2::CENTER_CENTER, "Die Tabelle zum Diagramm fehlt", FontId::proportional(12.0 * z), pal.secondary);
+        return;
+    };
+    let data = crate::chart::read(cells, *header);
+    if data.series.is_empty() || data.labels.is_empty() {
+        p.text(r.center(), egui::Align2::CENTER_CENTER, "Keine Zahlen in der Tabelle", FontId::proportional(12.0 * z), pal.secondary);
+        return;
+    }
+    let font = FontId::proportional(10.5 * z);
+    let color = |i: usize| c(style::BASE_COLORS[[4usize, 9, 2, 12, 6, 10][i % 6]]);
+    let legend_h = 18.0 * z;
+    let plot = Rect::from_min_max(r.min + vec2(46.0 * z, 8.0 * z), r.max - vec2(8.0 * z, 26.0 * z + legend_h));
+    // Legend at the foot.
+    let mut lx = r.left() + 46.0 * z;
+    for (i, name) in data.names.iter().enumerate() {
+        p.rect_filled(Rect::from_min_size(pos2(lx, r.bottom() - legend_h + 4.0 * z), vec2(9.0 * z, 9.0 * z)), 2.0, color(i));
+        let g = p.text(pos2(lx + 13.0 * z, r.bottom() - legend_h + 3.0 * z), egui::Align2::LEFT_TOP, name, font.clone(), text_color);
+        lx = g.right() + 12.0 * z;
+    }
+    if kind == 2 {
+        // Pie of the first series.
+        let vals: Vec<f64> = data.series[0].iter().map(|v| v.max(0.0)).collect();
+        let sum: f64 = vals.iter().sum();
+        if sum <= 0.0 {
+            return;
+        }
+        let center = plot.center();
+        let rad = plot.width().min(plot.height()) / 2.0 - 4.0 * z;
+        let mut a0 = -std::f32::consts::FRAC_PI_2;
+        for (i, v) in vals.iter().enumerate() {
+            let sweep = (*v / sum) as f32 * std::f32::consts::TAU;
+            let steps = ((sweep / 0.1).ceil() as usize).max(1);
+            let mut pts = vec![center];
+            for s in 0..=steps {
+                let a = a0 + sweep * s as f32 / steps as f32;
+                pts.push(center + vec2(a.cos(), a.sin()) * rad);
+            }
+            p.add(Shape::convex_polygon(pts, color(i), EStroke::new(1.0, pal.window)));
+            let mid = a0 + sweep / 2.0;
+            if sweep > 0.25 {
+                let at = center + vec2(mid.cos(), mid.sin()) * rad * 0.65;
+                p.text(at, egui::Align2::CENTER_CENTER, data.labels.get(i).cloned().unwrap_or_default(), font.clone(), Color32::WHITE);
+            }
+            a0 += sweep;
+        }
+        return;
+    }
+    let max = data.series.iter().flatten().cloned().fold(0.0f64, f64::max).max(1e-9);
+    let min = data.series.iter().flatten().cloned().fold(0.0f64, f64::min);
+    let step = crate::chart::nice_step(max - min, 5.0);
+    let top = (max / step).ceil() * step;
+    let bottom = (min / step).floor() * step;
+    let y_of = |v: f64| plot.bottom() - ((v - bottom) / (top - bottom).max(1e-9)) as f32 * plot.height();
+    let mut g = bottom;
+    while g <= top + step * 0.01 {
+        let y = y_of(g);
+        p.line_segment([pos2(plot.left(), y), pos2(plot.right(), y)], EStroke::new(1.0, pal.separator));
+        p.text(pos2(plot.left() - 4.0 * z, y), egui::Align2::RIGHT_CENTER, format!("{g}"), font.clone(), pal.secondary);
+        g += step;
+    }
+    let n = data.labels.len();
+    let slot = plot.width() / n as f32;
+    for (i, label) in data.labels.iter().enumerate() {
+        let x = plot.left() + slot * (i as f32 + 0.5);
+        let shown: String = if label.chars().count() > 10 { format!("{}…", label.chars().take(9).collect::<String>()) } else { label.clone() };
+        p.text(pos2(x, plot.bottom() + 4.0 * z), egui::Align2::CENTER_TOP, shown, font.clone(), text_color);
+    }
+    let k = data.series.len();
+    if kind == 1 {
+        for (si, s) in data.series.iter().enumerate() {
+            let pts: Vec<egui::Pos2> = s.iter().enumerate().map(|(i, v)| pos2(plot.left() + slot * (i as f32 + 0.5), y_of(*v))).collect();
+            p.add(Shape::line(pts.clone(), EStroke::new(2.0 * z, color(si))));
+            for pt in pts {
+                p.circle_filled(pt, 3.0 * z, color(si));
+            }
+        }
+    } else {
+        let bar_w = slot * 0.7 / k as f32;
+        for (si, s) in data.series.iter().enumerate() {
+            for (i, v) in s.iter().enumerate() {
+                let x0 = plot.left() + slot * (i as f32 + 0.15) + bar_w * si as f32;
+                let (y0, y1) = (y_of(0.0f64.max(bottom)), y_of(*v));
+                p.rect_filled(Rect::from_min_max(pos2(x0, y0.min(y1)), pos2(x0 + bar_w - 1.0, y0.max(y1))), 2.0, color(si));
+            }
+        }
+    }
+}
+
 fn graph_body(app: &mut App, ui: &mut Ui, cid: u64, expr: &mut String, range: &mut f32, center: &mut [f32; 2], w: f32, h: f32, z: f32, text_color: Color32) {
     let pal = crate::mac::pal();
     ui.spacing_mut().item_spacing = vec2(6.0 * z, 4.0 * z);
