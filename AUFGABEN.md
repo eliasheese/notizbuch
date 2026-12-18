@@ -43,10 +43,6 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 
 - **85** · L · Seite in eigenem Fenster öffnen
 
-## Import, Export, Sicherung
-
-- **120** · M · Sicherung wiederherstellen: auswählen, was zurückkommt, mit Vorschau
-
 ## Datenschutz
 
 - **126** · M · Ganze Bibliothek optional mit Kennwort verschlüsseln
@@ -181,6 +177,7 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **117** · L ⭐ · ~~PDF-Export mit durchsuchbarem, markierbarem Text~~
 - **118** · M · ~~Druckoptionen: Seitenzahlen, Kopfzeile, Ränder, Querformat~~
 - **119** · M ⭐ · ~~Sicherung inklusive Bildern und Anhängen als eine .zip-Datei~~
+- **120** · M · ~~Sicherung wiederherstellen: auswählen, was zurückkommt, mit Vorschau~~
 - **121** · M ⭐ · ~~Speicherort der Bibliothek wählbar (z. B. in iCloud Drive), mit Konfliktschutz~~
 - **122** · S · ~~Zusätzliche Sicherung in einen zweiten Ordner~~
 - **123** · M · ~~Unterschiede zwischen Seitenversionen farbig anzeigen~~
