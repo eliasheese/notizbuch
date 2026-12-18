@@ -1213,7 +1213,7 @@ impl Library {
     fn formula_page(lib: &mut Library) -> Page {
         use crate::mathtex::parse;
         let mut p = Page::new(lib.new_id(), "Formeln");
-        let mut text = |p: &mut Page, paras: &[&str]| {
+        let text = |p: &mut Page, paras: &[&str]| {
             paras
                 .iter()
                 .enumerate()

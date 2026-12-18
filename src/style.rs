@@ -472,7 +472,7 @@ pub fn setup_fonts(ctx: &egui::Context) {
 
     let defaults: Vec<String> = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
     let mono_defaults: Vec<String> = fonts.families.get(&FontFamily::Monospace).cloned().unwrap_or_default();
-    let mut chain = |first: Option<&str>, base: &Vec<String>| -> Vec<String> {
+    let chain = |first: Option<&str>, base: &Vec<String>| -> Vec<String> {
         let mut v = vec![];
         if let Some(f) = first {
             v.push(f.to_string());

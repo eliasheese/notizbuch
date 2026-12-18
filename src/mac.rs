@@ -280,7 +280,7 @@ pub fn apply_style(ctx: &egui::Context) {
     let mut v = if p.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
     v.panel_fill = p.window;
     v.window_fill = p.popover;
-    v.window_stroke = Stroke::new(1.0, p.glass_border);
+    v.window_stroke = Stroke::new(1.0_f32, p.glass_border);
     v.window_rounding = Rounding::same(14.0);
     v.menu_rounding = Rounding::same(10.0);
     v.window_shadow = Shadow { offset: vec2(0.0, 12.0), blur: 40.0, spread: 0.0, color: p.shadow };
@@ -293,8 +293,8 @@ pub fn apply_style(ctx: &egui::Context) {
     v.warn_fg_color = Color32::from_rgb(0xFF, 0x9F, 0x0A);
     v.error_fg_color = p.destructive;
     v.selection.bg_fill = mix(p.page, p.accent, if p.dark { 0.45 } else { 0.28 });
-    v.selection.stroke = Stroke::new(1.0, p.label);
-    v.text_cursor.stroke = Stroke::new(2.0, p.accent);
+    v.selection.stroke = Stroke::new(1.0_f32, p.label);
+    v.text_cursor.stroke = Stroke::new(2.0_f32, p.accent);
     v.striped = false;
     v.indent_has_left_vline = false;
     v.collapsing_header_frame = false;
@@ -307,35 +307,35 @@ pub fn apply_style(ctx: &egui::Context) {
     let w = &mut v.widgets;
     w.noninteractive.bg_fill = p.window;
     w.noninteractive.weak_bg_fill = p.window;
-    w.noninteractive.bg_stroke = Stroke::new(1.0, p.separator);
-    w.noninteractive.fg_stroke = Stroke::new(1.0, p.label);
+    w.noninteractive.bg_stroke = Stroke::new(1.0_f32, p.separator);
+    w.noninteractive.fg_stroke = Stroke::new(1.0_f32, p.label);
     w.noninteractive.rounding = r;
 
     w.inactive.bg_fill = p.track_off;
     w.inactive.weak_bg_fill = p.control;
-    w.inactive.bg_stroke = Stroke::new(0.5, p.control_border);
-    w.inactive.fg_stroke = Stroke::new(1.2, p.label);
+    w.inactive.bg_stroke = Stroke::new(0.5_f32, p.control_border);
+    w.inactive.fg_stroke = Stroke::new(1.2_f32, p.label);
     w.inactive.rounding = r;
     w.inactive.expansion = 0.0;
 
     w.hovered.bg_fill = p.track_off;
     w.hovered.weak_bg_fill = mix(p.control, p.label, 0.06);
-    w.hovered.bg_stroke = Stroke::new(0.5, p.control_border);
-    w.hovered.fg_stroke = Stroke::new(1.4, p.label);
+    w.hovered.bg_stroke = Stroke::new(0.5_f32, p.control_border);
+    w.hovered.fg_stroke = Stroke::new(1.4_f32, p.label);
     w.hovered.rounding = r;
     w.hovered.expansion = 0.0;
 
     w.active.bg_fill = p.accent;
     w.active.weak_bg_fill = mix(p.control, p.label, 0.12);
-    w.active.bg_stroke = Stroke::new(0.5, p.control_border);
-    w.active.fg_stroke = Stroke::new(1.4, p.label);
+    w.active.bg_stroke = Stroke::new(0.5_f32, p.control_border);
+    w.active.fg_stroke = Stroke::new(1.4_f32, p.label);
     w.active.rounding = r;
     w.active.expansion = 0.0;
 
     w.open.bg_fill = p.track_off;
     w.open.weak_bg_fill = mix(p.control, p.label, 0.08);
-    w.open.bg_stroke = Stroke::new(0.5, p.control_border);
-    w.open.fg_stroke = Stroke::new(1.2, p.label);
+    w.open.bg_stroke = Stroke::new(0.5_f32, p.control_border);
+    w.open.fg_stroke = Stroke::new(1.2_f32, p.label);
     w.open.rounding = r;
 
     ctx.style_mut(|st| {
@@ -373,7 +373,7 @@ pub fn glass_frame(outer: Margin, inner: Margin) -> egui::Frame {
     egui::Frame::none()
         .fill(p.sidebar)
         .rounding(16.0)
-        .stroke(Stroke::new(1.0, p.glass_border))
+        .stroke(Stroke::new(1.0_f32, p.glass_border))
         .shadow(Shadow { offset: vec2(0.0, 2.0), blur: 14.0, spread: 0.0, color: p.shadow.gamma_multiply(0.45) })
         .outer_margin(outer)
         .inner_margin(inner)
@@ -459,7 +459,7 @@ pub enum Icon {
 }
 
 pub fn paint_icon(painter: &Painter, c: egui::Pos2, icon: Icon, color: Color32) {
-    let s = Stroke::new(1.5, color);
+    let s = Stroke::new(1.5_f32, color);
     let line = |a: Vec2, b: Vec2| painter.line_segment([c + a, c + b], s);
     match icon {
         Icon::Sidebar => {
@@ -468,7 +468,7 @@ pub fn paint_icon(painter: &Painter, c: egui::Pos2, icon: Icon, color: Color32) 
             painter.line_segment([pos2(r.left() + 6.0, r.top()), pos2(r.left() + 6.0, r.bottom())], s);
             for i in 0..3 {
                 let y = r.top() + 3.5 + i as f32 * 2.5;
-                painter.line_segment([pos2(r.left() + 2.2, y), pos2(r.left() + 4.0, y)], Stroke::new(1.0, color));
+                painter.line_segment([pos2(r.left() + 2.2, y), pos2(r.left() + 4.0, y)], Stroke::new(1.0_f32, color));
             }
         }
         Icon::Plus => {
@@ -563,7 +563,7 @@ pub fn paint_icon(painter: &Painter, c: egui::Pos2, icon: Icon, color: Color32) 
 pub fn combo_icon(ui: &Ui, rect: Rect, _v: &egui::style::WidgetVisuals, _open: bool, _dir: egui::AboveOrBelow) {
     let c = rect.center();
     let col = pal().secondary;
-    let s = Stroke::new(1.4, col);
+    let s = Stroke::new(1.4_f32, col);
     ui.painter().add(egui::Shape::line(vec![c + vec2(-3.0, -1.5), c + vec2(0.0, -4.5), c + vec2(3.0, -1.5)], s));
     ui.painter().add(egui::Shape::line(vec![c + vec2(-3.0, 1.5), c + vec2(0.0, 4.5), c + vec2(3.0, 1.5)], s));
 }
@@ -572,7 +572,7 @@ pub fn chevron(painter: &Painter, c: egui::Pos2, openness: f32, color: Color32) 
     let a = openness * std::f32::consts::FRAC_PI_2;
     let rot = |v: Vec2| vec2(v.x * a.cos() - v.y * a.sin(), v.x * a.sin() + v.y * a.cos());
     let pts = vec![c + rot(vec2(-1.8, -4.0)), c + rot(vec2(2.2, 0.0)), c + rot(vec2(-1.8, 4.0))];
-    painter.add(Shape::line(pts, Stroke::new(1.6, color)));
+    painter.add(Shape::line(pts, Stroke::new(1.6_f32, color)));
 }
 
 // ------------------------------------------------------------------ controls
@@ -654,7 +654,7 @@ pub fn push_button(ui: &mut Ui, text: &str, kind: ButtonKind) -> Response {
         let (fill, text_col, stroke) = match kind {
             ButtonKind::Primary => (p.accent, Color32::WHITE, Stroke::NONE),
             ButtonKind::Destructive => (p.destructive, Color32::WHITE, Stroke::NONE),
-            ButtonKind::Normal => (p.control, p.label, Stroke::new(0.5, p.control_border)),
+            ButtonKind::Normal => (p.control, p.label, Stroke::new(0.5_f32, p.control_border)),
         };
         let fill = mix(fill, if p.dark { Color32::WHITE } else { Color32::BLACK }, hv * 0.05 + down * 0.1);
         let r = rect.shrink(down * 0.6);
@@ -770,7 +770,7 @@ pub fn search_field(ui: &mut Ui, text: &mut String, hint: &str, width: f32, id: 
     let f = anim(ui.ctx(), id.with("focus"), focused, 0.2);
     let painter = ui.painter().clone();
     if f > 0.0 {
-        painter.rect_stroke(rect.expand(2.0), 10.0, Stroke::new(3.0, p.accent.gamma_multiply(0.45 * f)));
+        painter.rect_stroke(rect.expand(2.0), 10.0, Stroke::new(3.0_f32, p.accent.gamma_multiply(0.45 * f)));
     }
     painter.rect_filled(rect, 8.0, p.field);
     paint_icon(&painter, pos2(rect.left() + 15.0, rect.center().y), Icon::Search, p.secondary);
@@ -793,7 +793,7 @@ pub fn search_field(ui: &mut Ui, text: &mut String, hint: &str, width: f32, id: 
         let cr = Rect::from_center_size(c, vec2(16.0, 16.0));
         let x = ui.interact(cr, id.with("clear"), Sense::click());
         painter.circle_filled(c, 7.0, if x.hovered() { p.secondary } else { p.tertiary });
-        let s = Stroke::new(1.4, p.window);
+        let s = Stroke::new(1.4_f32, p.window);
         painter.line_segment([c + vec2(-2.6, -2.6), c + vec2(2.6, 2.6)], s);
         painter.line_segment([c + vec2(-2.6, 2.6), c + vec2(2.6, -2.6)], s);
         if x.clicked() {

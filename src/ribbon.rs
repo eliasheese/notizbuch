@@ -7,7 +7,7 @@ use crate::model::*;
 use crate::mac;
 use crate::commands::Cmd;
 use crate::macos::{self, item, MItem};
-use crate::style::{self, c, ERASER_MM, FONT_SIZES, HIGHLIGHTER_MM, PEN_MM, TAGS};
+use crate::style::{self, c, ERASER_MM, FONT_SIZES, HIGHLIGHTER_MM, PEN_MM};
 use eframe::egui::{self, vec2, Color32, RichText, Sense, Ui};
 
 fn btn(ui: &mut Ui, label: impl Into<egui::WidgetText>, tip: &str) -> bool {
@@ -72,9 +72,9 @@ fn popup_combo(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     ui.scope(|ui| {
         let w = &mut ui.visuals_mut().widgets;
         w.inactive.weak_bg_fill = p.control;
-        w.inactive.bg_stroke = egui::Stroke::new(0.5, p.control_border);
+        w.inactive.bg_stroke = egui::Stroke::new(0.5_f32, p.control_border);
         w.hovered.weak_bg_fill = mac::mix_col(p.control, p.label, 0.05);
-        w.hovered.bg_stroke = egui::Stroke::new(0.5, p.control_border);
+        w.hovered.bg_stroke = egui::Stroke::new(0.5_f32, p.control_border);
         ui.spacing_mut().button_padding = vec2(8.0, 4.0);
         add(ui);
     });
@@ -87,10 +87,10 @@ fn swatch(ui: &mut Ui, rgb: Rgb, selected: bool, tip: &str) -> bool {
     let sel = mac::anim(ui.ctx(), resp.id.with("sel"), selected, 0.18);
     let rad = 7.5 + hv * 1.0;
     if sel > 0.0 {
-        ui.painter().circle_stroke(r.center(), 10.0, egui::Stroke::new(2.0, p.accent.gamma_multiply(sel)));
+        ui.painter().circle_stroke(r.center(), 10.0, egui::Stroke::new(2.0_f32, p.accent.gamma_multiply(sel)));
     }
     ui.painter().circle_filled(r.center(), rad, c(rgb));
-    ui.painter().circle_stroke(r.center(), rad, egui::Stroke::new(0.5, p.control_border));
+    ui.painter().circle_stroke(r.center(), rad, egui::Stroke::new(0.5_f32, p.control_border));
     resp.on_hover_text(crate::lang::tr(tip)).clicked()
 }
 
@@ -108,7 +108,7 @@ pub fn ribbon(app: &mut App, ctx: &egui::Context) {
             }
             let e = mac::ease_out(t);
             ui.multiply_opacity(0.15 + 0.85 * e);
-            egui::ScrollArea::horizontal().id_source("ribbon_scroll").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
+            egui::ScrollArea::horizontal().id_salt("ribbon_scroll").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
                 ui.horizontal_top(|ui| {
                     ui.add_space(((1.0 - e) * 18.0 * app.tab_dir).max(0.0));
                     match app.tab {
@@ -947,7 +947,7 @@ fn shape_button(ui: &mut Ui, kind: ShapeKind, on: bool, tip: &str) -> bool {
     let (a, b) = (r.center() - vec2(8.0, 6.5), r.center() + vec2(8.0, 6.5));
     let (a, b) = if matches!(kind, ShapeKind::Line | ShapeKind::Arrow) { (egui::pos2(a.x, b.y), egui::pos2(b.x, a.y)) } else { (a, b) };
     let pts = kind.points([a.x, a.y], [b.x, b.y], false).iter().map(|q| egui::pos2(q[0], q[1])).collect();
-    ui.painter().add(egui::Shape::line(pts, egui::Stroke::new(1.4, if on { p.accent } else { p.label })));
+    ui.painter().add(egui::Shape::line(pts, egui::Stroke::new(1.4_f32, if on { p.accent } else { p.label })));
     resp.on_hover_text(format!("{tip} (⇧ für gleichmäßig)")).clicked()
 }
 

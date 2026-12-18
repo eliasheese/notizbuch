@@ -222,9 +222,9 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
     };
 
     egui::Frame::none().fill(bg).show(ui, |ui| {
-        ui.visuals_mut().text_cursor.stroke = EStroke::new(2.0, pal.accent);
+        ui.visuals_mut().text_cursor.stroke = EStroke::new(2.0_f32, pal.accent);
         ui.visuals_mut().override_text_color = Some(text_color);
-        let mut area = egui::ScrollArea::both().id_source(("page", page.id)).auto_shrink([false, false]);
+        let mut area = egui::ScrollArea::both().id_salt(("page", page.id)).auto_shrink([false, false]);
         if let Some((ratio, mouse)) = app.zoom_anchor.take() {
             let sid = ui.make_persistent_id(Id::new(("page", page.id)));
             if let Some(st) = egui::scroll_area::State::load(ui.ctx(), sid) {
@@ -317,7 +317,7 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
                     if let (true, Some(a), Some(b)) = (bg_resp.dragged(), ui.input(|i| i.pointer.press_origin()), ui.input(|i| i.pointer.interact_pos())) {
                         let band = Rect::from_two_pos(a, b);
                         ui.painter().rect_filled(band, 2.0, style::accent().gamma_multiply(0.12));
-                        ui.painter().rect_stroke(band, 2.0, EStroke::new(1.0, style::accent()));
+                        ui.painter().rect_stroke(band, 2.0, EStroke::new(1.0_f32, style::accent()));
                         let hit: Vec<u64> = page
                             .items
                             .iter()
@@ -384,7 +384,7 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
 fn draw_sheet(painter: &egui::Painter, clip: Rect, origin: egui::Pos2, z: f32, page: &Page) {
     let Some(&(_, w, h)) = crate::model::SHEETS.get(page.size as usize).filter(|s| s.1 > 0.0) else { return };
     let col = crate::mac::pal().secondary.gamma_multiply(0.55);
-    let stroke = EStroke::new(1.0, col);
+    let stroke = EStroke::new(1.0_f32, col);
     let dashed = |a: egui::Pos2, b: egui::Pos2| {
         painter.extend(egui::Shape::dashed_line(&[a, b], stroke, 6.0, 4.0));
     };
@@ -441,7 +441,7 @@ fn draw_lines(painter: &egui::Painter, clip: Rect, origin: egui::Pos2, z: f32, p
                 while start + i as f32 * sp < to {
                     let v = start + i as f32 * sp;
                     let line = if upright { [pos2(v, clip.top()), pos2(v, clip.bottom())] } else { [pos2(clip.left(), v), pos2(clip.right(), v)] };
-                    painter.line_segment(line, EStroke::new(1.0, col.gamma_multiply(weight(i))));
+                    painter.line_segment(line, EStroke::new(1.0_f32, col.gamma_multiply(weight(i))));
                     i += step;
                 }
             }
@@ -454,7 +454,7 @@ fn draw_lines(painter: &egui::Painter, clip: Rect, origin: egui::Pos2, z: f32, p
             while y < clip.bottom() {
                 for k in 0..5 {
                     let v = y + k as f32 * gap;
-                    painter.line_segment([pos2(clip.left(), v), pos2(clip.right(), v)], EStroke::new(1.0, col));
+                    painter.line_segment([pos2(clip.left(), v), pos2(clip.right(), v)], EStroke::new(1.0_f32, col));
                 }
                 y += sp;
             }
@@ -462,7 +462,7 @@ fn draw_lines(painter: &egui::Painter, clip: Rect, origin: egui::Pos2, z: f32, p
         }
         _ => {}
     }
-    let stroke = EStroke::new(1.0, if page.lines.is_grid() { col.gamma_multiply(0.7) } else { col });
+    let stroke = EStroke::new(1.0_f32, if page.lines.is_grid() { col.gamma_multiply(0.7) } else { col });
     let start_y = if page.lines.is_grid() { origin.y } else { origin.y + 120.0 * z };
     let mut y = start_y + ((clip.top() - start_y) / sp).ceil().max(0.0) * sp;
     while y < clip.bottom() {
@@ -478,7 +478,7 @@ fn draw_lines(painter: &egui::Painter, clip: Rect, origin: egui::Pos2, z: f32, p
     } else {
         // Margin line of ruled paper.
         let x = origin.x + 36.0 * z;
-        painter.line_segment([pos2(x, clip.top()), pos2(x, clip.bottom())], EStroke::new(1.0, Color32::from_rgb(0xF0, 0x9A, 0x9A)));
+        painter.line_segment([pos2(x, clip.top()), pos2(x, clip.bottom())], EStroke::new(1.0_f32, Color32::from_rgb(0xF0, 0x9A, 0x9A)));
     }
 }
 
@@ -508,7 +508,7 @@ fn draw_title(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mut
     });
     let painter = ui.painter();
     let pal = crate::mac::pal();
-    painter.line_segment([pos2(r.left(), r.bottom() + 3.0 * z), pos2(r.right(), r.bottom() + 3.0 * z)], EStroke::new(1.0, pal.separator));
+    painter.line_segment([pos2(r.left(), r.bottom() + 3.0 * z), pos2(r.right(), r.bottom() + 3.0 * z)], EStroke::new(1.0_f32, pal.separator));
     let small = FontId::new(10.0 * PT_TO_PX * z, egui::FontFamily::Proportional);
     let meta = pal.secondary;
     let d = painter.text(pos2(r.left(), r.bottom() + 9.0 * z), egui::Align2::LEFT_TOP, date_text(page.created), small.clone(), meta);
@@ -588,7 +588,7 @@ fn container(
     text_color: Color32,
     cont: &mut Container,
     page_looks: &mut std::collections::BTreeMap<u64, crate::model::CardLook>,
-    acts: &mut Vec<ContAct>,
+    _acts: &mut Vec<ContAct>,
 ) {
     let fill_slot = painter.add(Shape::Noop);
     let pos = origin + vec2(cont.x, cont.y) * z;
@@ -651,7 +651,7 @@ fn container(
         let handle = if dk { Color32::from_gray(0x3C) } else { Color32::from_rgb(0xEC, 0xEC, 0xF0) };
         let hb = bar_resp.hovered() || bar_resp.dragged();
         let handle = if hb { crate::mac::mix_col(handle, style::accent(), 0.25) } else { handle };
-        painter.rect_stroke(frame, 6.0, EStroke::new(1.0, line.gamma_multiply(vis)));
+        painter.rect_stroke(frame, 6.0, EStroke::new(1.0_f32, line.gamma_multiply(vis)));
         painter.rect_filled(bar, egui::Rounding { nw: 6.0, ne: 6.0, sw: 0.0, se: 0.0 }, handle.gamma_multiply(vis));
         let grip = if dk { Color32::from_gray(0x8A) } else { Color32::from_gray(0x9A) };
         for i in -1..=1 {
@@ -665,7 +665,7 @@ fn container(
             painter.set(fill_slot, Shape::rect_filled(frame, 6.0, col));
         }
         if look.border {
-            painter.rect_stroke(frame, 6.0, EStroke::new(1.2, if dk { Color32::from_gray(0x77) } else { Color32::from_gray(0x9A) }));
+            painter.rect_stroke(frame, 6.0, EStroke::new(1.2_f32, if dk { Color32::from_gray(0x77) } else { Color32::from_gray(0x9A) }));
         }
     }
     if let Some(n) = app.eq_nums.get(&cont.id) {
@@ -681,10 +681,10 @@ fn container(
                 let m = img.center();
                 let tr = |p: egui::Pos2| { let d = p - m; pos2(m.x + d.x * cs - d.y * sn, m.y + d.x * sn + d.y * cs) };
                 let pts = vec![tr(img.left_top()), tr(img.right_top()), tr(img.right_bottom()), tr(img.left_bottom())];
-                painter.add(Shape::closed_line(pts, EStroke::new(2.0, style::accent())));
+                painter.add(Shape::closed_line(pts, EStroke::new(2.0_f32, style::accent())));
             }
         } else {
-            painter.rect_stroke(frame.expand(1.0), 7.0, EStroke::new(2.0, style::accent()));
+            painter.rect_stroke(frame.expand(1.0), 7.0, EStroke::new(2.0_f32, style::accent()));
         }
     }
     if bar_resp.hovered() || bar_resp.dragged() {
@@ -760,7 +760,7 @@ fn container(
         let guide = |vertical: bool, line: f32, strong: bool| {
             let col = style::accent().gamma_multiply(if strong { 0.9 } else { 0.28 });
             let (a, b) = if vertical { (origin + vec2(line, 0.0) * z, origin + vec2(line, 6000.0) * z) } else { (origin + vec2(0.0, line) * z, origin + vec2(6000.0, line) * z) };
-            painter.extend(Shape::dashed_line(&[a, b], EStroke::new(if strong { 1.5 } else { 1.0 }, col), 5.0, 4.0));
+            painter.extend(Shape::dashed_line(&[a, b], EStroke::new(if strong { 1.5 } else { 1.0_f32 }, col), 5.0, 4.0));
         };
         guide(true, STD_GUIDE_X, best_x.is_some_and(|b| b.1 == STD_GUIDE_X));
         for line in STD_GUIDES_Y {
@@ -813,7 +813,7 @@ fn container(
             let at = pos2(frame.right(), frame.center().y);
             let r = ui.interact(Rect::from_center_size(at, vec2(14.0, 14.0)), Id::new(("fileh", cont.id)), Sense::drag());
             painter.rect_filled(Rect::from_center_size(at, vec2(8.0, 8.0)), 2.0, Color32::WHITE);
-            painter.rect_stroke(Rect::from_center_size(at, vec2(8.0, 8.0)), 2.0, EStroke::new(1.5, style::accent()));
+            painter.rect_stroke(Rect::from_center_size(at, vec2(8.0, 8.0)), 2.0, EStroke::new(1.5_f32, style::accent()));
             if r.hovered() || r.dragged() {
                 ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
             }
@@ -826,7 +826,7 @@ fn container(
             let at = pos2(frame.right(), pos.y + *h * z);
             let r = ui.interact(Rect::from_center_size(at, vec2(16.0, 16.0)), Id::new(("webh", cont.id)), Sense::drag());
             painter.rect_filled(Rect::from_center_size(at, vec2(9.0, 9.0)), 2.0, Color32::WHITE);
-            painter.rect_stroke(Rect::from_center_size(at, vec2(9.0, 9.0)), 2.0, EStroke::new(1.5, style::accent()));
+            painter.rect_stroke(Rect::from_center_size(at, vec2(9.0, 9.0)), 2.0, EStroke::new(1.5_f32, style::accent()));
             if r.hovered() || r.dragged() {
                 ui.ctx().set_cursor_icon(CursorIcon::ResizeNwSe);
             }
@@ -849,7 +849,7 @@ fn container(
                 let hit = Rect::from_center_size(at, vec2(12.0, 12.0));
                 let r = ui.interact(hit, Id::new(("imgh", cont.id, k)), Sense::drag());
                 painter.rect_filled(Rect::from_center_size(at, vec2(8.0, 8.0)), 2.0, Color32::WHITE);
-                painter.rect_stroke(Rect::from_center_size(at, vec2(8.0, 8.0)), 2.0, EStroke::new(1.5, acc));
+                painter.rect_stroke(Rect::from_center_size(at, vec2(8.0, 8.0)), 2.0, EStroke::new(1.5_f32, acc));
                 if r.hovered() || r.dragged() {
                     ui.ctx().set_cursor_icon(match k {
                         0 | 4 => CursorIcon::ResizeNwSe,
@@ -887,9 +887,9 @@ fn container(
             }
             // Rotation handle above the top edge.
             let knob = turn(pos2(img.center().x, img.top() - 26.0));
-            painter.line_segment([turn(pos2(img.center().x, img.top())), knob], EStroke::new(1.0, acc));
+            painter.line_segment([turn(pos2(img.center().x, img.top())), knob], EStroke::new(1.0_f32, acc));
             painter.circle_filled(knob, 5.0, Color32::WHITE);
-            painter.circle_stroke(knob, 5.0, EStroke::new(1.5, acc));
+            painter.circle_stroke(knob, 5.0, EStroke::new(1.5_f32, acc));
             let rr = ui.interact(Rect::from_center_size(knob, vec2(16.0, 16.0)), Id::new(("imgrot", cont.id)), Sense::drag());
             if rr.hovered() || rr.dragged() {
                 ui.ctx().set_cursor_icon(CursorIcon::Grab);
@@ -986,7 +986,7 @@ fn pick_stroke(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mu
         }
     }
     if let Some(b) = stroke_bounds(page, &app.sel_strokes, origin, z) {
-        ui.painter().rect_stroke(b, 6.0, EStroke::new(1.5, style::accent()));
+        ui.painter().rect_stroke(b, 6.0, EStroke::new(1.5_f32, style::accent()));
         crate::ink::selection_bar(ui.ctx(), b, page, &mut app.sel_strokes);
     }
 }
@@ -1155,7 +1155,7 @@ fn inline_paint(app: &mut App, ui: &mut Ui, inl: &Inline, galley: &egui::Galley,
             if cur.is_some() || row.is_empty() {
                 let f = frame.expand2(vec2(2.0, 1.0));
                 ui.painter().rect_filled(f, 4.0, pal.accent.gamma_multiply(0.08));
-                ui.painter().rect_stroke(f, 4.0, EStroke::new(1.0, pal.accent.gamma_multiply(0.45)));
+                ui.painter().rect_stroke(f, 4.0, EStroke::new(1.0_f32, pal.accent.gamma_multiply(0.45)));
             }
             lay.paint(ui.painter(), pen, color(g.section_index));
             if let Some(mut c) = cur {
@@ -1255,12 +1255,12 @@ pub fn paint_tag(painter: &egui::Painter, r: Rect, def: &style::TagDef, done: bo
             let s = (11.0 * z).max(8.0);
             let b = Rect::from_center_size(r.center(), vec2(s, s));
             painter.rect_filled(b, 1.0, Color32::WHITE);
-            painter.rect_stroke(b, 1.0, EStroke::new(1.2, col));
+            painter.rect_stroke(b, 1.0, EStroke::new(1.2_f32, col));
             if done {
                 let p1 = b.left_center() + vec2(s * 0.18, 0.0);
                 let p2 = b.center_bottom() + vec2(-s * 0.08, -s * 0.22);
                 let p3 = b.right_top() + vec2(-s * 0.15, s * 0.2);
-                painter.add(Shape::line(vec![p1, p2, p3], EStroke::new(1.8, Color32::from_rgb(0x10, 0x7C, 0x10))));
+                painter.add(Shape::line(vec![p1, p2, p3], EStroke::new(1.8_f32, Color32::from_rgb(0x10, 0x7C, 0x10))));
             }
         }
         TagIcon::Glyph(g) => {
@@ -1488,7 +1488,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
 
         if para.rule {
             let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 11.0 * z), Sense::hover());
-            ui.painter().line_segment([pos2(r.left(), r.center().y), pos2(r.right(), r.center().y)], EStroke::new(1.0, text_color.gamma_multiply(0.35)));
+            ui.painter().line_segment([pos2(r.left(), r.center().y), pos2(r.right(), r.center().y)], EStroke::new(1.0_f32, text_color.gamma_multiply(0.35)));
         }
 
         let callout = para.style.callout();
@@ -1922,7 +1922,7 @@ fn embed_body(app: &mut App, ui: &mut Ui, cid: u64, page: u64, w: f32, h: f32, z
     let hv = crate::mac::anim(ui.ctx(), resp.id.with("hv"), resp.hovered(), 0.14);
     let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
     p.rect_filled(r, 8.0 * z, crate::mac::mix_col(pal.group, pal.hover, hv * 0.6));
-    p.rect_stroke(r, 8.0 * z, EStroke::new(1.0, pal.separator));
+    p.rect_stroke(r, 8.0 * z, EStroke::new(1.0_f32, pal.separator));
     p.rect_filled(Rect::from_min_max(r.left_top(), pos2(r.left() + 3.0 * z, r.bottom())), 2.0, pal.accent);
     let found = app.lib.find_page(page).map(|(n, s, i)| {
         let pg = &app.lib.notebooks[n].sections[s].pages[i];
@@ -2331,7 +2331,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
             let right = left + widths.iter().sum::<f32>() * z;
             let painter = ui.painter().with_clip_rect(clip);
             painter.rect_filled(Rect::from_min_max(pos2(left, y), pos2(right, y + head_h)), 0.0, head_col);
-            painter.line_segment([pos2(left, y + head_h), pos2(right, y + head_h)], EStroke::new(1.0, line_col));
+            painter.line_segment([pos2(left, y + head_h), pos2(right, y + head_h)], EStroke::new(1.0_f32, line_col));
             for (col, text) in cells[0].iter().enumerate() {
                 if style.covered_by(0, col).is_some() || rects[0][col].width() <= 0.0 {
                     continue;
@@ -2350,7 +2350,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
             let resp = ui.interact(grip, Id::new(("colw", cid, col)), Sense::drag());
             if resp.hovered() || resp.dragged() {
                 ui.ctx().set_cursor_icon(CursorIcon::ResizeColumn);
-                ui.painter().line_segment([pos2(x, top), pos2(x, bottom)], EStroke::new(2.0, style::accent()));
+                ui.painter().line_segment([pos2(x, top), pos2(x, bottom)], EStroke::new(2.0_f32, style::accent()));
             }
             if resp.dragged() {
                 widths[col] = (widths[col] + resp.drag_delta().x / z).max(30.0);
@@ -2379,7 +2379,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                     if let Some(p) = ui.input(|i| i.pointer.interact_pos()) {
                         let target = (0..rows).find(|k| p.y < (row_top(*k) + row_bottom(*k)) / 2.0).unwrap_or(rows);
                         let y = if target < rows { row_top(target) } else { row_bottom(rows - 1) };
-                        ui.painter().line_segment([pos2(xs[0], y), pos2(*xs.last().unwrap(), y)], EStroke::new(2.5, pal.accent));
+                        ui.painter().line_segment([pos2(xs[0], y), pos2(*xs.last().unwrap(), y)], EStroke::new(2.5_f32, pal.accent));
                         app.table_drag = Some((cid, true, r, target));
                     }
                 }
@@ -2399,7 +2399,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                 if resp.dragged() {
                     if let Some(p) = ui.input(|i| i.pointer.interact_pos()) {
                         let target = (0..cols).find(|j| p.x < (xs[*j] + xs[*j + 1]) / 2.0).unwrap_or(cols);
-                        ui.painter().line_segment([pos2(xs[target], top), pos2(xs[target], row_bottom(rows - 1))], EStroke::new(2.5, pal.accent));
+                        ui.painter().line_segment([pos2(xs[target], top), pos2(xs[target], row_bottom(rows - 1))], EStroke::new(2.5_f32, pal.accent));
                         app.table_drag = Some((cid, false, k, target));
                     }
                 }
@@ -2411,7 +2411,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
     }
     if borders && rows > 0 && cols > 0 {
         let painter = ui.painter();
-        let stroke = EStroke::new(1.0, line_col);
+        let stroke = EStroke::new(1.0_f32, line_col);
         let mut ys = vec![];
         for row in &rects {
             ys.push(row.iter().map(|r| r.top()).fold(f32::INFINITY, f32::min));
@@ -2484,7 +2484,7 @@ fn chart_body(app: &mut App, ui: &mut Ui, cid: u64, source: u64, kind: u8, w: f3
                 let a = a0 + sweep * s as f32 / steps as f32;
                 pts.push(center + vec2(a.cos(), a.sin()) * rad);
             }
-            p.add(Shape::convex_polygon(pts, color(i), EStroke::new(1.0, pal.window)));
+            p.add(Shape::convex_polygon(pts, color(i), EStroke::new(1.0_f32, pal.window)));
             let mid = a0 + sweep / 2.0;
             if sweep > 0.25 {
                 let at = center + vec2(mid.cos(), mid.sin()) * rad * 0.65;
@@ -2503,7 +2503,7 @@ fn chart_body(app: &mut App, ui: &mut Ui, cid: u64, source: u64, kind: u8, w: f3
     let mut g = bottom;
     while g <= top + step * 0.01 {
         let y = y_of(g);
-        p.line_segment([pos2(plot.left(), y), pos2(plot.right(), y)], EStroke::new(1.0, pal.separator));
+        p.line_segment([pos2(plot.left(), y), pos2(plot.right(), y)], EStroke::new(1.0_f32, pal.separator));
         p.text(pos2(plot.left() - 4.0 * z, y), egui::Align2::RIGHT_CENTER, format!("{g}"), font.clone(), pal.secondary);
         g += step;
     }
@@ -2599,20 +2599,20 @@ fn graph_body(app: &mut App, ui: &mut Ui, cid: u64, expr: &mut String, range: &m
     let (axis_x, axis_y) = (0f32.clamp(left + rx * 0.12, right), 0f32.clamp(bottom, top - ry * 0.14));
     for i in (left / step).floor() as i64..=(right / step).ceil() as i64 {
         let v = i as f32 * step;
-        p.line_segment([at(v, bottom), at(v, top)], EStroke::new(1.0, pal.separator));
+        p.line_segment([at(v, bottom), at(v, top)], EStroke::new(1.0_f32, pal.separator));
         if i != 0 {
             p.text(at(v, axis_y) + vec2(0.0, 3.0), egui::Align2::CENTER_TOP, label(v), small.clone(), pal.secondary);
         }
     }
     for i in (bottom / step).floor() as i64..=(top / step).ceil() as i64 {
         let v = i as f32 * step;
-        p.line_segment([at(left, v), at(right, v)], EStroke::new(1.0, pal.separator));
+        p.line_segment([at(left, v), at(right, v)], EStroke::new(1.0_f32, pal.separator));
         if i != 0 {
             p.text(at(axis_x, v) + vec2(-4.0, 0.0), egui::Align2::RIGHT_CENTER, label(v), small.clone(), pal.secondary);
         }
     }
-    p.line_segment([at(left, 0.0), at(right, 0.0)], EStroke::new(1.3, pal.secondary));
-    p.line_segment([at(0.0, bottom), at(0.0, top)], EStroke::new(1.3, pal.secondary));
+    p.line_segment([at(left, 0.0), at(right, 0.0)], EStroke::new(1.3_f32, pal.secondary));
+    p.line_segment([at(0.0, bottom), at(0.0, top)], EStroke::new(1.3_f32, pal.secondary));
     let colors = [style::accent(), Color32::from_rgb(0xE5, 0x48, 0x4D), Color32::from_rgb(0x2F, 0x9E, 0x44), Color32::from_rgb(0xF0, 0x8C, 0x00)];
     for (k, f) in crate::graph::functions(expr).iter().enumerate() {
         let col = colors[k % colors.len()];
@@ -2661,7 +2661,7 @@ fn graph_body(app: &mut App, ui: &mut Ui, cid: u64, expr: &mut String, range: &m
         if !r.contains(q) {
             continue;
         }
-        p.circle(q, 3.0 * z, pal.group, EStroke::new(1.2, pal.secondary));
+        p.circle(q, 3.0 * z, pal.group, EStroke::new(1.2_f32, pal.secondary));
         if resp.hover_pos().is_some_and(|m| m.distance(q) < 8.0) {
             near = Some((q, format!("{} ({} | {})", kind.label(), label(*x as f32), label(*y as f32))));
         }
@@ -2669,7 +2669,7 @@ fn graph_body(app: &mut App, ui: &mut Ui, cid: u64, expr: &mut String, range: &m
     // Werte unter dem Zeiger.
     if let Some(mouse) = resp.hover_pos().filter(|_| !resp.dragged() && !app.printing) {
         let x = cx + (mouse.x - r.center().x) / unit(rx);
-        p.line_segment([pos2(mouse.x, r.top()), pos2(mouse.x, r.bottom())], EStroke::new(1.0, pal.secondary.gamma_multiply(0.6)));
+        p.line_segment([pos2(mouse.x, r.top()), pos2(mouse.x, r.bottom())], EStroke::new(1.0_f32, pal.secondary.gamma_multiply(0.6)));
         let mut text = vec![format!("x = {}", label(x))];
         for (k, f) in names.iter().enumerate() {
             if let Some(y) = crate::graph::eval(f, x as f64).map(|y| y as f32).filter(|y| y.is_finite()) {
@@ -2690,7 +2690,7 @@ fn graph_body(app: &mut App, ui: &mut Ui, cid: u64, expr: &mut String, range: &m
         p.rect_filled(Rect::from_min_size(min, size), 4.0, pal.group);
         p.galley(min + vec2(5.0, 3.0), galley, pal.label);
     }
-    p.rect_stroke(r, 6.0, EStroke::new(1.0, pal.separator));
+    p.rect_stroke(r, 6.0, EStroke::new(1.0_f32, pal.separator));
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2765,7 +2765,7 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
                 let c = img.center();
                 ui.painter().add(Shape::convex_polygon(vec![c + vec2(-6.0, -10.0) * z, c + vec2(-6.0, 10.0) * z, c + vec2(11.0, 0.0) * z], Color32::WHITE, EStroke::NONE));
             } else {
-                ui.painter().rect_stroke(img, 2.0, EStroke::new(1.0, pal.separator));
+                ui.painter().rect_stroke(img, 2.0, EStroke::new(1.0_f32, pal.separator));
             }
             if presp.on_hover_text(if is_video { "Klicken spielt das Video ab" } else { "Klicken zeigt das ganze Dokument" }).clicked() {
                 select(app, ui, cid);
@@ -2825,7 +2825,7 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
             let (pr, _) = ui.allocate_exact_size(vec2(w, ph + 6.0 * z), Sense::hover());
             let img = Rect::from_min_size(pr.left_top() + vec2(4.0, 3.0) * z, vec2(ph * size.x / size.y.max(1.0), ph).min(vec2(pw, ph)));
             ui.painter().image(tex.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
-            ui.painter().rect_stroke(img, 2.0, EStroke::new(1.0, pal.separator));
+            ui.painter().rect_stroke(img, 2.0, EStroke::new(1.0_f32, pal.separator));
         }
     }
     if resp.clicked() && !toggled {
@@ -2996,7 +2996,7 @@ pub const RULER_LEN: f32 = 567.0;
 pub const RULER_W: f32 = 54.0;
 
 /// The ruler's corner and axis vectors: (centre, along, across).
-fn ruler_axes(c: [f32; 2], angle: f32) -> ([f32; 2], [f32; 2]) {
+fn ruler_axes(_c: [f32; 2], angle: f32) -> ([f32; 2], [f32; 2]) {
     let (s, k) = angle.sin_cos();
     ([k, s], [-s, k])
 }
@@ -3018,14 +3018,14 @@ fn ruler_ui(app: &mut App, ui: &mut Ui, ov: &egui::Response, origin: egui::Pos2,
     let (hl, hw) = (RULER_LEN / 2.0, RULER_W / 2.0);
     let painter = ui.painter().clone();
     let body = vec![pt(-hl, -hw), pt(hl, -hw), pt(hl, hw), pt(-hl, hw)];
-    painter.add(Shape::convex_polygon(body, pal.accent.gamma_multiply(0.16), EStroke::new(1.2, pal.accent.gamma_multiply(0.7))));
+    painter.add(Shape::convex_polygon(body, pal.accent.gamma_multiply(0.16), EStroke::new(1.2_f32, pal.accent.gamma_multiply(0.7))));
     // Millimetres along the upper edge, centimetres numbered.
     let mm = 3.7795f32;
     let n = (RULER_LEN / mm) as i32;
     for i in 0..=n {
         let a = -hl + i as f32 * mm;
         let len = if i % 10 == 0 { 12.0 } else if i % 5 == 0 { 8.0 } else { 4.5 };
-        painter.line_segment([pt(a, -hw), pt(a, -hw + len)], EStroke::new(1.0, pal.label.gamma_multiply(0.8)));
+        painter.line_segment([pt(a, -hw), pt(a, -hw + len)], EStroke::new(1.0_f32, pal.label.gamma_multiply(0.8)));
         if i % 10 == 0 && i > 0 {
             painter.text(pt(a, -hw + 22.0), egui::Align2::CENTER_CENTER, format!("{}", i / 10), FontId::proportional(10.0 * z.min(1.5)), pal.label.gamma_multiply(0.8));
         }
@@ -3033,7 +3033,7 @@ fn ruler_ui(app: &mut App, ui: &mut Ui, ov: &egui::Response, origin: egui::Pos2,
     // The knob for turning, at the right end.
     let knob = pt(hl - 14.0, 0.0);
     painter.circle_filled(knob, 7.0, pal.accent);
-    painter.circle_stroke(knob, 7.0, EStroke::new(1.5, Color32::WHITE));
+    painter.circle_stroke(knob, 7.0, EStroke::new(1.5_f32, Color32::WHITE));
     let deg = (angle.to_degrees() % 180.0 + 180.0) % 180.0;
     if app.ruler_grab.is_some() {
         painter.text(pt(0.0, 0.0), egui::Align2::CENTER_CENTER, format!("{:.0}°", if deg > 90.0 { deg - 180.0 } else { deg }), FontId::proportional(13.0), pal.label);
@@ -3199,9 +3199,9 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
                 let y = app.space.as_ref().map(|s| origin.y + s.0 * z);
                 if let Some(y) = y {
                     ui.painter().rect_filled(Rect::from_x_y_ranges(x, y.min(p.y)..=y.max(p.y)), 0.0, col.gamma_multiply(0.1));
-                    ui.painter().hline(x, y, EStroke::new(1.0, col.gamma_multiply(0.6)));
+                    ui.painter().hline(x, y, EStroke::new(1.0_f32, col.gamma_multiply(0.6)));
                 }
-                ui.painter().hline(x, p.y, EStroke::new(1.5, col));
+                ui.painter().hline(x, p.y, EStroke::new(1.5_f32, col));
             }
             if ov.drag_started() {
                 if let Some(y) = ui.input(|i| i.pointer.press_origin()).map(|p| to_page(p)[1]) {
@@ -3251,7 +3251,7 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
             }
             if let Some(p) = ov.hover_pos() {
                 let r = app.eraser_mm * MM_TO_PX / 2.0 * z;
-                ui.painter().circle_stroke(p, r, EStroke::new(1.0, Color32::GRAY));
+                ui.painter().circle_stroke(p, r, EStroke::new(1.0_f32, Color32::GRAY));
             }
         }
         Tool::Laser => {
@@ -3313,10 +3313,10 @@ fn ink_input(app: &mut App, ui: &mut Ui, rect: Rect, origin: egui::Pos2, z: f32,
             if let Some(pts) = &app.lasso_rect {
                 let mut line: Vec<egui::Pos2> = pts.iter().map(|p| origin + vec2(p[0], p[1]) * z).collect();
                 line.extend(line.first().copied());
-                ui.painter().extend(Shape::dashed_line(&line, EStroke::new(1.2, style::accent()), 5.0, 4.0));
+                ui.painter().extend(Shape::dashed_line(&line, EStroke::new(1.2_f32, style::accent()), 5.0, 4.0));
             }
             if let Some(b) = stroke_bounds(page, &app.sel_strokes, origin, z) {
-                ui.painter().rect_stroke(b, 6.0, EStroke::new(1.5, style::accent()));
+                ui.painter().rect_stroke(b, 6.0, EStroke::new(1.5_f32, style::accent()));
                 crate::ink::selection_bar(ui.ctx(), b, page, &mut app.sel_strokes);
             }
         }

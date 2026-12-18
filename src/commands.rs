@@ -1,6 +1,6 @@
 //! Every action of the menu bar and the context menus, and the menus themselves.
 
-use crate::app::{date_text, time_text, App, CharOp, RibbonTab, RightPanel, Tool};
+use crate::app::{date_text, time_text, App, CharOp, RibbonTab, RightPanel};
 use crate::macos::{self, item, keyed, MItem, ALT, CMD, CTRL, SHIFT};
 use crate::model::*;
 use eframe::egui::{self, Event, Key, Modifiers};
