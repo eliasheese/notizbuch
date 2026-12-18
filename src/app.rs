@@ -1732,6 +1732,11 @@ impl App {
             self.full_page = !self.full_page;
         }
         let typing = ctx.memory(|m| m.focused().is_some());
+        if !typing && !self.presenting && ctx.input(|i| i.key_pressed(Key::Space) && !i.modifiers.any()) {
+            if let Some(id) = self.selected.filter(|id| self.cur_page().is_some_and(|p| p.items.iter().any(|c| c.id == *id && matches!(c.body, Body::File { .. })))) {
+                self.run(ctx, crate::commands::Cmd::QuickLook(id));
+            }
+        }
         if self.presenting && !typing {
             let next = ctx.input(|i| i.key_pressed(Key::ArrowRight) || i.key_pressed(Key::PageDown) || i.key_pressed(Key::Space));
             let prev = ctx.input(|i| i.key_pressed(Key::ArrowLeft) || i.key_pressed(Key::PageUp));
