@@ -577,6 +577,13 @@ pub fn chevron(painter: &Painter, c: egui::Pos2, openness: f32, color: Color32) 
 
 // ------------------------------------------------------------------ controls
 
+/// Keyboard focus (Tab) shows a soft ring around the control; with the pointer there is none.
+pub fn focus_ring(ui: &Ui, resp: &Response, rect: Rect) {
+    if resp.has_focus() && ui.ctx().data(|d| d.get_temp::<bool>(Id::new("kbd_nav"))).unwrap_or(false) {
+        ui.painter().rect_stroke(rect.expand(1.0), 8.0, Stroke::new(2.0, pal().accent.gamma_multiply(0.8)));
+    }
+}
+
 /// Borderless toolbar button: hover and selection fade in, a soft press state.
 /// A small button at a fixed place; true when it was clicked.
 pub fn tool_button_at(ui: &mut Ui, rect: Rect, label: &str, tip: &str) -> bool {
@@ -593,6 +600,7 @@ pub fn tool_button(ui: &mut Ui, text: impl Into<WidgetText>, selected: bool) -> 
     let galley = text.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, TextStyle::Button);
     let size = vec2((galley.size().x + 16.0).max(28.0), 28.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    focus_ring(ui, &resp, rect);
     if ui.is_rect_visible(rect) {
         let p = pal();
         let ctx = ui.ctx();
@@ -619,6 +627,7 @@ pub fn tool_button(ui: &mut Ui, text: impl Into<WidgetText>, selected: bool) -> 
 /// Round icon-only button (toolbar / headers).
 pub fn icon_button(ui: &mut Ui, icon: Icon, selected: bool) -> Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click());
+    focus_ring(ui, &resp, rect);
     if ui.is_rect_visible(rect) {
         let p = pal();
         let ctx = ui.ctx();
@@ -648,6 +657,7 @@ pub fn push_button(ui: &mut Ui, text: &str, kind: ButtonKind) -> Response {
         .into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, TextStyle::Button);
     let size = vec2((galley.size().x + 28.0).max(84.0), 28.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    focus_ring(ui, &resp, rect);
     if ui.is_rect_visible(rect) {
         let hv = anim(ui.ctx(), resp.id.with("hv"), resp.hovered(), 0.14);
         let down = anim(ui.ctx(), resp.id.with("down"), resp.is_pointer_button_down_on(), 0.08);
@@ -681,6 +691,7 @@ pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> bool {
     let gap = if label.is_empty() { 0.0 } else { 8.0 };
     let size = vec2(galley.size().x + gap + track.x, 24.0);
     let (rect, mut resp) = ui.allocate_exact_size(size, Sense::click());
+    focus_ring(ui, &resp, rect);
     if resp.clicked() {
         *on = !*on;
         resp.mark_changed();
@@ -959,6 +970,7 @@ fn button_back(ui: &Ui, rect: Rect, resp: &Response, selected: bool) -> Color32 
 /// A square toolbar button showing only a symbol; `tint` colours the symbol.
 pub fn sym_button(ui: &mut Ui, name: &str, selected: bool, tint: Option<Color32>) -> Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(30.0, 28.0), Sense::click());
+    focus_ring(ui, &resp, rect);
     if ui.is_rect_visible(rect) {
         let col = button_back(ui, rect, &resp, selected);
         paint_symbol(ui, rect.center(), name, 15.0, tint.unwrap_or(col));
@@ -972,6 +984,7 @@ pub fn big_button(ui: &mut Ui, name: &str, label: &str, selected: bool, labels: 
     let galley = ui.painter().layout_no_wrap(label.to_string(), font(11.0), Color32::PLACEHOLDER);
     let size = if labels { vec2((galley.size().x + 14.0).max(52.0), 56.0) } else { vec2(40.0, 40.0) };
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    focus_ring(ui, &resp, rect);
     if ui.is_rect_visible(rect) {
         let col = button_back(ui, rect, &resp, selected);
         let tint = if selected { col } else { accent() };
