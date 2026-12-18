@@ -226,7 +226,7 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
         ui.visuals_mut().override_text_color = Some(text_color);
         let mut area = egui::ScrollArea::both().id_source(("page", page.id)).auto_shrink([false, false]);
         if let Some((ratio, mouse)) = app.zoom_anchor.take() {
-            let sid = ui.make_persistent_id(("page", page.id));
+            let sid = ui.make_persistent_id(Id::new(("page", page.id)));
             if let Some(st) = egui::scroll_area::State::load(ui.ctx(), sid) {
                 let m = mouse - ui.available_rect_before_wrap().min;
                 area = area.scroll_offset(((st.offset + m) * ratio - m).max(vec2(0.0, 0.0)));
@@ -249,7 +249,9 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
                     }
                 }
                 let avail = ui.available_size();
-                let size = vec2((ext.x * z).max(avail.x * z.max(1.0)), (ext.y * z).max(avail.y * z.max(1.0)));
+                // The scroll area limits the offset to the content of the last frame. A little room beyond the page
+                // lets zooming move the view (about the pointer) from the very first step on.
+                let size = vec2((ext.x * z).max(avail.x * z.max(1.0)) + avail.x * 0.12, (ext.y * z).max(avail.y * z.max(1.0)) + avail.y * 0.12);
                 let (rect, bg_resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
                 let origin = rect.min;
                 let vc = ui.clip_rect().center();

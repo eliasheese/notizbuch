@@ -418,6 +418,7 @@ fn script_events(step: &str) -> Vec<egui::Event> {
         "text" => arg.chars().map(|c| egui::Event::Text(c.to_string())).collect(),
         "paste" => vec![egui::Event::Paste(arg.to_string())],
         "copy" => vec![egui::Event::Copy],
+        "zoom" => vec![egui::Event::Zoom(arg.parse().unwrap_or(1.0))],
         "key" => Key::from_name(name)
             .map(|key| [true, false].map(|pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: m }).to_vec())
             .unwrap_or_default(),
