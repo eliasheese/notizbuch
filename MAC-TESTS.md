@@ -15,3 +15,5 @@
 - [ ] Tabelle: in einer Zelle `=SU` tippen: unter der Zelle erscheinen Vorschläge mit Schreibweise und Erklärung; Klick oder Tab setzt den Namen samt Klammer ein (PR 332)
 
 - [ ] Tabelle: Ribbon › Tabelle › „Aufräumen ▾“: Leerzeichen bereinigen, doppelte Zeilen entfernen, leere Zeilen entfernen, Spalten gleich breit; ⌘Z macht es rückgängig (PR 333)
+
+- [ ] Tabelle: mehrere Zellen mit Zahlen markieren (Ziehen): unten in der Statusleiste steht „Summe … · Ø … · Anzahl …“ (PR 334)
