@@ -391,6 +391,14 @@ impl App {
     /// Quick look at an attachment (qlmanage shows the macOS preview window).
     pub fn quick_look(&mut self, file: &str) {
         let path = self.plain_path("dateien", file);
+        // The system's preview of videos crashes on some systems: videos open in the default player.
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+        if ["mov", "mp4", "m4v"].contains(&ext.as_str()) {
+            if !open_path(&path) {
+                self.status = "Das Video lässt sich nicht öffnen".into();
+            }
+            return;
+        }
         let shown = std::process::Command::new("qlmanage").arg("-p").arg(&path).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().is_ok();
         if !shown {
             self.status = "Die Schnellansicht ist nicht möglich".into();

@@ -205,7 +205,7 @@ impl App {
     }
 
     /// New boxes with arrows below the existing content of the page.
-    fn build_diagram(&mut self, boxes: Vec<(String, [f32; 2])>, edges: Vec<(usize, usize, String)>) {
+    fn build_diagram(&mut self, boxes: Vec<(String, [f32; 2])>, edges: Vec<(usize, usize, String)>, replace: Option<u64>) {
         self.push_page_undo();
         let heights = self.heights.clone();
         let ids: Vec<u64> = boxes.iter().map(|_| self.lib.new_id()).collect();
@@ -215,9 +215,19 @@ impl App {
             Body::Image { h, .. } | Body::Graph { h, .. } | Body::Chart { h, .. } | Body::Embed { h, .. } => *h,
             _ => 80.0,
         };
-        let y0 = page.items.iter().map(|c| c.y + heights.get(&c.id).copied().unwrap_or_else(|| guess(c))).fold(120.0f32, f32::max) + 70.0;
+        let mut y0 = page.items.iter().map(|c| c.y + heights.get(&c.id).copied().unwrap_or_else(|| guess(c))).fold(120.0f32, f32::max) + 70.0;
+        let mut x0 = 48.0;
+        // The text the diagram was made from gives way to it.
+        if let Some(src) = replace {
+            if let Some(i) = page.items.iter().position(|c| c.id == src) {
+                let c = page.items.remove(i);
+                (x0, y0) = (c.x, c.y);
+                page.looks.remove(&src);
+                page.connectors.retain(|k| k.from != src && k.to != src);
+            }
+        }
         for ((text, p), id) in boxes.into_iter().zip(&ids) {
-            page.items.push(Container { id: *id, x: 48.0 + p[0], y: y0 + p[1], w: NODE_W, body: Body::Text { paras: vec![Paragraph::new(&text)] } });
+            page.items.push(Container { id: *id, x: x0 + p[0], y: y0 + p[1], w: NODE_W, body: Body::Text { paras: vec![Paragraph::new(&text)] } });
             page.looks.insert(*id, CardLook { fill: Some([0xDD, 0xEA, 0xFB]), border: true, ..Default::default() });
         }
         for (a, b, label) in edges {
@@ -242,7 +252,7 @@ impl App {
         items.insert(0, (0, root));
         let (pos, edges) = tree(&items);
         let boxes = items.into_iter().map(|i| i.1).zip(pos).collect();
-        self.build_diagram(boxes, edges.into_iter().map(|(a, b)| (a, b, String::new())).collect());
+        self.build_diagram(boxes, edges.into_iter().map(|(a, b)| (a, b, String::new())).collect(), None);
         self.status = "Mindmap erstellt: die Kästen sind normale Notizfelder, die Pfeile folgen ihnen".into();
     }
 
@@ -259,8 +269,8 @@ impl App {
             return;
         }
         let pos = layers(names.len(), &edges.iter().map(|e| (e.0, e.1)).collect::<Vec<_>>());
-        self.build_diagram(names.into_iter().zip(pos).collect(), edges);
-        self.status = "Diagramm erstellt: die Kästen sind normale Notizfelder, die Pfeile folgen ihnen".into();
+        self.build_diagram(names.into_iter().zip(pos).collect(), edges, Some(cid));
+        self.status = "Diagramm erstellt und den Text dadurch ersetzt (⌘Z bringt ihn zurück)".into();
     }
 
     /// Arrows between the notes of the group, in the order they were picked (⇧-click on the handles).

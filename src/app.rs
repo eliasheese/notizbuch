@@ -303,6 +303,8 @@ pub struct App {
     /// The ruler on the page (centre in page units, angle in radians) and how it is held right now; neither is saved.
     pub ruler: Option<([f32; 2], f32)>,
     pub ruler_grab: Option<RulerGrab>,
+    /// The middle of what the page view shows, in page units.
+    pub view_center: [f32; 2],
     /// The edge of the ruler that the stroke being drawn follows.
     pub ruler_edge: Option<([f32; 2], [f32; 2])>,
     pub show_graph: bool,
@@ -542,6 +544,7 @@ impl App {
             press_cell: None,
             ruler: None,
             ruler_grab: None,
+            view_center: [420.0, 300.0],
             ruler_edge: None,
             show_graph: false,
             graph_pos: vec![],
