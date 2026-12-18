@@ -113,6 +113,7 @@ pub fn document_xml(page: &Page) -> String {
             Body::Math { row } => body.push_str(&format!("<w:p>{}</w:p>", run(&crate::math::to_text(row), &CharFmt::default(), Some(28), false, false))),
             Body::File { name, .. } => body.push_str(&format!("<w:p>{}</w:p>", run(&format!("[Anlage: {name}]"), &CharFmt::default(), None, false, false))),
             Body::Image { .. } => body.push_str(&format!("<w:p>{}</w:p>", run("[Bild]", &CharFmt::default(), None, false, false))),
+            Body::Embed { .. } => body.push_str(&format!("<w:p>{}</w:p>", run("[Eingebettete Seite]", &CharFmt::default(), None, false, false))),
             Body::Chart { .. } => body.push_str(&format!("<w:p>{}</w:p>", run("[Diagramm]", &CharFmt::default(), None, false, false))),
             Body::Graph { expr, .. } => body.push_str(&format!("<w:p>{}</w:p>", run(&format!("[Graph: {expr}]"), &CharFmt::default(), None, false, false))),
         }

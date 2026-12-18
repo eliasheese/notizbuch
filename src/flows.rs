@@ -333,3 +333,16 @@ fn diagrams_make_boxes_and_arrows() {
     app.mindmap();
     assert!(app.cur_page().unwrap().items.len() > before + 3);
 }
+
+#[test]
+fn page_can_be_embedded() {
+    let (mut app, _sb) = start("einbetten");
+    let a = app.cur_page().unwrap().id;
+    app.add_page(0, "Zweite");
+    let b = app.cur_page().unwrap().id;
+    app.run(&eframe::egui::Context::default(), crate::commands::Cmd::EmbedPage(b));
+    assert!(app.cur_page().unwrap().items.iter().all(|c| !matches!(c.body, crate::model::Body::Embed { .. })), "nicht in sich selbst");
+    app.go_page_id(a);
+    app.run(&eframe::egui::Context::default(), crate::commands::Cmd::EmbedPage(b));
+    assert!(app.cur_page().unwrap().items.iter().any(|c| matches!(c.body, crate::model::Body::Embed { page, .. } if page == b)));
+}

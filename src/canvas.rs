@@ -610,6 +610,7 @@ fn container(
                 }
                 Body::File { file, name, size } => file_body(app, ui, cid, file, name, *size, w, z),
                 Body::Image { file, h, caption, .. } => moved = image_body(app, ui, cid, file, w, *h * z, caption, z, page_looks.get(&cid).map_or(0.0, |l| l.rot)),
+                Body::Embed { page, h } => embed_body(app, ui, cid, *page, w, *h * z, z, text_color),
                 Body::Chart { source, kind, h } => chart_body(app, ui, cid, *source, *kind, w, *h * z, z, text_color),
                 Body::Graph { expr, h, range, center } => graph_body(app, ui, cid, expr, range, center, w, *h * z, z, text_color),
             }
@@ -1729,6 +1730,36 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             app.want_focus = Some(FocusReq { cid, para: j, cursor: None });
         }
         None => {}
+    }
+}
+
+/// Another page inside this one: title and the start of its text, a click opens it.
+#[allow(clippy::too_many_arguments)]
+fn embed_body(app: &mut App, ui: &mut Ui, cid: u64, page: u64, w: f32, h: f32, z: f32, text_color: Color32) {
+    let pal = crate::mac::pal();
+    let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
+    let hv = crate::mac::anim(ui.ctx(), resp.id.with("hv"), resp.hovered(), 0.14);
+    let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
+    p.rect_filled(r, 8.0 * z, crate::mac::mix_col(pal.group, pal.hover, hv * 0.6));
+    p.rect_stroke(r, 8.0 * z, EStroke::new(1.0, pal.separator));
+    p.rect_filled(Rect::from_min_max(r.left_top(), pos2(r.left() + 3.0 * z, r.bottom())), 2.0, pal.accent);
+    let found = app.lib.find_page(page).map(|(n, s, i)| {
+        let pg = &app.lib.notebooks[n].sections[s].pages[i];
+        let mut items: Vec<&crate::model::Container> = pg.items.iter().collect();
+        items.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
+        let text = items.iter().map(|c| c.plain_text(&pg.maths)).filter(|t| !t.trim().is_empty()).collect::<Vec<_>>().join("\n");
+        (crate::app::page_title(pg), text)
+    });
+    let (title, text) = match found {
+        Some(f) => f,
+        None => ("Eingebettete Seite".into(), if app.cur_page().is_some_and(|c| c.id == page) { "Diese Seite zeigt sich nicht selbst.".to_string() } else { "Die Seite gibt es nicht oder sie ist geschützt.".to_string() }),
+    };
+    p.text(r.left_top() + vec2(12.0, 8.0) * z, egui::Align2::LEFT_TOP, &title, crate::mac::semibold(13.5 * z), pal.label);
+    let galley = ui.painter().layout(text, FontId::proportional(12.5 * z), text_color.gamma_multiply(0.85), (w - 24.0 * z).max(40.0));
+    p.galley(r.left_top() + vec2(12.0, 30.0) * z, galley, text_color);
+    if resp.on_hover_text("Klick öffnet die Seite").clicked() {
+        select(app, ui, cid);
+        app.go_page_id(page);
     }
 }
 

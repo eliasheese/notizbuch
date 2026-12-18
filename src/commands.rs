@@ -104,6 +104,7 @@ pub enum Cmd {
     CardFill(u64, Option<Rgb>),
     CardBorder(u64),
     CardBack(u64),
+    EmbedPage(u64),
     Mindmap,
     Flowchart,
     Connect,
@@ -744,6 +745,20 @@ impl App {
                 self.status = "Bild liegt jetzt als Hintergrund hinter dem Text".into();
             }
             Cmd::InkToText => self.ink_to_text(),
+            Cmd::EmbedPage(id) => {
+                self.push_page_undo();
+                let heights = self.heights.clone();
+                let cid = self.lib.new_id();
+                if let Some(page) = self.cur_page_mut() {
+                    if page.id == id {
+                        self.status = "Eine Seite lässt sich nicht in sich selbst einbetten".into();
+                        return;
+                    }
+                    let y = page.items.iter().map(|c| c.y + heights.get(&c.id).copied().unwrap_or(30.0)).fold(140.0f32, f32::max) + 20.0;
+                    page.items.push(Container { id: cid, x: 48.0, y, w: 480.0, body: Body::Embed { page: id, h: 150.0 } });
+                    self.selected = Some(cid);
+                }
+            }
             Cmd::Mindmap => self.mindmap(),
             Cmd::Flowchart => self.flowchart(),
             Cmd::Connect => self.connect_group(),
