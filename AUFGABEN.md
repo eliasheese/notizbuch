@@ -28,14 +28,12 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 
 ## Zeichnen und Stift
 
-- **50** · M · Handschrift in Text umwandeln (Apple Vision)
 - **51** · M · Handschrift durchsuchbar machen
 
 ## Bilder, Dateien, Medien
 
 - **62** · L · Aufnahme mit Notizen verknüpfen: Klick auf Zeile springt zur Stelle im Ton
 - **63** · L · Video-Dateien auf der Seite abspielen
-- **64** · M ⭐ · PDF-Ausdrucke: Text darin durchsuchbar und markierbar
 
 ## Formeln, Rechnen, Graphen
 
@@ -123,6 +121,7 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **47** · M · ~~Mehr Formen (Stern, Vieleck, abgerundetes Rechteck, Verbinder)~~
 - **48** · S · ~~Formen mit Füllfarbe und gestrichelten Linien~~
 - **49** · L · ~~Textfelder an Pfeile koppeln (kleine Mindmaps und Flussdiagramme)~~
+- **50** · M · ~~Handschrift in Text umwandeln (Apple Vision)~~
 - **52** · S · ~~Zeichnung als Wiedergabe abspielen~~
 - **53** · M ⭐ · ~~Bilder zuschneiden und drehen~~
 - **54** · S ⭐ · ~~Bild per Doppelklick groß ansehen~~
@@ -133,6 +132,7 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **59** · S · ~~Große Bilder beim Einfügen verkleinern (abschaltbar)~~
 - **60** · M · ~~Nicht mehr verwendete Bilder und Anhänge finden und aufräumen~~
 - **61** · M · ~~Aufnahmen: Abspielposition, Spulen, Geschwindigkeit~~
+- **64** · M ⭐ · ~~PDF-Ausdrucke: Text darin durchsuchbar und markierbar~~
 - **65** · M ⭐ · ~~Mehrere Funktionen in einem Graphen mit Farben und Legende~~
 - **66** · M · ~~Graph: verschieben, zoomen, Werte beim Überfahren anzeigen~~
 - **67** · M · ~~Graph: Nullstellen, Extrema und Schnittpunkte markieren~~

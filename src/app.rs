@@ -330,7 +330,7 @@ pub struct App {
     /// Running numbers of the numbered formulas of the page that is drawn.
     pub eq_nums: std::collections::BTreeMap<u64, usize>,
     /// A backup that was opened, with the notebooks ticked to come back.
-    pub restore_plan: Option<(Library, Vec<bool>)>,
+    pub restore_plan: Option<(Library, Vec<Vec<bool>>)>,
     /// Der angesprungene Suchtreffer: Seite und Stelle.
     pub spot: Option<(u64, crate::find::Spot)>,
     pub replacement: String,

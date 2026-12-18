@@ -7,3 +7,5 @@
 - [ ] Geodreieck (#43): Zeichnen › „Geodreieck“: Lineal mit Winkelmesser (Halbkreis) unter der unteren Kante; im Halbkreis verschieben, am runden Punkt drehen; ein Strich an der unteren Kante entlang wird gerade (PR 326)
 
 - [ ] Ziehen (#74): in der Seitenleiste einen Abschnitt auf einen anderen Abschnitt ziehen (sortiert um, blaue Linie zeigt die Stelle), auf ein anderes Notizbuch ziehen (landet am Ende), ein Notizbuch auf ein anderes ziehen (tauscht die Stelle). Klicken, Umbenennen und Rechtsklick gehen weiter; ⌘Z macht es rückgängig (PR 327)
+
+- [ ] Sicherung (#120): Datei › „Sicherung importieren …“: Liste zeigt Notizbücher mit Abschnitten zum einzelnen Abwählen (Mauszeiger auf einem Abschnitt zeigt Seitentitel); nur Angehaktes kommt zusätzlich zurück, nichts wird überschrieben (PR 329)
