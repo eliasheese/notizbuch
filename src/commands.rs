@@ -134,6 +134,8 @@ pub enum Cmd {
     PageDelete(u64),
     /// Open a page in a tab (0: the shown page again).
     PageTab(u64),
+    /// Open a page beside the shown one (0 ends the split view).
+    Split(u64),
     /// Chart of the table at the cursor: 0 bars, 1 lines, 2 pie.
     InsertChart(u8),
     ChartKind(u64, u8),
@@ -267,6 +269,7 @@ impl App {
             keyed("Seite öffnen …", Cmd::QuickSwitch, "o", CMD),
             item("Seite in neuem Tab öffnen", Cmd::PageTab(0)),
             item("Seite in neuem Fenster öffnen", Cmd::PageWindow(0)),
+            item("Geteilte Ansicht beenden", Cmd::Split(0)),
             keyed("Befehlspalette …", Cmd::Commands, "p", CMD | SHIFT),
             keyed("Zurück", Cmd::Back, "[", CMD),
             keyed("Vor", Cmd::Forward, "]", CMD),
@@ -866,6 +869,7 @@ impl App {
                 self.open_in_tab(id);
             }
             Cmd::TabClose(i) => self.close_tab(i),
+            Cmd::Split(id) => self.split = (id != 0 && self.cur_page().map_or(true, |p| p.id != id)).then_some(id),
             Cmd::InsertChart(kind) => {
                 let Some((source, ..)) = self.cur_table() else {
                     self.status = "Klicke zuerst in die Tabelle, aus der das Diagramm entstehen soll".into();

@@ -139,6 +139,8 @@ pub struct App {
     pub last_cell: Option<(u64, usize, usize)>,
     pub selected: Option<u64>,
     /// Pages open in tabs (shown from two on) and the one that is shown.
+    /// Page shown next to the current one (split view).
+    pub split: Option<u64>,
     pub tabs: Vec<u64>,
     pub tab_idx: usize,
     /// More selected note containers (⇧-click on the handle); they move and get deleted together.
@@ -372,6 +374,7 @@ impl App {
             focused_cell: None,
             last_cell: None,
             selected: None,
+            split: None,
             tabs: vec![],
             tab_idx: 0,
             group: vec![],
@@ -1997,6 +2000,10 @@ impl App {
                 "prefs" => self.run(ctx, Cmd::Prefs),
                 "guide" => self.run(ctx, Cmd::Guide),
                 "graph" => self.run(ctx, Cmd::InsertGraph),
+                "split" => {
+                    let other = self.cur_section().and_then(|s| s.pages.iter().map(|p| p.id).find(|id| Some(*id) != self.cur_page().map(|p| p.id)));
+                    self.split = other;
+                }
                 "pdf" => {
                     let out = std::env::var("NB_PDF").unwrap_or_default();
                     if let Some((img, bg)) = crate::render::page(self) {
@@ -2125,7 +2132,7 @@ impl App {
         crate::panels::page_panel(self, ctx);
         crate::panels::status_bar(self, ctx);
         egui::CentralPanel::default().frame(egui::Frame::none()).show(ctx, |ui| {
-            crate::canvas::page_area(self, ui);
+            crate::canvas::panes(self, ui);
         });
         crate::panels::dialogs(self, ctx);
         crate::palette::show(self, ctx);
