@@ -1045,9 +1045,14 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             ui.painter().line_segment([pos2(r.left(), r.center().y), pos2(r.right(), r.center().y)], EStroke::new(1.0, text_color.gamma_multiply(0.35)));
         }
 
-        ui.horizontal_top(|ui| {
+        let callout = para.style.callout();
+        let bg_slot = ui.painter().add(Shape::Noop);
+        let row = ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             ui.add_space(para.indent as f32 * INDENT_PX * z);
+            if callout.is_some() {
+                ui.add_space(26.0 * z);
+            }
             for t in para.tags.iter_mut() {
                 let def = &TAGS[t.kind.min(TAGS.len() - 1)];
                 if def.icon == TagIcon::Highlight {
@@ -1293,6 +1298,19 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 }
             }
         });
+        if let Some((rgb, symbol)) = callout.filter(|_| !app.printing || true) {
+            let r = row.response.rect.expand2(vec2(6.0 * z, 2.0 * z));
+            let col = c(rgb);
+            let left = r.left() + para.indent as f32 * INDENT_PX * z;
+            let box_r = Rect::from_min_max(pos2(left, r.top()), pos2(r.right(), r.bottom()));
+            let badge = Rect::from_center_size(pos2(box_r.left() + 14.0 * z, box_r.top() + 12.0 * z), vec2(16.0 * z, 16.0 * z));
+            ui.painter().set(bg_slot, Shape::Vec(vec![
+                Shape::rect_filled(box_r, 6.0, col.gamma_multiply(0.13)),
+                Shape::rect_filled(Rect::from_min_max(box_r.left_top(), pos2(box_r.left() + 3.0 * z, box_r.bottom())), 2.0, col),
+                Shape::circle_filled(badge.center(), 8.0 * z, col),
+            ]));
+            ui.painter().text(badge.center(), egui::Align2::CENTER_CENTER, symbol, FontId::proportional(10.5 * z), Color32::WHITE);
+        }
     }
 
     match act {

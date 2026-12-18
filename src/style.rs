@@ -136,7 +136,7 @@ pub struct StyleProps {
 }
 
 impl ParaStyle {
-    pub const ALL: [ParaStyle; 11] = [
+    pub const ALL: [ParaStyle; 14] = [
         ParaStyle::H1,
         ParaStyle::H2,
         ParaStyle::H3,
@@ -147,8 +147,21 @@ impl ParaStyle {
         ParaStyle::Citation,
         ParaStyle::Quote,
         ParaStyle::Code,
+        ParaStyle::Info,
+        ParaStyle::Warning,
+        ParaStyle::Note,
         ParaStyle::Normal,
     ];
+
+    /// Farbe und Symbol einer Hinweisbox.
+    pub fn callout(self) -> Option<(Rgb, &'static str)> {
+        match self {
+            ParaStyle::Info => Some(([0x1C, 0x6E, 0xD6], "i")),
+            ParaStyle::Warning => Some(([0xF0, 0x8C, 0x00], "!")),
+            ParaStyle::Note => Some(([0x2F, 0x9E, 0x44], "✓")),
+            _ => None,
+        }
+    }
     pub fn label(self) -> &'static str {
         match self {
             ParaStyle::Normal => "Normal",
@@ -162,6 +175,9 @@ impl ParaStyle {
             ParaStyle::Citation => "Zitat (Quelle)",
             ParaStyle::Quote => "Zitat",
             ParaStyle::Code => "Code",
+            ParaStyle::Info => "Hinweis: Info",
+            ParaStyle::Warning => "Hinweis: Warnung",
+            ParaStyle::Note => "Hinweis: Merke",
         }
     }
     pub fn is_heading(self) -> bool {
@@ -193,6 +209,7 @@ impl ParaStyle {
             ParaStyle::Citation => p(9.0, Some([0x59, 0x59, 0x59]), Fam::Body, false, false, 0.0),
             ParaStyle::Quote => p(11.0, Some([0x59, 0x59, 0x59]), Fam::Body, false, true, 0.0),
             ParaStyle::Code => p(11.0, None, Fam::Mono, false, false, 0.0),
+            ParaStyle::Info | ParaStyle::Warning | ParaStyle::Note => p(default_size(), None, Fam::Body, false, false, 2.0),
         }
     }
 }
