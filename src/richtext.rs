@@ -38,6 +38,7 @@ pub fn edit_fmt(old: &str, new: &str, fmt: &[CharFmt], insert: Option<CharFmt>) 
 use std::cell::Cell;
 
 thread_local! {
+    static LINE_SPACING: Cell<f32> = const { Cell::new(1.0) };
     /// How the search compares: set by the search pane, read wherever text is searched (all on the UI thread).
     static MATCH_CASE: Cell<bool> = const { Cell::new(false) };
     static USE_REGEX: Cell<bool> = const { Cell::new(false) };
@@ -46,6 +47,10 @@ thread_local! {
 pub fn set_search_mode(case: bool, regex: bool) {
     MATCH_CASE.set(case);
     USE_REGEX.set(regex);
+}
+
+pub fn set_line_spacing(f: f32) {
+    LINE_SPACING.set(f.clamp(0.8, 3.0));
 }
 
 pub fn regex_mode() -> bool {
@@ -209,7 +214,10 @@ pub fn char_format(style: ParaStyle, f: &CharFmt, jc: &JobCtx) -> TextFormat {
         .map(|h| Color32::from_rgb(h[0], h[1], h[2]))
         .unwrap_or(Color32::TRANSPARENT);
     let line = Stroke::new((size / 14.0).max(1.0), color);
+    let spacing = LINE_SPACING.get();
+    let line_height = ((spacing - 1.0).abs() > 0.01 && !(f.sub || f.sup)).then(|| size * 1.2 * spacing);
     TextFormat {
+        line_height,
         font_id: FontId::new(size, family),
         color,
         background,

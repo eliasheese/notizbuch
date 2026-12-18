@@ -1777,6 +1777,7 @@ impl App {
         self.auto_lock(ctx);
         self.clamp_nav();
         richtext::set_search_mode(self.search_case, self.search_regex);
+        richtext::set_line_spacing(self.lib.settings.line_spacing);
         self.prev_focus = self.focus.take();
         // The page and section lists claim ⌘C/⌘X/⌘V again when they are clicked.
         if ctx.input(|i| i.pointer.any_pressed()) {
