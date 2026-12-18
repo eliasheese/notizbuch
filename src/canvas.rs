@@ -224,10 +224,15 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
     egui::Frame::none().fill(bg).show(ui, |ui| {
         ui.visuals_mut().text_cursor.stroke = EStroke::new(2.0, pal.accent);
         ui.visuals_mut().override_text_color = Some(text_color);
-        egui::ScrollArea::both()
-            .id_source(("page", page.id))
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
+        let mut area = egui::ScrollArea::both().id_source(("page", page.id)).auto_shrink([false, false]);
+        if let Some((ratio, mouse)) = app.zoom_anchor.take() {
+            let sid = ui.make_persistent_id(("page", page.id));
+            if let Some(st) = egui::scroll_area::State::load(ui.ctx(), sid) {
+                let m = mouse - ui.available_rect_before_wrap().min;
+                area = area.scroll_offset(((st.offset + m) * ratio - m).max(vec2(0.0, 0.0)));
+            }
+        }
+        area.show(ui, |ui| {
                 let mut numbered: Vec<(f32, f32, u64)> = page.items.iter().filter(|c| matches!(c.body, Body::Math { .. }) && page.looks.get(&c.id).is_some_and(|l| l.numbered)).map(|c| (c.y, c.x, c.id)).collect();
                 numbered.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
                 app.eq_nums = numbered.iter().enumerate().map(|(i, (_, _, id))| (*id, i + 1)).collect();
