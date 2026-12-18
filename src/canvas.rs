@@ -282,6 +282,7 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
                     }
                 }
 
+                app.snap_rects = page.items.iter().map(|c| (c.id, c.x, c.y, c.w, app.heights.get(&c.id).copied().unwrap_or(30.0))).collect();
                 let mut acts = vec![];
                 for idx in 0..page.items.len() {
                     container(app, ui, &painter, origin, z, text_color, &mut page.items[idx], &mut page.looks, &mut acts);
@@ -588,12 +589,59 @@ fn container(
     }
     if bar_resp.dragged() {
         let d = bar_resp.drag_delta() / z;
-        cont.x = (cont.x + d.x).max(0.0);
-        cont.y = (cont.y + d.y).max(0.0);
+        // The pointer's own position is kept apart, so snapping does not make the container stick.
+        let raw_id = Id::new(("snap_raw", cont.id));
+        let raw: egui::Pos2 = ui.data(|x| x.get_temp(raw_id)).unwrap_or(pos2(cont.x, cont.y));
+        let raw = pos2((raw.x + d.x).max(0.0), (raw.y + d.y).max(0.0));
+        ui.data_mut(|x| x.insert_temp(raw_id, raw));
+        let (before_x, before_y) = (cont.x, cont.y);
+        let me_w = cont.w;
+        let me_h = app.heights.get(&cont.id).copied().unwrap_or(30.0);
+        let near = 6.0 / z;
+        let mut best_x: Option<(f32, f32)> = None;
+        let mut best_y: Option<(f32, f32)> = None;
+        if !ui.input(|i| i.modifiers.alt) {
+            for &(id, ox, oy, ow, oh) in &app.snap_rects {
+                if id == cont.id || app.group.contains(&id) {
+                    continue;
+                }
+                // Left, middle and right edges of mine against those of the other.
+                for (mine, off) in [(raw.x, 0.0), (raw.x + me_w / 2.0, me_w / 2.0), (raw.x + me_w, me_w)] {
+                    for line in [ox, ox + ow / 2.0, ox + ow] {
+                        let dist = (mine - line).abs();
+                        if dist < near && best_x.map_or(true, |b| dist < (raw.x - b.0 + b.1).abs()) {
+                            best_x = Some((line - off, line));
+                        }
+                    }
+                }
+                for (mine, off) in [(raw.y, 0.0), (raw.y + me_h / 2.0, me_h / 2.0), (raw.y + me_h, me_h)] {
+                    for line in [oy, oy + oh / 2.0, oy + oh] {
+                        let dist = (mine - line).abs();
+                        if dist < near && best_y.map_or(true, |b| dist < (raw.y - b.0 + b.1).abs()) {
+                            best_y = Some((line - off, line));
+                        }
+                    }
+                }
+            }
+        }
+        cont.x = best_x.map_or(raw.x, |b| b.0).max(0.0);
+        cont.y = best_y.map_or(raw.y, |b| b.0).max(0.0);
+        for (v, vertical) in [(best_x, true), (best_y, false)] {
+            if let Some((_, line)) = v {
+                let a = if vertical { origin + vec2(line, -2000.0) * z } else { origin + vec2(-2000.0, line) * z };
+                let b = if vertical { origin + vec2(line, 20000.0) * z } else { origin + vec2(20000.0, line) * z };
+                painter.extend(Shape::dashed_line(&[a, b], EStroke::new(1.0, style::accent().gamma_multiply(0.8)), 5.0, 4.0));
+            }
+        }
+        let d = vec2(cont.x - before_x, cont.y - before_y);
+        let d = if app.group.contains(&cont.id) { d } else { d };
         if app.group.contains(&cont.id) {
             let (f, old) = app.group_move.take().filter(|m| m.0 == cont.id).unwrap_or((cont.id, Vec2::ZERO));
             app.group_move = Some((f, old + d));
         }
+    }
+    if !bar_resp.dragged() {
+        ui.data_mut(|x| x.remove::<egui::Pos2>(Id::new(("snap_raw", cont.id))));
     }
     if bar_resp.clicked() || bar_resp.drag_started() {
         if ui.input(|i| i.modifiers.shift) {

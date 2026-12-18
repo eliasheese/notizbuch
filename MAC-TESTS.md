@@ -13,3 +13,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Bild skalieren und drehen
 - [ ] Bild anklicken: acht Anfasser an Ecken und Seiten skalieren proportional (die gegenüberliegende Seite bleibt stehen), der Punkt über dem Bild dreht es frei (⇧ rastet in 15°-Schritten ein); Drehung und Größe bleiben nach Neustart; „Drehen“ im Reiter Bild dreht weiter um 90° (#53)
+
+## Hilfslinien und Einrasten
+- [ ] Notizfeld am Griff ziehen: nahe an Kanten oder Mitten anderer Felder rastet es ein, eine gestrichelte blaue Hilfslinie erscheint; mit gedrückter ⌥-Taste rastet nichts ein; Gruppenauswahl bewegt sich weiter gemeinsam (#103)
