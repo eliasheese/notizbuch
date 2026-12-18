@@ -1484,6 +1484,22 @@ pub fn dialogs(app: &mut App, ctx: &egui::Context) {
             None => app.group_edit = Some((sid, text)),
         }
     }
+    if let Some((other, mut picks)) = app.restore_plan.take() {
+        let done = alert(ctx, "restore_pick", "Sicherung hinzufügen", "Welche Notizbücher aus der Sicherung sollen zurückkommen? Sie werden zusätzlich angelegt, nichts wird überschrieben.", |ui| {
+            for (i, nb) in other.notebooks.iter().enumerate() {
+                let pages: usize = nb.sections.iter().map(|s| s.pages.len() + s.sealed.len()).sum();
+                ui.checkbox(&mut picks[i], format!("{} – {} Abschnitte, {} Seiten", nb.name, nb.sections.len(), pages));
+            }
+            ui.add_space(8.0);
+            alert_buttons(ui, "Hinzufügen", ButtonKind::Primary)
+        })
+        .flatten();
+        match done {
+            Some(true) => crate::export::add_from_backup(app, other, &picks),
+            Some(false) => {}
+            None => app.restore_plan = Some((other, picks)),
+        }
+    }
     if let Some((sid, _, _)) = app.pw_dialog.clone() {
         let has = app.protected(sid);
         let msg = if has {

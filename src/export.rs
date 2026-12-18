@@ -250,7 +250,7 @@ pub fn backup(app: &mut App) {
     }
 }
 
-/// Adds the notebooks of a backup file (with fresh ids so nothing collides).
+/// Reads a backup file and asks which notebooks should come back (dialog in `panels`).
 pub fn restore_backup(app: &mut App) {
     let Some(path) = rfd::FileDialog::new().add_filter("Sicherung", &["json", "zip"]).pick_file() else { return };
     let Ok(data) = std::fs::read(&path) else {
@@ -260,30 +260,40 @@ pub fn restore_backup(app: &mut App) {
     let read = if data.starts_with(b"PK") { crate::bulk::unpack_zip(&app.data_dir, &data) } else { serde_json::from_slice::<Library>(&data).ok() };
     match read {
         Some(other) => {
-            let n = other.notebooks.len();
-            for mut nb in other.notebooks {
-                nb.id = app.lib.new_id();
-                for s in nb.sections.iter_mut() {
-                    let old = s.id;
-                    s.id = app.lib.new_id();
-                    // Password and group move with the section.
-                    if let Some(meta) = other.secmeta.get(&old) {
-                        app.lib.secmeta.insert(s.id, meta.clone());
-                    }
-                    for p in s.sealed.iter_mut() {
-                        p.id = app.lib.new_id();
-                    }
-                    for p in s.pages.iter_mut() {
-                        p.id = app.lib.new_id();
-                        for c in p.items.iter_mut() {
-                            c.id = app.lib.new_id();
-                        }
-                    }
-                }
-                app.lib.notebooks.push(nb);
-            }
-            app.status = format!("{n} Notizbuch/Notizbücher hinzugefügt");
+            let picks = vec![true; other.notebooks.len()];
+            app.restore_plan = Some((other, picks));
         }
         None => app.status = "Das ist keine gültige Sicherung".into(),
     }
+}
+
+/// Adds the chosen notebooks of a backup (with fresh ids so nothing collides).
+pub fn add_from_backup(app: &mut App, other: Library, picks: &[bool]) {
+    let mut n = 0;
+    for (i, mut nb) in other.notebooks.into_iter().enumerate() {
+        if !picks.get(i).copied().unwrap_or(false) {
+            continue;
+        }
+        n += 1;
+        nb.id = app.lib.new_id();
+        for s in nb.sections.iter_mut() {
+            let old = s.id;
+            s.id = app.lib.new_id();
+            // Password and group move with the section.
+            if let Some(meta) = other.secmeta.get(&old) {
+                app.lib.secmeta.insert(s.id, meta.clone());
+            }
+            for p in s.sealed.iter_mut() {
+                p.id = app.lib.new_id();
+            }
+            for p in s.pages.iter_mut() {
+                p.id = app.lib.new_id();
+                for c in p.items.iter_mut() {
+                    c.id = app.lib.new_id();
+                }
+            }
+        }
+        app.lib.notebooks.push(nb);
+    }
+    app.status = format!("{n} Notizbuch/Notizbücher hinzugefügt");
 }

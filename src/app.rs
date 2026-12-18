@@ -283,6 +283,8 @@ pub struct App {
     pub pending_cmd: Option<crate::commands::Cmd>,
     /// Pages shown in extra windows of this same program.
     pub windows: Vec<u64>,
+    /// A backup that was opened, with the notebooks ticked to come back.
+    pub restore_plan: Option<(Library, Vec<bool>)>,
     /// Der angesprungene Suchtreffer: Seite und Stelle.
     pub spot: Option<(u64, crate::find::Spot)>,
     pub replacement: String,
@@ -460,6 +462,7 @@ impl App {
             store,
             keys: Default::default(),
             windows: vec![],
+            restore_plan: None,
             read_only,
             pw_repeat: String::new(),
             last_save: 0.0,

@@ -12,3 +12,5 @@
 - [ ] **Altsicherungen entfernen (#125)**: ⌘, › Sicherung › „Unverschlüsselte Altsicherungen entfernen …“: Rückfrage, löscht nur Tagessicherungen mit lesbaren Seiten inzwischen geschützter Abschnitte (an einer Kopie testen).
 
 - [ ] **Ribbon einklappen (#133)**: Darstellung › „Ribbon ein-/ausklappen“ (⌥⌘R) blendet das Ribbon weich aus, nur die Reiter bleiben; ein Klick auf einen Reiter klappt es wieder aus. Bleibt nach Neustart erhalten.
+
+- [ ] **Sicherung auswählen (#120)**: Datei › Sicherung hinzufügen: Dialog mit Häkchen je Notizbuch (Abschnitte/Seiten gezählt); nur Angehakte kommen dazu.
