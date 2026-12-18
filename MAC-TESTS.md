@@ -13,3 +13,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Versionsvergleich
 - [ ] Ansicht › Seitenversionen › „Unterschiede“ an einer Version: rote „−“-Zeilen stehen nur in der Version, grüne „+“-Zeilen nur in der heutigen Seite (#123)
+
+## Hinweisboxen
+- [ ] „/“ tippen › „Hinweis: Info/Warnung/Merke“ (oder Formatvorlage „Hinweis: …“): farbige Box mit Symbol, hell und dunkel, im PDF-Export, im Beispieltext „Besprechungsnotizen“ (#20)
