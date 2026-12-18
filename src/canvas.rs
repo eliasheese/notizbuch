@@ -194,6 +194,7 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
                 let painter = ui.painter().clone();
 
                 draw_lines(&painter, ui.clip_rect(), origin, z, page);
+                draw_sheet(&painter, ui.clip_rect(), origin, z, page);
                 draw_title(app, ui, origin, z, page, text_color);
                 if bg_resp.secondary_clicked() {
                     use crate::commands::Cmd;
@@ -268,6 +269,30 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
     page.maths = std::mem::take(&mut app.maths);
     // Only now: a formula pasted in this frame has its placeholder in the text since the text was drawn.
     page.tidy_maths();
+}
+
+/// Edge and page breaks of a fixed sheet size, dashed and quiet.
+fn draw_sheet(painter: &egui::Painter, clip: Rect, origin: egui::Pos2, z: f32, page: &Page) {
+    let Some(&(_, w, h)) = crate::model::SHEETS.get(page.size as usize).filter(|s| s.1 > 0.0) else { return };
+    let col = crate::mac::pal().secondary.gamma_multiply(0.55);
+    let stroke = EStroke::new(1.0, col);
+    let dashed = |a: egui::Pos2, b: egui::Pos2| {
+        painter.extend(egui::Shape::dashed_line(&[a, b], stroke, 6.0, 4.0));
+    };
+    let x = origin.x + w * z;
+    if x > clip.left() && x < clip.right() {
+        dashed(pos2(x, clip.top().max(origin.y)), pos2(x, clip.bottom()));
+    }
+    let mut k = ((clip.top() - origin.y) / (h * z)).ceil().max(1.0) as i32;
+    loop {
+        let y = origin.y + k as f32 * h * z;
+        if y > clip.bottom() {
+            break;
+        }
+        dashed(pos2(clip.left().max(origin.x), y), pos2(x.min(clip.right()).max(origin.x), y));
+        painter.text(pos2(x.min(clip.right()) - 6.0, y - 3.0), egui::Align2::RIGHT_BOTTOM, format!("Seite {}", k + 1), FontId::proportional(10.5), col);
+        k += 1;
+    }
 }
 
 fn draw_lines(painter: &egui::Painter, clip: Rect, origin: egui::Pos2, z: f32, page: &Page) {

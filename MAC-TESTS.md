@@ -27,3 +27,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Zellen verbinden
 - [ ] In einer Tabelle Ribbon › Tabelle › Einfügen/Löschen › „Zelle mit rechter verbinden“: zwei Zellen werden eine breite Zelle ohne Trennlinie, Text wird zusammengeführt; Tab springt darüber hinweg; „Verbundene Zelle teilen“ macht es rückgängig; nach Neustart bleibt es. Nur nebeneinander, nicht untereinander (#35)
+
+## Seitengröße
+- [ ] Ribbon › Ansicht › „Seitengröße ▾“ › A4 / A5 / Letter: gestrichelte Linie am rechten Seitenrand und gestrichelte Umbrüche mit „Seite 2“ usw. beim Herunterscrollen; „Frei“ blendet sie aus; bleibt nach Neustart. Der PDF-Export schneidet weiterhin in A4-Blätter (#99, teilweise)
