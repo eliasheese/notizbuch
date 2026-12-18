@@ -6,3 +6,5 @@
 - [ ] Geodreieck / Lineal: „Geodreieck“ zeigt nur den Winkelmesser (Halbkreis mit Kante), „Lineal“ nur das Lineal; ein zweiter Klick auf denselben Knopf blendet aus, der andere Knopf wechselt um (PR 339)
 
 - [ ] Englisch (#142): Einstellungen › Sprache › English: Ribbon-Knöpfe und -Menüs (Tabelle, Einfügen, Zeichnen) sind englisch; Deutsch bleibt unverändert (PR 340)
+
+- [ ] Menüband (#133): Einstellungen › „Eingeklapptes Menüband“ › „Schmale Werkzeugleiste zeigen“ einschalten, dann das Menüband einklappen (Tab zweimal anklicken): darunter bleibt eine schmale Leiste mit Fett, Kursiv, Unterstrichen, Listen, Aufgabe, Bild, Tabelle, Stift (PR 341)

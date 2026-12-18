@@ -127,6 +127,53 @@ pub fn ribbon(app: &mut App, ctx: &egui::Context) {
     if let Some(out) = out {
         app.ribbon_rect = out.response.rect;
     }
+    // Folded ribbon: the slim bar with the most used tools, if wanted.
+    let slim = !app.full_page && app.lib.settings.ribbon_folded && app.lib.settings.compact_bar;
+    let out = egui::TopBottomPanel::top("ribbon_compact")
+        .show_separator_line(true)
+        .frame(egui::Frame::none().fill(p.window).inner_margin(egui::Margin { left: 12.0, right: 8.0, top: 2.0, bottom: 4.0 }))
+        .show_animated(ctx, slim, |ui| compact_bar(app, ui));
+    if let Some(out) = out {
+        app.ribbon_rect = app.ribbon_rect.union(out.response.rect);
+    }
+}
+
+/// The few tools that are used all the time, in one slim row.
+fn compact_bar(app: &mut App, ui: &mut Ui) {
+    let ctx = ui.ctx().clone();
+    let (cur_fmt, _) = current_state(app, &ctx);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 2.0;
+        if sym(ui, cur_fmt.bold, "bold", "Fett (⌘B)") {
+            app.apply_char(&ctx, CharOp::Bold);
+        }
+        if sym(ui, cur_fmt.italic, "italic", "Kursiv (⌘I)") {
+            app.apply_char(&ctx, CharOp::Italic);
+        }
+        if sym(ui, cur_fmt.underline, "underline", "Unterstrichen (⌘U)") {
+            app.apply_char(&ctx, CharOp::Underline);
+        }
+        ui.add_space(8.0);
+        if sym(ui, false, "list.bullet", "Aufzählungszeichen (⌘.)") {
+            app.pending_cmd = Some(Cmd::Bullets);
+        }
+        if sym(ui, false, "list.number", "Nummerierung (⌘/)") {
+            app.pending_cmd = Some(Cmd::Numbers);
+        }
+        ui.add_space(8.0);
+        if sym(ui, false, "checkmark.square", "Als Aufgabe markieren (⌘1)") {
+            app.pending_cmd = Some(Cmd::TagToggle(0));
+        }
+        if sym(ui, false, "photo", "Bild aus einer Datei") {
+            app.pending_cmd = Some(Cmd::InsertFile);
+        }
+        if sym(ui, false, "tablecells", "Tabelle einfügen") {
+            app.pending_cmd = Some(Cmd::InsertTable);
+        }
+        if sym(ui, false, "pencil.tip", "Stift") {
+            app.tool = crate::app::Tool::Ink(InkKind::Pen);
+        }
+    });
 }
 
 fn file_tab(app: &mut App, ui: &mut Ui) {

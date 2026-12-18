@@ -399,4 +399,7 @@ const TABLE: &[(&str, &str)] = &[
     ("Negative Zahlen rot", "Negative Numbers Red"),
     ("Höchster grün, niedrigster rot", "Highest Green, Lowest Red"),
     ("Aus", "Off"),
+    ("Eingeklapptes Menüband", "Folded Ribbon"),
+    ("Schmale Werkzeugleiste zeigen", "Show slim toolbar"),
+    ("Register zeigen", "Show Tabs"),
 ];
