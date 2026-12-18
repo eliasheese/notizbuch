@@ -159,6 +159,16 @@ pub fn status_bar(app: &mut App, ctx: &egui::Context) {
                         ui.label(RichText::new(crate::lang::tr(if pending { "Speichert …" } else { "Gespeichert" })).font(small.clone()).color(p.tertiary));
                         ui.add_space(14.0);
                     }
+                    if let Some(sum) = app.cur_page().and_then(|pg| {
+                        let (cid, r0, c0, r1, c1) = app.cell_sel?;
+                        match &pg.items.iter().find(|c| c.id == cid)?.body {
+                            Body::Table { cells, .. } => crate::sheet::selection_summary(cells, r0, c0, r1, c1),
+                            _ => None,
+                        }
+                    }) {
+                        ui.label(RichText::new(sum).font(small.clone()).color(p.secondary));
+                        ui.add_space(14.0);
+                    }
                     if let Some(pg) = app.cur_page() {
                         ui.label(RichText::new(format!("{} {}", crate::lang::tr("Geändert"), short_date(pg.modified.max(pg.created)))).font(small.clone()).color(p.tertiary));
                         let n = crate::typing::count(pg);
