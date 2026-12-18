@@ -16,3 +16,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Schlagwörter im Text
 - [ ] „#Idee“ in einen Text tippen: wird in der Akzentfarbe gezeigt (nicht in Codeblöcken, „# “ am Zeilenanfang bleibt Überschrift); Suchleiste leer: die Seitenleiste „Suchen“ zeigt unter „Schlagwörter“ alle mit Anzahl der Seiten, Klick sucht danach (#185)
+
+## Bild zuschneiden
+- [ ] Bild anklicken › Reiter „Bild“ › Zuschneiden (Quadrat, 16:9, 4:3, Rand) und Spiegeln: das Bild wird mittig zugeschnitten bzw. gespiegelt, Rückgängig (⌘Z) holt es zurück, bleibt nach Neustart (#53, teilweise: ohne freien Ausschnitt)
