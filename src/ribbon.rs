@@ -1040,6 +1040,19 @@ fn view_tab(app: &mut App, ui: &mut Ui) {
                 }
             });
         });
+        let size = app.cur_page().map(|p| p.size).unwrap_or(0);
+        ui.menu_button("Seitengröße ▾", |ui| {
+            for (i, (name, w, h)) in crate::model::SHEETS.iter().enumerate() {
+                let label = if *w > 0.0 { format!("{name} mit Seitenumbrüchen") } else { "Frei (unendlich)".to_string() };
+                let _ = h;
+                if ui.selectable_label(size as usize == i, label).clicked() {
+                    if let Some(p) = app.cur_page_mut() {
+                        p.size = i as u8;
+                    }
+                    ui.close_menu();
+                }
+            }
+        });
         let lines = app.cur_page().map(|p| p.lines).unwrap_or_default();
         ui.menu_button("Linien ▾", |ui| {
             for l in Lines::ALL {
