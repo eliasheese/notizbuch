@@ -254,6 +254,7 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
                 let origin = rect.min;
                 let vc = ui.clip_rect().center();
                 app.view_center = [(vc.x - origin.x) / z, (vc.y - origin.y) / z];
+                app.view_w = ui.clip_rect().width();
                 let painter = ui.painter().clone();
 
                 draw_lines(&painter, ui.clip_rect(), origin, z, page);

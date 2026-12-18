@@ -54,6 +54,8 @@ pub enum Cmd {
     ZoomIn,
     ZoomOut,
     ZoomReset,
+    /// Zoom so that everything on the page fits the width of the window.
+    ZoomFit,
     PagesLeft,
     Theme(u8),
     Pane(u8),
@@ -308,6 +310,7 @@ impl App {
             keyed("Vergrößern", Cmd::ZoomIn, "+", CMD | ALT),
             keyed("Verkleinern", Cmd::ZoomOut, "-", CMD | ALT),
             keyed("Standardgröße", Cmd::ZoomReset, "0", CMD | ALT),
+            keyed("An Fensterbreite anpassen", Cmd::ZoomFit, "9", CMD | ALT),
             MItem::Sep,
             item("Suche", Cmd::Pane(0)),
             item("Tags", Cmd::Pane(1)),
@@ -609,6 +612,12 @@ impl App {
             Cmd::ZoomIn => self.zoom = (self.zoom * 1.1).min(4.0),
             Cmd::ZoomOut => self.zoom = (self.zoom / 1.1).max(0.25),
             Cmd::ZoomReset => self.zoom = self.lib.settings.default_zoom,
+            Cmd::ZoomFit => {
+                let right = self.cur_page().map_or(0.0, |p| p.items.iter().map(|c| c.x + c.w).fold(0.0f32, f32::max));
+                if right > 0.0 && self.view_w > 100.0 {
+                    self.zoom = (self.view_w / (right + 48.0)).clamp(0.25, 4.0);
+                }
+            }
             Cmd::PagesLeft => self.lib.settings.pages_left = !self.lib.settings.pages_left,
             Cmd::Theme(n) => {
                 self.lib.settings.follow_system = n == 0;
