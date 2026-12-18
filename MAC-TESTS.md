@@ -31,3 +31,7 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Geschützte Abschnitte im Git-Repository
 - [ ] Einstellungen › Sicherung › Git für ein Notizbuch mit geschütztem Abschnitt einschalten, „Jetzt festhalten“: im Repository liegt für den geschützten Abschnitt ein Ordner mit `<Nummer>.nbp`-Dateien (verschlüsselt, kein Klartext, auch nicht in `git log -p`); ohne Änderung ergibt ein weiteres „Jetzt festhalten“ keinen neuen Commit; auch bei gesperrtem Abschnitt kommen die verschlüsselten Seiten mit (#231)
+
+## Kalender und Verknüpfungen
+- [ ] Ansicht › „Kalender“ (rechtes Fenster): Monatsraster mit heutigem Tag, Punkt unter Tagen mit Seiten (angelegt oder Tagesnotiz „dd.mm.yyyy“); Klick auf einen Tag listet die Seiten, „Tagesnotiz öffnen oder anlegen“ öffnet bzw. erstellt sie; ‹ › blättern, „Heute“ springt zurück (#88)
+- [ ] Ansicht › „Verknüpfungen der Seite“: zeigt, worauf die Seite per [[Seitenlink]] verweist (fehlende rot), welche Seiten auf sie verweisen und die Seiten mit den meisten Links; Klick öffnet die Seite (#87, teilweise: Liste statt Grafik)
