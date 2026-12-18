@@ -329,6 +329,12 @@ pub struct App {
     /// ⌘A pressed a third time: all notes of the page are picked.
     pub select_all_page: bool,
     pub press_para: Option<(u64, usize)>,
+    /// Character under the pointer where the press began (for selecting across paragraphs).
+    pub press_char: usize,
+    /// A selection over several paragraphs starts at this character of its first and ends at this one of its last paragraph; None = whole paragraphs.
+    pub para_ends: Option<(usize, usize)>,
+    /// The laid-out text of the paragraphs drawn last, to find the character under the pointer.
+    pub para_galleys: std::collections::HashMap<(u64, usize), (egui::Pos2, std::sync::Arc<egui::Galley>)>,
     pub dock_t: f64,
     pub status_on: bool,
     /// Videos whose first picture could not be made.
@@ -573,6 +579,9 @@ impl App {
             para_sel: None,
             select_all_page: false,
             press_para: None,
+            press_char: 0,
+            para_ends: None,
+            para_galleys: Default::default(),
             dock_t: -100.0,
             status_on: false,
             failed_posters: Default::default(),
@@ -1321,7 +1330,10 @@ impl App {
         let across = self.para_sel.and_then(|(cid, a, b)| {
             let page = self.cur_page()?;
             match page.items.iter().find(|c| c.id == cid).map(|c| &c.body) {
-                Some(Body::Text { paras }) if b < paras.len() => Some((a..=b).map(|i| (cid, i, 0, paras[i].char_len())).collect::<Vec<_>>()),
+                Some(Body::Text { paras }) if b < paras.len() => {
+                    let (s, e) = self.para_ends.unwrap_or((0, usize::MAX));
+                    Some((a..=b).map(|i| (cid, i, if i == a { s.min(paras[i].char_len()) } else { 0 }, if i == b { e.min(paras[i].char_len()) } else { paras[i].char_len() })).collect::<Vec<_>>())
+                }
                 _ => None,
             }
         });
