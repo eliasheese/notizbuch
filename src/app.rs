@@ -2053,6 +2053,18 @@ impl App {
             use crate::commands::Cmd;
             match c.as_str() {
                 "prefs" => self.run(ctx, Cmd::Prefs),
+                "prefs2" => {
+                    self.prefs_tab = 2;
+                    self.run(ctx, Cmd::Prefs)
+                }
+                "prefs1" => {
+                    self.prefs_tab = 1;
+                    self.run(ctx, Cmd::Prefs)
+                }
+                "prefs3" => {
+                    self.prefs_tab = 3;
+                    self.run(ctx, Cmd::Prefs)
+                }
                 "guide" => self.run(ctx, Cmd::Guide),
                 "graph" => self.run(ctx, Cmd::InsertGraph),
                 "calendar" => self.right = RightPanel::Calendar,
