@@ -82,6 +82,64 @@ mod imp {
     static WAKE: Mutex<Option<egui::Context>> = Mutex::new(None);
     static POPUP: Mutex<Option<Vec<MItem>>> = Mutex::new(None);
     static PRINT: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+    static DOCK: Mutex<Vec<(String, Cmd)>> = Mutex::new(Vec::new());
+    static OPENED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    /// Files and `notizbuch://` links that were handed to the app from outside (Finder, Dock, other programs).
+    pub fn take_opened() -> Vec<String> {
+        std::mem::take(&mut *OPENED.lock().unwrap())
+    }
+
+    /// Entries of the Dock menu below the fixed ones: (title, command).
+    pub fn set_dock_items(items: Vec<(String, Cmd)>) {
+        *DOCK.lock().unwrap() = items;
+    }
+
+    extern "C" fn dock_menu(_this: *mut AnyObject, _cmd: Sel, _app: *mut AnyObject) -> *mut AnyObject {
+        let mut items = vec![MItem::Item { title: "Neue Seite".into(), cmd: Cmd::NewPage, key: "", mods: 0, checked: false }];
+        let recent = DOCK.lock().unwrap().clone();
+        if !recent.is_empty() {
+            items.push(MItem::Sep);
+            items.push(MItem::Label("Zuletzt bearbeitet".into()));
+            items.extend(recent.into_iter().map(|(t, c)| MItem::Item { title: t, cmd: c, key: "", mods: 0, checked: false }));
+        }
+        unsafe { Retained::autorelease_return(build(&items, "")) }
+    }
+
+    extern "C" fn open_urls(_this: *mut AnyObject, _cmd: Sel, _app: *mut AnyObject, urls: *mut AnyObject) {
+        unsafe {
+            if urls.is_null() {
+                return;
+            }
+            let n: usize = msg_send![urls, count];
+            for i in 0..n {
+                let url: *mut AnyObject = msg_send![urls, objectAtIndex: i];
+                let is_file: bool = msg_send![url, isFileURL];
+                let s: Option<Retained<NSString>> = if is_file { msg_send_id![url, path] } else { msg_send_id![url, absoluteString] };
+                if let Some(s) = s {
+                    OPENED.lock().unwrap().push(s.to_string());
+                }
+            }
+        }
+        if let Some(ctx) = WAKE.lock().unwrap().as_ref() {
+            ctx.request_repaint();
+        }
+    }
+
+    /// Adds the Dock menu and the handling of files and links to the application's delegate (the window library
+    /// does not know them). Quietly does nothing if there is no delegate or the methods already exist.
+    pub fn install_delegate_hooks() {
+        unsafe {
+            let app = shared_app();
+            let delegate: Option<Retained<AnyObject>> = msg_send_id![&app, delegate];
+            let Some(delegate) = delegate else { return };
+            let cls: *const AnyObject = msg_send![&delegate, class];
+            let dock: unsafe extern "C" fn() = std::mem::transmute(dock_menu as extern "C" fn(*mut AnyObject, Sel, *mut AnyObject) -> *mut AnyObject);
+            let open: unsafe extern "C" fn() = std::mem::transmute(open_urls as extern "C" fn(*mut AnyObject, Sel, *mut AnyObject, *mut AnyObject));
+            objc2::ffi::class_addMethod(cls as *mut _, sel!(applicationDockMenu:).as_ptr() as *mut _, Some(dock), b"@@:@\0".as_ptr() as *const _);
+            objc2::ffi::class_addMethod(cls as *mut _, sel!(application:openURLs:).as_ptr() as *mut _, Some(open), b"v@:@@\0".as_ptr() as *const _);
+        }
+    }
 
     fn push(c: Cmd) {
         QUEUE.lock().unwrap().push(c);
@@ -760,6 +818,11 @@ mod other {
         vec![]
     }
     pub fn popup(_: Vec<MItem>) {}
+    pub fn take_opened() -> Vec<String> {
+        vec![]
+    }
+    pub fn set_dock_items(_: Vec<(String, Cmd)>) {}
+    pub fn install_delegate_hooks() {}
     pub fn set_menu_bar(_: &egui::Context, _: Vec<MItem>, _: Vec<(&str, Vec<MItem>)>) {}
     pub fn about_panel() {}
     pub fn set_app_icon(_: &[u8]) {}

@@ -766,6 +766,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                         MItem::Sep,
                         item("Als PDF exportieren …", Cmd::PageExportPdf(id)),
                         item("Link zur Seite kopieren", Cmd::PageCopyLink(id)),
+                        item("Link für andere Programme kopieren (notizbuch://)", Cmd::PageCopyUrl(id)),
                         item(if app.lib.settings.start_page == Some(id) { "Nicht mehr als Startseite" } else { "Als Startseite festlegen" }, Cmd::StartPage(id)),
                         item(if sec.pages[pi].favorite { "Aus Favoriten entfernen" } else { "Zu Favoriten hinzufügen" }, Cmd::PageFavorite(id)),
                         MItem::Sub("Verschieben nach".into(), moves),
