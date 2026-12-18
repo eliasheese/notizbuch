@@ -721,8 +721,8 @@ fn insert_tab(app: &mut App, ui: &mut Ui) {
     });
     group(ui, "Zeitstempel", |ui| {
         let t = now_secs();
-        if big(app, ui, false, "calendar", "Datum", "Datum einfügen (⌥⇧D)").clicked() {
-            app.insert_text(&ctx, &date_text(t));
+        if big(app, ui, false, "calendar", "Datum ▾", "Datum einfügen (⌥⇧D): heute, morgen, Kalenderwoche …").clicked() {
+            macos::popup(crate::app::DATE_FORMS.iter().enumerate().map(|(i, n)| item(*n, Cmd::DateForm(i as u8))).collect());
         }
         if big(app, ui, false, "clock", "Uhrzeit", "Uhrzeit einfügen (⌥⇧T)").clicked() {
             app.insert_text(&ctx, &time_text(t));

@@ -15,3 +15,4 @@
 - [ ] **Inhaltsverzeichnis**: Menü Einfügen › „Inhaltsverzeichnis des Abschnitts“ legt ein Notizfeld mit Links zu allen anderen Seiten des Abschnitts an (Unterseiten eingerückt); ⌘-Klick öffnet.
 - [ ] **An Fensterbreite anpassen** (⌥⌘9, Ansicht-Menü): Zoom so, dass alle Felder der Seite in die Breite passen.
 - [ ] #307 Seitenfarben: Rechtsklick auf eine Seite › Farbe › z. B. Blau: ein farbiger Streifen links in der Seitenliste (auch nach Neustart). „Keine Farbe“ entfernt ihn.
+- [ ] #310 Datum-Bausteine: Menü Einfügen › Datum › (Heute, kurz, international, Morgen, Gestern, Nächster Montag, Kalenderwoche, Wochentag, Monat und Jahr); Ribbon Einfügen › Datum ▾ öffnet dieselbe Liste; im Text „/datum“ zeigt die Varianten. Die Texte werden beim Einfügen fest eingesetzt (nicht live).

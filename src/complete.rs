@@ -58,6 +58,12 @@ fn slash_items() -> Vec<(&'static str, &'static str, Pick)> {
         ("Trennlinie", "linie", Pick::Run(Cmd::InsertRule)),
         ("Link …", "url adresse", Pick::Run(Cmd::Link)),
         ("Datum", "heute", Pick::Run(Cmd::Date)),
+        ("Datum: morgen", "datum", Pick::Run(Cmd::DateForm(3))),
+        ("Datum: gestern", "datum", Pick::Run(Cmd::DateForm(4))),
+        ("Datum: nächster Montag", "datum", Pick::Run(Cmd::DateForm(5))),
+        ("Datum: Kalenderwoche", "datum kw woche", Pick::Run(Cmd::DateForm(6))),
+        ("Datum: kurz", "datum", Pick::Run(Cmd::DateForm(1))),
+        ("Datum: international", "datum iso", Pick::Run(Cmd::DateForm(2))),
         ("Uhrzeit", "zeit", Pick::Run(Cmd::Time)),
     ]
 }
