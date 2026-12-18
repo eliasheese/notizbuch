@@ -45,7 +45,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **28** · S · ~~Zeilenabstand und Absatzabstand einstellbar~~
 - **29** · M · ~~Listen: weitere Symbole und Nummernformate (a, b, c / i, ii), Startnummer festlegen~~
 - **30** · S · ~~Emoji- und Sonderzeichenauswahl über Menü und Ribbon~~
-- **31** · M · Fußnoten
+- **31** · M · ~~Fußnoten~~
 - **32** · S · ~~Vorlesen lassen (macOS-Sprachausgabe)~~
 
 ## Tabellen
