@@ -261,8 +261,13 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
             // Pinned rows at the bottom of the sidebar.
             ui.spacing_mut().item_spacing.y = 1.0;
             let trash_label = if app.lib.trash.is_empty() { "Papierkorb".to_string() } else { format!("{}  ·  {}", crate::lang::tr("Papierkorb"), app.lib.trash.len()) };
-            for (pane, icon, label) in [(RightPanel::Trash, Icon::Trash, trash_label), (RightPanel::Tags, Icon::Tag, "Tags".to_string()), (RightPanel::Tasks, Icon::Check, "Aufgaben".to_string()), (RightPanel::Recent, Icon::Clock, "Zuletzt bearbeitet".to_string()), (RightPanel::Favorites, Icon::Star, "Favoriten".to_string())] {
-                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
+            let pinned = [(RightPanel::Trash, Icon::Trash, trash_label), (RightPanel::Tags, Icon::Tag, "Tags".to_string()), (RightPanel::Tasks, Icon::Check, "Aufgaben".to_string()), (RightPanel::Recent, Icon::Clock, "Zuletzt bearbeitet".to_string()), (RightPanel::Favorites, Icon::Star, "Favoriten".to_string())];
+            // The rows grow upwards; their widgets are made from the top one down, so Tab walks forwards.
+            let w = ui.available_width();
+            let spots: Vec<Rect> = pinned.iter().map(|_| ui.allocate_space(vec2(w, ROW_H)).1).collect();
+            for (k, (pane, icon, label)) in pinned.into_iter().enumerate().rev() {
+                let r = spots[k];
+                let resp = ui.interact(r, Id::new(("pinned_row", k)), Sense::click());
                 let on = app.right == pane;
                 let sel = mac::anim(ui.ctx(), resp.id.with("sel"), on, 0.2);
                 mac::row_hover(ui, &resp, r, on);

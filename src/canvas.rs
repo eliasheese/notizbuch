@@ -622,7 +622,7 @@ fn container(
                 Body::File { file, name, size } => file_body(app, ui, cid, file, name, *size, w, z),
                 Body::Image { file, h, caption, .. } => moved = image_body(app, ui, cid, file, w, *h * z, caption, z, page_looks.get(&cid).copied().unwrap_or_default()),
                 Body::Embed { page, h } => embed_body(app, ui, cid, *page, w, *h * z, z, text_color),
-                Body::Web { url, h } => web_body(app, ui, cid, url, w, *h * z, z),
+                Body::Web { url, h } => web_body(app, ui, cid, url, w, *h * z, z, page_looks.get(&cid).map_or(0, |l| l.web_nav)),
                 Body::Chart { source, kind, h } => chart_body(app, ui, cid, *source, *kind, w, *h * z, z, text_color),
                 Body::Graph { expr, h, range, center } => graph_body(app, ui, cid, expr, range, center, w, *h * z, z, text_color),
             }
@@ -2826,7 +2826,7 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
                 let shown = vr.intersect(ui.clip_rect());
                 if shown.width() > 20.0 && shown.height() > 20.0 {
                     let plain = app.plain_path("dateien", file);
-                    crate::macos::web_view(cid, &format!("file://{}", plain.to_string_lossy().replace(' ', "%20")), [shown.left(), shown.top(), shown.width(), shown.height()]);
+                    crate::macos::web_view(cid, &format!("file://{}", plain.to_string_lossy().bytes().map(|b| if b.is_ascii_alphanumeric() || b"/-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>()), [shown.left(), shown.top(), shown.width(), shown.height()], 0);
                 }
             }
             let _ = (vresp, close);
@@ -3464,18 +3464,30 @@ mod fold_tests {
 }
 
 /// A web page on the page: a native web view lies over the space; here only its place and a placeholder.
-fn web_body(app: &mut App, ui: &mut Ui, cid: u64, url: &str, w: f32, h: f32, z: f32) {
+fn web_body(app: &mut App, ui: &mut Ui, cid: u64, url: &str, w: f32, h: f32, z: f32, nav: u8) {
     let pal = crate::mac::pal();
     let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click());
     ui.painter().rect_filled(r, 8.0 * z, pal.group);
-    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, format!("🌐 {url}"), FontId::proportional(12.0 * z), pal.secondary);
-    resp.on_hover_text(url);
+    // A strip above the page: address and the menu of this website (back, reload, what links may do).
+    let bar = Rect::from_min_size(r.min, vec2(w, (24.0 * z).min(h)));
+    let dots = Rect::from_min_size(pos2(bar.right() - 28.0 * z, bar.top()), vec2(28.0 * z, bar.height()));
+    let more = ui.interact(dots, Id::new(("webmenu", cid)), Sense::click());
+    ui.painter().text(dots.center(), egui::Align2::CENTER_CENTER, "⋯", FontId::proportional(15.0 * z), if more.hovered() { pal.label } else { pal.secondary });
+    let label = match nav {
+        1 => format!("🌐 {url}  ·  nur diese Website"),
+        2 => format!("🌐 {url}  ·  Links gesperrt"),
+        _ => format!("🌐 {url}"),
+    };
+    ui.painter().with_clip_rect(Rect::from_min_max(bar.min, pos2(dots.left(), bar.bottom()))).text(pos2(bar.left() + 8.0 * z, bar.center().y), egui::Align2::LEFT_CENTER, label, FontId::proportional(11.0 * z), pal.secondary);
+    if more.clicked() || resp.secondary_clicked() {
+        crate::macos::popup(app.web_menu(cid, url, nav));
+    }
     if !app.printing && ui.is_rect_visible(r) && ui.clip_rect().contains(r.center()) {
         // Only what is really on screen gets a view; a note picked up for dragging or a pop-up hides it.
-        let clip = ui.clip_rect();
-        let shown = r.intersect(clip);
+        let view = Rect::from_min_max(pos2(r.left(), r.top() + bar.height()), r.max);
+        let shown = view.intersect(ui.clip_rect());
         if shown.width() > 20.0 && shown.height() > 20.0 {
-            crate::macos::web_view(cid, url, [shown.left(), shown.top(), shown.width(), shown.height()]);
+            crate::macos::web_view(cid, url, [shown.left(), shown.top(), shown.width(), shown.height()], nav);
         }
     }
 }

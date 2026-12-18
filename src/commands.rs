@@ -112,6 +112,10 @@ pub enum Cmd {
     Present,
     CardFill(u64, Option<Rgb>),
     CardBorder(u64),
+    /// Website on the page: back, forward, reload, open in the browser, copy the address.
+    WebDo(u64, u8),
+    /// What links of a website may do: 0 free, 1 same site, 2 none.
+    WebNav(u64, u8),
     CardBack(u64),
     Ruler,
     Protractor,
@@ -874,6 +878,28 @@ impl App {
                     }
                 }
             }
+            Cmd::WebDo(id, op) => {
+                let url = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == id)).and_then(|c| if let Body::Web { url, .. } = &c.body { Some(url.clone()) } else { None });
+                match (op, url) {
+                    (0..=2, _) => macos::web_do(id, op),
+                    (3, Some(u)) => {
+                        let tool = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+                        let _ = std::process::Command::new(tool).arg(u).spawn();
+                    }
+                    (4, Some(u)) => ctx.copy_text(u),
+                    _ => {}
+                }
+            }
+            Cmd::WebNav(id, n) => {
+                self.push_page_undo();
+                if let Some(p) = self.cur_page_mut() {
+                    let l = p.looks.entry(id).or_default();
+                    l.web_nav = n;
+                    if *l == Default::default() {
+                        p.looks.remove(&id);
+                    }
+                }
+            }
             Cmd::CardBorder(id) => {
                 self.push_page_undo();
                 if let Some(p) = self.cur_page_mut() {
@@ -1467,6 +1493,23 @@ impl App {
         Some((a, b))
     }
 
+    /// The menu of a website on the page: navigation, and what its links may do.
+    pub fn web_menu(&self, id: u64, _url: &str, nav: u8) -> Vec<MItem> {
+        let n = |t: &str, v: u8| MItem::Item { title: t.into(), cmd: Cmd::WebNav(id, v), key: "", mods: 0, checked: nav == v };
+        vec![
+            item("Zurück", Cmd::WebDo(id, 0)),
+            item("Vor", Cmd::WebDo(id, 1)),
+            item("Neu laden", Cmd::WebDo(id, 2)),
+            MItem::Sep,
+            n("Links frei folgen", 0),
+            n("Nur auf dieser Website bleiben", 1),
+            n("Keine Links und Formulare folgen", 2),
+            MItem::Sep,
+            item("Im Browser öffnen", Cmd::WebDo(id, 3)),
+            item("Adresse kopieren", Cmd::WebDo(id, 4)),
+        ]
+    }
+
     /// The context menu of a note container.
     pub fn card_menu_for(&self, id: u64, body: &Body) -> Vec<MItem> {
         let mut m = vec![];
@@ -1503,6 +1546,11 @@ impl App {
                 m.push(item("Als Balken", Cmd::ChartKind(id, 0)));
                 m.push(item("Als Linien", Cmd::ChartKind(id, 1)));
                 m.push(item("Als Kreis", Cmd::ChartKind(id, 2)));
+                m.push(MItem::Sep);
+            }
+            Body::Web { url, .. } => {
+                let nav = self.cur_page().and_then(|p| p.looks.get(&id)).map_or(0, |l| l.web_nav);
+                m.extend(self.web_menu(id, url, nav));
                 m.push(MItem::Sep);
             }
             _ => m.push(item("Text kopieren", Cmd::CardCopy(id))),
