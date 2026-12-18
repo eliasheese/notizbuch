@@ -325,6 +325,35 @@ impl Paragraph {
         self.fmt.extend(other.fmt);
         self.normalize();
     }
+    /// Changes the case of characters `a..b` one for one (so the formatting stays in place):
+    /// 0 = UPPER, 1 = lower, 2 = Each Word Capitalised.
+    pub fn change_case(&mut self, a: usize, b: usize, mode: u8) {
+        self.normalize();
+        let one = |c: char, up: bool| -> char {
+            let mut it: Vec<char> = if up { c.to_uppercase().collect() } else { c.to_lowercase().collect() };
+            if it.len() == 1 { it.remove(0) } else { c }
+        };
+        let mut prev_letter = a > 0 && self.text.chars().nth(a - 1).is_some_and(|c| c.is_alphanumeric() || c == '\'');
+        let out: String = self
+            .text
+            .chars()
+            .enumerate()
+            .map(|(i, c)| {
+                if i < a || i >= b {
+                    return c;
+                }
+                let r = match mode {
+                    0 => one(c, true),
+                    1 => one(c, false),
+                    _ => one(c, !prev_letter),
+                };
+                prev_letter = c.is_alphanumeric() || c == '\'';
+                r
+            })
+            .collect();
+        self.text = out;
+    }
+
     pub fn insert_text(&mut self, at: usize, s: &str) {
         self.normalize();
         let at = at.min(self.char_len());
@@ -1425,6 +1454,20 @@ impl Library {
 #[cfg(test)]
 mod merge_tests {
     use super::*;
+    #[test]
+    fn case_change_keeps_length_and_format() {
+        let mut p = Paragraph::new("hallo große Welt");
+        p.change_case(0, 16, 0);
+        assert_eq!(p.text, "HALLO GROßE WELT");
+        p.change_case(0, 16, 1);
+        assert_eq!(p.text, "hallo große welt");
+        p.change_case(6, 16, 2);
+        assert_eq!(p.text, "hallo Große Welt");
+        assert_eq!(p.char_len(), 16);
+        p.change_case(0, 5, 2);
+        assert_eq!(p.text, "Hallo Große Welt");
+    }
+
     #[test]
     fn merge_and_split() {
         let mut cells = vec![vec!["a".to_string(), "b".into(), "c".into()], vec!["x".into(), "y".into(), "z".into()]];
