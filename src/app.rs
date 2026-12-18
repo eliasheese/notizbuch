@@ -283,6 +283,8 @@ pub struct App {
     pub pending_cmd: Option<crate::commands::Cmd>,
     /// Pages shown in extra windows of this same program.
     pub windows: Vec<u64>,
+    /// (page, stroke count/points) last seen, when it changed, and whether it has been read already.
+    pub ink_seen: ((u64, u64), f64, bool),
     pub plugins: Vec<crate::plugins::Plugin>,
     /// Running numbers of the numbered formulas of the page that is drawn.
     pub eq_nums: std::collections::BTreeMap<u64, usize>,
@@ -466,6 +468,7 @@ impl App {
             store,
             keys: Default::default(),
             windows: vec![],
+            ink_seen: ((0, 0), 0.0, true),
             eq_nums: Default::default(),
             restore_plan: None,
             read_only,
@@ -2195,6 +2198,7 @@ impl App {
         }
         self.shortcuts(ctx);
         self.take_recognized();
+        self.index_ink(now);
         self.formula_tab(now);
         if self.math.is_none() && takes_formulas && ctx.memory(|m| m.focused().is_some()) {
             let pasted = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Paste(t) if t.contains('$'))));

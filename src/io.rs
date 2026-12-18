@@ -138,9 +138,77 @@ impl App {
         });
     }
 
+    /// Reads the handwriting of the shown page (the lassoed strokes, else all pen strokes) and turns it into a text note.
+    pub fn ink_to_text(&mut self) {
+        let sel = self.sel_strokes.clone();
+        let Some(page) = self.cur_page() else { return };
+        let pick: Vec<usize> = if sel.is_empty() { (0..page.strokes.len()).collect() } else { sel };
+        let pick: Vec<usize> = pick.into_iter().filter(|i| page.strokes.get(*i).is_some_and(|s| s.kind != InkKind::Highlighter && s.fill.is_none())).collect();
+        let strokes: Vec<&Stroke> = pick.iter().map(|i| &page.strokes[*i]).collect();
+        let Some((png, b)) = crate::render::strokes_png(&strokes) else {
+            self.status = "Keine Handschrift zum Umwandeln".into();
+            return;
+        };
+        let text = macos::ocr(&png);
+        let text = text.trim().to_string();
+        if text.is_empty() {
+            self.status = "Es wurde keine Schrift erkannt".into();
+            return;
+        }
+        self.push_page_undo();
+        let cid = self.lib.new_id();
+        if let Some(page) = self.cur_page_mut() {
+            let mut keep = 0;
+            page.strokes.retain(|_| {
+                keep += 1;
+                !pick.contains(&(keep - 1))
+            });
+            let paras: Vec<Paragraph> = text.lines().map(Paragraph::new).collect();
+            page.items.push(Container { id: cid, x: b[0].max(0.0), y: b[1].max(0.0), w: (b[2] - b[0]).max(240.0), body: Body::Text { paras } });
+        }
+        self.sel_strokes.clear();
+        self.status = "Handschrift in Text umgewandelt (⌘Z holt sie zurück)".into();
+    }
+
+    /// Keeps the words of the handwriting of the shown page up to date for the search: a while after the last stroke the page is read in the background.
+    pub fn index_ink(&mut self, now: f64) {
+        if !self.lib.settings.ocr || self.no_save || self.read_only {
+            return;
+        }
+        let Some(page) = self.cur_page() else { return };
+        let key = (page.id, page.strokes.len() as u64 * 1_000_003 + page.strokes.iter().map(|s| s.pts.len() as u64).sum::<u64>());
+        if self.ink_seen.0 != key {
+            self.ink_seen = (key, now, false);
+            return;
+        }
+        if self.ink_seen.2 || now - self.ink_seen.1 < 4.0 {
+            return;
+        }
+        let strokes: Vec<Stroke> = page.strokes.iter().filter(|s| s.kind != InkKind::Highlighter && s.fill.is_none()).cloned().collect();
+        let (pid, had_text) = (page.id, !page.ink_text.is_empty());
+        self.ink_seen.2 = true;
+        if strokes.is_empty() {
+            if had_text {
+                let _ = self.ocr_tx.send((pid, u64::MAX, String::new()));
+            }
+            return;
+        }
+        let tx = self.ocr_tx.clone();
+        std::thread::spawn(move || {
+            let refs: Vec<&Stroke> = strokes.iter().collect();
+            if let Some((png, _)) = crate::render::strokes_png(&refs) {
+                let _ = tx.send((pid, u64::MAX, macos::ocr(&png).trim().to_string()));
+            }
+        });
+    }
+
     pub fn take_recognized(&mut self) {
         while let Ok((page, cid, found)) = self.ocr_rx.try_recv() {
             let Some((n, s, p)) = self.lib.find_page(page) else { continue };
+            if cid == u64::MAX {
+                self.lib.notebooks[n].sections[s].pages[p].ink_text = found;
+                continue;
+            }
             let items = &mut self.lib.notebooks[n].sections[s].pages[p].items;
             if let Some(Container { body: Body::Image { text, .. }, .. }) = items.iter_mut().find(|c| c.id == cid) {
                 *text = found;
