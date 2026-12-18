@@ -96,7 +96,7 @@ fn swatch(ui: &mut Ui, rgb: Rgb, selected: bool, tip: &str) -> bool {
 
 pub fn ribbon(app: &mut App, ctx: &egui::Context) {
     let p = mac::pal();
-    let show = !app.full_page;
+    let show = !app.full_page && !app.lib.settings.ribbon_folded;
     let out = egui::TopBottomPanel::top("ribbon")
         .show_separator_line(true)
         .frame(egui::Frame::none().fill(p.window).inner_margin(egui::Margin { left: 8.0, right: 8.0, top: 2.0, bottom: 6.0 }))

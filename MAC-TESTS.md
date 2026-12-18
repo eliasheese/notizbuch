@@ -10,3 +10,5 @@
 
 - [ ] **Kennwort-Hinweis (#128)**: Abschnitt › Kennwort festlegen: Feld „Hinweis (optional …)“. Gesperrter Abschnitt zeigt über dem Kennwortfeld „Hinweis: …“.
 - [ ] **Altsicherungen entfernen (#125)**: ⌘, › Sicherung › „Unverschlüsselte Altsicherungen entfernen …“: Rückfrage, löscht nur Tagessicherungen mit lesbaren Seiten inzwischen geschützter Abschnitte (an einer Kopie testen).
+
+- [ ] **Ribbon einklappen (#133)**: Darstellung › „Ribbon ein-/ausklappen“ (⌥⌘R) blendet das Ribbon weich aus, nur die Reiter bleiben; ein Klick auf einen Reiter klappt es wieder aus. Bleibt nach Neustart erhalten.

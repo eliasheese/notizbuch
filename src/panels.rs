@@ -72,6 +72,7 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                     app.tab = tabs[i];
                     app.tab_switched = ctx.input(|i| i.time);
                     app.full_page = false;
+                    app.lib.settings.ribbon_folded = false;
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
