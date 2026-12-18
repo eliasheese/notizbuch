@@ -16,3 +16,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Seiten-Tabs
 - [ ] Rechtsklick auf eine Seite › „In neuem Tab öffnen“ (oder Darstellung › „Seite in neuem Tab öffnen“): unter dem Ribbon erscheint eine Tab-Leiste mit beiden Seiten; Klick wechselt, „×“ schließt, beim letzten verbleibenden Tab verschwindet die Leiste; eine andere Seite in der Liste anklicken ersetzt die Seite des aktiven Tabs (#83)
+
+## Druckoptionen
+- [ ] Einstellungen › Seiten › „Drucken und PDF“: Querformat, Seitenzahlen unten, Seitentitel in der Kopfzeile, Rand; danach „Seite als PDF“ exportieren und drucken (⌘P): Blattformat, Zahlen und Kopfzeile stimmen mit der Auswahl überein (#118)

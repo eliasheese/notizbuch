@@ -209,7 +209,14 @@ impl App {
     /// The current page as a PDF document with A4 sheets.
     fn page_pdf(&mut self) -> Option<Vec<u8>> {
         let (img, bg) = crate::render::page(self)?;
-        Some(crate::render::pdf(&img, bg))
+        let s = &self.lib.settings;
+        let opts = crate::render::PdfOpts {
+            landscape: s.print_landscape,
+            margin: s.print_margin as f32,
+            numbers: s.print_numbers,
+            header: s.print_header.then(|| self.cur_page().map(crate::app::page_title).unwrap_or_default()),
+        };
+        Some(crate::render::pdf_pages_with(&[(&img, bg)], &opts))
     }
 
     pub fn export_pdf(&mut self) {
