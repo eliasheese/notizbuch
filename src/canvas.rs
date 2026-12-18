@@ -917,6 +917,15 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             let take = |m: Modifiers, k: Key| ctx.input_mut(|inp| inp.consume_key(m, k));
             let chars: Vec<char> = paras[i].text.chars().collect();
             let obj_at = |k: Option<usize>| k.and_then(|k| chars.get(k)).copied().filter(|c| obj_key(*c).is_some());
+            // Directly after "# " turned into a heading (or a list, task, **bold** …), backspace undoes just that.
+            if let Some(cv) = app.conv.clone().filter(|cv| cv.cid == cid && cv.para == i && a == b && a == cv.at_after && paras[i] == cv.after) {
+                if take(Modifiers::NONE, Key::Backspace) {
+                    paras[i] = cv.before.clone();
+                    app.conv = None;
+                    app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(cv.at_before) });
+                    ctx.request_repaint();
+                }
+            }
             if a == b {
                 // The arrow keys walk into a formula, backspace selects it first.
                 if let Some(ch) = obj_at(Some(a)) {
@@ -1129,6 +1138,10 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             }
             if out.response.changed() {
                 para.fmt = richtext::edit_fmt(&old_text, &para.text, &old_fmt, pending);
+                app.conv = None;
+                let conv_before = para.clone();
+                let conv_cur = out.cursor_range.map(|r| r.primary.ccursor.index).unwrap_or(0);
+                let mut conv_at: Option<usize> = None;
                 if app.lib.settings.auto_lists && style == ParaStyle::Normal && para.list == ListKind::None && typing::is_rule(&para.text) {
                     para.text.clear();
                     para.fmt.clear();
@@ -1142,11 +1155,13 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                         para.text.drain(..len);
                         para.fmt.drain(..len.min(para.fmt.len()));
                         para.style = kind;
+                        conv_at = Some(0);
                         app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(0) });
                         ui.ctx().request_repaint();
                     } else if let Some(m) = typing::inline_marker(&para.text, cur).filter(|_| style != ParaStyle::Code) {
                         para.normalize();
                         let cursor = m.apply(para);
+                        conv_at = Some(cursor);
                         app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(cursor) });
                         ui.ctx().request_repaint();
                     }
@@ -1161,6 +1176,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                         para.text.drain(..m.len());
                         para.fmt.drain(..m.len().min(para.fmt.len()));
                         para.list = kind;
+                        conv_at = Some(0);
                         app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(0) });
                         ui.ctx().request_repaint();
                     }
@@ -1173,9 +1189,13 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                         para.fmt.drain(..len.min(para.fmt.len()));
                         para.list = ListKind::None;
                         para.tags.push(Tag { kind: 0, done, due: None });
+                        conv_at = Some(0);
                         app.want_focus = Some(FocusReq { cid, para: i, cursor: Some(0) });
                         ui.ctx().request_repaint();
                     }
+                }
+                if let Some(at_after) = conv_at {
+                    app.conv = Some(typing::Conv { cid, para: i, before: conv_before, after: para.clone(), at_before: conv_cur, at_after });
                 }
                 // "@morgen " in einer Aufgabe setzt ihr Datum.
                 if let Some(c) = cur.filter(|_| para.tags.iter().any(|t| crate::tasks::is_task(t.kind))) {

@@ -30,3 +30,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 ## Codeblöcke
 - [ ] Absatz im Stil „Code“ (oder „/Code“): Rechtsklick › „Code-Sprache“ › Rust/Python/…, Farben für Schlüsselwörter, Texte, Kommentare, Zahlen; hell und dunkel; aus Markdown importiertes ```rust bekommt die Sprache selbst (#21)
 - [ ] Beim Überfahren des ersten Codeabsatzes erscheint „Kopieren“ und kopiert den ganzen Block; auch Rechtsklick › „Code kopieren“
+
+## Kürzel zurücknehmen
+- [ ] `# ` tippen (wird Überschrift), sofort Rücktaste: „# “ steht als Text da; ebenso `- `, `1. `, `[ ] `, `> `, und `**fett**` (danach Rücktaste zeigt die Sternchen wieder). Nach weiterem Tippen gilt wieder die normale Rücktaste (#207)

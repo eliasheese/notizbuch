@@ -212,6 +212,8 @@ pub struct App {
     pub inject: Vec<egui::Event>,
     /// What ⌘C/⌘X took from the page or section list, and which list was clicked last.
     pub clip: Option<crate::structure::ListClip>,
+    /// The last `# `-style conversion while typing, so that backspace can take it back.
+    pub conv: Option<crate::typing::Conv>,
     pub list_focus: crate::structure::ListFocus,
     pub show_prefs: bool,
     pub prefs_tab: usize,
@@ -404,6 +406,7 @@ impl App {
             script: Default::default(),
             inject: vec![],
             clip: None,
+            conv: None,
             list_focus: Default::default(),
             show_prefs: false,
             prefs_tab: 0,
