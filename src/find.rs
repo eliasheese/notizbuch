@@ -42,13 +42,14 @@ pub fn spots(page: &Page, needle: &str) -> Vec<Spot> {
 }
 
 /// Ersetzt einen Treffer; die Formatierung des ersten Zeichens gilt für den Ersatz.
-pub fn replace_at(page: &mut Page, s: Spot, with: &str) {
+pub fn replace_at(page: &mut Page, s: Spot, with: &str, pattern: &str) {
     let Some(c) = page.items.iter_mut().find(|c| c.id == s.cid) else { return };
     match (&mut c.body, s.place) {
         (Body::Text { paras }, Place::Para(i)) => {
             if let Some(p) = paras.get_mut(i).filter(|p| s.a < s.b && s.b <= p.char_len()) {
                 p.normalize();
                 let fmt = p.fmt[s.a];
+                let with = &crate::richtext::expand_replacement(&p.text[char_to_byte(&p.text, s.a)..char_to_byte(&p.text, s.b)], pattern, with);
                 p.text.replace_range(char_to_byte(&p.text, s.a)..char_to_byte(&p.text, s.b), with);
                 p.fmt.splice(s.a..s.b, std::iter::repeat(fmt).take(with.chars().count()));
             }
@@ -56,6 +57,7 @@ pub fn replace_at(page: &mut Page, s: Spot, with: &str) {
         (Body::Table { cells, .. }, Place::Cell(r, k)) => {
             if let Some(t) = cells.get_mut(r).and_then(|row| row.get_mut(k)) {
                 if s.b <= t.chars().count() {
+                    let with = &crate::richtext::expand_replacement(&t[char_to_byte(t, s.a)..char_to_byte(t, s.b)], pattern, with);
                     t.replace_range(char_to_byte(t, s.a)..char_to_byte(t, s.b), with);
                 }
             }
@@ -68,7 +70,7 @@ pub fn replace_all(page: &mut Page, needle: &str, with: &str) -> usize {
     let all = spots(page, needle);
     // Von hinten, damit die vorderen Positionen gültig bleiben.
     for s in all.iter().rev() {
-        replace_at(page, *s, with);
+        replace_at(page, *s, with, needle);
     }
     all.len()
 }
@@ -168,7 +170,7 @@ impl App {
         let at = current.filter(|(p, _)| *p == page.id).and_then(|(_, s)| spots(page, &needle).iter().position(|x| *x == s).map(|i| (i, s)));
         match at {
             Some((i, s)) => {
-                replace_at(page, s, &with);
+                replace_at(page, s, &with, &needle);
                 self.spot = None;
                 // Steckt der Suchbegriff im Ersatz, wird er nicht gleich wieder ausgewählt.
                 self.show_hit(ctx, i + find_ranges(&with, &needle).len());
@@ -208,5 +210,22 @@ mod tests {
         let Body::Table { cells, .. } = &p.items[0].body else { panic!() };
         assert_eq!(cells[0][0], "Gebäude");
         assert_eq!(p.title, "Haus");
+    }
+
+    #[test]
+    fn case_and_regex() {
+        use crate::richtext::set_search_mode;
+        // Die Schalter gelten für den ganzen Prozess; Tests laufen parallel, darum alles in einem Test.
+        set_search_mode(true, false);
+        assert_eq!(spots(&page(), "haus").len(), 1);
+        set_search_mode(false, true);
+        assert_eq!(spots(&page(), "h.us\\b").len(), 3);
+        assert!(crate::richtext::pattern_ok("a+") && !crate::richtext::pattern_ok("(a"));
+        assert!(spots(&page(), "(a").is_empty());
+        let mut p = page();
+        assert_eq!(replace_all(&mut p, "(h)aus", "$1ütte"), 3);
+        let Body::Text { paras } = &p.items[1].body else { panic!() };
+        assert_eq!(paras[0].text, "Das Hütte, das hütte");
+        set_search_mode(false, false);
     }
 }

@@ -174,6 +174,9 @@ pub struct App {
 
     pub search: String,
     pub search_scope: Scope,
+    /// Search options: exact upper and lower case, regular expression.
+    pub search_case: bool,
+    pub search_regex: bool,
     pub focus_search: bool,
     pub right: RightPanel,
     /// The pane last shown on the right, kept while it slides out.
@@ -373,6 +376,8 @@ impl App {
             last_change: -10.0,
             search: String::new(),
             search_scope: Scope::All,
+            search_case: false,
+            search_regex: false,
             focus_search: false,
             right: RightPanel::None,
             right_shown: RightPanel::None,
@@ -1768,6 +1773,7 @@ impl App {
         self.frame += 1;
         self.auto_lock(ctx);
         self.clamp_nav();
+        richtext::set_search_mode(self.search_case, self.search_regex);
         self.prev_focus = self.focus.take();
         // The page and section lists claim ⌘C/⌘X/⌘V again when they are clicked.
         if ctx.input(|i| i.pointer.any_pressed()) {
@@ -2064,7 +2070,7 @@ pub fn search_hits(app: &App, query: &str, scope: Scope) -> Vec<(u64, String, St
                 let text = p.all_text();
                 let hits = richtext::find_ranges(&text, query);
                 let exact = hits.first().map(|&(a, _)| a);
-                if let Some(a) = exact.or_else(|| richtext::fuzzy_at(&text, query)) {
+                if let Some(a) = exact.or_else(|| if app.search_regex { None } else { richtext::fuzzy_at(&text, query) }) {
                     let chars: Vec<char> = text.chars().collect();
                     let from = a.saturating_sub(25);
                     let to = (a + 45).min(chars.len());
