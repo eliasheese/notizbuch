@@ -336,7 +336,7 @@ impl App {
                     Block::Table(cells) => {
                         let (rows, cols) = (cells.len(), cells[0].len());
                         let w = (640.0 / cols as f32).clamp(70.0, 200.0);
-                        let style = TableStyle { header: true, cells: vec![], spans: vec![], cond: vec![] };
+                        let style = TableStyle { header: true, cells: vec![], spans: vec![], cond: vec![], rich: vec![] };
                         (Body::Table { cells, widths: vec![w; cols], borders: true, style }, w * cols as f32, rows as f32 * 24.0)
                     }
                     Block::Image(target) => match self.copy_picture(path, &target, cid) {

@@ -105,7 +105,7 @@ impl App {
         let w = (640.0 / cols as f32).clamp(70.0, 160.0);
         let rows = cells.len();
         let Some(page) = self.cur_page_mut() else { return };
-        let style = TableStyle { header: true, cells: vec![], spans: vec![], cond: vec![] };
+        let style = TableStyle { header: true, cells: vec![], spans: vec![], cond: vec![], rich: vec![] };
         page.items.push(Container { id, x: 48.0, y, w: w * cols as f32, body: Body::Table { cells, widths: vec![w; cols], borders: true, style } });
         self.status = format!("Tabelle mit {rows} Zeilen eingefügt");
     }

@@ -26,7 +26,7 @@ impl Builder<'_> {
     fn table(&mut self, x: f32, y: f32, widths: &[f32], rows: &[&[&str]]) {
         let id = self.lib.new_id();
         let cells = rows.iter().map(|r| (0..widths.len()).map(|c| r.get(c).unwrap_or(&"").to_string()).collect()).collect();
-        let style = TableStyle { header: true, cells: vec![], spans: vec![], cond: vec![] };
+        let style = TableStyle { header: true, cells: vec![], spans: vec![], cond: vec![], rich: vec![] };
         self.page.items.push(Container { id, x, y, w: widths.iter().sum(), body: Body::Table { cells, widths: widths.to_vec(), borders: true, style } });
     }
 }
@@ -918,7 +918,7 @@ mod tests {
     fn tables_sort_and_export() {
         let row = |s: &str| s.split('|').map(String::from).collect::<Vec<_>>();
         let mut t = vec![row("Name|Preis"), row("B|10,5"), row("Ä|9"), row("c|"), row("a|1.200")];
-        let mut st = TableStyle { header: true, cells: vec![], spans: vec![], cond: vec![] };
+        let mut st = TableStyle { header: true, cells: vec![], spans: vec![], cond: vec![], rich: vec![] };
         sort_rows(&mut t, &mut st, 1, false);
         assert_eq!(t.iter().map(|r| r[0].as_str()).collect::<Vec<_>>(), ["Name", "a", "Ä", "B", "c"]);
         sort_rows(&mut t, &mut st, 0, false);

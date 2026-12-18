@@ -428,6 +428,61 @@ pub struct TableStyle {
     /// Conditional colouring per column: (column, kind) with 1 = colour scale, 2 = negatives red, 3 = highest green / lowest red.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cond: Vec<(usize, u8)>,
+    /// Character formats of cells (bold, colour …). Old versions of the app ignore this and show plain text; a format only counts while the cell still holds the text it was made for.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rich: Vec<RichCell>,
+}
+
+/// The character formats of one table cell.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct RichCell {
+    pub r: usize,
+    pub c: usize,
+    pub text: String,
+    pub fmt: Vec<CharFmt>,
+}
+
+impl TableStyle {
+    /// The formats of a cell, if there are any for exactly this text.
+    pub fn rich_fmt(&self, r: usize, c: usize, text: &str) -> Option<&[CharFmt]> {
+        self.rich.iter().find(|x| x.r == r && x.c == c && x.text == text && x.fmt.len() == text.chars().count()).map(|x| x.fmt.as_slice())
+    }
+
+    /// Remembers the formats of a cell; all-plain formats leave no trace.
+    pub fn set_rich(&mut self, r: usize, c: usize, text: &str, fmt: Vec<CharFmt>) {
+        self.rich.retain(|x| !(x.r == r && x.c == c));
+        if fmt.iter().any(|f| *f != CharFmt::default()) {
+            self.rich.push(RichCell { r, c, text: text.to_string(), fmt });
+        }
+    }
+
+    /// After rows or columns moved (insert, delete, sort …): a format follows its text when that text is unique in the table; otherwise it is dropped.
+    pub fn reanchor(&mut self, cells: &[Vec<String>]) {
+        if self.rich.is_empty() {
+            return;
+        }
+        let at = |r: usize, c: usize| cells.get(r).and_then(|row| row.get(c));
+        let old = std::mem::take(&mut self.rich);
+        let mut taken: Vec<(usize, usize)> = vec![];
+        let mut moved = vec![];
+        for x in old {
+            if at(x.r, x.c) == Some(&x.text) {
+                taken.push((x.r, x.c));
+                self.rich.push(x);
+            } else {
+                moved.push(x);
+            }
+        }
+        for x in moved {
+            let spots: Vec<(usize, usize)> = cells.iter().enumerate().flat_map(|(r, row)| row.iter().enumerate().filter(|(_, t)| **t == x.text).map(move |(c, _)| (r, c))).collect();
+            if let [(r, c)] = spots[..] {
+                if !taken.contains(&(r, c)) {
+                    taken.push((r, c));
+                    self.rich.push(RichCell { r, c, ..x });
+                }
+            }
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Default, Serialize, Deserialize)]
@@ -1387,7 +1442,7 @@ impl Library {
                 ],
                 widths: vec![110.0, 160.0, 110.0],
                 borders: true,
-                style: TableStyle { header: true, cells: vec![], spans: vec![], cond: vec![] },
+                style: TableStyle { header: true, cells: vec![], spans: vec![], cond: vec![], rich: vec![] },
             },
         });
         let mid = lib.new_id();
@@ -1574,3 +1629,34 @@ pub const PAGE_COLORS: [(&str, [u8; 3]); 7] = [
     ("Violett", [0x9B, 0x6B, 0xDB]),
     ("Grau", [0x8E, 0x8E, 0x93]),
 ];
+
+#[cfg(test)]
+mod rich_cell_tests {
+    use super::*;
+
+    fn bold(n: usize) -> Vec<CharFmt> {
+        vec![CharFmt { bold: true, ..Default::default() }; n]
+    }
+
+    #[test]
+    fn formats_follow_their_text_and_old_files_load() {
+        let mut st = TableStyle::default();
+        st.set_rich(1, 0, "Montag", bold(6));
+        let mut cells = vec![vec!["Tag".to_string()], vec!["Montag".to_string()]];
+        assert!(st.rich_fmt(1, 0, "Montag").is_some());
+        // A row is inserted above: the format moves with its unique text.
+        cells.insert(1, vec!["neu".to_string()]);
+        st.reanchor(&cells);
+        assert!(st.rich_fmt(2, 0, "Montag").is_some());
+        assert!(st.rich_fmt(1, 0, "Montag").is_none());
+        // Text changed from outside: the format no longer counts.
+        assert!(st.rich_fmt(2, 0, "Montag!").is_none());
+        // Plain formats leave nothing behind.
+        st.set_rich(2, 0, "Montag", vec![CharFmt::default(); 6]);
+        assert!(st.rich.is_empty());
+        // A table written before this field existed loads, and an unchanged style writes no new key.
+        let old: TableStyle = serde_json::from_str(r#"{"header":true}"#).unwrap();
+        assert!(old.rich.is_empty());
+        assert!(!serde_json::to_string(&old).unwrap().contains("rich"));
+    }
+}
