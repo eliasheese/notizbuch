@@ -1576,7 +1576,7 @@ impl App {
                 x: 48.0,
                 y,
                 w: 120.0 * cols as f32,
-                body: Body::Table { cells: vec![vec![String::new(); cols]; rows], widths: vec![120.0; cols], borders: true, style: TableStyle { header: rows > 1, cells: vec![], spans: vec![] } },
+                body: Body::Table { cells: vec![vec![String::new(); cols]; rows], widths: vec![120.0; cols], borders: true, style: TableStyle { header: rows > 1, cells: vec![], spans: vec![], cond: vec![] } },
             });
             self.selected = Some(cid);
         }
@@ -1630,6 +1630,7 @@ impl App {
                 }
                 "col_left" | "col_right" => {
                     style.spans.clear();
+                    style.cond.clear();
                     let at = if op == "col_left" { c } else { c + 1 };
                     for row in cells.iter_mut() {
                         row.insert(at, String::new());
@@ -1648,6 +1649,7 @@ impl App {
                 }
                 "del_col" if cols > 1 => {
                     style.spans.clear();
+                    style.cond.clear();
                     for row in cells.iter_mut() {
                         row.remove(c);
                     }
@@ -1670,6 +1672,7 @@ impl App {
                 }
                 "move_left" | "move_right" if (op == "move_left" && c > 0) || (op == "move_right" && c + 1 < cols) => {
                     let d = if op == "move_left" { c - 1 } else { c + 1 };
+                    style.cond.clear();
                     style.spans.clear();
                     cells.iter_mut().for_each(|row| row.swap(c, d));
                     style.cells.iter_mut().for_each(|row| row.swap(c, d));
@@ -1679,6 +1682,14 @@ impl App {
                 "sort_up" | "sort_down" => {
                     style.spans.clear();
                     crate::extras::sort_rows(cells, style, c, op == "sort_down");
+                }
+                o if o.starts_with("cond_") => {
+                    let kind: u8 = o[5..].parse().unwrap_or(0);
+                    style.cond.retain(|x| x.0 != c);
+                    if kind > 0 {
+                        style.cond.push((c, kind));
+                    }
+                    note = Some(if kind > 0 { "Farben für diese Spalte gesetzt" } else { "Farben dieser Spalte entfernt" });
                 }
                 "clean" => {
                     let n = crate::extras::clean_cells(cells);

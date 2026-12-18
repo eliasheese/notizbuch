@@ -862,6 +862,15 @@ fn table_group(app: &mut App, ui: &mut Ui) {
                 }
             }
         });
+        ui.menu_button("Farben nach Wert ▾", |ui| {
+            ui.label("Für die Spalte der Einfügemarke");
+            for (label, k) in [("Farbskala (hell bis kräftig)", 1), ("Negative Zahlen rot", 2), ("Höchster grün, niedrigster rot", 3), ("Aus", 0)] {
+                if ui.button(label).clicked() {
+                    app.table_op(&format!("cond_{k}"));
+                    ui.close_menu();
+                }
+            }
+        });
         ui.menu_button("Aufräumen ▾", |ui| {
             for (label, op) in [("Leerzeichen in Zellen bereinigen", "clean"), ("Doppelte Zeilen entfernen", "dedupe"), ("Leere Zeilen entfernen", "drop_empty"), ("Spalten gleich breit", "equal_cols")] {
                 if ui.button(label).clicked() {

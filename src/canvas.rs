@@ -2333,6 +2333,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
     if rows > 0 && cols > 0 {
         // Shading lies behind the text and fills the cell down to the end of its row.
         let mut fills = vec![];
+        let cond = if style.cond.is_empty() { vec![] } else { style.cond_colors(cells) };
         for (r, row) in rects.iter().enumerate() {
             let bottom = row.iter().map(|x| x.bottom()).fold(f32::NEG_INFINITY, f32::max);
             for (col, cell) in row.iter().enumerate() {
@@ -2340,7 +2341,11 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                     continue;
                 }
                 let fill = style.cell(r, col).shade.map(c).or((style.header && r == 0).then_some(head_col));
-                if let Some(f) = fill {
+                let rule = cond.get(r).and_then(|x| x.get(col)).copied().flatten();
+                if let (Some(rgba), None) = (rule, style.cell(r, col).shade) {
+                    let area = Rect::from_min_max(cell.min, pos2(cell.left() + spans_w[r][col], bottom));
+                    fills.push(Shape::rect_filled(area, 0.0, Color32::from_rgba_unmultiplied(rgba[0], rgba[1], rgba[2], rgba[3])));
+                } else if let Some(f) = fill {
                     let area = Rect::from_min_max(cell.min, pos2(cell.left() + spans_w[r][col], bottom));
                     fills.push(Shape::rect_filled(area, 0.0, f));
                 }
