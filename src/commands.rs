@@ -136,6 +136,8 @@ pub enum Cmd {
     QuickLook(u64),
     Replace(u64, usize, usize, usize, String),
     Learn(String),
+    /// Look the word up in the system dictionary (definition and synonyms).
+    LookUp(String),
     RenameNotebook(u64),
     DeleteNotebook(u64),
     NotebookColor(u64, usize),
@@ -970,6 +972,11 @@ impl App {
                     p.list_start = n;
                 }
             }
+            Cmd::LookUp(word) => {
+                let enc: String = word.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+                let tool = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+                let _ = std::process::Command::new(tool).arg(format!("dict://{enc}")).spawn();
+            }
             Cmd::Learn(word) => {
                 macos::learn_word(&word);
                 self.spell_cache.clear();
@@ -1408,6 +1415,24 @@ impl App {
                     m.push(item(g.clone(), Cmd::Replace(cid, pi, a, b, g)));
                 }
                 m.push(item(format!("„{word}“ lernen"), Cmd::Learn(word)));
+                m.push(MItem::Sep);
+            }
+        }
+        // A word under the pointer: look it up, synonyms included (the system's Dictionary).
+        {
+            let chars: Vec<char> = text.chars().collect();
+            let word_char = |c: char| c.is_alphanumeric() || c == '\'' || c == '-';
+            let at = at.min(chars.len());
+            let (mut a, mut b) = (at, at);
+            while a > 0 && word_char(chars[a - 1]) {
+                a -= 1;
+            }
+            while b < chars.len() && word_char(chars[b]) {
+                b += 1;
+            }
+            if b > a {
+                let word: String = chars[a..b].iter().collect();
+                m.push(item(format!("Synonyme und Definition: „{word}“ …"), Cmd::LookUp(word)));
                 m.push(MItem::Sep);
             }
         }
