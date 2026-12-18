@@ -649,6 +649,9 @@ pub struct Page {
     pub items: Vec<Container>,
     #[serde(default)]
     pub strokes: Vec<Stroke>,
+    /// Words read from the handwriting, for the search only.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ink_text: String,
     #[serde(default)]
     pub color: Option<Rgb>,
     #[serde(default)]
@@ -699,6 +702,7 @@ impl Page {
             favorite: false,
             items: vec![],
             strokes: vec![],
+            ink_text: String::new(),
             color: None,
             lines: Lines::None,
             line_color: None,
@@ -775,6 +779,10 @@ impl Page {
         for c in &self.items {
             s.push('\n');
             s.push_str(&c.plain_text(&self.maths));
+        }
+        if !self.ink_text.is_empty() {
+            s.push('\n');
+            s.push_str(&self.ink_text);
         }
         s
     }

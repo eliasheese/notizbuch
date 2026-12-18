@@ -104,6 +104,7 @@ pub enum Cmd {
     CardFill(u64, Option<Rgb>),
     CardBorder(u64),
     CardBack(u64),
+    InkToText,
     PluginRun(usize, usize),
     PluginsFolder,
     PluginsReload,
@@ -316,6 +317,7 @@ impl App {
             item("CSV als Tabelle …", Cmd::ImportCsv),
             item("Bild …", Cmd::InsertImage),
             item("Bildschirmfoto aufnehmen …", Cmd::Screenshot),
+            item("Handschrift in Text umwandeln", Cmd::InkToText),
             item("Datei anhängen …", Cmd::InsertFile),
             item("PDF als Ausdruck …", Cmd::ImportPdf),
             MItem::Sep,
@@ -727,6 +729,7 @@ impl App {
                 }
                 self.status = "Bild liegt jetzt als Hintergrund hinter dem Text".into();
             }
+            Cmd::InkToText => self.ink_to_text(),
             Cmd::PluginsFolder => {
                 let dir = self.data_dir.join("plugins");
                 let _ = std::fs::create_dir_all(&dir);

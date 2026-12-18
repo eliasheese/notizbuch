@@ -290,6 +290,72 @@ pub fn pdf_pages_with(pictures: &[(&image::RgbImage, [u8; 3])], opts: &PdfOpts) 
     out
 }
 
+/// Handwriting as a black-on-white picture for the text recognition: PNG bytes and the box of the strokes in page units.
+pub fn strokes_png(strokes: &[&crate::model::Stroke]) -> Option<(Vec<u8>, [f32; 4])> {
+    let pts = strokes.iter().flat_map(|s| s.pts.iter());
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for p in pts {
+        x0 = x0.min(p[0]);
+        y0 = y0.min(p[1]);
+        x1 = x1.max(p[0]);
+        y1 = y1.max(p[1]);
+    }
+    if x0 > x1 {
+        return None;
+    }
+    let (k, pad) = (2.0f32, 24.0f32);
+    let (w, h) = (((x1 - x0) * k + 2.0 * pad).ceil().min(4000.0) as u32, ((y1 - y0) * k + 2.0 * pad).ceil().min(4000.0) as u32);
+    let mut img = image::GrayImage::from_pixel(w.max(8), h.max(8), image::Luma([255]));
+    let mut stamp = |cx: f32, cy: f32, r: f32| {
+        let (ix, iy) = (cx as i32, cy as i32);
+        let ri = r.ceil() as i32;
+        for dy in -ri..=ri {
+            for dx in -ri..=ri {
+                if (dx * dx + dy * dy) as f32 <= r * r {
+                    let (px, py) = (ix + dx, iy + dy);
+                    if px >= 0 && py >= 0 && (px as u32) < img.width() && (py as u32) < img.height() {
+                        img.put_pixel(px as u32, py as u32, image::Luma([0]));
+                    }
+                }
+            }
+        }
+    };
+    for s in strokes {
+        let r = (s.mm * 3.78 * k / 2.0).clamp(1.5, 4.0);
+        let map = |p: &[f32; 2]| ((p[0] - x0) * k + pad, (p[1] - y0) * k + pad);
+        for pair in s.pts.windows(2) {
+            let (a, b) = (map(&pair[0]), map(&pair[1]));
+            let n = ((b.0 - a.0).hypot(b.1 - a.1) / (r * 0.6)).ceil().max(1.0) as i32;
+            for i in 0..=n {
+                let t = i as f32 / n as f32;
+                stamp(a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, r);
+            }
+        }
+        if s.pts.len() == 1 {
+            let a = map(&s.pts[0]);
+            stamp(a.0, a.1, r);
+        }
+    }
+    let mut png = vec![];
+    image::DynamicImage::ImageLuma8(img).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+    Some((png, [x0, y0, x1, y1]))
+}
+
+#[cfg(test)]
+mod ink_tests {
+    use super::*;
+    use crate::model::{InkKind, Stroke};
+    #[test]
+    fn strokes_become_a_picture() {
+        let s = Stroke { kind: InkKind::Pen, color: [0, 0, 0], mm: 0.5, pts: vec![[10.0, 10.0], [60.0, 40.0]], fill: None, dashed: false };
+        let (png, b) = strokes_png(&[&s]).unwrap();
+        assert_eq!(b, [10.0, 10.0, 60.0, 40.0]);
+        let img = image::load_from_memory(&png).unwrap().to_luma8();
+        assert!(img.pixels().any(|p| p.0[0] == 0) && img.pixels().any(|p| p.0[0] == 255));
+        assert!(strokes_png(&[]).is_none());
+    }
+}
+
 #[cfg(test)]
 mod print_tests {
     use super::*;
