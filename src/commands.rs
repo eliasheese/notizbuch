@@ -54,6 +54,8 @@ pub enum Cmd {
     ZoomIn,
     ZoomOut,
     ZoomReset,
+    /// A date block (see `DATE_FORMS`).
+    DateForm(u8),
     /// Zoom so that everything on the page fits the width of the window.
     ZoomFit,
     PagesLeft,
@@ -363,7 +365,7 @@ impl App {
             item("Emoji und Symbole …", Cmd::Emoji),
             item("Tonaufnahme starten/stoppen", Cmd::Record),
             MItem::Sep,
-            item("Datum", Cmd::Date),
+            MItem::Sub("Datum".into(), crate::app::DATE_FORMS.iter().enumerate().map(|(i, n)| item(*n, Cmd::DateForm(i as u8))).collect()),
             item("Uhrzeit", Cmd::Time),
             item("Datum und Uhrzeit", Cmd::DateTime),
         ];
@@ -679,6 +681,7 @@ impl App {
             Cmd::InsertFormula => self.insert_formula(ctx),
             Cmd::Record => self.toggle_recording(),
             Cmd::Date => self.insert_text(ctx, &date_text(now_secs())),
+            Cmd::DateForm(k) => self.insert_text(ctx, &crate::app::date_form(k, now_secs())),
             Cmd::Time => self.insert_text(ctx, &time_text(now_secs())),
             Cmd::DateTime => {
                 let t = now_secs();
