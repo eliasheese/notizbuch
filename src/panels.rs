@@ -59,6 +59,13 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                     tabs.push(RibbonTab::Math);
                     labels.push("Formel");
                 }
+                let context = app.context_tab();
+                if let Some(t) = context {
+                    tabs.push(t);
+                    labels.push(if t == RibbonTab::Table { "Tabelle" } else { "Bild" });
+                } else if matches!(app.tab, RibbonTab::Table | RibbonTab::Picture) {
+                    app.tab = RibbonTab::Home;
+                }
                 let cur = tabs.iter().position(|t| *t == app.tab).unwrap_or(1);
                 if let Some(i) = mac::segmented(ui, Id::new("ribbon_tabs"), &labels, cur, 28.0) {
                     app.tab_dir = if i > cur { 1.0 } else { -1.0 };
