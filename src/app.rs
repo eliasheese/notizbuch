@@ -349,13 +349,50 @@ pub struct App {
     pub started: std::time::Instant,
 }
 
-/// Der Datenordner; `APPDATA` verlegt ihn (zum Testen).
-pub fn data_dir() -> PathBuf {
+/// Der Standard-Datenordner; `APPDATA` verlegt ihn (zum Testen).
+pub fn default_data_dir() -> PathBuf {
     std::env::var("APPDATA")
         .map(PathBuf::from)
         .or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join("Library").join("Application Support")))
         .unwrap_or_else(|_| std::env::temp_dir())
         .join("Notizbuch")
+}
+
+/// Der Datenordner: der Standard, oder der Ordner, auf den `ort.txt` im Standardordner zeigt.
+pub fn data_dir() -> PathBuf {
+    static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        let base = default_data_dir();
+        let moved = std::fs::read_to_string(base.join("ort.txt")).map(|s| PathBuf::from(s.trim())).ok();
+        match moved {
+            Some(p) if !p.as_os_str().is_empty() && p.is_dir() && std::env::var("APPDATA").is_err() => p,
+            _ => base,
+        }
+    })
+    .clone()
+}
+
+/// Kopiert den Datenordner nach `to` (ohne Sperrdatei und Verweis) und prüft, dass alles ankam.
+pub fn copy_data(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<usize> {
+    let mut n = 0;
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)?.flatten() {
+        let name = e.file_name();
+        if name == "sperre" || name == "ort.txt" {
+            continue;
+        }
+        let (src, dst) = (e.path(), to.join(&name));
+        if src.is_dir() {
+            n += copy_data(&src, &dst)?;
+        } else {
+            std::fs::copy(&src, &dst)?;
+            if std::fs::metadata(&dst)?.len() != std::fs::metadata(&src)?.len() {
+                return Err(std::io::Error::other("Datei unvollständig kopiert"));
+            }
+            n += 1;
+        }
+    }
+    Ok(n)
 }
 
 fn script_events(step: &str) -> Vec<egui::Event> {
@@ -2633,5 +2670,24 @@ mod tex_delims_tests {
         assert_eq!(super::normalize_tex_delims("a \\(x^2\\) b"), "a $x^2$ b");
         assert_eq!(super::normalize_tex_delims("$$\\frac{1}{2}$$"), "$\\frac{1}{2}$");
         assert_eq!(super::normalize_tex_delims("\\[a_1\\]"), "$a_1$");
+    }
+}
+
+#[cfg(test)]
+mod data_move_tests {
+    #[test]
+    fn copies_everything_but_the_lock() {
+        let base = std::env::temp_dir().join(format!("nb-move-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (a, b) = (base.join("a"), base.join("b"));
+        std::fs::create_dir_all(a.join("bibliothek/seiten")).unwrap();
+        std::fs::write(a.join("bibliothek/index.json"), b"{}").unwrap();
+        std::fs::write(a.join("bibliothek/seiten/1.json"), b"seite").unwrap();
+        std::fs::write(a.join("sperre"), b"").unwrap();
+        std::fs::write(a.join("ort.txt"), b"x").unwrap();
+        assert_eq!(super::copy_data(&a, &b).unwrap(), 2);
+        assert_eq!(std::fs::read(b.join("bibliothek/seiten/1.json")).unwrap(), b"seite");
+        assert!(!b.join("sperre").exists() && !b.join("ort.txt").exists());
+        std::fs::remove_dir_all(base).unwrap();
     }
 }
