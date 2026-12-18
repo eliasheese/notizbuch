@@ -16,3 +16,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Hilfslinien und Einrasten
 - [ ] Notizfeld am Griff ziehen: nahe an Kanten oder Mitten anderer Felder rastet es ein, eine gestrichelte blaue Hilfslinie erscheint; mit gedrückter ⌥-Taste rastet nichts ein; Gruppenauswahl bewegt sich weiter gemeinsam (#103)
+
+## Schnellansicht für Anhänge
+- [ ] Angehängte Datei (PDF, Bild, Office) anklicken, Leertaste: Quick-Look-Fenster zeigt die Datei, Leertaste oder Esc schließt es; auch per Rechtsklick auf den Griff › „Schnellansicht“; bei geschützten Abschnitten klappt es ebenso (#57, teilweise: keine Vorschau direkt auf der Seite)
