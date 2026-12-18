@@ -16,3 +16,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Nummerierung
 - [ ] Rechtsklick in eine nummerierte Liste › Absatz › „Nummerierung ab hier als“ (a. b. c., I. II., 1) …) und „Nummerierung beginnt bei“ (2, 5, 10): gilt ab diesem Punkt bis zum Ende der Liste (#29)
+
+## Vorlagen verwalten
+- [ ] Einstellungen › Seiten › „Eigene Vorlagen“: umbenennen und mit „−“ löschen; die Vorlagenliste unter Einfügen/Neue Seite zeigt die neuen Namen (#101 teilweise)
