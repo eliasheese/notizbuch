@@ -277,6 +277,7 @@ fn contents(app: &mut App, ui: &mut Ui) {
                 crate::export::backup(app);
             }
         });
+        git_section(app, ui);
     }
     let s = &app.lib.settings;
     if s.styles != old.styles {
@@ -290,6 +291,38 @@ fn contents(app: &mut App, ui: &mut Ui) {
     }
     if s.spellcheck != old.spellcheck || s.follow_system != old.follow_system || s.dark != old.dark {
         app.menu_dirty = true;
+    }
+}
+
+/// Notizbücher als lokale Git-Repositories führen (Einstellungen › Sicherung).
+fn git_section(app: &mut App, ui: &mut Ui) {
+    ui.add_space(14.0);
+    ui.label(egui::RichText::new("Versionsverwaltung mit Git").strong());
+    note(ui, "Hält ein Notizbuch als Ordner mit Markdown-Dateien in einem lokalen Git-Repository fest. Geschützte Abschnitte kommen nie hinein.");
+    let books: Vec<(u64, String)> = app.lib.notebooks.iter().map(|n| (n.id, n.name.clone())).collect();
+    let mut commit = None;
+    for (id, name) in books {
+        let mut on = app.lib.settings.git_notebooks.contains(&id);
+        ui.horizontal(|ui| {
+            if mac::switch(ui, &mut on, &name) {
+                app.lib.settings.git_notebooks.retain(|i| *i != id);
+                if on {
+                    app.lib.settings.git_notebooks.push(id);
+                    commit = Some(id);
+                }
+            }
+            if on && mac::push_button(ui, "Jetzt festhalten", mac::ButtonKind::Normal).clicked() {
+                commit = Some(id);
+            }
+        });
+    }
+    if let Some(id) = commit {
+        app.git_commit(id);
+    }
+    if !app.lib.settings.git_notebooks.is_empty() && mac::push_button(ui, "Repositories zeigen", mac::ButtonKind::Normal).clicked() {
+        let dir = app.data_dir.join("git");
+        let _ = std::fs::create_dir_all(&dir);
+        crate::extras::open_path(&dir);
     }
 }
 
