@@ -369,6 +369,8 @@ pub enum Body {
     },
     /// A chart of a table on the same page: kind 0 bars, 1 lines, 2 pie.
     Chart { source: u64, kind: u8, h: f32 },
+    /// A web page shown in a window of its own kind on the page (macOS: a web view over the page).
+    Web { url: String, h: f32 },
     /// Another page shown inside this one (read only; a click opens it).
     Embed { page: u64, h: f32 },
     /// An attached file, copied into the app's folder.
@@ -478,6 +480,7 @@ impl Container {
             Body::Image { text, caption, .. } => format!("{caption} {text}").trim().to_string(),
             Body::Graph { expr, .. } => expr.clone(),
             Body::Chart { .. } | Body::Embed { .. } => String::new(),
+            Body::Web { url, .. } => url.clone(),
             Body::File { name, .. } => name.clone(),
             Body::Math { row } => crate::math::to_text(row),
         }

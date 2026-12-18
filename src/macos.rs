@@ -47,6 +47,8 @@ mod imp {
     extern "C" {}
     #[link(name = "AppKit", kind = "framework")]
     extern "C" {}
+    #[link(name = "WebKit", kind = "framework")]
+    extern "C" {}
 
     type CGFloat = f64;
     #[repr(C)]
@@ -92,6 +94,84 @@ mod imp {
 
     /// Entries of the Dock menu below the fixed ones: (title, command).
     static STATUS: Mutex<usize> = Mutex::new(0);
+    /// Web views over the page: note id → (view, address) and the ones asked for in this frame.
+    static WEBS: Mutex<Vec<(u64, usize, String)>> = Mutex::new(Vec::new());
+    static WEBS_SEEN: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+
+    /// Shows a web view at `rect` (x, y, width, height in window points, from the top left).
+    pub fn web_view(id: u64, url: &str, rect: [f32; 4]) {
+        use objc2_foundation::{NSPoint, NSRect, NSSize};
+        if !(url.starts_with("https://") || url.starts_with("http://")) {
+            return;
+        }
+        unsafe {
+            let app = shared_app();
+            let mut win: *mut AnyObject = msg_send![&app, mainWindow];
+            if win.is_null() {
+                win = msg_send![&app, keyWindow];
+            }
+            if win.is_null() {
+                return;
+            }
+            let content: *mut AnyObject = msg_send![win, contentView];
+            if content.is_null() {
+                return;
+            }
+            let bounds: NSRect = msg_send![content, bounds];
+            let flipped: bool = msg_send![content, isFlipped];
+            let y = if flipped { rect[1] as f64 } else { bounds.size.height - rect[1] as f64 - rect[3] as f64 };
+            let frame = NSRect::new(NSPoint::new(rect[0] as f64, y), NSSize::new(rect[2].max(10.0) as f64, rect[3].max(10.0) as f64));
+            let mut webs = WEBS.lock().unwrap();
+            let view = match webs.iter().find(|w| w.0 == id && w.2 == url) {
+                Some(w) => w.1 as *mut AnyObject,
+                None => {
+                    // The address changed or the view is new: a fresh one.
+                    if let Some(i) = webs.iter().position(|w| w.0 == id) {
+                        let old = webs.remove(i).1 as *mut AnyObject;
+                        let _: () = msg_send![old, removeFromSuperview];
+                        let _: () = msg_send![old, release];
+                    }
+                    let config: *mut AnyObject = msg_send![class!(WKWebViewConfiguration), new];
+                    let alloc: *mut AnyObject = msg_send![class!(WKWebView), alloc];
+                    let v: *mut AnyObject = msg_send![alloc, initWithFrame: frame, configuration: config];
+                    if v.is_null() {
+                        return;
+                    }
+                    let nsurl: *mut AnyObject = msg_send![class!(NSURL), URLWithString: &*NSString::from_str(url)];
+                    if !nsurl.is_null() {
+                        let req: *mut AnyObject = msg_send![class!(NSURLRequest), requestWithURL: nsurl];
+                        let _: *mut AnyObject = msg_send![v, loadRequest: req];
+                    }
+                    let _: () = msg_send![content, addSubview: v];
+                    webs.push((id, v as usize, url.to_string()));
+                    // Keep at most a few alive.
+                    while webs.len() > 6 {
+                        let old = webs.remove(0).1 as *mut AnyObject;
+                        let _: () = msg_send![old, removeFromSuperview];
+                        let _: () = msg_send![old, release];
+                    }
+                    v
+                }
+            };
+            let _: () = msg_send![view, setFrame: frame];
+            let _: () = msg_send![view, setHidden: false];
+            WEBS_SEEN.lock().unwrap().push(id);
+        }
+    }
+
+    /// Hides the web views that no note asked for in this frame (scrolled away, other page).
+    pub fn web_end_frame() {
+        let mut seen = WEBS_SEEN.lock().unwrap();
+        let webs = WEBS.lock().unwrap();
+        for (id, v, _) in webs.iter() {
+            if !seen.contains(id) {
+                unsafe {
+                    let _: () = msg_send![*v as *mut AnyObject, setHidden: true];
+                }
+            }
+        }
+        seen.clear();
+    }
 
     /// Brings the app to the front.
     pub fn activate() {
@@ -872,6 +952,8 @@ mod other {
     }
     pub fn set_dock_items(_: Vec<(String, Cmd)>) {}
     pub fn set_status_item(_: bool) {}
+    pub fn web_view(_: u64, _: &str, _: [f32; 4]) {}
+    pub fn web_end_frame() {}
     pub fn activate() {}
     pub fn install_delegate_hooks() {}
     pub fn set_menu_bar(_: &egui::Context, _: Vec<MItem>, _: Vec<(&str, Vec<MItem>)>) {}
