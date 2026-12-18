@@ -102,6 +102,7 @@ pub fn page_markdown(page: &Page) -> String {
             Body::Graph { expr, .. } => s.push_str(&format!("[Graph: {expr}]\n\n")),
             Body::Chart { .. } => s.push_str("[Diagramm]\n\n"),
             Body::Embed { .. } => s.push_str("[Eingebettete Seite]\n\n"),
+            Body::Web { url, .. } => s.push_str(&format!("<{url}>\n\n")),
         }
     }
     s
@@ -211,6 +212,7 @@ table{{border-collapse:collapse}}td,th{{border:1px solid #a6a6a6;padding:3px 6px
             Body::Graph { expr, .. } => s.push_str(&format!("<p>[Graph: {}]</p>", esc(expr))),
             Body::Chart { .. } => s.push_str("<p>[Diagramm]</p>"),
             Body::Embed { .. } => s.push_str("<p>[Eingebettete Seite]</p>"),
+            Body::Web { url, .. } => s.push_str(&format!("<p><a href=\"{0}\">{0}</a></p>", esc(url))),
         }
     }
     s.push_str("</body></html>");
