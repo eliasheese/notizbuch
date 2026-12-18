@@ -35,3 +35,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 ## Kalender und Verknüpfungen
 - [ ] Ansicht › „Kalender“ (rechtes Fenster): Monatsraster mit heutigem Tag, Punkt unter Tagen mit Seiten (angelegt oder Tagesnotiz „dd.mm.yyyy“); Klick auf einen Tag listet die Seiten, „Tagesnotiz öffnen oder anlegen“ öffnet bzw. erstellt sie; ‹ › blättern, „Heute“ springt zurück (#88)
 - [ ] Ansicht › „Verknüpfungen der Seite“: zeigt, worauf die Seite per [[Seitenlink]] verweist (fehlende rot), welche Seiten auf sie verweisen und die Seiten mit den meisten Links; Klick öffnet die Seite (#87, teilweise: Liste statt Grafik)
+
+## Seiteneigenschaften
+- [ ] Einfügen › „Seiteneigenschaften …“: Name/Wert-Paare (z. B. Status: offen) anlegen; sie stehen als kleine Kapseln unter dem Titel, Klick darauf öffnet das Fenster wieder; die Suche findet sie mit „eig:status=offen“ oder „eig:status“; bleiben nach Neustart (#182)

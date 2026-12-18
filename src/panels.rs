@@ -869,7 +869,7 @@ fn search_pane(app: &mut App, ui: &mut egui::Ui) {
     let p = mac::pal();
     let w = ui.available_width();
     mac::search_field(ui, &mut app.search, "Suchbegriff oder Filter", w, Id::new("pane_search"));
-    ui.label(RichText::new("Filter: hat:bild · hat:datei · hat:tabelle · hat:formel · hat:aufgabe · tag:Wichtig · seit:2026-12-01 · bis:… · notizbuch:Name").font(mac::font(10.5)).color(p.secondary));
+    ui.label(RichText::new("Filter: hat:bild · hat:datei · hat:tabelle · hat:formel · hat:aufgabe · tag:Wichtig · seit:2026-12-01 · bis:… · eig:status=offen · notizbuch:Name").font(mac::font(10.5)).color(p.secondary));
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         if ui.selectable_label(app.search_case, "Aa").on_hover_text("Groß- und Kleinschreibung beachten").clicked() {
@@ -1323,6 +1323,40 @@ pub fn dialogs(app: &mut App, ctx: &egui::Context) {
             }
             Some(false) => app.confirm_replace = None,
             None => {}
+        }
+    }
+    if let Some(mut list) = app.props_dlg.clone() {
+        let done = alert(ctx, "props_dlg", "Seiteneigenschaften", "Zum Beispiel Status, Person oder Datum. Sie stehen unter dem Titel und lassen sich suchen: eig:status=offen.", |ui| {
+            let mut gone = None;
+            for (i, (k, v)) in list.iter_mut().enumerate() {
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(k).hint_text("Name").desired_width(100.0).margin(Margin::symmetric(6.0, 4.0)));
+                    ui.add(egui::TextEdit::singleline(v).hint_text("Wert").desired_width(130.0).margin(Margin::symmetric(6.0, 4.0)));
+                    if ui.small_button("−").clicked() {
+                        gone = Some(i);
+                    }
+                });
+            }
+            if let Some(i) = gone {
+                list.remove(i);
+            }
+            if ui.small_button("＋ Eigenschaft").clicked() {
+                list.push((String::new(), String::new()));
+            }
+            ui.add_space(8.0);
+            alert_buttons(ui, "OK", ButtonKind::Primary)
+        })
+        .flatten();
+        match done {
+            Some(true) => {
+                list.retain(|(k, _)| !k.trim().is_empty());
+                if let Some(p) = app.cur_page_mut() {
+                    p.props = list.into_iter().map(|(k, v)| (k.trim().to_string(), v.trim().to_string())).collect();
+                }
+                app.props_dlg = None;
+            }
+            Some(false) => app.props_dlg = None,
+            None => app.props_dlg = Some(list),
         }
     }
     if let Some(mut d) = app.link_dlg.clone() {

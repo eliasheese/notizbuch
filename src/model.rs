@@ -655,6 +655,9 @@ pub struct Page {
     pub lines: Lines,
     #[serde(default)]
     pub line_color: Option<Rgb>,
+    /// Own properties of the page: (name, value), such as „Status: offen“.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub props: Vec<(String, String)>,
     /// Background colour and permanent frame of single note containers, by container number.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub looks: std::collections::BTreeMap<u64, CardLook>,
@@ -698,6 +701,7 @@ impl Page {
             line_color: None,
             size: 0,
             looks: Default::default(),
+            props: vec![],
             maths: Maths::new(),
         }
     }
