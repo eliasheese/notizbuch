@@ -418,6 +418,9 @@ pub struct TableStyle {
     /// Merged cells: (row, column, number of columns); the cells to the right are covered.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub spans: Vec<(usize, usize, usize)>,
+    /// Conditional colouring per column: (column, kind) with 1 = colour scale, 2 = negatives red, 3 = highest green / lowest red.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cond: Vec<(usize, u8)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug, Default, Serialize, Deserialize)]
@@ -432,6 +435,26 @@ pub struct CellStyle {
 }
 
 impl TableStyle {
+    /// Colours (RGBA) that the column rules give to the cells; `None` where no rule applies.
+    pub fn cond_colors(&self, cells: &[Vec<String>]) -> Vec<Vec<Option<[u8; 4]>>> {
+        let mut out = vec![vec![None; cells.first().map_or(0, |r| r.len())]; cells.len()];
+        let first = self.header as usize;
+        for &(col, kind) in &self.cond {
+            let vals: Vec<(usize, f64)> = (first..cells.len()).filter_map(|r| cells[r].get(col).and_then(|_| crate::sheet::number(&crate::sheet::display(cells, r, col))).filter(|v| v.is_finite()).map(|v| (r, v))).collect();
+            let (lo, hi) = vals.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), (_, v)| (a.min(*v), b.max(*v)));
+            for &(r, v) in &vals {
+                out[r][col] = match kind {
+                    1 if hi > lo => Some([0x3B, 0x82, 0xF6, (30.0 + 110.0 * (v - lo) / (hi - lo)) as u8]),
+                    2 if v < 0.0 => Some([0xE5, 0x48, 0x4D, 80]),
+                    3 if hi > lo && v == hi => Some([0x30, 0xA4, 0x6C, 90]),
+                    3 if hi > lo && v == lo => Some([0xE5, 0x48, 0x4D, 80]),
+                    _ => None,
+                };
+            }
+        }
+        out
+    }
+
     /// Number of columns the cell at (r, c) spans, when a merged cell starts there.
     pub fn span(&self, r: usize, c: usize) -> Option<usize> {
         self.spans.iter().find(|s| s.0 == r && s.1 == c).map(|s| s.2)
@@ -1346,7 +1369,7 @@ impl Library {
                 ],
                 widths: vec![110.0, 160.0, 110.0],
                 borders: true,
-                style: TableStyle { header: true, cells: vec![], spans: vec![] },
+                style: TableStyle { header: true, cells: vec![], spans: vec![], cond: vec![] },
             },
         });
         let mid = lib.new_id();
@@ -1458,6 +1481,22 @@ impl Library {
 #[cfg(test)]
 mod merge_tests {
     use super::*;
+    #[test]
+    fn column_rules_colour_cells() {
+        let cells: Vec<Vec<String>> = [["Wert"], ["-2"], ["5"], ["10"]].iter().map(|r| r.iter().map(|c| c.to_string()).collect()).collect();
+        let mut st = TableStyle { header: true, ..Default::default() };
+        assert!(st.cond_colors(&cells).iter().all(|r| r[0].is_none()));
+        st.cond = vec![(0, 2)];
+        let c = st.cond_colors(&cells);
+        assert!(c[0][0].is_none() && c[1][0].is_some() && c[2][0].is_none());
+        st.cond = vec![(0, 3)];
+        let c = st.cond_colors(&cells);
+        assert_eq!((c[1][0].map(|x| x[0]), c[3][0].map(|x| x[1])), (Some(0xE5), Some(0xA4)));
+        st.cond = vec![(0, 1)];
+        let c = st.cond_colors(&cells);
+        assert!(c[1][0].unwrap()[3] < c[3][0].unwrap()[3]);
+    }
+
     #[test]
     fn case_change_keeps_length_and_format() {
         let mut p = Paragraph::new("hallo große Welt");

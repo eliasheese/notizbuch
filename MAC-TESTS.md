@@ -19,3 +19,5 @@
 - [ ] Tabelle: mehrere Zellen mit Zahlen markieren (Ziehen): unten in der Statusleiste steht „Summe … · Ø … · Anzahl …“ (PR 334)
 
 - [ ] Einstellungen › Menüband › „Register zeigen“: Datei, Einfügen, Zeichnen, Ansicht einzeln aus- und einblendbar; Start bleibt immer, bleibt nach Neustart (PR 335)
+
+- [ ] Tabelle: Ribbon › Tabelle › „Farben nach Wert ▾“ (für die Spalte mit der Einfügemarke): Farbskala, negative Zahlen rot, Höchster grün/niedrigster rot, Aus; wirkt auch in Hell/Dunkel gut lesbar, bleibt nach Neustart (PR 336)

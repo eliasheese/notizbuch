@@ -13,7 +13,7 @@ Eine lokale Notiz-App für den Mac, angelehnt an OneNote. Rust + egui, ohne Kont
 ## Kann
 - Notizbücher, Abschnitte, Seiten und Unterseiten; Notizfelder frei auf der Seite
 - Formeleditor mit Eingabe wie in OneNote (UnicodeMath), Funktionsgraphen
-- Tabellen, Tags, Stift und Formen, Bilder, PDF-Ausdrucke, Anhänge, Tonaufnahmen
+- Tabellen mit Excel-artigen Formeln (SUMME, WENN, SVERWEIS …), Tags, Stift und Formen, Bilder, PDF-Ausdrucke, Anhänge, Tonaufnahmen
 - Suche (auch Text in Bildern), Seitenlinks, Vorlagen, Versionen, Papierkorb
 - Verschlüsselte Abschnitte, tägliche Sicherungen, Export nach PDF/Markdown/HTML/Text
 
