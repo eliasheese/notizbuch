@@ -643,6 +643,7 @@ pub fn icon_button(ui: &mut Ui, icon: Icon, selected: bool) -> Response {
 /// Filled push button (default = accent, destructive = red).
 pub fn push_button(ui: &mut Ui, text: &str, kind: ButtonKind) -> Response {
     let p = pal();
+    let text = &crate::lang::tr(text);
     let galley = WidgetText::from(egui::RichText::new(text).font(if kind == ButtonKind::Normal { font(13.0) } else { semibold(13.0) }))
         .into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, TextStyle::Button);
     let size = vec2((galley.size().x + 28.0).max(84.0), 28.0);
@@ -674,6 +675,7 @@ pub enum ButtonKind {
 /// macOS switch with an optional label to its left. Returns true when toggled.
 pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> bool {
     let p = pal();
+    let label = &crate::lang::tr(label);
     let galley = WidgetText::from(label).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, TextStyle::Body);
     let track = vec2(30.0, 18.0);
     let gap = if label.is_empty() { 0.0 } else { 8.0 };
@@ -709,6 +711,9 @@ pub fn clicked_again(ui: &Ui, id: Id) -> bool {
 
 pub fn segmented(ui: &mut Ui, id: Id, labels: &[&str], current: usize, height: f32) -> Option<usize> {
     let p = pal();
+    let shown: Vec<String> = labels.iter().map(|l| crate::lang::tr(l)).collect();
+    let labels: Vec<&str> = shown.iter().map(|s| s.as_str()).collect();
+    let labels = &labels[..];
     let galleys: Vec<_> = labels
         .iter()
         .map(|l| WidgetText::from(egui::RichText::new(*l).font(font(13.0))).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, TextStyle::Button))
@@ -963,6 +968,7 @@ pub fn sym_button(ui: &mut Ui, name: &str, selected: bool, tint: Option<Color32>
 
 /// A large button: symbol above its name.
 pub fn big_button(ui: &mut Ui, name: &str, label: &str, selected: bool, labels: bool) -> Response {
+    let label = &crate::lang::tr(label);
     let galley = ui.painter().layout_no_wrap(label.to_string(), font(11.0), Color32::PLACEHOLDER);
     let size = if labels { vec2((galley.size().x + 14.0).max(52.0), 56.0) } else { vec2(40.0, 40.0) };
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());

@@ -11,19 +11,19 @@ use crate::style::{self, c, ERASER_MM, FONT_SIZES, HIGHLIGHTER_MM, PEN_MM, TAGS}
 use eframe::egui::{self, vec2, Color32, RichText, Sense, Ui};
 
 fn btn(ui: &mut Ui, label: impl Into<egui::WidgetText>, tip: &str) -> bool {
-    mac::tool_button(ui, label, false).on_hover_text(tip).clicked()
+    mac::tool_button(ui, label, false).on_hover_text(crate::lang::tr(tip)).clicked()
 }
 
 fn toggle(ui: &mut Ui, on: bool, label: impl Into<egui::WidgetText>, tip: &str) -> bool {
-    mac::tool_button(ui, label, on).on_hover_text(tip).clicked()
+    mac::tool_button(ui, label, on).on_hover_text(crate::lang::tr(tip)).clicked()
 }
 
 fn sym(ui: &mut Ui, on: bool, name: &str, tip: &str) -> bool {
-    mac::sym_button(ui, name, on, None).on_hover_text(tip).clicked()
+    mac::sym_button(ui, name, on, None).on_hover_text(crate::lang::tr(tip)).clicked()
 }
 
 fn big(app: &App, ui: &mut Ui, on: bool, name: &str, label: &str, tip: &str) -> egui::Response {
-    mac::big_button(ui, name, label, on, app.lib.settings.ribbon_labels).on_hover_text(tip)
+    mac::big_button(ui, name, label, on, app.lib.settings.ribbon_labels).on_hover_text(crate::lang::tr(tip))
 }
 
 /// A large button that opens a native macOS pop-up menu.
@@ -60,7 +60,7 @@ fn group(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
         });
         let w = resp.response.rect.width();
         ui.allocate_ui_with_layout(vec2(w, 14.0), egui::Layout::top_down(egui::Align::Center), |ui| {
-            ui.label(RichText::new(title).font(mac::font(10.5)).color(p.secondary));
+            ui.label(RichText::new(crate::lang::tr(title)).font(mac::font(10.5)).color(p.secondary));
         });
     });
     ui.add_space(4.0);
@@ -91,7 +91,7 @@ fn swatch(ui: &mut Ui, rgb: Rgb, selected: bool, tip: &str) -> bool {
     }
     ui.painter().circle_filled(r.center(), rad, c(rgb));
     ui.painter().circle_stroke(r.center(), rad, egui::Stroke::new(0.5, p.control_border));
-    resp.on_hover_text(tip).clicked()
+    resp.on_hover_text(crate::lang::tr(tip)).clicked()
 }
 
 pub fn ribbon(app: &mut App, ctx: &egui::Context) {
