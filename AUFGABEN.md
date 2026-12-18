@@ -49,7 +49,6 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 
 ## Mac-Gefühl und Design
 
-- **130** · M · Trackpad-Gesten: Zwei-Finger-Zurück, sanftes Zoomen um den Mauszeiger
 - **133** · M · Ribbon anpassbar und einklappbar, kompakte Werkzeugleiste als Alternative
 - **136** · M · Vollständige Bedienung per Tastatur (Fokusrahmen, Tab-Reihenfolge)
 - **137** · L · VoiceOver-Unterstützung prüfen und verbessern
@@ -186,6 +185,7 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **127** · M · ~~Abschnittsnamen geschützter Abschnitte verbergen (optional)~~
 - **128** · M · ~~Kennwort-Hinweis und druckbarer Wiederherstellungsschlüssel~~
 - **129** · S ⭐ · ~~Fenstergröße, Position, Leisten und Zoom beim Neustart merken~~
+- **130** · M · ~~Trackpad-Gesten: Zwei-Finger-Zurück, sanftes Zoomen um den Mauszeiger~~
 - **131** · M · ~~Eigene Tastenkürzel festlegen~~
 - **132** · M ⭐ · ~~Befehlspalette: jede Funktion per Suche aufrufen~~
 - **134** · S · ~~Akzentfarbe aus den Systemeinstellungen übernehmen~~
