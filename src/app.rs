@@ -484,6 +484,11 @@ impl App {
             app.go_page_id(start);
         }
         crate::macos::set_app_icon(include_bytes!("../assets/icon.png"));
+        // First start: the guide opens once.
+        if !app.lib.settings.intro_seen && !app.no_save && !app.read_only {
+            app.lib.settings.intro_seen = true;
+            app.guide = Some(0);
+        }
         if !app.no_save {
             app.load_versions();
         }

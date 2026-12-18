@@ -810,6 +810,9 @@ pub struct Settings {
     /// Seite, die beim Start immer gezeigt wird.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_page: Option<u64>,
+    /// Whether the short introduction was shown; notes from before this field count as seen.
+    #[serde(default = "yes")]
+    pub intro_seen: bool,
     #[serde(default = "fortnight")]
     pub backup_days: u32,
     /// Geschützte Abschnitte nach so vielen Minuten ohne Eingabe sperren; 0 = nie.
@@ -868,6 +871,7 @@ impl Default for Settings {
             reopen_last: true,
             last_page: 0,
             start_page: None,
+            intro_seen: false,
             backup_days: 14,
             lock_minutes: 10,
             backup_dir: None,
