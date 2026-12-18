@@ -10,3 +10,6 @@
 - Eine Videodatei auf der Seite anklicken: das Video spielt direkt darunter mit Bedienleiste ab.
 - Doppelklick auf das Vorschaubild öffnet es wie bisher im Player.
 - Beim Wegscrollen pausiert das Video; auch ein verschlüsselter Abschnitt sollte abspielen.
+
+## Menüs neu gruppiert
+- Menüleiste Ablage, Darstellung, Einfügen und die Kontextmenüs von Notizbuch, Abschnitt, Seite und Notizfeld: Einträge liegen jetzt in Untermenüs (z. B. Importieren, Sicherung und Pflege, Bereiche, Anordnen). Nichts fehlt, alle Kurzbefehle (⌘N, ⇧⌘T, ⇧⌘E, ⌘P, ⌥⌘R usw.) funktionieren wie vorher.
