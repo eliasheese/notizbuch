@@ -115,6 +115,10 @@ pub enum Cmd {
     CardBack(u64),
     Ruler,
     Protractor,
+    /// Section id, notebook id, position there (dropped by dragging).
+    SectionDrop(u64, u64, usize),
+    /// Notebook id, new position.
+    NotebookDrop(u64, usize),
     EmbedPage(u64),
     Mindmap,
     Flowchart,
@@ -1305,6 +1309,29 @@ impl App {
                         self.remember("Abschnitt verschoben");
                         self.lib.notebooks[n].sections.swap(s, to as usize);
                         self.go(n, to as usize, 0);
+                    }
+                }
+            }
+            Cmd::SectionDrop(id, nb, at) => {
+                if let (Some((n, s)), Some(t)) = (self.section_loc(id), self.lib.notebooks.iter().position(|x| x.id == nb)) {
+                    if !(n == t && s == at) {
+                        self.remember("Abschnitt verschoben");
+                        let sec = self.lib.notebooks[n].sections.remove(s);
+                        let at = at.min(self.lib.notebooks[t].sections.len());
+                        self.lib.notebooks[t].sections.insert(at, sec);
+                        self.go(t, at, 0);
+                    }
+                }
+            }
+            Cmd::NotebookDrop(id, at) => {
+                if let Some(n) = self.lib.notebooks.iter().position(|x| x.id == id) {
+                    if n != at && at < self.lib.notebooks.len() {
+                        self.remember("Notizbuch verschoben");
+                        let nb = self.lib.notebooks.remove(n);
+                        self.lib.notebooks.insert(at, nb);
+                        self.nb = at;
+                        self.reset_focus();
+                        self.clamp_nav();
                     }
                 }
             }

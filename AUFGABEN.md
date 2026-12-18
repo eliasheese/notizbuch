@@ -25,11 +25,9 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 ## Tabellen
 
 - **33** · L ⭐ · Formatierter Text und Formeln in Tabellenzellen
-- **36** · M ⭐ · Zellbereiche markieren, kopieren und einfügen (auch aus Excel/Numbers)
 
 ## Zeichnen und Stift
 
-- **43** · M · Lineal und Geodreieck
 - **50** · M · Handschrift in Text umwandeln (Apple Vision)
 - **51** · M · Handschrift durchsuchbar machen
 
@@ -119,12 +117,14 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **32** · S · ~~Vorlesen lassen (macOS-Sprachausgabe)~~
 - **34** · S ⭐ · ~~Spaltenbreite mit der Maus ziehen~~
 - **35** · M · ~~Zellen verbinden und teilen~~
+- **36** · M ⭐ · ~~Zellbereiche markieren, kopieren und einfügen (auch aus Excel/Numbers)~~
 - **37** · M · ~~Zeilen und Spalten per Ziehen umsortieren~~
 - **38** · L · ~~Rechnen in Tabellen (Summe, Mittelwert, Bezüge wie =A1+B2)~~
 - **39** · M · ~~Diagramm aus Tabelle (Balken, Linie, Kreis)~~
 - **40** · M · ~~Kopfzeile beim Scrollen und beim PDF-Seitenumbruch wiederholen~~
 - **41** · S ⭐ · ~~Gezeichnetes nachträglich umfärben und Strichstärke ändern~~
 - **42** · M ⭐ · ~~Auswahl (Lasso) skalieren, drehen, kopieren, duplizieren~~
+- **43** · M · ~~Lineal und Geodreieck~~
 - **44** · S ⭐ · ~~Striche glätten~~
 - **45** · M · ~~Radierer wahlweise punktgenau statt ganzer Strich~~
 - **46** · S · ~~Eigene Lieblingsstifte speichern~~

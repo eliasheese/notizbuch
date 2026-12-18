@@ -304,6 +304,8 @@ pub struct App {
     pub ruler: Option<([f32; 2], f32)>,
     /// The ruler carries a protractor (half disc) at its lower edge.
     pub protractor: bool,
+    /// A section (true) or notebook (false) that is being dragged in the navigation, by id.
+    pub list_drag: Option<(bool, u64)>,
     pub ruler_grab: Option<RulerGrab>,
     /// The middle of what the page view shows, in page units.
     pub view_center: [f32; 2],
@@ -551,6 +553,7 @@ impl App {
             press_cell: None,
             ruler: None,
             protractor: false,
+            list_drag: None,
             ruler_grab: None,
             view_center: [420.0, 300.0],
             view_w: 0.0,

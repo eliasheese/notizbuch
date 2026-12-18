@@ -227,6 +227,10 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
         // Room for the traffic lights, like the sidebar of Notes or Finder.
         ui.add_space(TOOLBAR_H - 10.0);
         let mut nav: Option<(usize, usize)> = None;
+        // Rows of this frame, to find what a dragged notebook or section is dropped on.
+        let mut nb_rows: Vec<(u64, usize, Rect)> = vec![];
+        let mut sec_rows: Vec<(u64, usize, usize, Rect)> = vec![];
+        let mut dropped: Option<(bool, u64, egui::Pos2)> = None;
         let mut cmd: Option<(&'static str, usize, usize)> = None;
         let set_color: Option<(usize, Option<usize>, usize)> = None;
 
@@ -278,7 +282,16 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                         if archived && !app.show_archived && ni != app.nb {
                             continue;
                         }
-                        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H + 2.0), Sense::click());
+                        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H + 2.0), Sense::click_and_drag());
+                        nb_rows.push((id, ni, r));
+                        if resp.dragged() && resp.drag_delta().length() > 0.0 || resp.drag_started() {
+                            app.list_drag = Some((false, id));
+                        }
+                        if resp.drag_stopped() {
+                            if let Some(pp) = ui.ctx().pointer_latest_pos() {
+                                dropped = Some((false, id, pp));
+                            }
+                        }
                         mac::row_hover(ui, &resp, r, false);
                         let openness = mac::anim(ui.ctx(), Id::new(("nbopen", id)), expanded, 0.22);
                         let chev_hit = Rect::from_min_size(r.min, vec2(22.0, r.height()));
@@ -353,7 +366,16 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                                 }
                                 let locked_mark = app.protected(sid);
                                 let indent = if grp.is_empty() { 24.0 } else { 34.0 };
-                                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
+                                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click_and_drag());
+                                sec_rows.push((sid, ni, si, r));
+                                if resp.dragged() && resp.drag_delta().length() > 0.0 || resp.drag_started() {
+                                    app.list_drag = Some((true, sid));
+                                }
+                                if resp.drag_stopped() {
+                                    if let Some(pp) = ui.ctx().pointer_latest_pos() {
+                                        dropped = Some((true, sid, pp));
+                                    }
+                                }
                                 let on = ni == app.nb && si == app.sec;
                                 if on {
                                     sel_rect = Some(r);
@@ -445,6 +467,36 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
             });
         });
 
+        // Drop indicator while dragging, and the move itself on release.
+        if let (Some((is_sec, _)), Some(pp)) = (app.list_drag, ctx.pointer_latest_pos()) {
+            let target = if is_sec {
+                sec_rows.iter().find(|x| x.3.y_range().contains(pp.y) && x.3.x_range().contains(pp.x)).map(|x| x.3).or_else(|| nb_rows.iter().find(|x| x.2.y_range().contains(pp.y) && x.2.x_range().contains(pp.x)).map(|x| x.2))
+            } else {
+                nb_rows.iter().find(|x| x.2.y_range().contains(pp.y) && x.2.x_range().contains(pp.x)).map(|x| x.2)
+            };
+            if let Some(t) = target {
+                let line = egui::Stroke::new(2.0_f32, mac::pal().accent);
+                ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::new("list_drop"))).line_segment([pos2(t.left() + 8.0, t.top()), pos2(t.right() - 8.0, t.top())], line);
+            }
+            ctx.request_repaint();
+        }
+        if let Some((is_sec, id, pp)) = dropped {
+            app.list_drag = None;
+            if is_sec {
+                if let Some(x) = sec_rows.iter().find(|x| x.3.y_range().contains(pp.y) && x.3.x_range().contains(pp.x)) {
+                    if let Some(nb) = app.lib.notebooks.get(x.1).map(|n| n.id) {
+                        app.pending_cmd = Some(crate::commands::Cmd::SectionDrop(id, nb, x.2));
+                    }
+                } else if let Some(x) = nb_rows.iter().find(|x| x.2.y_range().contains(pp.y) && x.2.x_range().contains(pp.x)) {
+                    let at = app.lib.notebooks.get(x.1).map_or(0, |n| n.sections.len());
+                    app.pending_cmd = Some(crate::commands::Cmd::SectionDrop(id, x.0, at));
+                }
+            } else if let Some(x) = nb_rows.iter().find(|x| x.2.y_range().contains(pp.y) && x.2.x_range().contains(pp.x)) {
+                app.pending_cmd = Some(crate::commands::Cmd::NotebookDrop(id, x.1));
+            }
+        } else if !ctx.input(|i| i.pointer.any_down()) {
+            app.list_drag = None;
+        }
         if let Some((ni, si)) = nav {
             let page = if ni == app.nb && si == app.sec { app.page } else { 0 };
             app.go(ni, si, page);
