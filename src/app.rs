@@ -274,6 +274,8 @@ pub struct App {
     pub show_help: bool,
     /// The menu bar shows check marks that need updating.
     pub menu_dirty: bool,
+    /// Zoom step of this frame (factor, pointer position) so the page can keep the spot under the pointer.
+    pub zoom_anchor: Option<(f32, egui::Pos2)>,
     /// The menu item whose new shortcut is being recorded in the settings.
     pub key_capture: Option<String>,
     pub spell_cache: HashMap<String, Vec<(usize, usize)>>,
@@ -529,6 +531,7 @@ impl App {
             prefs_tab: 0,
             show_help: false,
             menu_dirty: true,
+            zoom_anchor: None,
             key_capture: None,
             spell_cache: HashMap::new(),
             ocr_tx,
@@ -1941,7 +1944,12 @@ impl App {
         // Ctrl + mouse wheel zooms the page.
         let zd = ctx.input(|i| i.zoom_delta());
         if !std::mem::take(&mut self.over_graph) && zd != 1.0 {
+            let old = self.zoom;
             self.zoom = (self.zoom * zd).clamp(0.25, 4.0);
+            // Keep the spot under the pointer in place while zooming.
+            if let Some(m) = ctx.input(|i| i.pointer.hover_pos()) {
+                self.zoom_anchor = Some((self.zoom / old, m));
+            }
         }
     }
 }
