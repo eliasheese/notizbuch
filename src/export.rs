@@ -101,6 +101,7 @@ pub fn page_markdown(page: &Page) -> String {
             Body::Image { file, caption, .. } => s.push_str(&format!("![{}]({file})\n\n", if caption.is_empty() { "Bild" } else { caption })),
             Body::Graph { expr, .. } => s.push_str(&format!("[Graph: {expr}]\n\n")),
             Body::Chart { .. } => s.push_str("[Diagramm]\n\n"),
+            Body::Embed { .. } => s.push_str("[Eingebettete Seite]\n\n"),
         }
     }
     s
@@ -209,6 +210,7 @@ table{{border-collapse:collapse}}td,th{{border:1px solid #a6a6a6;padding:3px 6px
             Body::Image { file, caption, .. } => s.push_str(&format!("<p>[Bild: {}{}]</p>", esc(file), if caption.is_empty() { String::new() } else { format!(" – {}", esc(caption)) })),
             Body::Graph { expr, .. } => s.push_str(&format!("<p>[Graph: {}]</p>", esc(expr))),
             Body::Chart { .. } => s.push_str("<p>[Diagramm]</p>"),
+            Body::Embed { .. } => s.push_str("<p>[Eingebettete Seite]</p>"),
         }
     }
     s.push_str("</body></html>");
