@@ -3,7 +3,7 @@
 Eine lokale Notiz-App für den Mac, angelehnt an OneNote. Rust + egui, ohne Konto und ohne Server.
 
 <!-- fortschritt -->
-**Fortschritt:** 77 von 164 Aufgaben erledigt (46 %)
+**Fortschritt:** 78 von 164 Aufgaben erledigt (47 %)
 
 `██████████████░░░░░░░░░░░░░░░░`
 <!-- /fortschritt -->
