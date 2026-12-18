@@ -40,11 +40,9 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 ## Formeln, Rechnen, Graphen
 
 - **71** · M · Formeln nummerieren und darauf verweisen
-- **72** · S · Eigene Formel-Kürzel und gespeicherte Lieblingsformeln
 
 ## Organisation und Navigation
 
-- **74** · M ⭐ · Seiten, Abschnitte und Notizbücher per Ziehen sortieren und verschieben
 - **85** · L · Seite in eigenem Fenster öffnen
 
 ## Import, Export, Sicherung
@@ -61,13 +59,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **133** · M · Ribbon anpassbar und einklappbar, kompakte Werkzeugleiste als Alternative
 - **136** · M · Vollständige Bedienung per Tastatur (Fokusrahmen, Tab-Reihenfolge)
 - **137** · L · VoiceOver-Unterstützung prüfen und verbessern
-- **139** · S · Dock-Menü mit „Neue Seite“ und zuletzt geöffneten Seiten
-- **140** · M · Dateien aufs Dock-Symbol ziehen oder „Öffnen mit Notizbuch“
 - **142** · L · Sprache wählbar (Deutsch / Englisch)
-
-## Hilfe und Einstieg
-
-- **145** · S · Hinweise an Werkzeugen mit Tastenkürzel vereinheitlichen
 
 ## Neue Wünsche (18.12.2026)
 
@@ -147,7 +139,9 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **68** · M ⭐ · ~~Rechnen mit Variablen über mehrere Zeilen (a = 5, b = a·2)~~
 - **69** · M · ~~Einheiten umrechnen (z. B. 5 km in m)~~
 - **70** · M · ~~Einfache Gleichungen lösen (linear, quadratisch)~~
+- **72** · S · ~~Eigene Formel-Kürzel und gespeicherte Lieblingsformeln~~
 - **73** · M · ~~LaTeX-Text einfügen und automatisch als Formel erkennen~~
+- **74** · M ⭐ · ~~Seiten, Abschnitte und Notizbücher per Ziehen sortieren und verschieben~~
 - **75** · M ⭐ · ~~Schnellwechsler (⌘K oder ⌘O): Seite nach Namen suchen und öffnen~~
 - **76** · S ⭐ · ~~Zurück und Vor zwischen zuletzt besuchten Seiten (⌘[ und ⌘])~~
 - **77** · S ⭐ · ~~Favoriten / angeheftete Seiten~~
@@ -200,9 +194,12 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **134** · S · ~~Akzentfarbe aus den Systemeinstellungen übernehmen~~
 - **135** · S · ~~„Bewegung reduzieren“ und „Kontrast erhöhen“ beachten~~
 - **138** · M · ~~Menüleisten-Symbol oder globales Kürzel für eine schnelle Notiz~~
+- **139** · S · ~~Dock-Menü mit „Neue Seite“ und zuletzt geöffneten Seiten~~
+- **140** · M · ~~Dateien aufs Dock-Symbol ziehen oder „Öffnen mit Notizbuch“~~
 - **141** · M · ~~Links der Form notizbuch://Seite, um Seiten von außen zu öffnen~~
 - **143** · M · ~~Kurze Einführung beim ersten Start~~
 - **144** · S ⭐ · ~~Übersicht aller Tastenkürzel und Formel-Eingaben, durchsuchbar~~
+- **145** · S · ~~Hinweise an Werkzeugen mit Tastenkürzel vereinheitlichen~~
 - **146** · S · ~~Speicherstatus sichtbar anzeigen („Gespeichert“)~~
 - **147** · M ⭐ · ~~„Rückgängig“ auch für Verschieben und Löschen von Seiten und Abschnitten~~
 - **174** · L · ~~Word-, PowerPoint- und Excel-Dateien als „Ausdruck“ auf die Seite einfügen~~
