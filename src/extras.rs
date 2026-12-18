@@ -874,3 +874,27 @@ mod table_text_tests {
         assert!(paras_to_cells(&[Paragraph::new("nur ein Satz")]).is_none());
     }
 }
+
+impl App {
+    /// All #keywords of the library with the number of pages that use them, most used first.
+    pub fn all_hashtags(&self) -> Vec<(String, usize)> {
+        let mut count: std::collections::BTreeMap<String, usize> = Default::default();
+        for nb in &self.lib.notebooks {
+            for sec in &nb.sections {
+                for page in &sec.pages {
+                    let text = page.all_text();
+                    let mut seen: std::collections::BTreeSet<String> = Default::default();
+                    for (a, b) in crate::richtext::hashtag_ranges(&text) {
+                        seen.insert(text.chars().skip(a).take(b - a).collect::<String>().to_lowercase());
+                    }
+                    for t in seen {
+                        *count.entry(t).or_default() += 1;
+                    }
+                }
+            }
+        }
+        let mut v: Vec<_> = count.into_iter().collect();
+        v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        v
+    }
+}

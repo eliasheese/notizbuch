@@ -934,6 +934,18 @@ fn search_pane(app: &mut App, ui: &mut egui::Ui) {
                 }
             });
         }
+        let tags = app.all_hashtags();
+        if !tags.is_empty() {
+            ui.add_space(16.0);
+            ui.label(RichText::new("Schlagwörter").font(mac::font(11.0)).color(p.secondary));
+            ui.horizontal_wrapped(|ui| {
+                for (t, n) in tags.into_iter().take(60) {
+                    if mac::push_button(ui, &format!("{t} ({n})"), ButtonKind::Normal).clicked() {
+                        app.search = t;
+                    }
+                }
+            });
+        }
         return;
     }
     let hits = search_hits(app, &app.search, app.search_scope);
