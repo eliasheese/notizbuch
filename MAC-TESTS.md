@@ -14,3 +14,5 @@
 - [ ] VoiceOver (#137): ⌘F5 einschalten, durch Menüband, Seitenleiste und Seitenliste mit Ctrl+Option+Pfeil gehen: Knöpfe sagen ihren Namen („Fett“, „Neue Seite“ …), Abschnitte und Seiten nennen ihren Titel und ob sie gewählt sind; ein geschützter Abschnitt mit verborgenem Namen nennt nur „Geschützter Abschnitt“ (PR 343)
 
 - [ ] Trackpad (#130): Einstellungen › Trackpad „Mit zwei Fingern wischen: Zurück / Vor“ einschalten: ein deutliches Wischen mit zwei Fingern nach rechts geht eine Seite zurück, nach links vor; senkrechtes Scrollen löst es nicht aus. Standard ist aus. Zoomen um den Mauszeiger war schon bestätigt (PR 344)
+
+- [ ] Prüfliste: bitte `docs/PRUEFLISTE.md` durchgehen (Aufgaben 1 bis 5, nur mit Kopie der Daten) und Auffälliges melden
