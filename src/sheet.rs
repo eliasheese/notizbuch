@@ -778,6 +778,80 @@ pub fn shift_formula(f: &str, dr: isize, dc: isize) -> String {
     out
 }
 
+/// Functions with their notation and a short explanation, for the hints while typing.
+pub const HELP: &[(&str, &str, &str)] = &[
+    ("SUMME", "SUMME(Bereich)", "Zählt alle Zahlen zusammen"),
+    ("MITTELWERT", "MITTELWERT(Bereich)", "Durchschnitt der Zahlen"),
+    ("MIN", "MIN(Bereich)", "Kleinste Zahl"),
+    ("MAX", "MAX(Bereich)", "Größte Zahl"),
+    ("ANZAHL", "ANZAHL(Bereich)", "Wie viele Zahlen"),
+    ("ANZAHL2", "ANZAHL2(Bereich)", "Wie viele nicht leere Zellen"),
+    ("PRODUKT", "PRODUKT(Bereich)", "Zahlen miteinander malnehmen"),
+    ("MEDIAN", "MEDIAN(Bereich)", "Mittlerer Wert"),
+    ("STABW", "STABW(Bereich)", "Standardabweichung"),
+    ("VARIANZ", "VARIANZ(Bereich)", "Varianz"),
+    ("KGRÖSSTE", "KGRÖSSTE(Bereich; k)", "Die k-größte Zahl"),
+    ("KKLEINSTE", "KKLEINSTE(Bereich; k)", "Die k-kleinste Zahl"),
+    ("SUMMEWENN", "SUMMEWENN(Bereich; Kriterium; Summenbereich)", "Addiert, wo das Kriterium passt"),
+    ("ZÄHLENWENN", "ZÄHLENWENN(Bereich; Kriterium)", "Zählt, wo das Kriterium passt"),
+    ("MITTELWERTWENN", "MITTELWERTWENN(Bereich; Kriterium; Mittelbereich)", "Durchschnitt, wo das Kriterium passt"),
+    ("RUNDEN", "RUNDEN(Zahl; Stellen)", "Auf Stellen runden"),
+    ("AUFRUNDEN", "AUFRUNDEN(Zahl; Stellen)", "Nach oben runden"),
+    ("ABRUNDEN", "ABRUNDEN(Zahl; Stellen)", "Nach unten runden"),
+    ("GANZZAHL", "GANZZAHL(Zahl)", "Nachkommastellen abschneiden (abrunden)"),
+    ("ABS", "ABS(Zahl)", "Betrag ohne Vorzeichen"),
+    ("WURZEL", "WURZEL(Zahl)", "Quadratwurzel"),
+    ("POTENZ", "POTENZ(Basis; Exponent)", "Hochzahl"),
+    ("REST", "REST(Zahl; Teiler)", "Rest der Division"),
+    ("PI", "PI()", "Kreiszahl"),
+    ("EXP", "EXP(Zahl)", "e hoch Zahl"),
+    ("LN", "LN(Zahl)", "Natürlicher Logarithmus"),
+    ("LOG10", "LOG10(Zahl)", "Logarithmus zur Basis 10"),
+    ("SIN", "SIN(Winkel)", "Sinus (Bogenmaß)"),
+    ("COS", "COS(Winkel)", "Kosinus (Bogenmaß)"),
+    ("TAN", "TAN(Winkel)", "Tangens (Bogenmaß)"),
+    ("WENN", "WENN(Bedingung; dann; sonst)", "Wählt je nach Bedingung"),
+    ("UND", "UND(a; b; …)", "Wahr, wenn alles stimmt"),
+    ("ODER", "ODER(a; b; …)", "Wahr, wenn etwas stimmt"),
+    ("NICHT", "NICHT(a)", "Kehrt wahr und falsch um"),
+    ("WENNFEHLER", "WENNFEHLER(Wert; Ersatz)", "Ersatz, falls ein Fehler entsteht"),
+    ("LÄNGE", "LÄNGE(Text)", "Anzahl Zeichen"),
+    ("GROSS", "GROSS(Text)", "In Großbuchstaben"),
+    ("KLEIN", "KLEIN(Text)", "In Kleinbuchstaben"),
+    ("GLÄTTEN", "GLÄTTEN(Text)", "Überzählige Leerzeichen entfernen"),
+    ("LINKS", "LINKS(Text; n)", "Die ersten n Zeichen"),
+    ("RECHTS", "RECHTS(Text; n)", "Die letzten n Zeichen"),
+    ("TEIL", "TEIL(Text; Start; n)", "n Zeichen ab Start"),
+    ("VERKETTEN", "VERKETTEN(a; b; …)", "Texte aneinanderhängen"),
+    ("SVERWEIS", "SVERWEIS(Suche; Bereich; Spalte)", "Sucht in der ersten Spalte, liefert eine andere"),
+    ("INDEX", "INDEX(Bereich; Zeile; Spalte)", "Wert an einer Stelle des Bereichs"),
+    ("ZEILEN", "ZEILEN(Bereich)", "Anzahl Zeilen"),
+    ("SPALTEN", "SPALTEN(Bereich)", "Anzahl Spalten"),
+];
+
+/// Functions whose name starts with the letters typed at the end of `text` (a formula being written).
+pub fn hints(text: &str, cursor: usize) -> Option<(usize, Vec<&'static (&'static str, &'static str, &'static str)>)> {
+    if !text.starts_with('=') {
+        return None;
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let end = cursor.min(chars.len());
+    let mut start = end;
+    while start > 0 && (chars[start - 1].is_alphabetic() || chars[start - 1] == '.') {
+        start -= 1;
+    }
+    if start == end || start == 0 || chars.get(end) == Some(&'(') {
+        return None;
+    }
+    // A cell address such as A1 is no function name: the word has to start the name of a function.
+    let word: String = chars[start..end].iter().collect::<String>().to_uppercase();
+    if !matches!(chars[start - 1], '=' | '(' | ';' | ',' | '+' | '-' | '*' | '/' | '^' | '&' | '<' | '>' | ' ' | ':') {
+        return None;
+    }
+    let found: Vec<_> = HELP.iter().filter(|(n, _, _)| n.starts_with(&word) && *n != word).take(6).collect();
+    (!found.is_empty()).then_some((start, found))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -843,5 +917,17 @@ mod tests {
         assert_eq!(format_as("Text", 2), "Text");
         let t = table(&[&["2", "=$A$1*3"]]);
         assert_eq!(display(&t, 0, 1), "6");
+    }
+
+    #[test]
+    fn typing_hints() {
+        let (at, h) = hints("=SU", 3).unwrap();
+        assert_eq!(at, 1);
+        assert!(h.iter().any(|x| x.0 == "SUMME") && h.iter().any(|x| x.0 == "SUMMEWENN"));
+        assert!(hints("=SUMME(", 7).is_none());
+        assert!(hints("SU", 2).is_none());
+        assert!(hints("=A1+WE", 6).unwrap().1.iter().any(|x| x.0 == "WENN"));
+        assert!(hints("=ABC", 4).is_none());
+        assert!(HELP.iter().all(|(n, syn, _)| syn.starts_with(n)));
     }
 }
