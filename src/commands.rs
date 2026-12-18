@@ -105,6 +105,7 @@ pub enum Cmd {
     CopyImageText(u64),
     SaveImage(u64),
     OpenAttachment(u64),
+    QuickLook(u64),
     Replace(u64, usize, usize, usize, String),
     Learn(String),
     RenameNotebook(u64),
@@ -668,6 +669,15 @@ impl App {
             }
             Cmd::SaveImage(id) => self.save_image(id),
             Cmd::RotateImage(id) => self.rotate_image(id),
+            Cmd::QuickLook(id) => {
+                let file = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == id)).and_then(|c| match &c.body {
+                    Body::File { file, .. } => Some(file.clone()),
+                    _ => None,
+                });
+                if let Some(f) = file {
+                    self.quick_look(&f);
+                }
+            }
             Cmd::OpenAttachment(id) => {
                 let file = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == id)).and_then(|c| match &c.body {
                     Body::File { file, .. } => Some(file.clone()),
@@ -999,6 +1009,7 @@ impl App {
                 m.push(MItem::Sep);
             }
             Body::File { .. } => {
+                m.push(item("Schnellansicht (Leertaste)", Cmd::QuickLook(id)));
                 m.push(item("Datei öffnen", Cmd::OpenAttachment(id)));
                 m.push(MItem::Sep);
             }

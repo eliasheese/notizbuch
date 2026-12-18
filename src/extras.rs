@@ -388,6 +388,15 @@ impl App {
         }
     }
 
+    /// Quick look at an attachment (qlmanage shows the macOS preview window).
+    pub fn quick_look(&mut self, file: &str) {
+        let path = self.plain_path("dateien", file);
+        let shown = std::process::Command::new("qlmanage").arg("-p").arg(&path).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().is_ok();
+        if !shown {
+            self.status = "Die Schnellansicht ist nicht möglich".into();
+        }
+    }
+
     pub fn open_backups(&mut self) {
         let dir = self.data_dir.join("sicherungen");
         let _ = std::fs::create_dir_all(&dir);
