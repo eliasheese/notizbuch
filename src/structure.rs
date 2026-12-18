@@ -75,6 +75,18 @@ fn section_at(lib: &Library, id: u64) -> Option<(usize, usize)> {
 
 impl App {
     /// Vor jedem Verschieben oder Löschen aufrufen.
+    /// Keeps the shown page as a step for ⌘Z; for changes that commands make outside the drawing.
+    pub fn push_page_undo(&mut self) {
+        if let Some(p) = self.cur_page().cloned() {
+            self.undo.push(p);
+            self.edits += 1;
+            self.redo.clear();
+            if self.undo.len() > 200 {
+                self.undo.remove(0);
+            }
+        }
+    }
+
     pub fn remember(&mut self, what: &'static str) {
         self.moves.push(Undo { before: arrangement(&self.lib), seq: self.edits, what });
         if self.moves.len() > 50 {

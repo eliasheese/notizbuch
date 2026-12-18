@@ -487,6 +487,17 @@ mod imp {
         }
     }
 
+    /// A short tap on the trackpad, as when something snaps into place.
+    pub fn haptic_align() {
+        unsafe {
+            let performer: *mut AnyObject = msg_send![class!(NSHapticFeedbackManager), defaultPerformer];
+            if !performer.is_null() {
+                // Pattern 1: alignment; time 1: now.
+                let _: () = msg_send![performer, performFeedbackPattern: 1isize, performanceTime: 1usize];
+            }
+        }
+    }
+
     /// Opens the print panel for a PDF file.
     pub fn print_pdf(path: &Path) {
         *PRINT.lock().unwrap() = Some(path.to_path_buf());
@@ -725,6 +736,7 @@ mod other {
         vec![]
     }
     pub fn print_pdf(_: &Path) {}
+    pub fn haptic_align() {}
     pub fn spell(_: &str) -> Vec<(usize, usize)> {
         vec![]
     }

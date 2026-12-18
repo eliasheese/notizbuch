@@ -241,7 +241,15 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
                             app.group.clear();
                         }
                     }
-                    app.selected = None;
+                    // Handles of a selected picture stick out of it: pressing them keeps the selection.
+                    let on_picture = app.selected.is_some_and(|s| {
+                        page.items.iter().any(|c| {
+                            c.id == s && matches!(c.body, Body::Image { h, .. } if Rect::from_min_size(origin + vec2(c.x, c.y) * z, vec2(c.w, h) * z).expand(34.0).contains(p))
+                        })
+                    });
+                    if !on_picture {
+                        app.selected = None;
+                    }
                     if app.tool == Tool::Type {
                         app.sel_strokes.clear();
                     }
@@ -492,6 +500,10 @@ fn ctx_focus(ui: &Ui, id: Id) {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// Standard guides of the page: left edge of the writing position (under the title) and top margins.
+const STD_GUIDE_X: f32 = 48.0;
+const STD_GUIDES_Y: [f32; 2] = [24.0, 104.0];
+
 fn container(
     app: &mut App,
     ui: &mut Ui,
@@ -597,9 +609,22 @@ fn container(
         let (before_x, before_y) = (cont.x, cont.y);
         let me_w = cont.w;
         let me_h = app.heights.get(&cont.id).copied().unwrap_or(30.0);
-        let near = 6.0 / z;
-        let mut best_x: Option<(f32, f32)> = None;
-        let mut best_y: Option<(f32, f32)> = None;
+        let near = 7.0 / z;
+        // (position of the container, line it snapped to, distance)
+        let mut best_x: Option<(f32, f32, f32)> = None;
+        let mut best_y: Option<(f32, f32, f32)> = None;
+        let mut try_x = |mine: f32, off: f32, line: f32| {
+            let dist = (mine - line).abs();
+            if dist < near && best_x.map_or(true, |b| dist < b.2) {
+                best_x = Some((line - off, line, dist));
+            }
+        };
+        let mut try_y_list: Vec<(f32, f32, f32)> = vec![];
+        // Standard guides: where text starts under the title, and the top margin.
+        try_x(raw.x, 0.0, STD_GUIDE_X);
+        for line in STD_GUIDES_Y {
+            try_y_list.push((raw.y, 0.0, line));
+        }
         if !ui.input(|i| i.modifiers.alt) {
             for &(id, ox, oy, ow, oh) in &app.snap_rects {
                 if id == cont.id || app.group.contains(&id) {
@@ -608,29 +633,48 @@ fn container(
                 // Left, middle and right edges of mine against those of the other.
                 for (mine, off) in [(raw.x, 0.0), (raw.x + me_w / 2.0, me_w / 2.0), (raw.x + me_w, me_w)] {
                     for line in [ox, ox + ow / 2.0, ox + ow] {
-                        let dist = (mine - line).abs();
-                        if dist < near && best_x.map_or(true, |b| dist < (raw.x - b.0 + b.1).abs()) {
-                            best_x = Some((line - off, line));
-                        }
+                        try_x(mine, off, line);
                     }
                 }
                 for (mine, off) in [(raw.y, 0.0), (raw.y + me_h / 2.0, me_h / 2.0), (raw.y + me_h, me_h)] {
                     for line in [oy, oy + oh / 2.0, oy + oh] {
-                        let dist = (mine - line).abs();
-                        if dist < near && best_y.map_or(true, |b| dist < (raw.y - b.0 + b.1).abs()) {
-                            best_y = Some((line - off, line));
-                        }
+                        try_y_list.push((mine, off, line));
                     }
                 }
+            }
+        } else {
+            best_x = None;
+            try_y_list.clear();
+        }
+        for (mine, off, line) in try_y_list {
+            let dist = (mine - line).abs();
+            if dist < near && best_y.map_or(true, |b| dist < b.2) {
+                best_y = Some((line - off, line, dist));
             }
         }
         cont.x = best_x.map_or(raw.x, |b| b.0).max(0.0);
         cont.y = best_y.map_or(raw.y, |b| b.0).max(0.0);
+        // A tap on the trackpad when a new line is caught.
+        let snap_id = Id::new(("snap_last", cont.id));
+        let now_snap = (best_x.map(|b| b.1.round() as i32), best_y.map(|b| b.1.round() as i32));
+        let last: (Option<i32>, Option<i32>) = ui.data(|x| x.get_temp(snap_id)).unwrap_or((None, None));
+        if now_snap != last && (now_snap.0.is_some() && now_snap.0 != last.0 || now_snap.1.is_some() && now_snap.1 != last.1) {
+            crate::macos::haptic_align();
+        }
+        ui.data_mut(|x| x.insert_temp(snap_id, now_snap));
+        // Guides: the standard ones stay faintly visible while dragging, caught ones are drawn firmly.
+        let guide = |vertical: bool, line: f32, strong: bool| {
+            let col = style::accent().gamma_multiply(if strong { 0.9 } else { 0.28 });
+            let (a, b) = if vertical { (origin + vec2(line, 0.0) * z, origin + vec2(line, 6000.0) * z) } else { (origin + vec2(0.0, line) * z, origin + vec2(6000.0, line) * z) };
+            painter.extend(Shape::dashed_line(&[a, b], EStroke::new(if strong { 1.5 } else { 1.0 }, col), 5.0, 4.0));
+        };
+        guide(true, STD_GUIDE_X, best_x.is_some_and(|b| b.1 == STD_GUIDE_X));
+        for line in STD_GUIDES_Y {
+            guide(false, line, best_y.is_some_and(|b| b.1 == line));
+        }
         for (v, vertical) in [(best_x, true), (best_y, false)] {
-            if let Some((_, line)) = v {
-                let a = if vertical { origin + vec2(line, -2000.0) * z } else { origin + vec2(-2000.0, line) * z };
-                let b = if vertical { origin + vec2(line, 20000.0) * z } else { origin + vec2(20000.0, line) * z };
-                painter.extend(Shape::dashed_line(&[a, b], EStroke::new(1.0, style::accent().gamma_multiply(0.8)), 5.0, 4.0));
+            if let Some((_, line, _)) = v {
+                guide(vertical, line, true);
             }
         }
         let d = vec2(cont.x - before_x, cont.y - before_y);
@@ -682,7 +726,12 @@ fn container(
                 painter.rect_filled(Rect::from_center_size(at, vec2(8.0, 8.0)), 2.0, Color32::WHITE);
                 painter.rect_stroke(Rect::from_center_size(at, vec2(8.0, 8.0)), 2.0, EStroke::new(1.5, acc));
                 if r.hovered() || r.dragged() {
-                    ui.ctx().set_cursor_icon(CursorIcon::ResizeNeSw);
+                    ui.ctx().set_cursor_icon(match k {
+                        0 | 4 => CursorIcon::ResizeNwSe,
+                        2 | 6 => CursorIcon::ResizeNeSw,
+                        1 | 5 => CursorIcon::ResizeVertical,
+                        _ => CursorIcon::ResizeHorizontal,
+                    });
                 }
                 if r.dragged() {
                     let d = r.drag_delta();

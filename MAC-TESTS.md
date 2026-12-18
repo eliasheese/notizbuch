@@ -8,14 +8,8 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 (Alles bisher Gemergte ist am Mac bestätigt. Neue Einträge kommen mit den nächsten Änderungen.)
 
-## Notizfeld-Hintergrund im Dunkelmodus
-- [ ] Notizfeld mit Hintergrundfarbe im Dunkelmodus: Farbe ist gedimmt, Text bleibt gut lesbar; im Hellmodus unverändert (#105)
-
-## Bild skalieren und drehen
-- [ ] Bild anklicken: acht Anfasser an Ecken und Seiten skalieren proportional (die gegenüberliegende Seite bleibt stehen), der Punkt über dem Bild dreht es frei (⇧ rastet in 15°-Schritten ein); Drehung und Größe bleiben nach Neustart; „Drehen“ im Reiter Bild dreht weiter um 90° (#53)
-
-## Hilfslinien und Einrasten
-- [ ] Notizfeld am Griff ziehen: nahe an Kanten oder Mitten anderer Felder rastet es ein, eine gestrichelte blaue Hilfslinie erscheint; mit gedrückter ⌥-Taste rastet nichts ein; Gruppenauswahl bewegt sich weiter gemeinsam (#103)
-
-## Schnellansicht für Anhänge
-- [ ] Angehängte Datei (PDF, Bild, Office) anklicken, Leertaste: Quick-Look-Fenster zeigt die Datei, Leertaste oder Esc schließt es; auch per Rechtsklick auf den Griff › „Schnellansicht“; bei geschützten Abschnitten klappt es ebenso (#57, teilweise: keine Vorschau direkt auf der Seite)
+## Rückgängig, Bild-Anfasser, Einrasten
+- [ ] Notizfeld-Hintergrund und Rahmen ändern, dann ⌘Z: die Änderung geht zurück, ⇧⌘Z stellt sie wieder her; ebenso nach Bild drehen, zuschneiden, Größe ändern (#105)
+- [ ] Bild anklicken: Ziehen an den acht Anfassern ändert die Größe (die gegenüberliegende Seite bleibt stehen), die Mauszeiger zeigen die richtige Diagonale (oben links ↘, oben rechts ↙); der Punkt darüber dreht; ⌘Z macht es rückgängig (#53)
+- [ ] Notizfeld am Griff ziehen: beim Einrasten an Kanten oder Mitten anderer Felder erscheint eine blaue Hilfslinie und der Trackpad-Motor „klickt“; ⌥ schaltet es ab (#103)
+- [ ] Standard-Hilfslinien: Beim Ziehen eines Notizfelds stehen blasse Linien links (Schreibposition unter dem Titel) und oben (Seitenrand und unter dem Titel); das Feld rastet daran ein (#246)

@@ -624,6 +624,7 @@ impl App {
                 }
             }
             Cmd::CardFill(id, col) => {
+                self.push_page_undo();
                 if let Some(p) = self.cur_page_mut() {
                     let l = p.looks.entry(id).or_default();
                     l.fill = col;
@@ -633,6 +634,7 @@ impl App {
                 }
             }
             Cmd::CardBorder(id) => {
+                self.push_page_undo();
                 if let Some(p) = self.cur_page_mut() {
                     let l = p.looks.entry(id).or_default();
                     l.border = !l.border;
