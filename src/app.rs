@@ -958,6 +958,11 @@ impl App {
 
     /// A new page in the first notebook's "Schnelle Notizen" section.
     pub fn quick_note(&mut self) {
+        self.quick_note_with("");
+    }
+
+    /// A new page in "Schnelle Notizen"; `text` (e.g. from the clipboard) is its first note.
+    pub fn quick_note_with(&mut self, text: &str) {
         self.clamp_nav();
         let nb = self.lib.notebooks.iter().position(|n| !n.archived).unwrap_or(0);
         let si = match self.lib.notebooks[nb].sections.iter().position(|s| s.name == "Schnelle Notizen" && !self.is_locked(s.id)) {
@@ -973,9 +978,10 @@ impl App {
         self.focus_title = false;
         let cid = self.lib.new_id();
         if let Some(p) = self.cur_page_mut() {
-            p.items.push(Container { id: cid, x: 48.0, y: 140.0, w: 480.0, body: Body::Text { paras: vec![Paragraph::new("")] } });
+            let paras: Vec<Paragraph> = if text.is_empty() { vec![Paragraph::new("")] } else { text.lines().take(2000).map(Paragraph::new).collect() };
+            p.items.push(Container { id: cid, x: 48.0, y: 140.0, w: 480.0, body: Body::Text { paras } });
         }
-        self.want_focus = Some(FocusReq { cid, para: 0, cursor: Some(0) });
+        self.want_focus = Some(FocusReq { cid, para: 0, cursor: Some(text.lines().next().map_or(0, |l| l.chars().count())) });
     }
 
     pub fn delete_page(&mut self, n: usize, s: usize, p: usize) {

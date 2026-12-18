@@ -115,6 +115,8 @@ pub enum Cmd {
     CardBack(u64),
     Ruler,
     Protractor,
+    /// A new quick note with the text of the clipboard.
+    ClipNote,
     /// 0 = UPPER, 1 = lower, 2 = Each Word.
     Case(u8),
     /// Section id, notebook id, position there (dropped by dragging).
@@ -270,6 +272,7 @@ impl App {
             item("Abschnitt duplizieren", Cmd::DuplicateSection(self.cur_section().map(|s| s.id).unwrap_or(0))),
             item("Notizbuch duplizieren", Cmd::DuplicateNotebook(self.lib.notebooks.get(self.nb).map(|n| n.id).unwrap_or(0))),
             keyed("Schnelle Notiz", Cmd::QuickNote, "n", CMD | CTRL),
+            item("Zwischenablage als Notiz", Cmd::ClipNote),
             MItem::Sep,
             item("PDF als Ausdruck einfügen …", Cmd::ImportPdf),
             item("CSV als Tabelle einfügen …", Cmd::ImportCsv),
@@ -579,6 +582,13 @@ impl App {
             Cmd::QuickNote => {
                 macos::activate();
                 self.quick_note()
+            }
+            Cmd::ClipNote => {
+                macos::activate();
+                match macos::clipboard_string().filter(|t| !t.trim().is_empty()) {
+                    Some(t) => self.quick_note_with(&t),
+                    None => self.status = "Die Zwischenablage enthält keinen Text".into(),
+                }
             }
             Cmd::ImportPdf => self.import_pdf(),
             Cmd::ImportBackup => crate::export::restore_backup(self),
