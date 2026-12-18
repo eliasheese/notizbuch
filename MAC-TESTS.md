@@ -16,3 +16,5 @@
 - [ ] Trackpad (#130): Einstellungen › Trackpad „Mit zwei Fingern wischen: Zurück / Vor“ einschalten: ein deutliches Wischen mit zwei Fingern nach rechts geht eine Seite zurück, nach links vor; senkrechtes Scrollen löst es nicht aus. Standard ist aus. Zoomen um den Mauszeiger war schon bestätigt (PR 344)
 
 - [ ] Prüfliste: bitte `docs/PRUEFLISTE.md` durchgehen (Aufgaben 1 bis 5, nur mit Kopie der Daten) und Auffälliges melden
+
+- [ ] Start/Hänger: App öffnet sich wieder und reagiert auf Mausklicks und Tab (Fehler aus PR 342 behoben, PR 346)

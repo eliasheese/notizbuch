@@ -2288,13 +2288,16 @@ impl eframe::App for App {
 
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         // Tab (or arrows in menus) turns the focus ring on, a click turns it off again.
-        ctx.input(|i| {
-            let tab = i.events.iter().any(|e| matches!(e, egui::Event::Key { key: Key::Tab, pressed: true, .. }));
-            let click = i.events.iter().any(|e| matches!(e, egui::Event::PointerButton { pressed: true, .. }));
-            if tab || click {
-                ctx.data_mut(|d| d.insert_temp(egui::Id::new("kbd_nav"), tab && !click));
-            }
+        let (tab, click) = ctx.input(|i| {
+            (
+                i.events.iter().any(|e| matches!(e, egui::Event::Key { key: Key::Tab, pressed: true, .. })),
+                i.events.iter().any(|e| matches!(e, egui::Event::PointerButton { pressed: true, .. })),
+            )
         });
+        if tab || click {
+            // Not inside ctx.input(…): the context is locked there and writing data would wait for itself forever.
+            ctx.data_mut(|d| d.insert_temp(egui::Id::new("kbd_nav"), tab && !click));
+        }
         // Stürzt ein Bild ab, wird vorher noch eine Kopie des Stands geschrieben.
         let shown = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.show_frame(ctx, frame)));
         if let Err(panic) = shown {

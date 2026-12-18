@@ -1683,3 +1683,19 @@ mod tip_tests {
         assert!(bad.is_empty(), "Kürzel im Tooltip ohne Menüeintrag: {bad:#?}");
     }
 }
+
+#[cfg(test)]
+mod lock_tests {
+    /// Writing context data from inside `ctx.input(…)` waits for itself forever; the code must read first and write after.
+    #[test]
+    fn data_written_after_input_does_not_hang() {
+        let ctx = eframe::egui::Context::default();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let click = ctx.input(|i| i.events.iter().any(|e| matches!(e, eframe::egui::Event::PointerButton { pressed: true, .. })));
+            ctx.data_mut(|d| d.insert_temp(eframe::egui::Id::new("x"), click));
+            let _ = tx.send(());
+        });
+        assert!(rx.recv_timeout(std::time::Duration::from_secs(5)).is_ok());
+    }
+}
