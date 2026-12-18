@@ -38,3 +38,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Seiteneigenschaften
 - [ ] Einfügen › „Seiteneigenschaften …“: Name/Wert-Paare (z. B. Status: offen) anlegen; sie stehen als kleine Kapseln unter dem Titel, Klick darauf öffnet das Fenster wieder; die Suche findet sie mit „eig:status=offen“ oder „eig:status“; bleiben nach Neustart (#182)
+
+## Mehrere Seiten auswählen
+- [ ] In der Seitenliste ⌘-Klick auf weitere Seiten (oder ⇧-Klick für einen Bereich): ausgewählte Seiten sind blau hinterlegt; Rechtsklick auf eine davon bietet „Verschieben nach“, „Favoriten ein/aus“ und „N Seiten löschen“ für alle; normaler Klick hebt die Auswahl auf; geschützte Abschnitte bleiben geschützt (nichts landet unverschlüsselt dort) (#78)

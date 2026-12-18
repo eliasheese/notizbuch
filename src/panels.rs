@@ -661,6 +661,9 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                     sel_rect = Some(r);
                 }
                 mac::row_hover(ui, &resp, r, on);
+                if app.page_sel.contains(&pg.id) {
+                    ui.painter().rect_filled(r, 8.0, p.accent.gamma_multiply(0.22));
+                }
                 let sel = mac::anim(ui.ctx(), Id::new(("pgsel", pg.id)), on, 0.22);
                 let indent = 10.0 + level as f32 * 14.0;
                 let title_col = mac::mix_col(p.label, p.on_accent, sel);
@@ -693,10 +696,41 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                 if resp.clicked() || resp.secondary_clicked() {
                     app.list_focus = crate::structure::ListFocus::Page;
                 }
-                if resp.clicked() && act.is_none() {
+                let mods = ui.input(|i| i.modifiers);
+                if resp.clicked() && (mods.command || mods.shift) {
+                    // ⌘ adds or removes a page, ⇧ takes everything between the shown page and this one.
+                    let id = sec.pages[pi].id;
+                    if mods.shift {
+                        let (a, b) = (app.page.min(pi), app.page.max(pi));
+                        app.page_sel = sec.pages[a..=b].iter().map(|x| x.id).collect();
+                    } else {
+                        if app.page_sel.is_empty() {
+                            app.page_sel.push(sec.pages[app.page.min(sec.pages.len() - 1)].id);
+                        }
+                        if let Some(k) = app.page_sel.iter().position(|x| *x == id) {
+                            app.page_sel.remove(k);
+                        } else {
+                            app.page_sel.push(id);
+                        }
+                    }
+                } else if resp.clicked() && act.is_none() {
+                    app.page_sel.clear();
                     act = Some(("open", pi));
                 }
-                if resp.secondary_clicked() {
+                if resp.secondary_clicked() && app.page_sel.len() > 1 && app.page_sel.contains(&sec.pages[pi].id) {
+                    use crate::commands::Cmd;
+                    use crate::macos::{item, MItem};
+                    let ids = app.page_sel.clone();
+                    let n = ids.len();
+                    let moves = targets.iter().map(|(tn, ts, name)| item(name.clone(), Cmd::PagesMoveTo(ids.clone(), app.lib.notebooks[*tn].sections[*ts].id))).collect();
+                    crate::macos::popup(vec![
+                        MItem::Label(format!("{n} Seiten ausgewählt")),
+                        MItem::Sub("Verschieben nach".into(), moves),
+                        item("Favoriten ein/aus", Cmd::PagesFavorite(ids.clone())),
+                        MItem::Sep,
+                        item(format!("{n} Seiten löschen"), Cmd::PagesDelete(ids)),
+                    ]);
+                } else if resp.secondary_clicked() {
                     use crate::commands::Cmd;
                     use crate::macos::{item, MItem};
                     let id = sec.pages[pi].id;
