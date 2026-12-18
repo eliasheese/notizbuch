@@ -279,6 +279,8 @@ const TABLE: &[(&str, &str)] = &[
     ("Notizbücher", "Notebooks"),
     ("Seiten", "Pages"),
     ("Suchen", "Search"),
+    ("Farbe", "Color"),
+    ("Keine Farbe", "No Color"),
     ("An Fensterbreite anpassen", "Zoom to Fit Width"),
     ("Inhaltsverzeichnis des Abschnitts", "Table of Contents of Section"),
     ("Bildkorrektur", "Adjust Image"),

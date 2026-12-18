@@ -704,6 +704,12 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                 } else {
                     clip.text(pos2(r.left() + tx, r.center().y), Align2::LEFT_CENTER, title, font, tcol);
                 }
+                if pg.mark > 0 {
+                    // A thin bar in the page's colour at the left edge.
+                    if let Some((_, c)) = crate::model::PAGE_COLORS.get(pg.mark as usize - 1) {
+                        ui.painter().rect_filled(Rect::from_min_size(pos2(r.left() + 2.0, r.top() + 6.0), vec2(3.0, r.height() - 12.0)), 1.5, Color32::from_rgb(c[0], c[1], c[2]));
+                    }
+                }
                 if pg.favorite {
                     ui.painter().text(pos2(r.right() - 8.0, r.top() + 8.0), Align2::RIGHT_TOP, "★", mac::font(12.0), mac::mix_col(p.secondary, p.on_accent, sel));
                 }
@@ -771,6 +777,12 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                         item("In der geöffneten Seite einbetten", Cmd::EmbedPage(id)),
                         item(if app.lib.settings.start_page == Some(id) { "Nicht mehr als Startseite" } else { "Als Startseite festlegen" }, Cmd::StartPage(id)),
                         item(if sec.pages[pi].favorite { "Aus Favoriten entfernen" } else { "Zu Favoriten hinzufügen" }, Cmd::PageFavorite(id)),
+                        MItem::Sub("Farbe".into(), {
+                            let mut v: Vec<MItem> = crate::model::PAGE_COLORS.iter().enumerate().map(|(i, (n, _))| item(*n, Cmd::PageMark(id, i as u8 + 1))).collect();
+                            v.push(MItem::Sep);
+                            v.push(item("Keine Farbe", Cmd::PageMark(id, 0)));
+                            v
+                        }),
                         MItem::Sub("Symbol".into(), {
                             let mut v: Vec<MItem> = ["📌", "⭐", "💡", "📖", "✅", "📅", "🔬", "🧮", "🎯", "❤️", "🔒", "🏠"].iter().map(|e| item(&format!("{e}"), Cmd::PageIcon(id, e.to_string()))).collect();
                             v.push(MItem::Sep);

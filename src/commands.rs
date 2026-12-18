@@ -185,6 +185,8 @@ pub enum Cmd {
     Back,
     Forward,
     PageFavorite(u64),
+    /// Colour mark of a page: 0 = none, else index + 1 into `PAGE_COLORS`.
+    PageMark(u64, u8),
     PageIcon(u64, String),
     StartPage(u64),
     ThisWeek,
@@ -1033,6 +1035,11 @@ impl App {
             Cmd::Back => self.navigate(true),
             Cmd::Forward => self.navigate(false),
             Cmd::PageFavorite(id) => self.toggle_favorite(id),
+            Cmd::PageMark(id, m) => {
+                if let Some((n, s, p)) = self.lib.find_page(id) {
+                    self.lib.notebooks[n].sections[s].pages[p].mark = m;
+                }
+            }
             Cmd::PageIcon(id, s) => self.set_page_icon(id, &s),
             Cmd::StartPage(id) => {
                 let on = self.lib.settings.start_page != Some(id);

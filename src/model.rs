@@ -647,6 +647,9 @@ pub struct Page {
     pub collapsed: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub favorite: bool,
+    /// A colour mark of the page in the list (index into `PAGE_COLORS` + 1, 0 = none).
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub mark: u8,
     /// A symbol or emoji shown in front of the title in the lists.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub icon: String,
@@ -752,6 +755,7 @@ impl Page {
             collapsed: false,
             favorite: false,
             icon: String::new(),
+            mark: 0,
             items: vec![],
             strokes: vec![],
             ink_text: String::new(),
@@ -1427,3 +1431,18 @@ mod merge_tests {
         assert_eq!(st.span(1, 0), None);
     }
 }
+
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
+}
+
+/// The colours a page can be marked with in the page list.
+pub const PAGE_COLORS: [(&str, [u8; 3]); 7] = [
+    ("Rot", [0xE5, 0x4B, 0x4B]),
+    ("Orange", [0xF2, 0x8C, 0x28]),
+    ("Gelb", [0xF2, 0xC9, 0x4C]),
+    ("Grün", [0x4C, 0xB0, 0x5C]),
+    ("Blau", [0x3B, 0x82, 0xF6]),
+    ("Violett", [0x9B, 0x6B, 0xDB]),
+    ("Grau", [0x8E, 0x8E, 0x93]),
+];
