@@ -164,18 +164,59 @@ pub fn pdf(img: &image::RgbImage, bg: [u8; 3]) -> Vec<u8> {
     pdf_pages(&[(img, bg)])
 }
 
+/// How the sheets look: sideways, margin in points, page numbers at the foot, text in the header.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PdfOpts {
+    pub landscape: bool,
+    pub margin: f32,
+    pub numbers: bool,
+    pub header: Option<String>,
+}
+
+impl Default for PdfOpts {
+    fn default() -> Self {
+        PdfOpts { landscape: false, margin: 28.0, numbers: false, header: None }
+    }
+}
+
+/// Text for a PDF string in the standard font: Latin-1 letters stay, the rest becomes „?“.
+fn pdf_text(s: &str) -> String {
+    let mut out = String::new();
+    for ch in s.chars() {
+        match ch {
+            '(' | ')' | '\\' => {
+                out.push('\\');
+                out.push(ch);
+            }
+            c if (c as u32) < 0x20 => out.push(' '),
+            c if (c as u32) < 0x7f => out.push(c),
+            c if (0xA0..=0xFF).contains(&(c as u32)) => out.push_str(&format!("\\{:03o}", c as u32)),
+            _ => out.push('?'),
+        }
+    }
+    out
+}
+
 /// Wie `pdf`, für mehrere Seiten hintereinander; jede beginnt auf einem neuen Blatt.
 pub fn pdf_pages(pictures: &[(&image::RgbImage, [u8; 3])]) -> Vec<u8> {
-    const A4: (f32, f32) = (595.0, 842.0);
-    const MARGIN: f32 = 28.0;
-    let scale_for = |w: u32| ((A4.0 - 2.0 * MARGIN) / w as f32).min(0.75 / SCALE);
+    pdf_pages_with(pictures, &PdfOpts::default())
+}
+
+pub fn pdf_pages_with(pictures: &[(&image::RgbImage, [u8; 3])], opts: &PdfOpts) -> Vec<u8> {
+    let a4: (f32, f32) = if opts.landscape { (842.0, 595.0) } else { (595.0, 842.0) };
+    // Header and foot need room of their own.
+    let margin_top = opts.margin + if opts.header.is_some() { 16.0 } else { 0.0 };
+    let margin_bottom = opts.margin + if opts.numbers { 16.0 } else { 0.0 };
+    let (margin_side, margin_sum) = (opts.margin, margin_top + margin_bottom);
+    let (aw, ah) = a4;
+    let scale_for = |w: u32| ((aw - 2.0 * margin_side) / w as f32).min(0.75 / SCALE);
     // Ein Blatt: Bild, Hintergrund, oberer und unterer Rand im Bild.
     let mut sheets: Vec<(&image::RgbImage, [u8; 3], u32, u32)> = vec![];
     for &(img, bg) in pictures {
         let (w, h) = (img.width(), img.height());
         // Points per pixel: the page fills the sheet's width, but is never enlarged.
         let k = scale_for(w);
-        let sheet = ((A4.1 - 2.0 * MARGIN) / k) as u32;
+        let sheet = ((ah - margin_sum) / k) as u32;
         let mut cuts = vec![0u32];
         while cuts[cuts.len() - 1] + sheet < h {
             let from = cuts[cuts.len() - 1];
@@ -202,6 +243,7 @@ pub fn pdf_pages(pictures: &[(&image::RgbImage, [u8; 3])]) -> Vec<u8> {
         out.extend(b"endobj\n");
     };
     object(&mut out, &mut offsets, "<< /Type /Catalog /Pages 2 0 R >>".into(), None);
+    let font_obj = 3 + n * 3;
     let kids: String = (0..n).map(|i| format!("{} 0 R ", 3 + i * 3)).collect();
     object(&mut out, &mut offsets, format!("<< /Type /Pages /Count {n} /Kids [ {kids}] >>"), None);
     for (i, &(img, bg, top, end)) in sheets.iter().enumerate() {
@@ -211,13 +253,22 @@ pub fn pdf_pages(pictures: &[(&image::RgbImage, [u8; 3])]) -> Vec<u8> {
         let mut jpg = vec![];
         let _ = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg, 92).encode_image(&slice);
         let base = 3 + i * 3;
-        object(&mut out, &mut offsets, format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources << /XObject << /I {} 0 R >> >> /Contents {} 0 R >>", A4.0, A4.1, base + 2, base + 1), None);
+        object(&mut out, &mut offsets, format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources << /XObject << /I {} 0 R >> /Font << /F1 {font_obj} 0 R >> >> /Contents {} 0 R >>", aw, ah, base + 2, base + 1), None);
         let (dw, dh) = (w as f32 * k, part as f32 * k);
         let [r, g, b] = bg.map(|c| c as f32 / 255.0);
-        let draw = format!("{r:.3} {g:.3} {b:.3} rg 0 0 {} {} re f q {dw:.2} 0 0 {dh:.2} {:.2} {:.2} cm /I Do Q", A4.0, A4.1, (A4.0 - dw) / 2.0, A4.1 - MARGIN - dh);
+        let mut draw = format!("{r:.3} {g:.3} {b:.3} rg 0 0 {aw} {ah} re f q {dw:.2} 0 0 {dh:.2} {:.2} {:.2} cm /I Do Q", (aw - dw) / 2.0, ah - margin_top - dh);
+        // Text in grey, in the standard font.
+        if let Some(h) = &opts.header {
+            draw.push_str(&format!(" BT /F1 9 Tf 0.45 0.45 0.45 rg {margin_side:.1} {:.1} Td ({}) Tj ET", ah - opts.margin - 6.0, pdf_text(h)));
+        }
+        if opts.numbers {
+            let label = format!("Seite {} von {n}", i + 1);
+            draw.push_str(&format!(" BT /F1 9 Tf 0.45 0.45 0.45 rg {:.1} {:.1} Td ({}) Tj ET", aw / 2.0 - 28.0, opts.margin - 2.0, pdf_text(&label)));
+        }
         object(&mut out, &mut offsets, format!("<< /Length {} >>", draw.len()), Some(draw.as_bytes()));
         object(&mut out, &mut offsets, format!("<< /Type /XObject /Subtype /Image /Width {w} /Height {part} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>", jpg.len()), Some(&jpg));
     }
+    object(&mut out, &mut offsets, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into(), None);
     let xref = out.len();
     out.extend(format!("xref\n0 {}\n0000000000 65535 f \n", offsets.len() + 1).bytes());
     for o in &offsets {
@@ -225,4 +276,22 @@ pub fn pdf_pages(pictures: &[(&image::RgbImage, [u8; 3])]) -> Vec<u8> {
     }
     out.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", offsets.len() + 1).bytes());
     out
+}
+
+#[cfg(test)]
+mod print_tests {
+    use super::*;
+    #[test]
+    fn pdf_options() {
+        let img = image::RgbImage::from_pixel(400, 300, image::Rgb([255, 255, 255]));
+        let plain = pdf_pages_with(&[(&img, [255, 255, 255])], &PdfOpts::default());
+        assert!(String::from_utf8_lossy(&plain).contains("/MediaBox [0 0 595 842]"));
+        let o = PdfOpts { landscape: true, margin: 14.0, numbers: true, header: Some("Übung (1)".into()) };
+        let s = pdf_pages_with(&[(&img, [255, 255, 255])], &o);
+        let t = String::from_utf8_lossy(&s);
+        assert!(t.contains("/MediaBox [0 0 842 595]"));
+        assert!(t.contains("Seite 1 von 1"));
+        assert!(t.contains("(\\334bung \\(1\\))"));
+        assert!(t.contains("/BaseFont /Helvetica"));
+    }
 }
