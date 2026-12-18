@@ -905,6 +905,9 @@ pub struct Settings {
     /// Saved formulas (LaTeX) to insert again.
     #[serde(default)]
     pub fav_formulas: Vec<String>,
+    /// Plugins that the user allowed to run.
+    #[serde(default)]
+    pub trusted_plugins: Vec<String>,
     /// The ribbon is folded away; only the tabs stay.
     #[serde(default)]
     pub ribbon_folded: bool,
@@ -1010,6 +1013,7 @@ impl Default for Settings {
             print_header: false,
             fav_formulas: vec![],
             ribbon_folded: false,
+            trusted_plugins: vec![],
             spellcheck: true,
             auto_lists: true,
             auto_calc: true,

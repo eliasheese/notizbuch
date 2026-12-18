@@ -283,6 +283,7 @@ pub struct App {
     pub pending_cmd: Option<crate::commands::Cmd>,
     /// Pages shown in extra windows of this same program.
     pub windows: Vec<u64>,
+    pub plugins: Vec<crate::plugins::Plugin>,
     /// Running numbers of the numbered formulas of the page that is drawn.
     pub eq_nums: std::collections::BTreeMap<u64, usize>,
     /// A backup that was opened, with the notebooks ticked to come back.
@@ -460,6 +461,7 @@ impl App {
             confirm_delete_nb: None,
             textures: HashMap::new(),
             status: String::new(),
+            plugins: crate::plugins::load(&data_dir),
             data_dir,
             store,
             keys: Default::default(),

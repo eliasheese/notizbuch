@@ -104,6 +104,9 @@ pub enum Cmd {
     CardFill(u64, Option<Rgb>),
     CardBorder(u64),
     CardBack(u64),
+    PluginRun(usize, usize),
+    PluginsFolder,
+    PluginsReload,
     CardNumber(u64),
     FoldRibbon,
     PageBackground(u64),
@@ -389,8 +392,22 @@ impl App {
             MItem::Sub("Fälligkeit".into(), vec![item("Heute fällig", Cmd::Due(Some(0))), item("Morgen fällig", Cmd::Due(Some(1))), item("In einer Woche fällig", Cmd::Due(Some(7))), item("Fälligkeit entfernen", Cmd::Due(None))]),
         ];
         let window = vec![];
+        let mut plugins: Vec<MItem> = vec![];
+        for (i, p) in self.plugins.iter().enumerate() {
+            let cmds: Vec<MItem> = p.befehle.iter().enumerate().map(|(j, c)| item(c.titel.clone(), Cmd::PluginRun(i, j))).collect();
+            if cmds.len() == 1 {
+                plugins.push(item(format!("{} – {}", p.name, p.befehle[0].titel), Cmd::PluginRun(i, 0)));
+            } else if !cmds.is_empty() {
+                plugins.push(MItem::Sub(p.name.clone(), cmds));
+            }
+        }
+        if !plugins.is_empty() {
+            plugins.push(MItem::Sep);
+        }
+        plugins.push(item("Plugins-Ordner öffnen", Cmd::PluginsFolder));
+        plugins.push(item("Plugins neu laden", Cmd::PluginsReload));
         let help = vec![item("Anleitungen", Cmd::Guide), item("Tastaturkurzbefehle und Eingabehilfen", Cmd::Help)];
-        vec![("Notizbuch", app_menu), ("Ablage", file), ("Bearbeiten", edit), ("Darstellung", view), ("Einfügen", insert), ("Format", format), ("Fenster", window), ("Hilfe", help)]
+        vec![("Notizbuch", app_menu), ("Ablage", file), ("Bearbeiten", edit), ("Darstellung", view), ("Einfügen", insert), ("Format", format), ("Plugins", plugins), ("Fenster", window), ("Hilfe", help)]
     }
 
     /// Carries out the menu choices made since the last frame.
@@ -709,6 +726,53 @@ impl App {
                     }
                 }
                 self.status = "Bild liegt jetzt als Hintergrund hinter dem Text".into();
+            }
+            Cmd::PluginsFolder => {
+                let dir = self.data_dir.join("plugins");
+                let _ = std::fs::create_dir_all(&dir);
+                crate::extras::open_path(&dir);
+            }
+            Cmd::PluginsReload => {
+                self.plugins = crate::plugins::load(&self.data_dir);
+                self.menu_dirty = true;
+                self.status = format!("{} Plugin(s) geladen", self.plugins.len());
+            }
+            Cmd::PluginRun(i, j) => {
+                let Some((plugin, cmd)) = self.plugins.get(i).and_then(|p| p.befehle.get(j).map(|c| (p.clone(), c.clone()))) else { return };
+                if !self.lib.settings.trusted_plugins.contains(&plugin.name) {
+                    let ok = rfd::MessageDialog::new()
+                        .set_title(format!("Plugin „{}“ starten?", plugin.name))
+                        .set_description("Ein Plugin ist ein Programm, das mit deinen Rechten läuft und den Text der Seite bekommt. Starte nur Plugins, denen du vertraust.")
+                        .set_buttons(rfd::MessageButtons::YesNo)
+                        .show();
+                    if !matches!(ok, rfd::MessageDialogResult::Yes) {
+                        return;
+                    }
+                    self.lib.settings.trusted_plugins.push(plugin.name.clone());
+                }
+                let input = match cmd.eingabe.as_str() {
+                    "keine" => String::new(),
+                    "auswahl" => {
+                        let sel = self.selected.and_then(|s| self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == s).map(|c| c.plain_text(&p.maths))));
+                        sel.or_else(|| self.target_para().and_then(|(cid, pi)| self.with_para(cid, pi, |p| p.text.clone()))).unwrap_or_default()
+                    }
+                    _ => self.cur_page().map(|p| format!("{}\n\n{}", p.title, p.items.iter().map(|c| c.plain_text(&p.maths)).collect::<Vec<_>>().join("\n\n"))).unwrap_or_default(),
+                };
+                match crate::plugins::run(&plugin, &cmd, &input) {
+                    Err(e) => self.status = format!("{}: {e}", plugin.name),
+                    Ok(out) => match cmd.ausgabe.as_str() {
+                        "einfuegen" if !out.trim().is_empty() => {
+                            self.push_page_undo();
+                            self.new_container_with(Paragraph::new(out.trim_end()));
+                            self.status = format!("{}: Ausgabe eingefügt", plugin.name);
+                        }
+                        "zwischenablage" => {
+                            ctx.copy_text(out.trim_end().to_string());
+                            self.status = format!("{}: in die Zwischenablage kopiert", plugin.name);
+                        }
+                        _ => self.status = format!("{}: {}", plugin.name, out.lines().next().unwrap_or("fertig")),
+                    },
+                }
             }
             Cmd::CardFront(id) | Cmd::CardBack(id) => {
                 let back = matches!(cmd, Cmd::CardBack(_));
