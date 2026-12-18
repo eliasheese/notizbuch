@@ -74,6 +74,13 @@ pub enum RenameTarget {
     Section(u64),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum RulerGrab {
+    /// Moving: offset from the centre to where it was taken.
+    Move([f32; 2]),
+    Turn,
+}
+
 pub struct FocusReq {
     pub cid: u64,
     pub para: usize,
@@ -283,6 +290,11 @@ pub struct App {
     pub pending_cmd: Option<crate::commands::Cmd>,
     /// Pages shown in extra windows of this same program.
     pub windows: Vec<u64>,
+    /// The ruler on the page (centre in page units, angle in radians) and how it is held right now; neither is saved.
+    pub ruler: Option<([f32; 2], f32)>,
+    pub ruler_grab: Option<RulerGrab>,
+    /// The edge of the ruler that the stroke being drawn follows.
+    pub ruler_edge: Option<([f32; 2], [f32; 2])>,
     pub show_graph: bool,
     pub graph_pos: Vec<[f32; 2]>,
     /// Paragraphs of one note selected as a whole: (note, first, last).
@@ -476,6 +488,9 @@ impl App {
             store,
             keys: Default::default(),
             windows: vec![],
+            ruler: None,
+            ruler_grab: None,
+            ruler_edge: None,
             show_graph: false,
             graph_pos: vec![],
             para_sel: None,
@@ -2127,6 +2142,7 @@ impl App {
             match c.as_str() {
                 "prefs" => self.run(ctx, Cmd::Prefs),
                 "linkgraph" => self.run(ctx, Cmd::LinkGraph),
+                "ruler" => self.run(ctx, Cmd::Ruler),
                 "demoflow" => {
                     self.new_container_with(Paragraph::new("Start -> Prüfen\nPrüfen -> Fertig: ja\nPrüfen -> Überarbeiten: nein\nÜberarbeiten -> Prüfen"));
                     self.selected = self.cur_page().and_then(|p| p.items.last().map(|c| c.id));
