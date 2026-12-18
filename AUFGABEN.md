@@ -54,7 +54,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **34** · S ⭐ · ~~Spaltenbreite mit der Maus ziehen~~
 - **35** · M · ~~Zellen verbinden und teilen~~
 - **36** · M ⭐ · Zellbereiche markieren, kopieren und einfügen (auch aus Excel/Numbers)
-- **37** · M · Zeilen und Spalten per Ziehen umsortieren
+- **37** · M · ~~Zeilen und Spalten per Ziehen umsortieren~~
 - **38** · L · ~~Rechnen in Tabellen (Summe, Mittelwert, Bezüge wie =A1+B2)~~
 - **39** · M · ~~Diagramm aus Tabelle (Balken, Linie, Kreis)~~
 - **40** · M · Kopfzeile beim Scrollen und beim PDF-Seitenumbruch wiederholen

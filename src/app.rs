@@ -1477,6 +1477,7 @@ impl App {
 
     /// Turns `$LaTeX$` in pasted text into formulas. Amounts of money stay as they are.
     pub fn formulas_from_tex(&mut self, text: &str) -> String {
+        let text = &normalize_tex_delims(text);
         let parts: Vec<&str> = text.split('$').collect();
         let mut out = parts[0].to_string();
         let mut i = 1;
@@ -2590,4 +2591,20 @@ pub fn tag_hits(app: &App, scope: Scope) -> Vec<TagHit> {
         }
     }
     out
+}
+
+/// Writes the other usual LaTeX delimiters (`\(..\)`, `\[..\]`, `$$..$$`) as `$..$`.
+pub fn normalize_tex_delims(text: &str) -> String {
+    let t = text.replace("$$", "$").replace("\\(", "$").replace("\\)", "$").replace("\\[", "$").replace("\\]", "$");
+    t
+}
+
+#[cfg(test)]
+mod tex_delims_tests {
+    #[test]
+    fn other_delimiters_become_dollars() {
+        assert_eq!(super::normalize_tex_delims("a \\(x^2\\) b"), "a $x^2$ b");
+        assert_eq!(super::normalize_tex_delims("$$\\frac{1}{2}$$"), "$\\frac{1}{2}$");
+        assert_eq!(super::normalize_tex_delims("\\[a_1\\]"), "$a_1$");
+    }
 }
