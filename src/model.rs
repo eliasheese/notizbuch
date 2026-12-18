@@ -899,6 +899,9 @@ pub struct Settings {
     pub print_numbers: bool,
     #[serde(default)]
     pub print_header: bool,
+    /// The ribbon is folded away; only the tabs stay.
+    #[serde(default)]
+    pub ribbon_folded: bool,
     #[serde(default = "yes")]
     pub spellcheck: bool,
     /// `* `, `- `, `+ ` and `1. ` start a list.
@@ -999,6 +1002,7 @@ impl Default for Settings {
             print_margin: 28,
             print_numbers: false,
             print_header: false,
+            ribbon_folded: false,
             spellcheck: true,
             auto_lists: true,
             auto_calc: true,

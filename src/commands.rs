@@ -104,6 +104,7 @@ pub enum Cmd {
     CardFill(u64, Option<Rgb>),
     CardBorder(u64),
     CardBack(u64),
+    FoldRibbon,
     PageBackground(u64),
     CopyImageText(u64),
     SaveImage(u64),
@@ -270,6 +271,7 @@ impl App {
         let view = vec![
             keyed("Seitenleiste ein-/ausblenden", Cmd::Sidebar, "s", CMD | CTRL),
             keyed("Ganze Seite", Cmd::FullPage, "f", CMD | CTRL),
+            keyed("Ribbon ein-/ausklappen", Cmd::FoldRibbon, "r", CMD | ALT),
             item("Präsentation starten/beenden", Cmd::Present),
             item("Seitenliste links/rechts", Cmd::PagesLeft),
             MItem::Sep,
@@ -546,6 +548,7 @@ impl App {
             }
             Cmd::Sidebar => self.nav_hidden = !self.nav_hidden,
             Cmd::FullPage => self.full_page = !self.full_page,
+            Cmd::FoldRibbon => self.lib.settings.ribbon_folded = !self.lib.settings.ribbon_folded,
             Cmd::Present => {
                 self.presenting = !self.presenting;
                 self.full_page = self.presenting;
