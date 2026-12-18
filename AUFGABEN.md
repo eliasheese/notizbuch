@@ -117,7 +117,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **85** · L · Seite in eigenem Fenster öffnen
 - **86** · M ⭐ · ~~Inhaltsverzeichnis der Seite aus den Überschriften~~
 - **87** · L · Verknüpfungsübersicht (Graph aller Seitenlinks)
-- **88** · M · Kalenderansicht und Tagesnotiz („Heute“)
+- **88** · M · ~~Kalenderansicht und Tagesnotiz („Heute“)~~
 
 ## Suche, Tags, Aufgaben
 
