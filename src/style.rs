@@ -180,6 +180,19 @@ impl ParaStyle {
             ParaStyle::Note => "Hinweis: Merke",
         }
     }
+    /// Gliederungsebene einer Überschrift (1 ist die höchste), sonst `None`.
+    pub fn outline_level(self) -> Option<u8> {
+        match self {
+            ParaStyle::H1 => Some(1),
+            ParaStyle::H2 => Some(2),
+            ParaStyle::H3 => Some(3),
+            ParaStyle::H4 => Some(4),
+            ParaStyle::H5 => Some(5),
+            ParaStyle::H6 => Some(6),
+            _ => None,
+        }
+    }
+
     pub fn is_heading(self) -> bool {
         matches!(
             self,
