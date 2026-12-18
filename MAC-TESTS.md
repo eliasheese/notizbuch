@@ -24,3 +24,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 ## Bedienungshilfen (#135)
 - [ ] Systemeinstellungen › Bedienungshilfen › Anzeige › „Kontrast erhöhen“ einschalten, App neu starten: Nebentext, Trennlinien und Rahmen von Schaltflächen sind deutlich kräftiger, in Hell und Dunkel
 - [ ] „Bewegung reduzieren“ einschalten, App neu starten: Aufklappen, Umschalten Hell/Dunkel und Hinweise erscheinen ohne Übergang
+
+## Zellen verbinden
+- [ ] In einer Tabelle Ribbon › Tabelle › Einfügen/Löschen › „Zelle mit rechter verbinden“: zwei Zellen werden eine breite Zelle ohne Trennlinie, Text wird zusammengeführt; Tab springt darüber hinweg; „Verbundene Zelle teilen“ macht es rückgängig; nach Neustart bleibt es. Nur nebeneinander, nicht untereinander (#35)
