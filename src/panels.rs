@@ -356,14 +356,14 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                             use crate::commands::Cmd;
                             use crate::macos::{item, MItem};
                             crate::macos::popup(vec![
+                                item("Neuer Abschnitt", Cmd::NewSectionIn(id)),
+                                MItem::Sep,
                                 item("Umbenennen", Cmd::RenameNotebook(id)),
                                 color_items(color, |c| Cmd::NotebookColor(id, c)),
-                                item("Neuer Abschnitt", Cmd::NewSectionIn(id)),
                                 item("Duplizieren", Cmd::DuplicateNotebook(id)),
-                                if app.lib.notebooks[ni].archived { item("Aus dem Archiv holen", Cmd::Archive(id, false)) } else { item("Archivieren", Cmd::Archive(id, true)) },
                                 MItem::Sep,
-                                item("Nach oben", Cmd::NotebookMove(id, -1)),
-                                item("Nach unten", Cmd::NotebookMove(id, 1)),
+                                MItem::Sub("Anordnen".into(), vec![item("Nach oben", Cmd::NotebookMove(id, -1)), item("Nach unten", Cmd::NotebookMove(id, 1))]),
+                                if app.lib.notebooks[ni].archived { item("Aus dem Archiv holen", Cmd::Archive(id, false)) } else { item("Archivieren", Cmd::Archive(id, true)) },
                                 MItem::Sep,
                                 item("Notizbuch löschen …", Cmd::DeleteNotebook(id)),
                             ]);
@@ -446,24 +446,27 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                                     let mut m = vec![
                                         item("Umbenennen", Cmd::RenameSection(sid)),
                                         item("Duplizieren", Cmd::DuplicateSection(sid)),
-                                        item("Link zum Abschnitt kopieren", Cmd::SectionCopyLink(sid)),
+                                        MItem::Sep,
                                         item("Ausschneiden", Cmd::SectionClip(sid, true)),
                                         item("Kopieren", Cmd::SectionClip(sid, false)),
                                         item("Einsetzen", Cmd::ListPaste),
+                                        item("Link zum Abschnitt kopieren", Cmd::SectionCopyLink(sid)),
+                                        MItem::Sep,
                                         color_items(scol, |c| Cmd::SectionColor(sid, c)),
                                         item("Abschnittsgruppe festlegen …", Cmd::SectionGroup(sid)),
                                         template_items(&app.lib, sid),
+                                        MItem::Sep,
                                         item("Kennwort festlegen / ändern / entfernen …", Cmd::SectionPassword(sid)),
                                     ];
                                     if locked_mark && app.unlocked.contains(&sid) {
                                         m.push(item("Jetzt sperren", Cmd::SectionLock(sid)));
                                     }
-                                    m.extend([MItem::Sep, item("Nach oben", Cmd::SectionMove(sid, -1)), item("Nach unten", Cmd::SectionMove(sid, 1))]);
+                                    let mut arrange = vec![item("Nach oben", Cmd::SectionMove(sid, -1)), item("Nach unten", Cmd::SectionMove(sid, 1))];
                                     let others: Vec<MItem> = app.lib.notebooks.iter().enumerate().filter(|(i, _)| *i != ni).map(|(_, n)| item(n.name.clone(), Cmd::SectionTo(sid, n.id))).collect();
                                     if !others.is_empty() {
-                                        m.push(MItem::Sub("Verschieben nach".into(), others));
+                                        arrange.push(MItem::Sub("Verschieben nach".into(), others));
                                     }
-                                    m.extend([MItem::Sep, item("Abschnitt löschen", Cmd::DeleteSection(sid))]);
+                                    m.extend([MItem::Sep, MItem::Sub("Anordnen".into(), arrange), MItem::Sep, item("Abschnitt löschen", Cmd::DeleteSection(sid))]);
                                     crate::macos::popup(m);
                                 }
                             }
@@ -834,41 +837,52 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                     use crate::macos::{item, MItem};
                     let id = sec.pages[pi].id;
                     let moves = targets.iter().map(|(n, s, name)| item(name.clone(), Cmd::PageMoveTo(id, app.lib.notebooks[*n].sections[*s].id))).collect();
+                    let col = MItem::Sub("Farbe".into(), {
+                        let mut v: Vec<MItem> = crate::model::PAGE_COLORS.iter().enumerate().map(|(i, (n, _))| item(*n, Cmd::PageMark(id, i as u8 + 1))).collect();
+                        v.push(MItem::Sep);
+                        v.push(item("Keine Farbe", Cmd::PageMark(id, 0)));
+                        v
+                    });
+                    let sym = MItem::Sub("Symbol".into(), {
+                        let mut v: Vec<MItem> = ["📌", "⭐", "💡", "📖", "✅", "📅", "🔬", "🧮", "🎯", "❤️", "🔒", "🏠"].iter().map(|e| item(&format!("{e}"), Cmd::PageIcon(id, e.to_string()))).collect();
+                        v.push(MItem::Sep);
+                        v.push(item("Kein Symbol", Cmd::PageIcon(id, String::new())));
+                        v
+                    });
                     crate::macos::popup(vec![
-                        item("Unterseite erstellen (tiefer stufen)", Cmd::PageDemote(id)),
-                        item("Höher stufen", Cmd::PageLevel(id, -1)),
-                        item("Nach oben", Cmd::PageMove(id, -1)),
-                        item("Nach unten", Cmd::PageMove(id, 1)),
-                        MItem::Sep,
-                        item("Daneben öffnen (geteilte Ansicht)", Cmd::Split(id)),
-                        item("In neuem Tab öffnen", Cmd::PageTab(id)),
-                        item("In neuem Fenster öffnen", Cmd::PageWindow(id)),
                         item("Neue Unterseite darunter", Cmd::PageNewSub(id)),
-                        item("Eigenschaften der geöffneten Seite …", Cmd::PageProps),
                         item("Seite duplizieren", Cmd::PageDuplicate(id)),
+                        MItem::Sep,
                         item("Ausschneiden", Cmd::PageClip(id, true)),
                         item("Kopieren", Cmd::PageClip(id, false)),
                         item("Einsetzen", Cmd::ListPaste),
                         MItem::Sep,
-                        item("Als PDF exportieren …", Cmd::PageExportPdf(id)),
-                        item("Link zur Seite kopieren", Cmd::PageCopyLink(id)),
-                        item("Link für andere Programme kopieren (notizbuch://)", Cmd::PageCopyUrl(id)),
-                        item("In der geöffneten Seite einbetten", Cmd::EmbedPage(id)),
-                        item(if app.lib.settings.start_page == Some(id) { "Nicht mehr als Startseite" } else { "Als Startseite festlegen" }, Cmd::StartPage(id)),
+                        MItem::Sub("Öffnen".into(), vec![item("Daneben öffnen (geteilte Ansicht)", Cmd::Split(id)), item("In neuem Tab öffnen", Cmd::PageTab(id)), item("In neuem Fenster öffnen", Cmd::PageWindow(id))]),
+                        MItem::Sub(
+                            "Anordnen".into(),
+                            vec![
+                                item("Unterseite erstellen (tiefer stufen)", Cmd::PageDemote(id)),
+                                item("Höher stufen", Cmd::PageLevel(id, -1)),
+                                item("Nach oben", Cmd::PageMove(id, -1)),
+                                item("Nach unten", Cmd::PageMove(id, 1)),
+                                MItem::Sub("Verschieben nach".into(), moves),
+                            ],
+                        ),
+                        MItem::Sub(
+                            "Teilen und Verknüpfen".into(),
+                            vec![
+                                item("Als PDF exportieren …", Cmd::PageExportPdf(id)),
+                                MItem::Sep,
+                                item("Link zur Seite kopieren", Cmd::PageCopyLink(id)),
+                                item("Link für andere Programme kopieren (notizbuch://)", Cmd::PageCopyUrl(id)),
+                                item("In der geöffneten Seite einbetten", Cmd::EmbedPage(id)),
+                            ],
+                        ),
+                        MItem::Sub("Aussehen".into(), vec![col, sym]),
+                        MItem::Sep,
                         item(if sec.pages[pi].favorite { "Aus Favoriten entfernen" } else { "Zu Favoriten hinzufügen" }, Cmd::PageFavorite(id)),
-                        MItem::Sub("Farbe".into(), {
-                            let mut v: Vec<MItem> = crate::model::PAGE_COLORS.iter().enumerate().map(|(i, (n, _))| item(*n, Cmd::PageMark(id, i as u8 + 1))).collect();
-                            v.push(MItem::Sep);
-                            v.push(item("Keine Farbe", Cmd::PageMark(id, 0)));
-                            v
-                        }),
-                        MItem::Sub("Symbol".into(), {
-                            let mut v: Vec<MItem> = ["📌", "⭐", "💡", "📖", "✅", "📅", "🔬", "🧮", "🎯", "❤️", "🔒", "🏠"].iter().map(|e| item(&format!("{e}"), Cmd::PageIcon(id, e.to_string()))).collect();
-                            v.push(MItem::Sep);
-                            v.push(item("Kein Symbol", Cmd::PageIcon(id, String::new())));
-                            v
-                        }),
-                        MItem::Sub("Verschieben nach".into(), moves),
+                        item(if app.lib.settings.start_page == Some(id) { "Nicht mehr als Startseite" } else { "Als Startseite festlegen" }, Cmd::StartPage(id)),
+                        item("Eigenschaften der geöffneten Seite …", Cmd::PageProps),
                         MItem::Sep,
                         item("Seite löschen", Cmd::PageDelete(id)),
                     ]);
