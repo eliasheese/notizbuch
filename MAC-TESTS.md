@@ -11,3 +11,5 @@
 - [ ] Sicherung (#120): Datei › „Sicherung importieren …“: Liste zeigt Notizbücher mit Abschnitten zum einzelnen Abwählen (Mauszeiger auf einem Abschnitt zeigt Seitentitel); nur Angehaktes kommt zusätzlich zurück, nichts wird überschrieben (PR 329)
 
 - [ ] Text: Menü Format › „Groß-/Kleinschreibung“ (GROSS, klein, Jedes Wort Groß) wirkt auf den markierten Text, ohne Markierung auf den ganzen Absatz; ⌘Z macht es rückgängig, Formatierung bleibt (PR 331)
+
+- [ ] Tabelle: in einer Zelle `=SU` tippen: unter der Zelle erscheinen Vorschläge mit Schreibweise und Erklärung; Klick oder Tab setzt den Namen samt Klammer ein (PR 332)
