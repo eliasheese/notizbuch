@@ -32,7 +32,6 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 
 ## Bilder, Dateien, Medien
 
-- **62** · L · Aufnahme mit Notizen verknüpfen: Klick auf Zeile springt zur Stelle im Ton
 - **63** · L · Video-Dateien auf der Seite abspielen
 
 ## Formeln, Rechnen, Graphen
@@ -127,6 +126,7 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **59** · S · ~~Große Bilder beim Einfügen verkleinern (abschaltbar)~~
 - **60** · M · ~~Nicht mehr verwendete Bilder und Anhänge finden und aufräumen~~
 - **61** · M · ~~Aufnahmen: Abspielposition, Spulen, Geschwindigkeit~~
+- **62** · L · ~~Aufnahme mit Notizen verknüpfen: Klick auf Zeile springt zur Stelle im Ton~~
 - **64** · M ⭐ · ~~PDF-Ausdrucke: Text darin durchsuchbar und markierbar~~
 - **65** · M ⭐ · ~~Mehrere Funktionen in einem Graphen mit Farben und Legende~~
 - **66** · M · ~~Graph: verschieben, zoomen, Werte beim Überfahren anzeigen~~
