@@ -5,3 +5,5 @@
 - [ ] Formeln (#72): Ribbon › Einfügen › Formel-Galerie › „Meine Formeln“: Formel sichern, im Feld daneben ein Kürzel eintragen (z. B. „pq“). Im Formeleditor `\pq` und Leertaste tippen setzt die Formel ein. Kürzel bleiben nach Neustart erhalten (PR 324)
 
 - [ ] Geodreieck (#43): Zeichnen › „Geodreieck“: Lineal mit Winkelmesser (Halbkreis) unter der unteren Kante; im Halbkreis verschieben, am runden Punkt drehen; ein Strich an der unteren Kante entlang wird gerade (PR 326)
+
+- [ ] Ziehen (#74): in der Seitenleiste einen Abschnitt auf einen anderen Abschnitt ziehen (sortiert um, blaue Linie zeigt die Stelle), auf ein anderes Notizbuch ziehen (landet am Ende), ein Notizbuch auf ein anderes ziehen (tauscht die Stelle). Klicken, Umbenennen und Rechtsklick gehen weiter; ⌘Z macht es rückgängig (PR 327)
