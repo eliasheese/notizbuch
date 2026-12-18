@@ -200,7 +200,7 @@ Kurzfristig:
 
 - **174** · L · Word-, PowerPoint- und Excel-Dateien als „Ausdruck“ auf die Seite einfügen
 - **175** · M · ~~Anleitungen zur App, aus dem Hilfe-Menü zu öffnen~~
-- **176** · M · Notizbuch als Git-Repository führen (ohne Konto, versteckt in den Notizbuch-Einstellungen)
+- **176** · M · ~~Notizbuch als Git-Repository führen (ohne Konto, versteckt in den Notizbuch-Einstellungen)~~
 - **177** · M · ~~Verweise auf andere Seiten und Abschnitte im Text, mit einem Klick öffnen~~
 - **21** · M · ~~Codeblöcke mit Syntaxfarben, Sprachauswahl und Kopieren-Knopf (steht oben)~~
 - **178** · L · Unterstützung für Plugins aus der Community (versteckt in Untermenüs)
