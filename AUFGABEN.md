@@ -112,7 +112,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **80** · S · ~~Notizbücher archivieren / ausblenden~~
 - **81** · S · Symbol oder Emoji für Seiten und Notizbücher
 - **82** · S ⭐ · ~~Breite von Seitenleiste und Seitenliste ziehen~~
-- **83** · L · Tabs: mehrere Seiten gleichzeitig offen
+- **83** · L · ~~Tabs: mehrere Seiten gleichzeitig offen~~
 - **84** · L · Zwei Seiten nebeneinander (geteilte Ansicht)
 - **85** · L · Seite in eigenem Fenster öffnen
 - **86** · M ⭐ · ~~Inhaltsverzeichnis der Seite aus den Überschriften~~
