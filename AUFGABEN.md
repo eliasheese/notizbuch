@@ -139,7 +139,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **102** · S · ~~Mehr eingebaute Vorlagen (Tagebuch, Rezept, Lernkarten, Kanban)~~
 - **103** · M ⭐ · Notizfelder ausrichten: Hilfslinien und Einrasten
 - **104** · M ⭐ · ~~Mehrere Notizfelder auswählen und gemeinsam bewegen~~
-- **105** · S · Breite und Stil einzelner Notizfelder (Hintergrundfarbe, Rahmen)
+- **105** · S · ~~Breite und Stil einzelner Notizfelder (Hintergrundfarbe, Rahmen)~~
 
 ## Lernen
 
