@@ -862,6 +862,14 @@ fn table_group(app: &mut App, ui: &mut Ui) {
                 }
             }
         });
+        ui.menu_button("Aufräumen ▾", |ui| {
+            for (label, op) in [("Leerzeichen in Zellen bereinigen", "clean"), ("Doppelte Zeilen entfernen", "dedupe"), ("Leere Zeilen entfernen", "drop_empty"), ("Spalten gleich breit", "equal_cols")] {
+                if ui.button(label).clicked() {
+                    app.table_op(op);
+                    ui.close_menu();
+                }
+            }
+        });
         ui.menu_button("Ausfüllen ▾", |ui| {
             for (label, op) in [("Nach unten ausfüllen", "fill_down"), ("Nach rechts ausfüllen", "fill_right")] {
                 if ui.button(label).clicked() {
