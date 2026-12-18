@@ -10,20 +10,27 @@ use crate::macos::{self, item, MItem};
 use crate::style::{self, c, ERASER_MM, FONT_SIZES, HIGHLIGHTER_MM, PEN_MM};
 use eframe::egui::{self, vec2, Color32, RichText, Sense, Ui};
 
+/// Gives a control its spoken name (VoiceOver reads the tooltip text, without the shortcut).
+fn named(r: egui::Response, tip: &str) -> egui::Response {
+    let label = crate::lang::tr(tip);
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.clone()));
+    r.on_hover_text(label)
+}
+
 fn btn(ui: &mut Ui, label: impl Into<egui::WidgetText>, tip: &str) -> bool {
-    mac::tool_button(ui, label, false).on_hover_text(crate::lang::tr(tip)).clicked()
+    named(mac::tool_button(ui, label, false), tip).clicked()
 }
 
 fn toggle(ui: &mut Ui, on: bool, label: impl Into<egui::WidgetText>, tip: &str) -> bool {
-    mac::tool_button(ui, label, on).on_hover_text(crate::lang::tr(tip)).clicked()
+    named(mac::tool_button(ui, label, on), tip).clicked()
 }
 
 fn sym(ui: &mut Ui, on: bool, name: &str, tip: &str) -> bool {
-    mac::sym_button(ui, name, on, None).on_hover_text(crate::lang::tr(tip)).clicked()
+    named(mac::sym_button(ui, name, on, None), tip).clicked()
 }
 
 fn big(app: &App, ui: &mut Ui, on: bool, name: &str, label: &str, tip: &str) -> egui::Response {
-    mac::big_button(ui, name, label, on, app.lib.settings.ribbon_labels).on_hover_text(crate::lang::tr(tip))
+    named(mac::big_button(ui, name, label, on, app.lib.settings.ribbon_labels), tip)
 }
 
 /// A large button that opens a native macOS pop-up menu.
