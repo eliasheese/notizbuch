@@ -2,7 +2,7 @@
 
 use crate::model::*;
 use crate::richtext;
-use crate::style::{self, DEFAULT_HIGHLIGHTER, DEFAULT_PEN, DEFAULT_PENCIL, ERASER_MM, TAGS};
+use crate::style::{self, DEFAULT_HIGHLIGHTER, DEFAULT_PEN, DEFAULT_PENCIL, ERASER_MM};
 use eframe::egui::{self, Key, KeyboardShortcut, Modifiers};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -1181,7 +1181,7 @@ impl App {
 
     /// Puts a row or column of a table at another place (after it was dragged there).
     pub fn move_table_line(&mut self, cid: u64, is_row: bool, from: usize, target: usize) {
-        let Some(Body::Table { cells, widths, style, .. }) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == cid)).map(|c| c.body.clone()) else { return };
+        let Some(Body::Table { cells, widths, style: _, .. }) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == cid)).map(|c| c.body.clone()) else { return };
         let (len, to) = if is_row { (cells.len(), if target > from { target - 1 } else { target }) } else { (widths.len(), if target > from { target - 1 } else { target }) };
         if from >= len || to >= len || from == to {
             return;

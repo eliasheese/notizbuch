@@ -318,7 +318,7 @@ pub fn build_job(text: &str, fmt: &[CharFmt], style: ParaStyle, jc: &JobCtx, wra
         }
         if links.iter().any(|(a, b, _)| i >= *a && i < *b) {
             tf.color = Color32::from_rgb(0x00, 0x66, 0xCC);
-            tf.underline = Stroke::new(1.0, tf.color);
+            tf.underline = Stroke::new(1.0_f32, tf.color);
         }
         if tags.iter().any(|(a, b)| i >= *a && i < *b) {
             tf.color = style::accent();

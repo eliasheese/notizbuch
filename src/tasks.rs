@@ -252,7 +252,7 @@ pub fn tasks_pane(app: &mut App, ui: &mut egui::Ui) {
                     });
                 })
                 .response;
-            ui.painter().hline(resp.rect.x_range(), resp.rect.bottom() + 3.0, egui::Stroke::new(1.0, p.separator));
+            ui.painter().hline(resp.rect.x_range(), resp.rect.bottom() + 3.0, egui::Stroke::new(1.0_f32, p.separator));
             ui.add_space(6.0);
         }
     });

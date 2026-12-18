@@ -2,7 +2,6 @@
 
 use crate::app::{date_text, page_title, App};
 use crate::model::*;
-use crate::style::TAGS;
 
 pub(crate) fn esc(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")

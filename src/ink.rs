@@ -150,7 +150,7 @@ pub fn selection_bar(ctx: &egui::Context, around: Rect, page: &mut Page, sel: &m
                 for rgb in COLORS {
                     let (r, resp) = ui.allocate_exact_size(vec2(20.0, 20.0), Sense::click());
                     ui.painter().circle_filled(r.center(), if resp.hovered() { 9.0 } else { 8.0 }, Color32::from_rgb(rgb[0], rgb[1], rgb[2]));
-                    ui.painter().circle_stroke(r.center(), 9.0, egui::Stroke::new(0.5, Color32::GRAY));
+                    ui.painter().circle_stroke(r.center(), 9.0, egui::Stroke::new(0.5_f32, Color32::GRAY));
                     if resp.clicked() {
                         for &i in sel.iter() {
                             if let Some(s) = page.strokes.get_mut(i) {

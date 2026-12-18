@@ -137,7 +137,7 @@ impl Layout {
                 Draw::Field(r) => {
                     let r = r.translate(o);
                     let pts = [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()];
-                    painter.extend(Shape::dashed_line(&pts, Stroke::new(1.0, color.gamma_multiply(0.45)), 2.0, 2.0));
+                    painter.extend(Shape::dashed_line(&pts, Stroke::new(1.0_f32, color.gamma_multiply(0.45)), 2.0, 2.0));
                 }
             }
         }
@@ -359,7 +359,7 @@ impl Setter<'_> {
         let (hh, hl, he) = (h_of(hi), h_of(lo), h_of(ext).max(1.0));
         put(hi, top);
         put(lo, bot - hl);
-        let mut fill = |from: f32, to: f32, put: &mut dyn FnMut(char, f32) -> f32| {
+        let fill = |from: f32, to: f32, put: &mut dyn FnMut(char, f32) -> f32| {
             // Pieces overlap a little so no seams show.
             let (mut y, end) = (from - 1.0, to + 1.0);
             while y < end {
@@ -1089,7 +1089,7 @@ pub fn edit_overlay(app: &mut App, ui: &mut Ui, key: u64, root: &mut Row, cur: &
     if let Some(&(i, 0)) = cur.path.last() {
         let k = cur.path.len() - 1;
         if let Some((_, r)) = lay.spots.iter().find(|(p, _)| p.len() == k + 1 && p[..k] == cur.path[..k] && p[k].0 == i) {
-            ui.painter().rect_stroke(r.translate(at.to_vec2()), 1.5, Stroke::new(1.0, pal.tertiary));
+            ui.painter().rect_stroke(r.translate(at.to_vec2()), 1.5, Stroke::new(1.0_f32, pal.tertiary));
         }
     }
     let Some(r) = lay.caret(cur) else { return };
@@ -1102,7 +1102,7 @@ pub fn edit_overlay(app: &mut App, ui: &mut Ui, key: u64, root: &mut Row, cur: &
     let blink = ((ctx.input(|i| i.time) * 2.0 * std::f64::consts::PI / 1.06).cos() * 0.5 + 0.5) as f32;
     ctx.request_repaint_after(std::time::Duration::from_millis(33));
     if cur.sel().is_none() {
-        ui.painter().line_segment([pos2(x, t), pos2(x, b)], Stroke::new(2.0, pal.accent.gamma_multiply(0.25 + 0.75 * blink.sqrt())));
+        ui.painter().line_segment([pos2(x, t), pos2(x, b)], Stroke::new(2.0_f32, pal.accent.gamma_multiply(0.25 + 0.75 * blink.sqrt())));
     }
     if app.tex_buf.is_some() {
         return;
@@ -1209,7 +1209,7 @@ pub fn math_body(app: &mut App, ui: &mut Ui, cid: u64, root: &mut Row, z: f32, t
     let on = mac::anim(&ctx, math_id(cid).with("on"), cur.is_some(), 0.15);
     if on > 0.0 {
         ui.painter().rect_filled(rect, 6.0, pal.accent.gamma_multiply(0.07 * on));
-        ui.painter().rect_stroke(rect, 6.0, Stroke::new(1.0, pal.accent.gamma_multiply(0.55 * on)));
+        ui.painter().rect_stroke(rect, 6.0, Stroke::new(1.0_f32, pal.accent.gamma_multiply(0.55 * on)));
     }
     if root.is_empty() {
         ui.painter().text(at + vec2(4.0, 0.28 * size), egui::Align2::LEFT_BOTTOM, "Formel hier eingeben", FontId::new(size * 0.85, FontFamily::Proportional), pal.tertiary);

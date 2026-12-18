@@ -5,7 +5,7 @@ use crate::macos;
 use crate::model::*;
 use eframe::egui;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub const AUDIO: [&str; 4] = ["m4a", "mp3", "wav", "aac"];
 

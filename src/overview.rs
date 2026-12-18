@@ -296,7 +296,7 @@ pub fn graph_window(app: &mut App, ctx: &egui::Context) {
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 8.0, p.field);
         for &(a, b) in &edges {
-            painter.line_segment([at(a), at(b)], egui::Stroke::new(1.2, p.separator));
+            painter.line_segment([at(a), at(b)], egui::Stroke::new(1.2_f32, p.separator));
         }
         for (i, (id, title)) in nodes.iter().enumerate() {
             let c = at(i);
