@@ -13,3 +13,4 @@
 - [ ] **Summenzeile**: In einer Tabelle mit Zahlenspalten Tabelle › Einfügen/Löschen › „Summenzeile anhängen“: neue letzte Zeile mit „Summe“ und Summen (=SUMME) je Zahlenspalte; ⌘Z macht es rückgängig.
 - [ ] **Bildkorrektur**: Rechtsklick auf ein Bild › Bildkorrektur: Graustufen, Schwarzweiß (wie ein Scan), Heller/Dunkler, Mehr/Weniger Kontrast, Original wiederherstellen. Das Original bleibt unverändert, ⌘Z geht, bleibt nach Neustart erhalten.
 - [ ] **Inhaltsverzeichnis**: Menü Einfügen › „Inhaltsverzeichnis des Abschnitts“ legt ein Notizfeld mit Links zu allen anderen Seiten des Abschnitts an (Unterseiten eingerückt); ⌘-Klick öffnet.
+- [ ] **An Fensterbreite anpassen** (⌥⌘9, Ansicht-Menü): Zoom so, dass alle Felder der Seite in die Breite passen.

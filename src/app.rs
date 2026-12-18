@@ -305,6 +305,8 @@ pub struct App {
     pub ruler_grab: Option<RulerGrab>,
     /// The middle of what the page view shows, in page units.
     pub view_center: [f32; 2],
+    /// Width of the page view in points.
+    pub view_w: f32,
     /// The edge of the ruler that the stroke being drawn follows.
     pub ruler_edge: Option<([f32; 2], [f32; 2])>,
     pub show_graph: bool,
@@ -547,6 +549,7 @@ impl App {
             ruler: None,
             ruler_grab: None,
             view_center: [420.0, 300.0],
+            view_w: 0.0,
             ruler_edge: None,
             show_graph: false,
             graph_pos: vec![],
