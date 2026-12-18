@@ -1,6 +1,6 @@
 name: Fortschritt
 
-# Hält den Fortschrittsbalken in der README aktuell. Der Commit mit dem eingebauten Token
+# Hält den Fortschrittsbalken in der README und die durchgestrichenen Aufgaben in AUFGABEN.md aktuell. Der Commit mit dem eingebauten Token
 # löst selbst keinen weiteren Lauf aus.
 on:
   push:
@@ -30,8 +30,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           sh scripts/progress.sh
-          git diff --quiet README.md && exit 0
+          gh api --paginate 'repos/{owner}/{repo}/issues?state=all&per_page=100' \
+            --jq '.[] | select(.pull_request | not) | {number, state, reason: .state_reason}' | python3 scripts/aufgaben.py
+          git diff --quiet README.md AUFGABEN.md && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "README: Fortschritt aktualisiert" README.md
+          git commit -m "README und Aufgabenliste: Stand aktualisiert" README.md AUFGABEN.md
           git push || { git pull --rebase && git push; }
