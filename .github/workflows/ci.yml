@@ -14,7 +14,8 @@ concurrency:
 jobs:
   mac:
     name: Test und Bau (macOS)
-    runs-on: macos-latest
+    # Standard: GitHub-Mac. Mit der Repository-Variable MAC_RUNNER (z. B. self-hosted) läuft es auf dem eigenen Mac, ohne Minutenkontingent (docs/LOKAL-BAUEN.md).
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
