@@ -122,6 +122,8 @@ pub enum Cmd {
     PageBackground(u64),
     CopyImageText(u64),
     SaveImage(u64),
+    /// Picture correction: "grau", "sw", "heller", "dunkler", "kontrast+", "kontrast-", "original".
+    ImageFix(u64, &'static str),
     OpenAttachment(u64),
     QuickLook(u64),
     Replace(u64, usize, usize, usize, String),
@@ -717,6 +719,28 @@ impl App {
                     }
                 }
             }
+            Cmd::ImageFix(id, op) => {
+                self.push_page_undo();
+                if let Some(p) = self.cur_page_mut() {
+                    let l = p.looks.entry(id).or_default();
+                    match op {
+                        "grau" => l.gray = if l.gray == 1 { 0 } else { 1 },
+                        "sw" => l.gray = if l.gray == 2 { 0 } else { 2 },
+                        "heller" => l.bright = (l.bright + 1).min(5),
+                        "dunkler" => l.bright = (l.bright - 1).max(-5),
+                        "kontrast+" => l.contrast = (l.contrast + 1).min(5),
+                        "kontrast-" => l.contrast = (l.contrast - 1).max(-5),
+                        _ => {
+                            l.gray = 0;
+                            l.bright = 0;
+                            l.contrast = 0;
+                        }
+                    }
+                    if *l == Default::default() {
+                        p.looks.remove(&id);
+                    }
+                }
+            }
             Cmd::CardNumber(id) => {
                 self.push_page_undo();
                 if let Some(p) = self.cur_page_mut() {
@@ -1273,6 +1297,17 @@ impl App {
                 m.push(item("Text aus Bild kopieren", Cmd::CopyImageText(id)));
                 m.push(item("Bild sichern unter …", Cmd::SaveImage(id)));
                 m.push(item("Nach rechts drehen", Cmd::RotateImage(id)));
+                m.push(MItem::Sub("Bildkorrektur".into(), vec![
+                    item("Graustufen", Cmd::ImageFix(id, "grau")),
+                    item("Schwarzweiß (wie ein Scan)", Cmd::ImageFix(id, "sw")),
+                    MItem::Sep,
+                    item("Heller", Cmd::ImageFix(id, "heller")),
+                    item("Dunkler", Cmd::ImageFix(id, "dunkler")),
+                    item("Mehr Kontrast", Cmd::ImageFix(id, "kontrast+")),
+                    item("Weniger Kontrast", Cmd::ImageFix(id, "kontrast-")),
+                    MItem::Sep,
+                    item("Original wiederherstellen", Cmd::ImageFix(id, "original")),
+                ]));
                 m.push(item("Als Seitenhintergrund (zum Daraufschreiben)", Cmd::PageBackground(id)));
                 m.push(MItem::Sep);
             }
