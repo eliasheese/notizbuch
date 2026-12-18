@@ -1100,7 +1100,8 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             if style == ParaStyle::Code && !app.printing && first_in_block {
                 let r = out.response.rect;
                 let hot = Rect::from_min_size(pos2(r.right() - 150.0 * z, r.top()), vec2(150.0 * z, r.height().max(20.0 * z)));
-                let show = ui.rect_contains_pointer(hot.union(r));
+                let pop_id = Id::new(("codelang_pop", cid, i));
+                let show = ui.rect_contains_pointer(hot.union(r)) || ui.memory(|m| m.is_popup_open(pop_id));
                 let t = crate::mac::anim(ui.ctx(), Id::new(("codecopy", cid, i)), show, 0.15);
                 if t > 0.01 {
                     let pal = crate::mac::pal();
@@ -1110,6 +1111,25 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                     if ui.interact(br, Id::new(("codecopy_btn", cid, i)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).clicked() {
                         app.pending_cmd = Some(crate::commands::Cmd::CodeCopy(cid, i));
                     }
+                    // Language: a popup of our own, next to the copy button.
+                    let name = crate::syntax::LANGS.get(para.lang as usize).copied().unwrap_or("Sprache");
+                    let name = if para.lang == 0 { "Sprache" } else { name };
+                    let lr = Rect::from_min_size(pos2(br.left() - 128.0, br.top()), vec2(124.0, 18.0));
+                    ui.painter().rect_filled(lr, 6.0, pal.group.gamma_multiply(t));
+                    ui.painter().text(lr.center(), egui::Align2::CENTER_CENTER, format!("{name} ▾"), crate::mac::font(10.5), pal.secondary.gamma_multiply(t));
+                    let lresp = ui.interact(lr, Id::new(("codelang_btn", cid, i)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+                    if lresp.clicked() {
+                        ui.memory_mut(|m| m.toggle_popup(pop_id));
+                    }
+                    let cur_lang = para.lang;
+                    egui::popup::popup_below_widget(ui, pop_id, &lresp, egui::PopupCloseBehavior::CloseOnClick, |ui| {
+                        ui.set_min_width(150.0);
+                        for (k, n) in crate::syntax::LANGS.iter().enumerate() {
+                            if ui.selectable_label(cur_lang as usize == k, *n).clicked() {
+                                app.pending_cmd = Some(crate::commands::Cmd::CodeLang(cid, i, k as u8));
+                            }
+                        }
+                    });
                 }
             }
             if out.response.secondary_clicked() {

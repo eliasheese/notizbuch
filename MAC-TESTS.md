@@ -7,9 +7,6 @@ Issue oder wird direkt behoben und bleibt bis zum nächsten Test stehen.
 Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Korrekturen
-- [ ] Seite in der Liste anklicken, Rücktaste: Seite landet im Papierkorb (Rückgängig holt sie zurück); beim Tippen in der Seite löscht die Rücktaste weiter nur Text
-- [ ] Ablage › „Seite als PDF exportieren …“ (⌘⇧E) und Ablage › Exportieren › „Seite als PDF …“
-- [ ] Rechtsklick in einen Codeabsatz: „Code kopieren“ und „Code-Sprache“ stehen über Ausschneiden/Kopieren/Einsetzen, Sprachwahl färbt den Block
-
-## Zeilenabstand
-- [ ] Einstellungen › Schrift › „Zeilenabstand“ (0,9 bis 2-fach): Text in Seiten, Listen und Überschriften rückt sichtbar auseinander, Formeln im Text bleiben ausgerichtet; „Einfach“ sieht aus wie vorher (#28)
+- [ ] Mauszeiger über den ersten Codeabsatz: links neben „Kopieren“ steht ein Feld „Sprache ▾“; Auswahl färbt den ganzen Block (auch Rechtsklick › „Code-Sprache“, falls das jetzt nicht mehr ausgegraut ist)
+- [ ] „Seite als PDF“ steht im Reiter „Datei“ neben „Seite als Text“ und in der Menüleiste nur einmal (Ablage › Exportieren › „Seite als PDF …“, ⌘⇧E)
+- [ ] Zeilenabstand: Einstellungen › Schrift › direkt unter „Standardschrift“, und Reiter „Start“ › Gruppe „Absatz“ › „Zeilenabstand ▾“
