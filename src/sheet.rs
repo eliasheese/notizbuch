@@ -22,7 +22,7 @@ pub fn display(cells: &Cells, r: usize, c: usize) -> String {
 }
 
 /// Zahl in einer Zelle; „1.234,50 €“ zählt als 1234,5.
-fn number(text: &str) -> Option<f64> {
+pub fn number(text: &str) -> Option<f64> {
     let t: String = text.chars().filter(|c| !c.is_whitespace() && *c != '€' && *c != '%').collect();
     let t = t.replace('−', "-");
     let t = if t.contains(',') { t.replace('.', "").replace(',', ".") } else { t };

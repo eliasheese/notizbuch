@@ -10,3 +10,4 @@
 - [ ] **Eigene Vorlagen**: Einstellungen › Seiten zeigt die Zeile immer (leer mit Hinweis).
 - [ ] **Menüleisten-Symbol** zeigt jetzt das App-Symbol (klein) statt des Stifts.
 - [ ] **Felder übergreifend markieren (#13)**: Mit einem Rahmen über leeres Papier ziehen wählt mehrere Notizfelder; ⌘C kopiert alle Texte (in Seitenreihenfolge), ⌘X schneidet sie aus, Entf löscht. ⌘A in einem Notizfeld: 1. Absatz, 2. ganzes Feld, 3. alle Felder der Seite.
+- [ ] **Summenzeile**: In einer Tabelle mit Zahlenspalten Tabelle › Einfügen/Löschen › „Summenzeile anhängen“: neue letzte Zeile mit „Summe“ und Summen (=SUMME) je Zahlenspalte; ⌘Z macht es rückgängig.
