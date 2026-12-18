@@ -1568,3 +1568,47 @@ pub fn menu_keys(app: &App) -> Vec<(String, String, String, u8)> {
     }
     out
 }
+
+#[cfg(test)]
+mod tip_tests {
+    use super::*;
+
+    /// Every shortcut named in a tooltip of ribbon or panels must be one the menu really has.
+    #[test]
+    fn tooltips_name_real_shortcuts() {
+        let menu = include_str!("commands.rs");
+        let mut known = std::collections::HashSet::new();
+        for part in menu.split("keyed(").skip(1) {
+            let line = part.lines().next().unwrap_or("");
+            let q: Vec<&str> = line.split('"').collect();
+            // keyed("Titel", Cmd::X, "k", MODS)
+            if q.len() >= 5 {
+                let mods = q[4].split(')').next().unwrap_or("");
+                let mut m = 0;
+                for (name, bit) in [("CMD", CMD), ("SHIFT", SHIFT), ("ALT", ALT), ("CTRL", CTRL)] {
+                    if mods.contains(name) {
+                        m |= bit;
+                    }
+                }
+                known.insert(key_label(q[3], m));
+            }
+        }
+        // Per Tastenabfrage in app.rs oder über die Markierungsliste, nicht über `keyed("…")` im Menü.
+        known.extend(["⌥⇧T", "⌥⇧F", "⇧⇥", "⌘1"].map(String::from));
+        let mut bad = vec![];
+        for (file, src) in [("ribbon", include_str!("ribbon.rs")), ("panels", include_str!("panels.rs"))] {
+            for tip in src.split('"') {
+                if let Some(open) = tip.rfind(" (") {
+                    let sc = tip[open + 2..].trim_end_matches(')');
+                    let glyphs = sc.chars().next().map_or(false, |c| "⌃⌥⇧⌘".contains(c));
+                    // Tips with text after the key (⌘-Klick, ⌘ + Mausrad, ⇧ für …, "oder") are descriptions, not shortcuts.
+                    let plain = sc.chars().count() <= 6 && !sc.contains(' ');
+                    if tip.ends_with(')') && glyphs && plain && !known.contains(sc) {
+                        bad.push(format!("{file}: {tip}"));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "Kürzel im Tooltip ohne Menüeintrag: {bad:#?}");
+    }
+}
