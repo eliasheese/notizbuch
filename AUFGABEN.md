@@ -214,7 +214,7 @@ Langfristig:
 ## Ideen nach Obsidian und seinen Plugins
 
 - **182** · M · Seiteneigenschaften (z. B. Status, Datum, Person)
-- **185** · M · #Schlagwörter im Text mit Übersicht
+- **185** · M · ~~#Schlagwörter im Text mit Übersicht~~
 - **186** · M · Eine Seite in eine andere einbetten (![[Seite]])
 - **187** · S · ~~Platzhalter in Vorlagen (Datum, Uhrzeit, Titel)~~
 - **188** · L · Diagramme aus Text (Ablauf, Sequenz, wie Mermaid)
