@@ -2225,6 +2225,10 @@ impl App {
         }
         // Only notes and cells can hold formulas, not titles or the search field.
         crate::style::set_default_font(self.lib.settings.default_font, self.lib.settings.default_size);
+        if crate::lang::english() != self.lib.settings.english {
+            crate::lang::set_english(self.lib.settings.english);
+            self.menu_dirty = true;
+        }
         if self.menu_dirty && !self.no_save && self.frame > 2 {
             self.menu_dirty = false;
             self.install_menu_bar(ctx);
@@ -2240,6 +2244,7 @@ impl App {
             match c.as_str() {
                 "prefs" => self.run(ctx, Cmd::Prefs),
                 "linkgraph" => self.run(ctx, Cmd::LinkGraph),
+                "english" => self.lib.settings.english = true,
                 "ruler" => self.run(ctx, Cmd::Ruler),
                 "demoflow" => {
                     self.new_container_with(Paragraph::new("Start -> Prüfen\nPrüfen -> Fertig: ja\nPrüfen -> Überarbeiten: nein\nÜberarbeiten -> Prüfen"));

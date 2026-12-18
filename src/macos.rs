@@ -285,7 +285,7 @@ mod imp {
     unsafe fn new_item(title: &str, action: Option<Sel>, key: &str) -> Retained<AnyObject> {
         let m: objc2::rc::Allocated<AnyObject> = msg_send_id![class!(NSMenuItem), alloc];
         let action = action.unwrap_or(sel!(noAction:));
-        msg_send_id![m, initWithTitle: &*NSString::from_str(title), action: action, keyEquivalent: &*NSString::from_str(key)]
+        msg_send_id![m, initWithTitle: &*NSString::from_str(&crate::lang::tr(title)), action: action, keyEquivalent: &*NSString::from_str(key)]
     }
 
     unsafe fn separator() -> Retained<AnyObject> {
