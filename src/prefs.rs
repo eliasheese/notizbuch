@@ -82,6 +82,7 @@ fn contents(app: &mut App, ui: &mut Ui) {
     ui.add_space(14.0);
     let old = app.lib.settings.clone();
     let s = &mut app.lib.settings;
+    let templates = &mut app.lib.templates;
     egui::Grid::new("prefs_grid").num_columns(2).spacing(vec2(18.0, 12.0)).min_col_width(170.0).show(ui, |ui| match app.prefs_tab {
         0 => {
             row(ui, "Erscheinungsbild", |ui| {
@@ -185,6 +186,24 @@ fn contents(app: &mut App, ui: &mut Ui) {
                     }
                 });
             });
+            if !templates.is_empty() {
+                row(ui, "Eigene Vorlagen", |ui| {
+                    ui.vertical(|ui| {
+                        let mut gone = None;
+                        for (i, t) in templates.iter_mut().enumerate() {
+                            ui.horizontal(|ui| {
+                                if ui.small_button("−").on_hover_text("Vorlage löschen").clicked() {
+                                    gone = Some(i);
+                                }
+                                ui.add(egui::TextEdit::singleline(&mut t.title).desired_width(180.0));
+                            });
+                        }
+                        if let Some(i) = gone {
+                            templates.remove(i);
+                        }
+                    });
+                });
+            }
             row(ui, "Farbe neuer Seiten", |ui| {
                 let mut on = s.new_page_color.is_some();
                 if mac::switch(ui, &mut on, "Eigene Farbe") {
