@@ -284,7 +284,7 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
 
                 let mut acts = vec![];
                 for idx in 0..page.items.len() {
-                    container(app, ui, &painter, origin, z, text_color, &mut page.items[idx], &mut acts);
+                    container(app, ui, &painter, origin, z, text_color, &mut page.items[idx], &page.looks, &mut acts);
                 }
                 for a in acts {
                     match a {
@@ -499,8 +499,10 @@ fn container(
     z: f32,
     text_color: Color32,
     cont: &mut Container,
+    page_looks: &std::collections::BTreeMap<u64, crate::model::CardLook>,
     acts: &mut Vec<ContAct>,
 ) {
+    let fill_slot = painter.add(Shape::Noop);
     let pos = origin + vec2(cont.x, cont.y) * z;
     let is_math = matches!(cont.body, Body::Math { .. });
     let w = if is_math { 2000.0 * z } else { cont.w * z };
@@ -563,6 +565,14 @@ fn container(
         let grip = if dk { Color32::from_gray(0x8A) } else { Color32::from_gray(0x9A) };
         for i in -1..=1 {
             painter.circle_filled(bar.center() + vec2(i as f32 * 5.0, 0.0), 1.2, grip.gamma_multiply(vis));
+        }
+    }
+    if let Some(look) = page_looks.get(&cont.id) {
+        if let Some(f) = look.fill {
+            painter.set(fill_slot, Shape::rect_filled(frame, 6.0, c(f)));
+        }
+        if look.border {
+            painter.rect_stroke(frame, 6.0, EStroke::new(1.2, if dk { Color32::from_gray(0x77) } else { Color32::from_gray(0x9A) }));
         }
     }
     if app.selected == Some(cont.id) || app.group.contains(&cont.id) {

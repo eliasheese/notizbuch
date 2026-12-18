@@ -652,12 +652,23 @@ pub struct Page {
     pub lines: Lines,
     #[serde(default)]
     pub line_color: Option<Rgb>,
+    /// Background colour and permanent frame of single note containers, by container number.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub looks: std::collections::BTreeMap<u64, CardLook>,
     /// Fixed sheet size: 0 free, 1 A4, 2 A5, 3 Letter.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub size: u8,
     /// Formulas inside text, by the number of their placeholder character.
     #[serde(default, skip_serializing_if = "Maths::is_empty")]
     pub maths: Maths,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct CardLook {
+    #[serde(default)]
+    pub fill: Option<Rgb>,
+    #[serde(default)]
+    pub border: bool,
 }
 
 /// Names and sizes (width, height in page units) of the fixed sheet sizes.
@@ -680,6 +691,7 @@ impl Page {
             lines: Lines::None,
             line_color: None,
             size: 0,
+            looks: Default::default(),
             maths: Maths::new(),
         }
     }
