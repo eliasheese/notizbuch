@@ -54,6 +54,8 @@ pub enum Cmd {
     ZoomIn,
     ZoomOut,
     ZoomReset,
+    /// A QR code picture from the clipboard text or the current line.
+    InsertQr,
     /// A date block (see `DATE_FORMS`).
     DateForm(u8),
     /// Zoom so that everything on the page fits the width of the window.
@@ -344,6 +346,7 @@ impl App {
             item("Bildschirmfoto aufnehmen …", Cmd::Screenshot),
             item("Handschrift in Text umwandeln", Cmd::InkToText),
             item("Lineal ein-/ausblenden", Cmd::Ruler),
+            item("QR-Code aus Zwischenablage oder Zeile", Cmd::InsertQr),
             item("Inhaltsverzeichnis des Abschnitts", Cmd::InsertToc),
             MItem::Sub("Diagramm".into(), vec![
                 item("Mindmap aus Gliederung", Cmd::Mindmap),
@@ -615,6 +618,7 @@ impl App {
             }
             Cmd::ZoomIn => self.zoom = (self.zoom * 1.1).min(4.0),
             Cmd::ZoomOut => self.zoom = (self.zoom / 1.1).max(0.25),
+            Cmd::InsertQr => self.insert_qr(),
             Cmd::ZoomReset => self.zoom = self.lib.settings.default_zoom,
             Cmd::ZoomFit => {
                 let right = self.cur_page().map_or(0.0, |p| p.items.iter().map(|c| c.x + c.w).fold(0.0f32, f32::max));
