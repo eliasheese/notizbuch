@@ -423,6 +423,42 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    /// A big library must stay quick: saving, loading and the page texts for the search.
+    #[test]
+    fn thousand_pages_stay_quick() {
+        use std::time::Instant;
+        let dir = temp("viele");
+        let mut lib = Library::sample();
+        let text = "Ein Absatz mit einigen Wörtern, damit die Seite nicht leer ist. ".repeat(20);
+        for s in 0..10 {
+            let sid = lib.new_id();
+            let mut sec = Section { id: sid, name: format!("Abschnitt {s}"), color: 0, pages: vec![], sealed: vec![] };
+            for p in 0..150 {
+                let id = lib.new_id();
+                let mut page = Page::new(id, &format!("Seite {s}-{p}"));
+                page.items.push(Container { id: lib.new_id(), x: 48.0, y: 140.0, w: 600.0, body: Body::Text { paras: vec![Paragraph::new(&text)] } });
+                sec.pages.push(page);
+            }
+            lib.notebooks[0].sections.push(sec);
+        }
+        let mut store = Store::default();
+        let t = Instant::now();
+        store.save(&dir, &lib, &Keys::new()).unwrap();
+        let first = t.elapsed();
+        let t = Instant::now();
+        store.save(&dir, &lib, &Keys::new()).unwrap();
+        let again = t.elapsed();
+        let t = Instant::now();
+        let (back, _, _) = Store::load(&dir).unwrap().unwrap();
+        let load = t.elapsed();
+        let t = Instant::now();
+        let words: usize = back.notebooks.iter().flat_map(|n| &n.sections).flat_map(|s| &s.pages).map(|p| p.all_text().len()).sum();
+        let texts = t.elapsed();
+        println!("1500 Seiten: erstes Speichern {first:?}, unverändert {again:?}, Laden {load:?}, Texte {texts:?} ({words} Zeichen)");
+        assert!(first.as_secs() < 10 && again.as_millis() < 500 && load.as_secs() < 5 && texts.as_millis() < 1000);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn only_one_instance() {
         let dir = temp("claim");
