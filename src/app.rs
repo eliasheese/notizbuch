@@ -161,6 +161,8 @@ pub struct App {
     pub cal_month: Option<(i32, u32)>,
     pub cal_day: Option<u32>,
     pub preview_open: std::collections::HashSet<u64>,
+    /// Videos that play on the page (by note id).
+    pub video_open: std::collections::HashSet<u64>,
     pub chart_tables: std::collections::HashMap<u64, (Vec<Vec<String>>, bool)>,
     pub snap_rects: Vec<(u64, f32, f32, f32, f32)>,
     /// Last drag of a group member, for the others to follow: (member, distance in page units).
@@ -487,6 +489,7 @@ impl App {
             cal_month: None,
             cal_day: None,
             preview_open: Default::default(),
+            video_open: Default::default(),
             chart_tables: Default::default(),
             snap_rects: vec![],
             group_move: None,

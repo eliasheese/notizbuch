@@ -144,7 +144,8 @@ mod imp {
     /// Shows a web view at `rect` (x, y, width, height in window points, from the top left).
     pub fn web_view(id: u64, url: &str, rect: [f32; 4]) {
         use objc2_foundation::{NSPoint, NSRect, NSSize};
-        if !(url.starts_with("https://") || url.starts_with("http://")) {
+        let local = url.starts_with("file://");
+        if !(local || url.starts_with("https://") || url.starts_with("http://")) {
             return;
         }
         unsafe {
@@ -182,8 +183,13 @@ mod imp {
                     }
                     let nsurl: *mut AnyObject = msg_send![class!(NSURL), URLWithString: &*NSString::from_str(url)];
                     if !nsurl.is_null() {
-                        let req: *mut AnyObject = msg_send![class!(NSURLRequest), requestWithURL: nsurl];
-                        let _: *mut AnyObject = msg_send![v, loadRequest: req];
+                        if local {
+                            // A video file of the notebook: the web view plays it with its own controls.
+                            let _: *mut AnyObject = msg_send![v, loadFileURL: nsurl, allowingReadAccessToURL: nsurl];
+                        } else {
+                            let req: *mut AnyObject = msg_send![class!(NSURLRequest), requestWithURL: nsurl];
+                            let _: *mut AnyObject = msg_send![v, loadRequest: req];
+                        }
                     }
                     let _: () = msg_send![content, addSubview: v];
                     webs.push((id, v as usize, url.to_string()));
@@ -209,6 +215,9 @@ mod imp {
         for (id, v, _) in webs.iter() {
             if !seen.contains(id) {
                 unsafe {
+                    // A video that scrolled away must not keep playing unseen.
+                    let js = NSString::from_str("document.querySelectorAll('video').forEach(function(x){x.pause()})");
+                    let _: () = msg_send![*v as *mut AnyObject, evaluateJavaScript: &*js, completionHandler: std::ptr::null::<AnyObject>()];
                     let _: () = msg_send![*v as *mut AnyObject, setHidden: true];
                 }
             }
