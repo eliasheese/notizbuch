@@ -2406,7 +2406,9 @@ impl App {
             self.dock_t = now;
             let mut pages: Vec<(i64, u64, String)> = self.lib.notebooks.iter().flat_map(|n| &n.sections).flat_map(|s| &s.pages).map(|p| (p.modified, p.id, page_title(p))).collect();
             pages.sort_by(|a, b| b.0.cmp(&a.0));
-            crate::macos::set_dock_items(pages.into_iter().take(5).map(|(_, id, t)| (t, crate::commands::Cmd::OpenPage(id))).collect());
+            let recent: Vec<(String, crate::commands::Cmd)> = pages.into_iter().take(8).map(|(_, id, t)| (t, crate::commands::Cmd::OpenPage(id))).collect();
+            crate::macos::set_dock_items(recent.iter().take(5).cloned().collect());
+            crate::macos::set_status_recent(recent);
         }
         self.formula_tab(now);
         if self.math.is_none() && takes_formulas && ctx.memory(|m| m.focused().is_some()) {

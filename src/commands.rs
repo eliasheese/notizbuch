@@ -152,6 +152,8 @@ pub enum Cmd {
     SectionGroup(u64),
     SectionTemplate(u64, Option<String>),
     OpenPage(u64),
+    /// Brings the app to the front, then runs the command (used by the menu-bar icon).
+    Front(Box<Cmd>),
     PageLevel(u64, i8),
     PageDuplicate(u64),
     PageClip(u64, bool),
@@ -1056,6 +1058,10 @@ impl App {
                 self.group_edit = Some((id, cur));
             }
             Cmd::OpenPage(id) => self.go_page_id(id),
+            Cmd::Front(c) => {
+                macos::activate();
+                self.run(ctx, *c);
+            }
             Cmd::QuickSwitch => self.palette = Some(crate::palette::Palette::new(crate::palette::Kind::Pages)),
             Cmd::Commands => self.palette = Some(crate::palette::Palette::new(crate::palette::Kind::Commands)),
             Cmd::FindNext => self.step_hit(ctx, false),

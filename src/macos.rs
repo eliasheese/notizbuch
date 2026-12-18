@@ -94,6 +94,48 @@ mod imp {
 
     /// Entries of the Dock menu below the fixed ones: (title, command).
     static STATUS: Mutex<usize> = Mutex::new(0);
+    static STATUS_RECENT: Mutex<Vec<(String, Cmd)>> = Mutex::new(Vec::new());
+
+    fn status_items() -> Vec<MItem> {
+        let front = |t: &str, c: Cmd| MItem::Item { title: t.into(), cmd: Cmd::Front(Box::new(c)), key: "", mods: 0, checked: false };
+        let mut items = vec![
+            front("Neue Seite", Cmd::NewPage),
+            front("Schnelle Notiz", Cmd::QuickNote),
+            front("Tagesnotiz", Cmd::Today),
+            MItem::Sep,
+            front("Datei einfügen …", Cmd::InsertFile),
+            front("Bildschirmfoto einfügen …", Cmd::Screenshot),
+            MItem::Item { title: "Tonaufnahme starten/stoppen".into(), cmd: Cmd::Record, key: "", mods: 0, checked: false },
+            MItem::Sep,
+            front("Suchen", Cmd::Pane(0)),
+        ];
+        let recent = STATUS_RECENT.lock().unwrap().clone();
+        if !recent.is_empty() {
+            items.push(MItem::Sep);
+            items.push(MItem::Label("Zuletzt bearbeitet".into()));
+            items.extend(recent.into_iter().map(|(t, c)| MItem::Item { title: t, cmd: Cmd::Front(Box::new(c)), key: "", mods: 0, checked: false }));
+        }
+        items.push(MItem::Sep);
+        items.push(MItem::Item { title: "Notizbuch öffnen".into(), cmd: Cmd::Activate, key: "", mods: 0, checked: false });
+        items
+    }
+
+    /// The last pages for the menu-bar icon's menu; the menu is rebuilt when they changed.
+    pub fn set_status_recent(items: Vec<(String, Cmd)>) {
+        let changed = *STATUS_RECENT.lock().unwrap() != items;
+        if !changed {
+            return;
+        }
+        *STATUS_RECENT.lock().unwrap() = items;
+        let cur = *STATUS.lock().unwrap();
+        if cur != 0 {
+            unsafe {
+                let menu = build(&status_items(), "");
+                let item = cur as *mut AnyObject;
+                let _: () = msg_send![item, setMenu: &*menu];
+            }
+        }
+    }
     /// Web views over the page: note id → (view, address) and the ones asked for in this frame.
     static WEBS: Mutex<Vec<(u64, usize, String)>> = Mutex::new(Vec::new());
     static WEBS_SEEN: Mutex<Vec<u64>> = Mutex::new(Vec::new());
@@ -207,7 +249,7 @@ mod imp {
                         let _: () = msg_send![button, setImage: copy];
                     }
                 }
-                let items = vec![MItem::Item { title: "Schnelle Notiz".into(), cmd: Cmd::QuickNote, key: "", mods: 0, checked: false }, MItem::Item { title: "Notizbuch öffnen".into(), cmd: Cmd::Activate, key: "", mods: 0, checked: false }];
+                let items = status_items();
                 let menu = build(&items, "");
                 let _: () = msg_send![item, setMenu: &*menu];
                 *cur = item as usize;
@@ -952,6 +994,7 @@ mod other {
     }
     pub fn set_dock_items(_: Vec<(String, Cmd)>) {}
     pub fn set_status_item(_: bool) {}
+    pub fn set_status_recent(_: Vec<(String, Cmd)>) {}
     pub fn web_view(_: u64, _: &str, _: [f32; 4]) {}
     pub fn web_end_frame() {}
     pub fn activate() {}
