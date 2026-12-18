@@ -331,3 +331,22 @@ mod copy_tests {
         assert_eq!((copy.connectors[0].from, copy.connectors[0].to), (na, nb));
     }
 }
+
+#[cfg(test)]
+mod picture_tests {
+    use crate::model::CardLook;
+
+    #[test]
+    fn corrections_change_pixels() {
+        let mut img = image::RgbaImage::from_pixel(2, 1, image::Rgba([200, 40, 40, 255]));
+        CardLook { gray: 1, ..Default::default() }.correct(&mut img);
+        let p = img.get_pixel(0, 0);
+        assert!(p[0] == p[1] && p[1] == p[2]);
+        let mut scan = image::RgbaImage::from_pixel(1, 1, image::Rgba([240, 240, 235, 255]));
+        CardLook { gray: 2, ..Default::default() }.correct(&mut scan);
+        assert!(scan.get_pixel(0, 0)[0] > 250);
+        let mut dark = image::RgbaImage::from_pixel(1, 1, image::Rgba([60, 60, 60, 255]));
+        CardLook { gray: 2, ..Default::default() }.correct(&mut dark);
+        assert!(dark.get_pixel(0, 0)[0] < 5);
+    }
+}

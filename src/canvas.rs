@@ -617,7 +617,7 @@ fn container(
                     cont.w += widths.iter().sum::<f32>() - before;
                 }
                 Body::File { file, name, size } => file_body(app, ui, cid, file, name, *size, w, z),
-                Body::Image { file, h, caption, .. } => moved = image_body(app, ui, cid, file, w, *h * z, caption, z, page_looks.get(&cid).map_or(0.0, |l| l.rot)),
+                Body::Image { file, h, caption, .. } => moved = image_body(app, ui, cid, file, w, *h * z, caption, z, page_looks.get(&cid).copied().unwrap_or_default()),
                 Body::Embed { page, h } => embed_body(app, ui, cid, *page, w, *h * z, z, text_color),
                 Body::Chart { source, kind, h } => chart_body(app, ui, cid, *source, *kind, w, *h * z, z, text_color),
                 Body::Graph { expr, h, range, center } => graph_body(app, ui, cid, expr, range, center, w, *h * z, z, text_color),
@@ -2821,7 +2821,8 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
 }
 
 /// Returns how far the picture was dragged: pictures and printouts move by plain click and drag.
-fn image_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, w: f32, h: f32, caption: &mut String, z: f32, rot: f32) -> Vec2 {
+fn image_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, w: f32, h: f32, caption: &mut String, z: f32, look: CardLook) -> Vec2 {
+    let rot = look.rot;
     let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click_and_drag());
     if resp.clicked() || resp.drag_started() {
         select(app, ui, cid);
@@ -2834,17 +2835,22 @@ fn image_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, w: f32, h: f32, 
     if resp.on_hover_text("Klick wählt aus, ziehen verschiebt, Doppelklick zeigt das Bild groß").double_clicked() {
         app.viewer = Some(file.to_string());
     }
-    if !app.textures.contains_key(file) {
+    // A corrected picture has a texture of its own, so the original stays untouched.
+    let key = if look.corrected() { format!("{file}|{}|{}|{}", look.gray, look.bright, look.contrast) } else { file.to_string() };
+    if !app.textures.contains_key(&key) {
         let path = app.data_dir.join("bilder").join(file);
         let data = crate::store::read_file(&path, app.keys.values());
         if let Some(Ok(img)) = data.map(|d| image::load_from_memory(&d)) {
-            let rgba = img.to_rgba8();
+            let mut rgba = img.to_rgba8();
+            if look.corrected() {
+                look.correct(&mut rgba);
+            }
             let ci = egui::ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw());
-            let tex = ui.ctx().load_texture(file, ci, egui::TextureOptions::LINEAR);
-            app.textures.insert(file.to_string(), tex);
+            let tex = ui.ctx().load_texture(&key, ci, egui::TextureOptions::LINEAR);
+            app.textures.insert(key.clone(), tex);
         }
     }
-    match app.textures.get(file) {
+    match app.textures.get(&key) {
         Some(tex) => {
             if rot.abs() < 0.001 {
                 ui.painter().image(tex.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);

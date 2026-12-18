@@ -692,6 +692,40 @@ pub struct CardLook {
     /// A formula that carries a running number (n) at its right.
     #[serde(default)]
     pub numbered: bool,
+    /// Picture correction: 0 = as is, 1 = grey, 2 = black and white (a scanned sheet).
+    #[serde(default)]
+    pub gray: u8,
+    /// Brightness and contrast in steps of 10 % (−5 … 5).
+    #[serde(default)]
+    pub bright: i8,
+    #[serde(default)]
+    pub contrast: i8,
+}
+
+impl CardLook {
+    /// Applies the picture correction to the pixels.
+    pub fn correct(&self, img: &mut image::RgbaImage) {
+        let (b, c) = (self.bright as f32 * 0.1, 1.0 + self.contrast as f32 * 0.15);
+        for p in img.pixels_mut() {
+            let mut v = [p[0] as f32 / 255.0, p[1] as f32 / 255.0, p[2] as f32 / 255.0];
+            if self.gray > 0 {
+                let l = 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2];
+                v = [l; 3];
+            }
+            for x in v.iter_mut() {
+                *x = ((*x - 0.5) * c + 0.5 + b).clamp(0.0, 1.0);
+                if self.gray == 2 {
+                    // Paper white, ink black, with a soft edge.
+                    *x = ((*x - 0.45) * 6.0 + 0.5).clamp(0.0, 1.0);
+                }
+            }
+            *p = image::Rgba([(v[0] * 255.0) as u8, (v[1] * 255.0) as u8, (v[2] * 255.0) as u8, p[3]]);
+        }
+    }
+
+    pub fn corrected(&self) -> bool {
+        self.gray != 0 || self.bright != 0 || self.contrast != 0
+    }
 }
 
 /// An arrow from one note to another; it follows the notes when they are moved.
