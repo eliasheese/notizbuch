@@ -101,6 +101,7 @@ mod imp {
         let mut items = vec![
             front("Neue Seite", Cmd::NewPage),
             front("Schnelle Notiz", Cmd::QuickNote),
+            front("Zwischenablage als Notiz", Cmd::ClipNote),
             front("Tagesnotiz", Cmd::Today),
             MItem::Sep,
             front("Datei einfügen …", Cmd::InsertFile),

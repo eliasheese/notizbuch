@@ -317,4 +317,5 @@ const TABLE: &[(&str, &str)] = &[
     ("GROSSBUCHSTABEN", "UPPERCASE"),
     ("kleinbuchstaben", "lowercase"),
     ("Jedes Wort Groß", "Capitalize Each Word"),
+    ("Zwischenablage als Notiz", "Clipboard as Note"),
 ];
