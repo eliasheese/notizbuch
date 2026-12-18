@@ -25,3 +25,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Geteilte Ansicht
 - [ ] Rechtsklick auf eine andere Seite › „Daneben öffnen (geteilte Ansicht)“: zwei Seiten stehen nebeneinander, beide lassen sich lesen und bearbeiten; ein Klick in die rechte macht sie zur aktuellen (Menüband, Seitenliste); „×“ oben rechts oder Darstellung › „Geteilte Ansicht beenden“ beendet; Rückgängig gilt nur für die linke Seite (#84)
+
+## Vorschau für Anhänge auf der Seite
+- [ ] Angehängtes PDF oder Bild (png/jpg): der Pfeil rechts in der Dateileiste klappt eine Vorschau (bei PDF die erste Seite) direkt unter der Leiste auf und wieder zu; in geschützten Abschnitten klappt es ebenso (#57)
