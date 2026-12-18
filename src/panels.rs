@@ -67,7 +67,7 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                     app.tab = RibbonTab::Home;
                 }
                 let cur = tabs.iter().position(|t| *t == app.tab).unwrap_or(1);
-                if let Some(i) = mac::segmented(ui, Id::new("ribbon_tabs"), &labels, cur, 28.0) {
+                if let Some(i) = mac::segmented(ui, Id::new("ribbon_tabs"), &labels, if app.lib.settings.ribbon_folded { usize::MAX } else { cur }, 28.0) {
                     app.tab_dir = if i > cur { 1.0 } else { -1.0 };
                     app.tab = tabs[i];
                     app.tab_switched = ctx.input(|i| i.time);
