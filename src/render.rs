@@ -171,11 +171,13 @@ pub struct PdfOpts {
     pub margin: f32,
     pub numbers: bool,
     pub header: Option<String>,
+    /// Invisible text for searching and marking: (x, y in page units, line). Only for a single picture.
+    pub hidden: Vec<(f32, f32, String)>,
 }
 
 impl Default for PdfOpts {
     fn default() -> Self {
-        PdfOpts { landscape: false, margin: 28.0, numbers: false, header: None }
+        PdfOpts { landscape: false, margin: 28.0, numbers: false, header: None, hidden: vec![] }
     }
 }
 
@@ -257,6 +259,16 @@ pub fn pdf_pages_with(pictures: &[(&image::RgbImage, [u8; 3])], opts: &PdfOpts) 
         let (dw, dh) = (w as f32 * k, part as f32 * k);
         let [r, g, b] = bg.map(|c| c as f32 / 255.0);
         let mut draw = format!("{r:.3} {g:.3} {b:.3} rg 0 0 {aw} {ah} re f q {dw:.2} 0 0 {dh:.2} {:.2} {:.2} cm /I Do Q", (aw - dw) / 2.0, ah - margin_top - dh);
+        // Invisible text (render mode 3) where the notes stand, so the PDF can be searched and marked.
+        if pictures.len() == 1 {
+            for (x, y, line) in &opts.hidden {
+                let y_px = y * SCALE;
+                if y_px >= top as f32 && y_px < end as f32 {
+                    let at_y = ah - margin_top - (y_px - top as f32) * k - 9.0;
+                    draw.push_str(&format!(" BT 3 Tr /F1 9 Tf {:.1} {:.1} Td ({}) Tj ET", (aw - dw) / 2.0 + x * SCALE * k, at_y, pdf_text(line)));
+                }
+            }
+        }
         // Text in grey, in the standard font.
         if let Some(h) = &opts.header {
             draw.push_str(&format!(" BT /F1 9 Tf 0.45 0.45 0.45 rg {margin_side:.1} {:.1} Td ({}) Tj ET", ah - opts.margin - 6.0, pdf_text(h)));
@@ -286,12 +298,13 @@ mod print_tests {
         let img = image::RgbImage::from_pixel(400, 300, image::Rgb([255, 255, 255]));
         let plain = pdf_pages_with(&[(&img, [255, 255, 255])], &PdfOpts::default());
         assert!(String::from_utf8_lossy(&plain).contains("/MediaBox [0 0 595 842]"));
-        let o = PdfOpts { landscape: true, margin: 14.0, numbers: true, header: Some("Übung (1)".into()) };
+        let o = PdfOpts { landscape: true, margin: 14.0, numbers: true, header: Some("Übung (1)".into()), hidden: vec![(10.0, 0.0, "Suchwort".into())] };
         let s = pdf_pages_with(&[(&img, [255, 255, 255])], &o);
         let t = String::from_utf8_lossy(&s);
         assert!(t.contains("/MediaBox [0 0 842 595]"));
         assert!(t.contains("Seite 1 von 1"));
         assert!(t.contains("(\\334bung \\(1\\))"));
         assert!(t.contains("/BaseFont /Helvetica"));
+        assert!(t.contains("3 Tr /F1 9 Tf") && t.contains("(Suchwort)"));
     }
 }
