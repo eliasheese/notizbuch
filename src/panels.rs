@@ -650,13 +650,22 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
             let origin = ui.min_rect().min;
             let pill = ui.painter().add(Shape::Noop);
             let mut sel_rect = None;
+            let mut row_rects: Vec<(usize, Rect)> = vec![];
+            let mut dragged: Option<(usize, bool)> = None;
             for &pi in &order {
                 let pg = &sec.pages[pi];
                 let on = pi == app.page;
                 let level = if app.lib.settings.page_sort == PageSort::Manual { pg.level } else { 0 };
                 let has_children = sec.pages.get(pi + 1).map(|n| n.level > pg.level).unwrap_or(false) && app.lib.settings.page_sort == PageSort::Manual;
                 let h = if app.lib.settings.show_dates { 50.0 } else { 30.0 };
-                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::click());
+                let manual = app.lib.settings.page_sort == PageSort::Manual;
+                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), h), if manual { Sense::click_and_drag() } else { Sense::click() });
+                row_rects.push((pi, r));
+                if manual && resp.dragged() {
+                    dragged = Some((pi, false));
+                } else if manual && resp.drag_stopped() {
+                    dragged = Some((pi, true));
+                }
                 if on {
                     sel_rect = Some(r);
                 }
@@ -761,13 +770,39 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                     ]);
                 }
             }
+            // Drag to sort: a line shows where the page lands, letting go moves it there.
+            if let Some((from, done)) = dragged {
+                if let Some(pt) = ui.input(|i| i.pointer.interact_pos()) {
+                    if let Some(&(to, rr)) = row_rects.iter().find(|(_, rr)| pt.y >= rr.top() - 1.0 && pt.y <= rr.bottom() + 1.0) {
+                        let below = pt.y > rr.center().y;
+                        let y = if below { rr.bottom() + 1.0 } else { rr.top() - 1.0 };
+                        ui.painter().line_segment([pos2(rr.left() + 8.0, y), pos2(rr.right() - 8.0, y)], egui::Stroke::new(2.0, p.accent));
+                        if done && to != from {
+                            let target = if below { to + 1 } else { to };
+                            act = Some(("reorder", from * 10000 + target));
+                        }
+                    }
+                }
+            }
             mac::sliding_pill(ui, pill, Id::new(("pg_pill", sec.id)), origin, sel_rect, p.accent);
         });
         let (n, s) = (app.nb, app.sec);
         if let Some((what, pi)) = act {
+            if what == "reorder" {
+                app.remember("Seite verschoben");
+            }
             let pages = &mut app.lib.notebooks[n].sections[s].pages;
             match what {
                 "open" => app.go(n, s, pi),
+                "reorder" => {
+                    let (from, target) = (pi / 10000, pi % 10000);
+                    if from < pages.len() && target <= pages.len() {
+                        let pg = pages.remove(from);
+                        let at = if target > from { target - 1 } else { target }.min(pages.len());
+                        pages.insert(at, pg);
+                        app.go(n, s, at);
+                    }
+                }
                 "toggle" => pages[pi].collapsed = !pages[pi].collapsed,
                 "sub" => {
                     // At most two levels below a page, and only below a page of the level above.
