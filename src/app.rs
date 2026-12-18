@@ -284,6 +284,11 @@ pub struct App {
     pub ocr_tx: std::sync::mpsc::Sender<(u64, u64, String)>,
     pub ocr_rx: std::sync::mpsc::Receiver<(u64, u64, String)>,
     pub recording: Option<(PathBuf, u64)>,
+    /// When the running recording began, and the paragraph typed in last: (container, paragraph, length).
+    pub rec_start: Option<std::time::Instant>,
+    pub rec_prev: (u64, usize, usize),
+    /// The recording mark of the paragraph a context menu is opened on.
+    pub menu_rec: Option<(String, f32)>,
     /// The page is being drawn for a printout.
     pub printing: bool,
     pub script_command: Option<String>,
@@ -595,6 +600,9 @@ impl App {
             ocr_tx,
             ocr_rx,
             recording: None,
+            rec_start: None,
+            rec_prev: (0, 0, 0),
+            menu_rec: None,
             printing: false,
             script_command: None,
             go_later: None,
@@ -960,6 +968,28 @@ impl App {
     }
 
     /// A new page in the first notebook's "Schnelle Notizen" section.
+    /// While a recording runs, a paragraph that is typed into gets the second of the recording (to jump there later).
+    fn stamp_recording(&mut self) {
+        let (Some((path, page)), Some(start)) = (self.recording.clone(), self.rec_start) else { return };
+        if self.cur_page().map(|p| p.id) != Some(page) {
+            return;
+        }
+        let Some((cid, pi)) = self.target_para() else { return };
+        let Some(len) = self.with_para(cid, pi, |p| p.char_len()) else { return };
+        let prev = self.rec_prev;
+        self.rec_prev = (cid, pi, len);
+        let typed = if prev.0 == cid && prev.1 == pi { len != prev.2 } else { len == 1 };
+        if typed {
+            let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let secs = start.elapsed().as_secs_f32();
+            self.with_para(cid, pi, |p| {
+                if p.rec.is_none() {
+                    p.rec = Some((file, secs));
+                }
+            });
+        }
+    }
+
     pub fn quick_note(&mut self) {
         self.quick_note_with("");
     }
@@ -2099,6 +2129,7 @@ impl App {
                 self.sel_strokes.clear();
             }
         }
+        self.stamp_recording();
         // Two fingers wiped far to the side: back / forward (only if switched on in the settings).
         if self.lib.settings.swipe_nav {
             let (dx, dy, now) = ctx.input(|i| (i.raw_scroll_delta.x, i.raw_scroll_delta.y, i.time));

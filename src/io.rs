@@ -342,6 +342,7 @@ impl App {
         match self.recording.take() {
             Some((path, page)) => {
                 macos::record_stop();
+                self.rec_start = None;
                 let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
                 let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let cid = self.lib.new_id();
@@ -359,6 +360,7 @@ impl App {
                 let path = dir.join(format!("Aufnahme {}.m4a", chrono::Local::now().format("%Y-%m-%d %H-%M-%S")));
                 if !self.no_save && macos::record_start(&path) {
                     self.recording = Some((path, page));
+                    self.rec_start = Some(std::time::Instant::now());
                     self.status = "Aufnahme läuft – nochmals wählen, um sie zu beenden".into();
                 } else {
                     self.status = "Aufnahme nicht möglich. Mikrofonzugriff in den Systemeinstellungen erlauben.".into();
