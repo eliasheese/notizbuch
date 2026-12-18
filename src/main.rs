@@ -7,6 +7,7 @@ mod diff;
 mod docx;
 mod importer;
 mod csv;
+mod diagram;
 mod lock;
 mod store;
 mod syntax;

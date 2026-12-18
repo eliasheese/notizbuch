@@ -104,6 +104,10 @@ pub enum Cmd {
     CardFill(u64, Option<Rgb>),
     CardBorder(u64),
     CardBack(u64),
+    Mindmap,
+    Flowchart,
+    Connect,
+    Disconnect,
     LinkGraph,
     PageCopyUrl(u64),
     InkToText,
@@ -321,6 +325,13 @@ impl App {
             item("Bild …", Cmd::InsertImage),
             item("Bildschirmfoto aufnehmen …", Cmd::Screenshot),
             item("Handschrift in Text umwandeln", Cmd::InkToText),
+            MItem::Sub("Diagramm".into(), vec![
+                item("Mindmap aus Gliederung", Cmd::Mindmap),
+                item("Ablaufdiagramm aus Text („A -> B“)", Cmd::Flowchart),
+                MItem::Sep,
+                item("Gewählte Felder mit Pfeil verbinden", Cmd::Connect),
+                item("Pfeile der gewählten Felder entfernen", Cmd::Disconnect),
+            ]),
             item("Datei anhängen …", Cmd::InsertFile),
             item("PDF als Ausdruck …", Cmd::ImportPdf),
             MItem::Sep,
@@ -733,6 +744,10 @@ impl App {
                 self.status = "Bild liegt jetzt als Hintergrund hinter dem Text".into();
             }
             Cmd::InkToText => self.ink_to_text(),
+            Cmd::Mindmap => self.mindmap(),
+            Cmd::Flowchart => self.flowchart(),
+            Cmd::Connect => self.connect_group(),
+            Cmd::Disconnect => self.disconnect_selected(),
             Cmd::LinkGraph => {
                 self.show_graph = !self.show_graph;
                 self.graph_pos.clear();
@@ -1250,6 +1265,8 @@ impl App {
         }
         m.push(MItem::Sub("Hintergrund".into(), fills));
         m.push(item("Rahmen ein/aus", Cmd::CardBorder(id)));
+        m.push(item("Mit Pfeil verbinden (zweites Feld mit ⇧ am Griff dazuwählen)", Cmd::Connect));
+        m.push(item("Pfeile dieses Feldes entfernen", Cmd::Disconnect));
         m.push(MItem::Sep);
         m.push(item("In den Vordergrund", Cmd::CardFront(id)));
         m.push(item("In den Hintergrund", Cmd::CardBack(id)));

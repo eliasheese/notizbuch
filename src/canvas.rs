@@ -339,6 +339,7 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
 
                 app.chart_tables = page.items.iter().filter_map(|c| match &c.body { Body::Table { cells, style, .. } => Some((c.id, (cells.clone(), style.header))), _ => None }).collect();
                 app.snap_rects = page.items.iter().map(|c| (c.id, c.x, c.y, c.w, app.heights.get(&c.id).copied().unwrap_or(30.0))).collect();
+                draw_connectors(app, &painter, origin, z, page);
                 let mut acts = vec![];
                 for idx in 0..page.items.len() {
                     container(app, ui, &painter, origin, z, text_color, &mut page.items[idx], &mut page.looks, &mut acts);
@@ -1728,6 +1729,47 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             app.want_focus = Some(FocusReq { cid, para: j, cursor: None });
         }
         None => {}
+    }
+}
+
+/// Where the line from the middle of `r` towards `to` leaves the rectangle.
+fn edge_point(r: Rect, to: egui::Pos2) -> egui::Pos2 {
+    let c = r.center();
+    let d = to - c;
+    if d.x.abs() < 0.001 && d.y.abs() < 0.001 {
+        return c;
+    }
+    let tx = if d.x.abs() > 0.001 { (r.width() / 2.0) / d.x.abs() } else { f32::MAX };
+    let ty = if d.y.abs() > 0.001 { (r.height() / 2.0) / d.y.abs() } else { f32::MAX };
+    c + d * tx.min(ty)
+}
+
+/// Arrows between notes, under the notes; they follow when a note is moved.
+fn draw_connectors(app: &App, painter: &egui::Painter, origin: egui::Pos2, z: f32, page: &Page) {
+    if page.connectors.is_empty() {
+        return;
+    }
+    let pal = crate::mac::pal();
+    let rect_of = |id: u64| page.items.iter().find(|c| c.id == id).map(|c| Rect::from_min_size(origin + vec2(c.x, c.y) * z, vec2(c.w, app.heights.get(&c.id).copied().unwrap_or(30.0)) * z).expand(4.0 * z));
+    for k in &page.connectors {
+        let (Some(a), Some(b)) = (rect_of(k.from), rect_of(k.to)) else { continue };
+        let (p0, p1) = (edge_point(a, b.center()), edge_point(b, a.center()));
+        let col = pal.secondary;
+        painter.line_segment([p0, p1], EStroke::new(1.6 * z.max(0.6), col));
+        let dir = (p1 - p0).normalized();
+        if dir.x.is_finite() {
+            let side = vec2(-dir.y, dir.x);
+            let tip = p1;
+            let base = tip - dir * 10.0 * z;
+            painter.add(Shape::convex_polygon(vec![tip, base + side * 4.5 * z, base - side * 4.5 * z], col, EStroke::NONE));
+        }
+        if !k.label.is_empty() {
+            let mid = p0 + (p1 - p0) * 0.5;
+            let g = painter.layout_no_wrap(k.label.clone(), FontId::proportional(11.5 * z), pal.label);
+            let r = Rect::from_center_size(mid, g.size() + vec2(8.0, 4.0) * z);
+            painter.rect_filled(r, 4.0, pal.page);
+            painter.galley(r.min + vec2(4.0, 2.0) * z, g, pal.label);
+        }
     }
 }
 
