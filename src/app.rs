@@ -1669,6 +1669,31 @@ impl App {
                     style.spans.clear();
                     crate::extras::sort_rows(cells, style, c, op == "sort_down");
                 }
+                "sum_row" => {
+                    // A last row that adds up every column that holds numbers.
+                    let first = style.header as usize;
+                    let last = cells.len();
+                    let letter = |i: usize| (b'A' + i as u8) as char;
+                    if last > first && cols <= 26 {
+                        let row: Vec<String> = (0..cols)
+                            .map(|k| {
+                                let nums = (first..last).filter(|i| crate::sheet::number(&cells[*i][k]).is_some()).count();
+                                if nums * 2 >= last - first && nums > 0 { format!("=SUMME({0}{1}:{0}{2})", letter(k), first + 1, last) } else { String::new() }
+                            })
+                            .collect();
+                        if row.iter().any(|x| !x.is_empty()) {
+                            let mut row = row;
+                            if row[0].is_empty() {
+                                row[0] = "Summe".into();
+                            }
+                            cells.push(row);
+                            style.fit(cells.len(), cols);
+                            note = Some("Summenzeile angehängt");
+                        } else {
+                            note = Some("In dieser Tabelle stehen keine Zahlen zum Addieren");
+                        }
+                    }
+                }
                 "header" => style.header = !style.header,
                 "left" => style.cells[r][c].align = Align::Left,
                 "center" => style.cells[r][c].align = Align::Center,
