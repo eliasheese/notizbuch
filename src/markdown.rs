@@ -343,7 +343,7 @@ impl App {
                         Some((file, iw, ih)) => {
                             let w = (iw as f32).min(640.0);
                             let h = w * ih as f32 / iw.max(1) as f32;
-                            (Body::Image { file, h, text: String::new() }, w, h)
+                            (Body::Image { file, h, text: String::new(), caption: String::new() }, w, h)
                         }
                         None => {
                             pictures += 1;

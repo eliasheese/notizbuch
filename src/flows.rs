@@ -56,7 +56,7 @@ fn secret_page(app: &mut App, s: usize, title: &str, picture: &str) -> usize {
     let id = app.lib.new_id();
     let page = app.cur_page_mut().unwrap();
     assert_eq!(page.title, title);
-    page.items.push(Container { id, x: 0.0, y: 0.0, w: 10.0, body: Body::Image { file: format!("{picture}.png"), h: 10.0, text: String::new() } });
+    page.items.push(Container { id, x: 0.0, y: 0.0, w: 10.0, body: Body::Image { file: format!("{picture}.png"), h: 10.0, text: String::new(), caption: String::new() } });
     app.page
 }
 

@@ -239,7 +239,7 @@ mod tests {
         std::fs::write(from.join("bilder/x.png"), b"neu").unwrap();
         std::fs::write(to.join("bilder/x.png"), b"alt").unwrap();
         let mut lib = Library::sample();
-        lib.notebooks[0].sections[0].pages[0].items.push(Container { id: 9000, x: 0.0, y: 0.0, w: 1.0, body: Body::Image { file: "x.png".into(), h: 1.0, text: String::new() } });
+        lib.notebooks[0].sections[0].pages[0].items.push(Container { id: 9000, x: 0.0, y: 0.0, w: 1.0, body: Body::Image { file: "x.png".into(), h: 1.0, text: String::new(), caption: String::new() } });
         let zip = backup_zip(&from, &lib, &Default::default()).unwrap();
         let back = unpack_zip(&to, &zip).unwrap();
         assert_eq!(std::fs::read(to.join("bilder/x.png")).unwrap(), b"alt");

@@ -168,7 +168,7 @@ mod tests {
         let none = || std::iter::empty::<&Page>();
         assert!(check(&dir, &lib, none(), false).contains("1 Datei(en) (0.0 MB) werden von keiner"));
         let id = lib.new_id();
-        lib.notebooks[0].sections[0].pages[0].items.push(Container { id, x: 0.0, y: 0.0, w: 10.0, body: Body::Image { file: "weg.png".into(), h: 10.0, text: String::new() } });
+        lib.notebooks[0].sections[0].pages[0].items.push(Container { id, x: 0.0, y: 0.0, w: 10.0, body: Body::Image { file: "weg.png".into(), h: 10.0, text: String::new(), caption: String::new() } });
         let report = check(&dir, &lib, none(), true);
         assert!(report.contains("bilder/weg.png") && report.contains("entsperrt"));
         let n = move_unused(&dir, &lib, none());

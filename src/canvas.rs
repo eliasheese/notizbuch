@@ -465,7 +465,7 @@ fn container(
                     cont.w += widths.iter().sum::<f32>() - before;
                 }
                 Body::File { file, name, size } => file_body(app, ui, cid, file, name, *size, w, z),
-                Body::Image { file, h, .. } => moved = image_body(app, ui, cid, file, w, *h * z),
+                Body::Image { file, h, caption, .. } => moved = image_body(app, ui, cid, file, w, *h * z, caption, z),
                 Body::Graph { expr, h, range, center } => graph_body(app, ui, cid, expr, range, center, w, *h * z, z, text_color),
             }
         })
@@ -1766,7 +1766,7 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
 }
 
 /// Returns how far the picture was dragged: pictures and printouts move by plain click and drag.
-fn image_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, w: f32, h: f32) -> Vec2 {
+fn image_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, w: f32, h: f32, caption: &mut String, z: f32) -> Vec2 {
     let (r, resp) = ui.allocate_exact_size(vec2(w, h), Sense::click_and_drag());
     if resp.clicked() || resp.drag_started() {
         select(app, ui, cid);
@@ -1797,6 +1797,19 @@ fn image_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, w: f32, h: f32) 
             ui.painter().rect_filled(r, 2.0, Color32::from_rgb(0xEE, 0xEE, 0xEE));
             ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "Bild nicht gefunden", FontId::proportional(13.0), Color32::GRAY);
         }
+    }
+    // Caption: always shown when there is one, otherwise only while the picture is selected.
+    if !caption.is_empty() || app.selected == Some(cid) {
+        ui.add(
+            TextEdit::singleline(caption)
+                .id(Id::new(("caption", cid)))
+                .frame(false)
+                .hint_text("Bildunterschrift")
+                .font(crate::mac::font(11.0 * z))
+                .text_color(crate::mac::pal().secondary)
+                .horizontal_align(egui::Align::Center)
+                .desired_width(w),
+        );
     }
     moved
 }
