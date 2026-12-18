@@ -852,6 +852,27 @@ pub fn hints(text: &str, cursor: usize) -> Option<(usize, Vec<&'static (&'static
     (!found.is_empty()).then_some((start, found))
 }
 
+/// Like a spreadsheet's status bar: for the numbers in a range of cells, "Summe … · Ø … · Anzahl …".
+pub fn selection_summary(cells: &Cells, r0: usize, c0: usize, r1: usize, c1: usize) -> Option<String> {
+    let mut nums = vec![];
+    for r in r0..=r1.min(cells.len().saturating_sub(1)) {
+        for c in c0..=c1.min(cells.get(r).map_or(0, |x| x.len()).saturating_sub(1)) {
+            if let Some(v) = number(&display(cells, r, c)).filter(|v| v.is_finite()) {
+                nums.push(v);
+            }
+        }
+    }
+    if nums.is_empty() {
+        return None;
+    }
+    let sum: f64 = nums.iter().sum();
+    let show = |v: f64| {
+        let t = format!("{:.4}", (v * 10000.0).round() / 10000.0);
+        t.trim_end_matches('0').trim_end_matches('.').replace('.', ",")
+    };
+    Some(format!("Summe {} · Ø {} · Anzahl {}", show(sum), show(sum / nums.len() as f64), nums.len()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -929,5 +950,12 @@ mod tests {
         assert!(hints("=A1+WE", 6).unwrap().1.iter().any(|x| x.0 == "WENN"));
         assert!(hints("=ABC", 4).is_none());
         assert!(HELP.iter().all(|(n, syn, _)| syn.starts_with(n)));
+    }
+
+    #[test]
+    fn summary_of_selection() {
+        let t = table(&[&["1", "2,5", "x"], &["=A1+1", "", "4"]]);
+        assert_eq!(selection_summary(&t, 0, 0, 1, 2).as_deref(), Some("Summe 9,5 · Ø 2,375 · Anzahl 4"));
+        assert_eq!(selection_summary(&t, 0, 2, 0, 2), None);
     }
 }
