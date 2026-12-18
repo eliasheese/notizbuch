@@ -368,6 +368,7 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
                 if app.tool == Tool::Type {
                     pick_stroke(app, ui, origin, z, page);
                 }
+                group_clipboard(app, ui, page);
                 delete_selection(app, ui, page);
             });
     });
@@ -972,6 +973,34 @@ fn pick_stroke(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mu
     }
 }
 
+/// Notes picked together (frame over the paper, ⌘A a third time): copy and cut take all their text.
+fn group_clipboard(app: &mut App, ui: &Ui, page: &mut Page) {
+    if std::mem::take(&mut app.select_all_page) {
+        app.group = page.items.iter().map(|c| c.id).collect();
+        app.selected = app.group.first().copied();
+        app.para_sel = None;
+        if let Some(f) = ui.memory(|m| m.focused()) {
+            ui.memory_mut(|m| m.surrender_focus(f));
+        }
+    }
+    if app.group.len() < 2 || ui.memory(|m| m.focused().is_some()) || app.math.is_some() {
+        return;
+    }
+    let (copy, cut) = ui.input(|i| (i.events.iter().any(|e| matches!(e, egui::Event::Copy)), i.events.iter().any(|e| matches!(e, egui::Event::Cut))));
+    if !copy && !cut {
+        return;
+    }
+    let mut picked: Vec<&Container> = page.items.iter().filter(|c| app.group.contains(&c.id)).collect();
+    picked.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
+    let text = picked.iter().map(|c| c.plain_text(&page.maths)).filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n\n");
+    ui.ctx().copy_text(text);
+    if cut {
+        let ids = std::mem::take(&mut app.group);
+        page.items.retain(|c| !ids.contains(&c.id));
+        app.selected = None;
+    }
+}
+
 /// Rücktaste und Entf löschen die Auswahl, solange kein Text bearbeitet wird.
 /// Hier und nicht bei den Kurzbefehlen, damit sich das Löschen rückgängig machen lässt.
 fn delete_selection(app: &mut App, ui: &Ui, page: &mut Page) {
@@ -1393,8 +1422,12 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 }
             }
             // ⌘A: first the paragraph (the text field's own), pressed again all of the note.
-            if n > 1 && a == 0 && b == len && take(Modifiers::COMMAND, Key::A) {
-                app.para_sel = Some((cid, 0, n - 1));
+            if a == 0 && b == len && take(Modifiers::COMMAND, Key::A) {
+                if n == 1 || app.para_sel == Some((cid, 0, n - 1)) {
+                    app.select_all_page = true;
+                } else {
+                    app.para_sel = Some((cid, 0, n - 1));
+                }
             }
             if a == 0 && b == 0 && take(Modifiers::NONE, Key::Backspace) {
                 let p = &mut paras[i];

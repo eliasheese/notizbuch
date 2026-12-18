@@ -311,6 +311,8 @@ pub struct App {
     pub graph_pos: Vec<[f32; 2]>,
     /// Paragraphs of one note selected as a whole: (note, first, last).
     pub para_sel: Option<(u64, usize, usize)>,
+    /// ⌘A pressed a third time: all notes of the page are picked.
+    pub select_all_page: bool,
     pub press_para: Option<(u64, usize)>,
     pub dock_t: f64,
     pub status_on: bool,
@@ -549,6 +551,7 @@ impl App {
             show_graph: false,
             graph_pos: vec![],
             para_sel: None,
+            select_all_page: false,
             press_para: None,
             dock_t: -100.0,
             status_on: false,
