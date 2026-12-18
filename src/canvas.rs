@@ -1320,7 +1320,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             if out.response.clicked() && ui.input(|inp| inp.modifiers.command) {
                 if let Some(r) = out.cursor_range {
                     let ci = r.primary.ccursor.index;
-                    for (a, b, target) in richtext::link_ranges(&para.text) {
+                    for (a, b, target) in richtext::link_ranges_fmt(&para.text, &para.fmt) {
                         if ci >= a && ci <= b {
                             app.open_link = Some(target);
                         }

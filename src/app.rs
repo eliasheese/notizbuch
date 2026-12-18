@@ -91,6 +91,19 @@ pub enum CharOp {
     All(CharFmt),
     Grow(bool),
     Clear,
+    Link(Option<u32>),
+}
+
+#[derive(Clone)]
+pub struct LinkDlg {
+    pub cid: u64,
+    pub pi: usize,
+    pub a: usize,
+    pub b: usize,
+    pub text: String,
+    pub url: String,
+    /// The selection is already a link.
+    pub existing: bool,
 }
 
 pub struct App {
@@ -136,6 +149,8 @@ pub struct App {
     pub pw_entry: String,
     pub pw_error: bool,
     pub group_edit: Option<(u64, String)>,
+    /// Window for ⌘K: where the link goes, its text and address.
+    pub link_dlg: Option<LinkDlg>,
     /// Ergebnis von „Bibliothek prüfen“, solange der Hinweis offen ist.
     pub report: Option<String>,
     /// Gezeigtes Kapitel der Anleitungen, solange das Fenster offen ist.
@@ -355,6 +370,7 @@ impl App {
             pw_entry: String::new(),
             pw_error: false,
             group_edit: None,
+            link_dlg: None,
             report: None,
             guide: None,
             math: None,
@@ -902,7 +918,7 @@ impl App {
 
     // ------------------------------------------------------------ editing helpers
 
-    fn para_id(cid: u64, pi: usize) -> egui::Id {
+    pub(crate) fn para_id(cid: u64, pi: usize) -> egui::Id {
         egui::Id::new(("para", cid, pi))
     }
 
@@ -934,7 +950,7 @@ impl App {
         }
     }
 
-    fn selection(&self, ctx: &egui::Context, cid: u64, pi: usize, len: usize) -> (usize, usize) {
+    pub(crate) fn selection(&self, ctx: &egui::Context, cid: u64, pi: usize, len: usize) -> (usize, usize) {
         let st = egui::text_edit::TextEditState::load(ctx, Self::para_id(cid, pi));
         match st.and_then(|s| s.cursor.char_range()) {
             Some(r) => {
@@ -946,7 +962,7 @@ impl App {
         }
     }
 
-    fn with_para<R>(&mut self, cid: u64, pi: usize, f: impl FnOnce(&mut Paragraph) -> R) -> Option<R> {
+    pub(crate) fn with_para<R>(&mut self, cid: u64, pi: usize, f: impl FnOnce(&mut Paragraph) -> R) -> Option<R> {
         let page = self.cur_page_mut()?;
         let c = page.items.iter_mut().find(|c| c.id == cid)?;
         match &mut c.body {
@@ -1549,6 +1565,9 @@ impl App {
             self.focus_search = true;
             self.right = RightPanel::Search;
         }
+        if k(cmd, Key::K) {
+            self.pending_cmd = Some(crate::commands::Cmd::Link);
+        }
         if k(cmd, Key::B) {
             self.apply_char(ctx, CharOp::Bold);
         }
@@ -1647,7 +1666,8 @@ fn mutate(f: &mut CharFmt, op: CharOp, all_on: bool, style: ParaStyle) {
             f.font = i;
             f.mono = false;
         }
-        CharOp::All(g) => *f = g,
+        CharOp::All(g) => *f = CharFmt { link: f.link, ..g },
+        CharOp::Link(l) => f.link = l,
         CharOp::Grow(up) => {
             let cur = f.size.unwrap_or(style.props().size_pt);
             let sizes = style::FONT_SIZES;

@@ -64,6 +64,7 @@ pub enum Cmd {
     InsertFile,
     InsertGraph,
     InsertRule,
+    Link,
     Emoji,
     Today,
     ReadAloud,
@@ -286,6 +287,7 @@ impl App {
             keyed("Formel", Cmd::InsertFormula, "m", CMD | ALT),
             item("Funktionsgraph", Cmd::InsertGraph),
             item("Trennlinie", Cmd::InsertRule),
+            keyed("Link …", Cmd::Link, "k", CMD),
             item("Emoji und Symbole …", Cmd::Emoji),
             item("Tonaufnahme starten/stoppen", Cmd::Record),
             MItem::Sep,
@@ -369,6 +371,74 @@ impl App {
 
     fn section_loc(&self, id: u64) -> Option<(usize, usize)> {
         self.lib.notebooks.iter().enumerate().find_map(|(n, nb)| nb.sections.iter().position(|s| s.id == id).map(|s| (n, s)))
+    }
+
+    /// ⌘K: asks for a web address for the selected text, or for text and address.
+    pub fn open_link_dialog(&mut self, ctx: &egui::Context) {
+        let Some((cid, pi)) = self.target_para() else {
+            self.status = "Klicke zuerst in einen Text".into();
+            return;
+        };
+        let len = self.with_para(cid, pi, |p| p.char_len()).unwrap_or(0);
+        let (mut a, mut b) = self.selection(ctx, cid, pi, len);
+        let info = self
+            .with_para(cid, pi, |p| {
+                p.normalize();
+                let ranges = crate::richtext::link_ranges_fmt(&p.text, &p.fmt);
+                let hit = ranges.into_iter().find(|(x, y, _)| a >= *x && a < *y || a == b && a == *y && a > 0 && a - 1 >= *x);
+                (hit, p.text.clone())
+            })
+            .unwrap_or_default();
+        let (hit, full) = info;
+        let mut url = String::new();
+        let mut existing = false;
+        if let Some((x, y, u)) = hit {
+            if a == b {
+                a = x;
+                b = y;
+            }
+            existing = true;
+            url = u;
+        }
+        let text: String = full.chars().skip(a).take(b - a).collect();
+        self.link_dlg = Some(crate::app::LinkDlg { cid, pi, a, b, text, url, existing });
+    }
+
+    /// Puts the address of the link window onto the text.
+    pub fn apply_link(&mut self, ctx: &egui::Context, d: crate::app::LinkDlg) {
+        let url = d.url.trim().to_string();
+        let url = if !url.is_empty() && !url.contains("://") && !url.starts_with("page:") && !url.starts_with("abschnitt:") && !url.starts_with("mailto:") { format!("https://{url}") } else { url };
+        let id = (!url.is_empty()).then(|| crate::model::link_id(&url));
+        let text = if d.text.is_empty() { url.clone() } else { d.text.clone() };
+        if text.is_empty() {
+            return;
+        }
+        let end = self
+            .with_para(d.cid, d.pi, |p| {
+                p.normalize();
+                let cur: String = p.text.chars().skip(d.a).take(d.b - d.a).collect();
+                let mut b = d.b;
+                if cur != text {
+                    // Replace the shown text.
+                    let f = p.fmt.get(d.a).copied().unwrap_or_default();
+                    let tail = p.split_off(d.a);
+                    let mut rest = tail;
+                    let rest_tail = rest.split_off(d.b - d.a);
+                    p.append(Paragraph::new(&text));
+                    let n = text.chars().count();
+                    let start = p.char_len() - n;
+                    p.format_range(start, start + n, |x| *x = CharFmt { link: None, ..f });
+                    p.append(rest_tail);
+                    b = d.a + n;
+                }
+                p.format_range(d.a, b, |f| f.link = id);
+                b
+            })
+            .unwrap_or(d.b);
+        let mut st = egui::text_edit::TextEditState::load(ctx, Self::para_id(d.cid, d.pi)).unwrap_or_default();
+        st.cursor.set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(end))));
+        st.store(ctx, Self::para_id(d.cid, d.pi));
+        self.status = if id.is_some() { "Link gesetzt".into() } else { "Link entfernt".into() };
     }
 
     pub fn run(&mut self, ctx: &egui::Context, cmd: Cmd) {
@@ -455,6 +525,7 @@ impl App {
             Cmd::InsertFile => self.attach_file(),
             Cmd::InsertGraph => self.insert_graph(),
             Cmd::InsertRule => self.insert_rule(),
+            Cmd::Link => self.open_link_dialog(ctx),
             Cmd::Emoji => crate::macos::character_palette(),
             Cmd::Today => self.open_today(),
             Cmd::ThisWeek => self.open_week(),
