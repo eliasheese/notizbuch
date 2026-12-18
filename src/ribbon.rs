@@ -347,8 +347,13 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
         ui.menu_button("Eigene ▾", |ui| {
             let ctx = ui.ctx().clone();
             for (i, s) in app.lib.settings.styles.clone().iter().enumerate() {
-                if ui.button(&s.name).on_hover_text(format!("⌃⌘{}", i + 1)).clicked() {
+                let b = ui.button(&s.name).on_hover_text(format!("⌃⌘{} · Rechtsklick zum Löschen", i + 1));
+                if b.clicked() {
                     app.apply_style(&ctx, i);
+                    ui.close_menu();
+                }
+                if b.secondary_clicked() {
+                    crate::macos::popup(vec![crate::macos::item("Formatvorlage löschen", crate::commands::Cmd::StyleDelete(i as u8))]);
                     ui.close_menu();
                 }
             }
