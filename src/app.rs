@@ -212,6 +212,8 @@ pub struct App {
     pub inject: Vec<egui::Event>,
     /// What ⌘C/⌘X took from the page or section list, and which list was clicked last.
     pub clip: Option<crate::structure::ListClip>,
+    /// The version whose differences to the current page are shown (page id, index).
+    pub diff_version: Option<(u64, usize)>,
     /// The last `# `-style conversion while typing, so that backspace can take it back.
     pub conv: Option<crate::typing::Conv>,
     pub list_focus: crate::structure::ListFocus,
@@ -406,6 +408,7 @@ impl App {
             script: Default::default(),
             inject: vec![],
             clip: None,
+            diff_version: None,
             conv: None,
             list_focus: Default::default(),
             show_prefs: false,

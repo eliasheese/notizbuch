@@ -1074,6 +1074,8 @@ fn versions_pane(app: &mut App, ui: &mut egui::Ui) {
     let p = mac::pal();
     ui.label(RichText::new("Während du schreibst, wird etwa alle zehn Minuten eine Version der Seite aufgehoben, höchstens 20.").font(mac::font(12.0)).color(p.secondary));
     ui.add_space(8.0);
+    let now_text = app.cur_page().map(|p| p.all_text()).unwrap_or_default();
+    let page_id = app.cur_page().map(|p| p.id).unwrap_or(0);
     let list: Vec<(usize, i64, String)> = app
         .cur_page()
         .filter(|_| !app.cur_section().is_some_and(|s| app.is_locked(s.id)))
@@ -1105,7 +1107,23 @@ fn versions_pane(app: &mut App, ui: &mut egui::Ui) {
                     if mac::tool_button(ui, RichText::new("Als neue Seite").color(p.accent), false).clicked() {
                         act = Some((*i, true));
                     }
+                    let open = app.diff_version == Some((page_id, *i));
+                    if mac::tool_button(ui, RichText::new(if open { "Unterschiede ausblenden" } else { "Unterschiede" }).color(p.accent), false).clicked() {
+                        app.diff_version = if open { None } else { Some((page_id, *i)) };
+                    }
                 });
+                if app.diff_version == Some((page_id, *i)) {
+                    ui.add_space(4.0);
+                    // Rot steht nur in dieser Version, grün nur in der heutigen Seite.
+                    let changes: Vec<_> = crate::diff::lines(text, &now_text).into_iter().filter(|(c, _)| *c != crate::diff::Change::Same).take(60).collect();
+                    if changes.is_empty() {
+                        ui.label(RichText::new("Gleicher Text wie jetzt.").font(mac::font(11.0)).color(p.secondary));
+                    }
+                    for (c, line) in changes {
+                        let (sign, col) = if c == crate::diff::Change::Removed { ("− ", p.destructive) } else { ("+ ", egui::Color32::from_rgb(0x2F, 0x9E, 0x44)) };
+                        ui.add(egui::Label::new(RichText::new(format!("{sign}{line}")).font(mac::font(11.0)).color(col)).wrap());
+                    }
+                }
             });
         }
     });

@@ -10,3 +10,6 @@ Vorbereitung: App beenden, dann `sh scripts/update-mac.sh`.
 
 ## Erster Start
 - [ ] Neue Bibliothek (z. B. App mit leerem Datenordner starten): Die Anleitungen öffnen sich einmal von selbst, beim zweiten Start nicht mehr; bestehende Bibliotheken zeigen sie nicht (#143)
+
+## Versionsvergleich
+- [ ] Ansicht › Seitenversionen › „Unterschiede“ an einer Version: rote „−“-Zeilen stehen nur in der Version, grüne „+“-Zeilen nur in der heutigen Seite (#123)
