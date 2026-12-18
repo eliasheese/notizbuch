@@ -83,7 +83,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **57** · M · Vorschau für Anhänge (PDF, Bild) direkt auf der Seite, Quick Look mit Leertaste
 - **58** · S ⭐ · Bildschirmfoto direkt aus der App aufnehmen und einfügen
 - **59** · S · ~~Große Bilder beim Einfügen verkleinern (abschaltbar)~~
-- **60** · M · Nicht mehr verwendete Bilder und Anhänge finden und aufräumen
+- **60** · M · ~~Nicht mehr verwendete Bilder und Anhänge finden und aufräumen~~
 - **61** · M · Aufnahmen: Abspielposition, Spulen, Geschwindigkeit
 - **62** · L · Aufnahme mit Notizen verknüpfen: Klick auf Zeile springt zur Stelle im Ton
 - **63** · L · Video-Dateien auf der Seite abspielen
