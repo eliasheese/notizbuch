@@ -73,6 +73,9 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                     app.tab_switched = ctx.input(|i| i.time);
                     app.full_page = false;
                     app.lib.settings.ribbon_folded = false;
+                } else if mac::clicked_again(ui, Id::new("ribbon_tabs")) {
+                    // Like a toggle: the shown tab clicked once more folds the ribbon away (and brings it back).
+                    app.lib.settings.ribbon_folded = !app.lib.settings.ribbon_folded;
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
