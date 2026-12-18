@@ -1691,6 +1691,15 @@ impl App {
                     }
                     note = Some(if kind > 0 { "Farben für diese Spalte gesetzt" } else { "Farben dieser Spalte entfernt" });
                 }
+                "transpose" if !cells.is_empty() && cols > 0 => {
+                    let flipped = crate::extras::transpose(cells);
+                    let avg = widths.iter().sum::<f32>() / cols as f32;
+                    *widths = vec![avg.max(60.0); flipped.len()];
+                    *cells = flipped;
+                    *style = TableStyle { header: false, cells: vec![], spans: vec![], cond: vec![] };
+                    to = (0, 0);
+                    note = Some("Zeilen und Spalten getauscht (Formeln mit Zellbezügen prüfen)");
+                }
                 "clean" => {
                     let n = crate::extras::clean_cells(cells);
                     note = Some(if n > 0 { "Zellen bereinigt" } else { "Alle Zellen waren schon sauber" });
