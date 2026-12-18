@@ -331,6 +331,8 @@ pub struct App {
     pub press_para: Option<(u64, usize)>,
     /// Character under the pointer where the press began (for selecting across paragraphs).
     pub press_char: usize,
+    /// The table cell whose text the formatting buttons work on (the last one edited, until a paragraph is).
+    pub cell_fmt_target: Option<(u64, usize, usize)>,
     /// A selection over several paragraphs starts at this character of its first and ends at this one of its last paragraph; None = whole paragraphs.
     pub para_ends: Option<(usize, usize)>,
     /// The laid-out text of the paragraphs drawn last, to find the character under the pointer.
@@ -580,6 +582,7 @@ impl App {
             select_all_page: false,
             press_para: None,
             press_char: 0,
+            cell_fmt_target: None,
             para_ends: None,
             para_galleys: Default::default(),
             dock_t: -100.0,
@@ -1326,7 +1329,59 @@ impl App {
         }
     }
 
+    /// Bold, colour … inside a table cell: the formats live next to the text in `TableStyle::rich`.
+    fn format_cell(&mut self, ctx: &egui::Context, (cid, r, c): (u64, usize, usize), op: CharOp) {
+        let id = egui::Id::new(("cell", cid, r, c));
+        let (a, b) = egui::text_edit::TextEditState::load(ctx, id)
+            .and_then(|s| s.cursor.char_range())
+            .map(|rg| (rg.primary.index.min(rg.secondary.index), rg.primary.index.max(rg.secondary.index)))
+            .unwrap_or((0, 0));
+        let cell_text = |app: &Self| match app.cur_page().and_then(|p| p.items.iter().find(|x| x.id == cid)).map(|x| &x.body) {
+            Some(Body::Table { cells, .. }) => cells.get(r).and_then(|row| row.get(c)).cloned(),
+            _ => None,
+        };
+        let Some(text) = cell_text(self) else { return };
+        let n = text.chars().count();
+        let (a, b) = (a.min(n), b.min(n));
+        self.want_cell = Some((cid, r, c));
+        if a == b {
+            // Nothing chosen: what is typed next gets the format.
+            let cur = match self.cur_page().and_then(|p| p.items.iter().find(|x| x.id == cid)).map(|x| &x.body) {
+                Some(Body::Table { style, .. }) => style.rich_fmt(r, c, &text).and_then(|f| f.get(a.saturating_sub(1)).copied()).unwrap_or_default(),
+                _ => CharFmt::default(),
+            };
+            let mut f = self.pending_fmt.unwrap_or(cur);
+            let on = is_on(&f, op);
+            mutate(&mut f, op, on, ParaStyle::Normal);
+            self.pending_fmt = Some(f);
+            return;
+        }
+        // The first time a cell gets a format, the library is kept as it was.
+        if !self.no_save {
+            let keep = self.data_dir.join("sicherungen").join("vor-zellformaten.json");
+            if !keep.exists() {
+                let _ = std::fs::create_dir_all(self.data_dir.join("sicherungen"));
+                if let Ok(json) = serde_json::to_vec(&self.lib) {
+                    let _ = crate::store::write_atomic(&keep, &json);
+                }
+            }
+        }
+        self.push_page_undo();
+        if let Some(Body::Table { style, .. }) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|x| x.id == cid)).map(|x| &mut x.body) {
+            let mut fmt: Vec<CharFmt> = style.rich_fmt(r, c, &text).map(|f| f.to_vec()).unwrap_or_else(|| vec![CharFmt::default(); n]);
+            let all_on = fmt[a..b].iter().all(|f| is_on(f, op));
+            for f in &mut fmt[a..b] {
+                mutate(f, op, all_on, ParaStyle::Normal);
+            }
+            style.set_rich(r, c, &text, fmt);
+        }
+    }
+
     pub fn apply_char(&mut self, ctx: &egui::Context, op: CharOp) {
+        if let (Some(t), None) = (self.cell_fmt_target, self.para_sel) {
+            self.format_cell(ctx, t, op);
+            return;
+        }
         let across = self.para_sel.and_then(|(cid, a, b)| {
             let page = self.cur_page()?;
             match page.items.iter().find(|c| c.id == cid).map(|c| &c.body) {
@@ -1630,7 +1685,7 @@ impl App {
                 x: 48.0,
                 y,
                 w: 120.0 * cols as f32,
-                body: Body::Table { cells: vec![vec![String::new(); cols]; rows], widths: vec![120.0; cols], borders: true, style: TableStyle { header: rows > 1, cells: vec![], spans: vec![], cond: vec![] } },
+                body: Body::Table { cells: vec![vec![String::new(); cols]; rows], widths: vec![120.0; cols], borders: true, style: TableStyle { header: rows > 1, cells: vec![], spans: vec![], cond: vec![], rich: vec![] } },
             });
             self.selected = Some(cid);
         }
@@ -1750,7 +1805,7 @@ impl App {
                     let avg = widths.iter().sum::<f32>() / cols as f32;
                     *widths = vec![avg.max(60.0); flipped.len()];
                     *cells = flipped;
-                    *style = TableStyle { header: false, cells: vec![], spans: vec![], cond: vec![] };
+                    *style = TableStyle { header: false, cells: vec![], spans: vec![], cond: vec![], rich: vec![] };
                     to = (0, 0);
                     note = Some("Zeilen und Spalten getauscht (Formeln mit Zellbezügen prüfen)");
                 }
@@ -2442,6 +2497,8 @@ impl App {
                 "prefs" => self.run(ctx, Cmd::Prefs),
                 "linkgraph" => self.run(ctx, Cmd::LinkGraph),
                 "english" => self.lib.settings.english = true,
+                "bold" => self.run(ctx, Cmd::Bold),
+                "underline" => self.run(ctx, Cmd::Underline),
                 "ruler" => self.run(ctx, Cmd::Ruler),
                 "compact" => {
                     self.lib.settings.compact_bar = true;
