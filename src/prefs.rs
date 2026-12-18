@@ -338,7 +338,7 @@ fn contents(app: &mut App, ui: &mut Ui) {
 fn git_section(app: &mut App, ui: &mut Ui) {
     ui.add_space(14.0);
     ui.label(egui::RichText::new("Versionsverwaltung mit Git").strong());
-    note(ui, "Hält ein Notizbuch als Ordner mit Markdown-Dateien in einem lokalen Git-Repository fest. Geschützte Abschnitte kommen nie hinein.");
+    note(ui, "Hält ein Notizbuch als Ordner mit Markdown-Dateien in einem lokalen Git-Repository fest. Geschützte Abschnitte kommen nur verschlüsselt (.nbp) hinein.");
     let books: Vec<(u64, String)> = app.lib.notebooks.iter().map(|n| (n.id, n.name.clone())).collect();
     let mut commit = None;
     for (id, name) in books {
