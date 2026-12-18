@@ -17,19 +17,15 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **3** · S ⭐ · Alle Rechtsklick-Menüs Eintrag für Eintrag durchklicken und Fehler beheben
 - **4** · S ⭐ · Jeden Eintrag der Mac-Menüleiste durchklicken und Fehler beheben
 - **5** · S ⭐ · ⌘V mit Bild, Drucken, Tonaufnahme und Texterkennung in Bildern real testen
-- **11** · M · Leistung mit 1000+ Seiten messen und Suche, Speichern, Start beschleunigen
-- **12** · S · Compiler-Warnungen aufräumen
 
 ## Text schreiben und bearbeiten
 
 - **13** · L ⭐ · Text über mehrere Absätze hinweg markieren, kopieren, löschen und formatieren
-- **15** · M · Absätze und Listenblöcke per Ziehen verschieben
 
 ## Tabellen
 
 - **33** · L ⭐ · Formatierter Text und Formeln in Tabellenzellen
 - **36** · M ⭐ · Zellbereiche markieren, kopieren und einfügen (auch aus Excel/Numbers)
-- **40** · M · Kopfzeile beim Scrollen und beim PDF-Seitenumbruch wiederholen
 
 ## Zeichnen und Stift
 
@@ -52,18 +48,15 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 ## Organisation und Navigation
 
 - **74** · M ⭐ · Seiten, Abschnitte und Notizbücher per Ziehen sortieren und verschieben
-- **81** · S · Symbol oder Emoji für Seiten und Notizbücher
 - **85** · L · Seite in eigenem Fenster öffnen
 
 ## Import, Export, Sicherung
 
 - **120** · M · Sicherung wiederherstellen: auswählen, was zurückkommt, mit Vorschau
-- **121** · M ⭐ · Speicherort der Bibliothek wählbar (z. B. in iCloud Drive), mit Konfliktschutz
 
 ## Datenschutz
 
 - **126** · M · Ganze Bibliothek optional mit Kennwort verschlüsseln
-- **127** · M · Abschnittsnamen geschützter Abschnitte verbergen (optional)
 
 ## Mac-Gefühl und Design
 
@@ -71,10 +64,8 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **133** · M · Ribbon anpassbar und einklappbar, kompakte Werkzeugleiste als Alternative
 - **136** · M · Vollständige Bedienung per Tastatur (Fokusrahmen, Tab-Reihenfolge)
 - **137** · L · VoiceOver-Unterstützung prüfen und verbessern
-- **138** · M · Menüleisten-Symbol oder globales Kürzel für eine schnelle Notiz
 - **139** · S · Dock-Menü mit „Neue Seite“ und zuletzt geöffneten Seiten
 - **140** · M · Dateien aufs Dock-Symbol ziehen oder „Öffnen mit Notizbuch“
-- **141** · M · Links der Form notizbuch://Seite, um Seiten von außen zu öffnen
 - **142** · L · Sprache wählbar (Deutsch / Englisch)
 
 ## Hilfe und Einstieg
@@ -85,7 +76,6 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 
 Kurzfristig:
 
-- **174** · L · Word-, PowerPoint- und Excel-Dateien als „Ausdruck“ auf die Seite einfügen
 - **178** · L · Unterstützung für Plugins aus der Community (versteckt in Untermenüs)
 
 Langfristig:
@@ -107,7 +97,10 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **8** · M · ~~Absturzschutz: Fehler protokollieren und vor dem Beenden noch speichern~~
 - **9** · S · ~~Verhindern, dass die App zweimal gleichzeitig auf dieselben Daten schreibt~~
 - **10** · M · ~~Prüffunktion „Bibliothek prüfen“: fehlende oder verwaiste Dateien finden und anzeigen~~
+- **11** · M · ~~Leistung mit 1000+ Seiten messen und Suche, Speichern, Start beschleunigen~~
+- **12** · S · ~~Compiler-Warnungen aufräumen~~
 - **14** · M ⭐ · ~~Suchen und Ersetzen (Seite, Abschnitt, Notizbuch)~~
+- **15** · M · ~~Absätze und Listenblöcke per Ziehen verschieben~~
 - **16** · M ⭐ · ~~Gliederung ein- und ausklappen (Unterpunkte, Abschnitte unter Überschriften)~~
 - **17** · M ⭐ · ~~Markdown beim Tippen: # für Überschriften, > für Zitat, ``` für Code, **fett**~~
 - **18** · S ⭐ · ~~[ ] und Leertaste erzeugt eine Aufgaben-Checkbox~~
@@ -130,6 +123,7 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **37** · M · ~~Zeilen und Spalten per Ziehen umsortieren~~
 - **38** · L · ~~Rechnen in Tabellen (Summe, Mittelwert, Bezüge wie =A1+B2)~~
 - **39** · M · ~~Diagramm aus Tabelle (Balken, Linie, Kreis)~~
+- **40** · M · ~~Kopfzeile beim Scrollen und beim PDF-Seitenumbruch wiederholen~~
 - **41** · S ⭐ · ~~Gezeichnetes nachträglich umfärben und Strichstärke ändern~~
 - **42** · M ⭐ · ~~Auswahl (Lasso) skalieren, drehen, kopieren, duplizieren~~
 - **44** · S ⭐ · ~~Striche glätten~~
@@ -160,6 +154,7 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **78** · M · ~~Mehrere Seiten auswählen und gemeinsam verschieben, löschen, exportieren~~
 - **79** · S · ~~Abschnitte und Notizbücher duplizieren~~
 - **80** · S · ~~Notizbücher archivieren / ausblenden~~
+- **81** · S · ~~Symbol oder Emoji für Seiten und Notizbücher~~
 - **82** · S ⭐ · ~~Breite von Seitenleiste und Seitenliste ziehen~~
 - **83** · L · ~~Tabs: mehrere Seiten gleichzeitig offen~~
 - **84** · L · ~~Zwei Seiten nebeneinander (geteilte Ansicht)~~
@@ -192,20 +187,25 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **117** · L ⭐ · ~~PDF-Export mit durchsuchbarem, markierbarem Text~~
 - **118** · M · ~~Druckoptionen: Seitenzahlen, Kopfzeile, Ränder, Querformat~~
 - **119** · M ⭐ · ~~Sicherung inklusive Bildern und Anhängen als eine .zip-Datei~~
+- **121** · M ⭐ · ~~Speicherort der Bibliothek wählbar (z. B. in iCloud Drive), mit Konfliktschutz~~
 - **122** · S · ~~Zusätzliche Sicherung in einen zweiten Ordner~~
 - **123** · M · ~~Unterschiede zwischen Seitenversionen farbig anzeigen~~
 - **124** · S ⭐ · ~~Geschützte Abschnitte nach Inaktivität und beim Ruhezustand automatisch sperren~~
 - **125** · M ⭐ · ~~Alte unverschlüsselte Sicherungen nach Rückfrage entfernen oder verschlüsseln~~
+- **127** · M · ~~Abschnittsnamen geschützter Abschnitte verbergen (optional)~~
 - **128** · M · ~~Kennwort-Hinweis und druckbarer Wiederherstellungsschlüssel~~
 - **129** · S ⭐ · ~~Fenstergröße, Position, Leisten und Zoom beim Neustart merken~~
 - **131** · M · ~~Eigene Tastenkürzel festlegen~~
 - **132** · M ⭐ · ~~Befehlspalette: jede Funktion per Suche aufrufen~~
 - **134** · S · ~~Akzentfarbe aus den Systemeinstellungen übernehmen~~
 - **135** · S · ~~„Bewegung reduzieren“ und „Kontrast erhöhen“ beachten~~
+- **138** · M · ~~Menüleisten-Symbol oder globales Kürzel für eine schnelle Notiz~~
+- **141** · M · ~~Links der Form notizbuch://Seite, um Seiten von außen zu öffnen~~
 - **143** · M · ~~Kurze Einführung beim ersten Start~~
 - **144** · S ⭐ · ~~Übersicht aller Tastenkürzel und Formel-Eingaben, durchsuchbar~~
 - **146** · S · ~~Speicherstatus sichtbar anzeigen („Gespeichert“)~~
 - **147** · M ⭐ · ~~„Rückgängig“ auch für Verschieben und Löschen von Seiten und Abschnitten~~
+- **174** · L · ~~Word-, PowerPoint- und Excel-Dateien als „Ausdruck“ auf die Seite einfügen~~
 - **175** · M · ~~Anleitungen zur App, aus dem Hilfe-Menü zu öffnen~~
 - **176** · M · ~~Notizbuch als Git-Repository führen (ohne Konto, versteckt in den Notizbuch-Einstellungen)~~
 - **177** · M · ~~Verweise auf andere Seiten und Abschnitte im Text, mit einem Klick öffnen~~
