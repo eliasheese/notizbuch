@@ -286,6 +286,8 @@ impl App {
             item("Favoriten", Cmd::Pane(5)),
             item("Aufgaben", Cmd::Pane(6)),
             item("Gliederung der Seite", Cmd::Pane(7)),
+            item("Kalender", Cmd::Pane(8)),
+            item("Verknüpfungen der Seite", Cmd::Pane(9)),
             item("Aufgaben als Kalenderdatei …", Cmd::ExportIcs),
             MItem::Sep,
             keyed("Geschützte Abschnitte sperren", Cmd::LockAll, "l", CMD | ALT),
@@ -553,7 +555,7 @@ impl App {
                 self.menu_dirty = true;
             }
             Cmd::Pane(n) => {
-                let p = [RightPanel::Search, RightPanel::Tags, RightPanel::Recent, RightPanel::Versions, RightPanel::Trash, RightPanel::Favorites, RightPanel::Tasks, RightPanel::Outline][n.min(7) as usize];
+                let p = [RightPanel::Search, RightPanel::Tags, RightPanel::Recent, RightPanel::Versions, RightPanel::Trash, RightPanel::Favorites, RightPanel::Tasks, RightPanel::Outline, RightPanel::Calendar, RightPanel::Links][n.min(9) as usize];
                 self.toggle_pane(p);
                 self.focus_search = self.right == RightPanel::Search;
             }

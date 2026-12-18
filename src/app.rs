@@ -45,6 +45,8 @@ pub enum RightPanel {
     Favorites,
     Tasks,
     Outline,
+    Calendar,
+    Links,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -148,6 +150,9 @@ pub struct App {
     /// Edges of the other note containers while one is dragged: (id, x, y, width, height) in page units.
     /// Tables of the page that charts read from: container → (cells, first row is a header).
     /// Attachments whose preview is open.
+    /// Month shown in the calendar pane and the day picked there.
+    pub cal_month: Option<(i32, u32)>,
+    pub cal_day: Option<u32>,
     pub preview_open: std::collections::HashSet<u64>,
     pub chart_tables: std::collections::HashMap<u64, (Vec<Vec<String>>, bool)>,
     pub snap_rects: Vec<(u64, f32, f32, f32, f32)>,
@@ -380,6 +385,8 @@ impl App {
             tabs: vec![],
             tab_idx: 0,
             group: vec![],
+            cal_month: None,
+            cal_day: None,
             preview_open: Default::default(),
             chart_tables: Default::default(),
             snap_rects: vec![],
@@ -698,6 +705,10 @@ impl App {
     }
 
     /// Öffnet die Seite mit diesem Titel oder legt sie im aktuellen Abschnitt an.
+    pub fn open_day_note(&mut self, year: i32, month: u32, day: u32) {
+        self.open_titled(&format!("{day:02}.{month:02}.{year}"));
+    }
+
     fn open_titled(&mut self, title: &str) {
         let found = self
             .lib
@@ -2003,6 +2014,8 @@ impl App {
                 "prefs" => self.run(ctx, Cmd::Prefs),
                 "guide" => self.run(ctx, Cmd::Guide),
                 "graph" => self.run(ctx, Cmd::InsertGraph),
+                "calendar" => self.right = RightPanel::Calendar,
+                "links" => self.right = RightPanel::Links,
                 "split" => {
                     let other = self.cur_section().and_then(|s| s.pages.iter().map(|p| p.id).find(|id| Some(*id) != self.cur_page().map(|p| p.id)));
                     self.split = other;
