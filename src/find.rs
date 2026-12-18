@@ -30,6 +30,8 @@ pub struct Filter {
     until: Option<i64>,
     notebook: Option<String>,
     tags: Vec<String>,
+    /// `eig:status=offen` or `eig:status`: (name, part of the value).
+    props: Vec<(String, String)>,
 }
 
 fn day_start(s: &str) -> Option<i64> {
@@ -51,6 +53,9 @@ pub fn split_query(query: &str) -> (String, Filter) {
             f.until = Some(t + 86_399);
         } else if let Some(t) = lw.strip_prefix("tag:").filter(|t| !t.is_empty()) {
             f.tags.push(t.replace('_', " "));
+        } else if let Some(e) = lw.strip_prefix("eig:").filter(|e| !e.is_empty()) {
+            let (k, v) = e.split_once('=').unwrap_or((e, ""));
+            f.props.push((k.replace('_', " "), v.replace('_', " ")));
         } else if let Some(n) = lw.strip_prefix("notizbuch:").filter(|n| !n.is_empty()) {
             f.notebook = Some(n.replace('_', " "));
         } else {
@@ -76,6 +81,10 @@ impl Filter {
         let tagged = |name: &str| {
             page.items.iter().any(|c| matches!(&c.body, Body::Text { paras } if paras.iter().any(|p| p.tags.iter().any(|t| crate::style::tag_def(t.kind).is_some_and(|d| d.name.to_lowercase().contains(name))))))
         };
+        let has_prop = |k: &str, v: &str| page.props.iter().any(|(pk, pv)| pk.to_lowercase() == k && pv.to_lowercase().contains(v));
+        if !self.props.iter().all(|(k, v)| has_prop(k, v)) {
+            return false;
+        }
         if !self.tags.iter().all(|t| tagged(t)) {
             return false;
         }

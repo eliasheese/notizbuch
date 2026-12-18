@@ -495,6 +495,21 @@ fn draw_title(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mut
     let meta = pal.secondary;
     let d = painter.text(pos2(r.left(), r.bottom() + 9.0 * z), egui::Align2::LEFT_TOP, date_text(page.created), small.clone(), meta);
     let t = painter.text(pos2(d.right() + 24.0 * z, d.top()), egui::Align2::LEFT_TOP, time_text(page.created), small.clone(), meta);
+    if !page.props.is_empty() {
+        let mut px = r.left();
+        for (name, value) in &page.props {
+            let label = if value.is_empty() { name.clone() } else { format!("{name}: {value}") };
+            let galley = painter.layout_no_wrap(label.clone(), small.clone(), pal.label);
+            let chip = Rect::from_min_size(pos2(px, d.bottom() + 5.0 * z), galley.size() + vec2(12.0, 4.0) * z);
+            let resp = ui.interact(chip, Id::new(("prop", page.id, name.as_str())), Sense::click());
+            painter.rect_filled(chip, 8.0 * z, if resp.hovered() { pal.hover } else { pal.group });
+            painter.galley(chip.min + vec2(6.0, 2.0) * z, galley, pal.label);
+            if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                app.pending_cmd = Some(crate::commands::Cmd::PageProps);
+            }
+            px = chip.right() + 6.0 * z;
+        }
+    }
     let (links, named) = if app.printing { Default::default() } else { backlinks(app, page) };
     let mut x = t.right() + 24.0 * z;
     for (label, list, color) in [("Verlinkt von:", links, pal.accent), ("Erwähnt in:", named, meta)] {
