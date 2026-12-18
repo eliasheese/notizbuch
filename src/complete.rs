@@ -57,6 +57,7 @@ fn slash_items() -> Vec<(&'static str, &'static str, Pick)> {
         ("Funktionsgraph", "graph plot", Pick::Run(Cmd::InsertGraph)),
         ("Trennlinie", "linie", Pick::Run(Cmd::InsertRule)),
         ("Link …", "url adresse", Pick::Run(Cmd::Link)),
+        ("QR-Code", "qr code link", Pick::Run(Cmd::InsertQr)),
         ("Datum", "heute", Pick::Run(Cmd::Date)),
         ("Datum: morgen", "datum", Pick::Run(Cmd::DateForm(3))),
         ("Datum: gestern", "datum", Pick::Run(Cmd::DateForm(4))),

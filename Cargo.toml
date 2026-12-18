@@ -13,6 +13,7 @@ rfd = "0.18"
 chrono = "0.4"
 regex = "1.13.2"
 miniz_oxide = "0.8"
+qrcode = { version = "0.14", default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 winit = "0.30"

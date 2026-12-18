@@ -31,6 +31,32 @@ impl App {
         Some(h)
     }
 
+    /// A QR code of the text on the clipboard (or, without one, of the paragraph with the cursor) as a picture.
+    pub fn insert_qr(&mut self) {
+        let from_clip = crate::macos::clipboard_string().map(|s| s.trim().to_string()).filter(|s| !s.is_empty() && s.chars().count() <= 800);
+        let text = from_clip.or_else(|| {
+            let (cid, para) = self.focus.or(self.last_focus)?;
+            let page = self.cur_page()?;
+            match &page.items.iter().find(|c| c.id == cid)?.body {
+                Body::Text { paras } => paras.get(para).map(|p| p.text.trim().to_string()).filter(|t| !t.is_empty()),
+                _ => None,
+            }
+        });
+        let Some(text) = text else {
+            self.status = "Kopiere zuerst einen Link oder Text, oder setze den Cursor in eine Zeile damit".into();
+            return;
+        };
+        let Some(png) = qr_png(&text) else {
+            self.status = "Daraus lässt sich kein QR-Code machen (zu lang?)".into();
+            return;
+        };
+        self.push_page_undo();
+        let y = self.below_all();
+        if self.add_image(&png, 180.0, y, text).is_some() {
+            self.status = "QR-Code eingefügt".into();
+        }
+    }
+
     /// Crops or flips a picture into a new file (the old one stays for undo); the width stays, the height follows.
     pub fn edit_image(&mut self, cid: u64, op: &str) {
         self.push_page_undo();
@@ -473,4 +499,37 @@ fn shrink(data: &[u8]) -> Option<Vec<u8>> {
     let small = encode_png(&img.resize(MAX_PIXELS, MAX_PIXELS, image::imageops::FilterType::Lanczos3))?;
     // Ein Foto wird als PNG manchmal größer als das Original; dann bleibt das Original.
     (small.len() < data.len()).then_some(small)
+}
+
+/// A QR code as a PNG: black modules on white, with the quiet zone around it.
+pub fn qr_png(text: &str) -> Option<Vec<u8>> {
+    use qrcode::{Color, QrCode};
+    let code = QrCode::new(text.as_bytes()).ok()?;
+    let n = code.width();
+    let (scale, quiet) = (8usize, 4usize);
+    let side = (n + 2 * quiet) * scale;
+    let mut img = image::RgbaImage::from_pixel(side as u32, side as u32, image::Rgba([255, 255, 255, 255]));
+    for (i, c) in code.to_colors().into_iter().enumerate() {
+        if c == Color::Dark {
+            let (mx, my) = ((i % n + quiet) * scale, (i / n + quiet) * scale);
+            for y in my..my + scale {
+                for x in mx..mx + scale {
+                    img.put_pixel(x as u32, y as u32, image::Rgba([0, 0, 0, 255]));
+                }
+            }
+        }
+    }
+    let mut out = std::io::Cursor::new(vec![]);
+    img.write_to(&mut out, image::ImageFormat::Png).ok()?;
+    Some(out.into_inner())
+}
+
+#[cfg(test)]
+mod qr_tests {
+    #[test]
+    fn makes_a_png() {
+        let png = super::qr_png("https://example.org/seite").unwrap();
+        let img = image::load_from_memory(&png).unwrap();
+        assert!(img.width() > 100 && img.width() == img.height());
+    }
 }
