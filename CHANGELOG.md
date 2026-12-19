@@ -2,7 +2,7 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
-## [Unveröffentlicht] – vorgesehen als 0.2.0
+## [1.0.0] – 19.12.2026
 Seit 0.1.0 (17.12.2026) sind rund 160 Aufgaben umgesetzt. Die vollständige Liste steht in den geschlossenen [Issues](../../issues?q=is%3Aissue+is%3Aclosed) und in [AUFGABEN.md](AUFGABEN.md). Die wichtigsten Punkte:
 
 ### Neu
