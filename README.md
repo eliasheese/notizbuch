@@ -95,7 +95,7 @@ Fehler gefunden oder eine Idee? Lege ein [Issue](../../issues/new/choose) an. We
 Offene Aufgaben stehen in den [Issues](../../issues) und in [AUFGABEN.md](AUFGABEN.md), was noch am Mac geprüft werden muss in [MAC-TESTS.md](MAC-TESTS.md).
 
 <!-- fortschritt -->
-**Fortschritt:** 162 von 172 Aufgaben erledigt (94 %)
+**Fortschritt:** 162 von 173 Aufgaben erledigt (93 %)
 
 `████████████████████████████░░`
 <!-- /fortschritt -->

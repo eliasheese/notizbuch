@@ -28,6 +28,7 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 Kurzfristig:
 
 - **178** · L · Unterstützung für Plugins aus der Community (versteckt in Untermenüs)
+- **371** · L · Skins für die App (vorgemerkt, noch nicht umgesetzt)
 
 Langfristig:
 
