@@ -524,4 +524,117 @@ mod tests {
         assert!(!page_file(&dir, pid, true).exists());
         std::fs::remove_dir_all(dir).unwrap();
     }
+
+    #[test]
+    fn wrong_password_and_damage_never_open_a_page() {
+        let lib = Library::sample();
+        let page = &lib.notebooks[0].sections[0].pages[0];
+        let salt = crypto::new_salt();
+        let key = Key::derive("richtig", salt);
+        let sealed = seal_page(&key, page);
+        assert_eq!(open_page(&key, &sealed).unwrap().title, page.title);
+        assert!(open_page(&Key::derive("falsch", salt), &sealed).is_none());
+        assert!(open_page(&Key::derive("richtig", crypto::new_salt()), &sealed).is_none());
+        let bytes = crypto::from_b64(&sealed.data);
+        for cut in [0, 1, 15, 16, 17, 32, bytes.len() - 1] {
+            let short = Sealed { id: sealed.id, data: crypto::to_b64(&bytes[..cut]) };
+            assert!(open_page(&key, &short).is_none(), "cut at {cut}");
+        }
+        for at in [0, 8, 16, bytes.len() / 2, bytes.len() - 1] {
+            let mut bad = bytes.clone();
+            bad[at] ^= 0x40;
+            assert!(open_page(&key, &Sealed { id: sealed.id, data: crypto::to_b64(&bad) }).is_none(), "flip at {at}");
+        }
+        let lock = Lock::new(&key);
+        assert!(lock.key("richtig").is_some() && lock.key("Richtig").is_none() && lock.key("").is_none());
+        // Same text, two seals: never the same bytes (fresh IV each time).
+        assert_ne!(key.seal(b"gleich"), key.seal(b"gleich"));
+        for n in [0usize, 1, 15, 16, 17, 100_000] {
+            let d: Vec<u8> = (0..n).map(|i| (i * 7) as u8).collect();
+            assert_eq!(key.open(&key.seal(&d)).unwrap(), d, "length {n}");
+        }
+    }
+
+    /// Libraries written by older versions lack newer fields; they must still load unchanged.
+    #[test]
+    fn old_library_without_newer_fields_loads() {
+        let mut v = serde_json::to_value(Library::sample()).unwrap();
+        let o = v.as_object_mut().unwrap();
+        for k in ["trash", "secmeta", "settings", "templates"] {
+            o.remove(k);
+        }
+        let lib: Library = serde_json::from_value(v).unwrap();
+        assert!(lib.settings == Settings::default() && lib.trash.is_empty() && lib.secmeta.is_empty());
+        // An empty settings object and a page with only its core fields.
+        let mut v = serde_json::to_value(Library::sample()).unwrap();
+        v["settings"] = serde_json::json!({});
+        let _: Library = serde_json::from_value(v).unwrap();
+        let mut page = serde_json::to_value(Page::new(7, "Alt")).unwrap();
+        let keep = ["id", "title", "items", "created", "modified"];
+        page.as_object_mut().unwrap().retain(|k, _| keep.contains(&k.as_str()));
+        let p: Page = serde_json::from_value(page).unwrap();
+        assert_eq!(p.title, "Alt");
+    }
+
+    /// Unreadable or foreign files are reported, never deleted or overwritten.
+    #[test]
+    fn damaged_files_survive_loading_and_saving() {
+        let dir = temp("kaputt");
+        let lib = Library::sample();
+        let mut store = Store::default();
+        store.save(&dir, &lib, &Keys::new()).unwrap();
+        let id = lib.notebooks[0].sections[0].pages[0].id;
+        let file = page_file(&dir, id, false);
+        std::fs::write(&file, b"{ kaputt").unwrap();
+        let foreign = root(&dir).join("seiten").join("fremd.txt");
+        std::fs::write(&foreign, b"nicht von uns").unwrap();
+        let (mut back, mut store, broken) = Store::load(&dir).unwrap().unwrap();
+        assert_eq!(broken, 1);
+        back.settings.dark = !back.settings.dark;
+        store.save(&dir, &back, &Keys::new()).unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"{ kaputt");
+        assert_eq!(std::fs::read(&foreign).unwrap(), b"nicht von uns");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Several protected sections with different passwords, restarts in between, nothing in clear on disk.
+    #[test]
+    fn two_protected_sections_survive_restarts() {
+        let dir = temp("zwei");
+        let mut lib = Library::sample();
+        let ids: Vec<u64> = lib.notebooks[0].sections.iter().map(|s| s.id).collect();
+        let mut keys = Keys::new();
+        let mut marks = vec![];
+        for (n, sid) in ids.iter().take(2).enumerate() {
+            let key = Key::derive(&format!("pw{n}"), crypto::new_salt());
+            lib.secmeta.entry(*sid).or_default().lock = Some(Lock::new(&key));
+            keys.insert(*sid, key);
+            let sec = lib.notebooks[0].sections.iter_mut().find(|s| s.id == *sid).unwrap();
+            let mark = format!("GEHEIMTITEL{n}ÄÖÜ");
+            sec.pages[0].title = mark.clone();
+            marks.push(mark);
+        }
+        let mut store = Store::default();
+        store.save(&dir, &lib, &keys).unwrap();
+        for m in &marks {
+            assert!(!contains(&dir, m));
+        }
+        for round in 0..3 {
+            let (back, mut st, broken) = Store::load(&dir).unwrap().unwrap();
+            assert_eq!(broken, 0);
+            for (n, sid) in ids.iter().take(2).enumerate() {
+                let sec = back.notebooks[0].sections.iter().find(|s| s.id == *sid).unwrap();
+                assert!(sec.pages.is_empty() && !sec.sealed.is_empty(), "locked after restart {round}");
+                let key = back.secmeta[sid].lock.as_ref().unwrap().key(&format!("pw{n}")).unwrap();
+                assert!(back.secmeta[sid].lock.as_ref().unwrap().key(&format!("pw{}", 1 - n)).is_none());
+                let first = open_page(&key, &sec.sealed[0]).unwrap();
+                assert_eq!(first.title, marks[n]);
+            }
+            st.save(&dir, &back, &Keys::new()).unwrap();
+            for m in &marks {
+                assert!(!contains(&dir, m));
+            }
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

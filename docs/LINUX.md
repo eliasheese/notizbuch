@@ -12,12 +12,24 @@ Ergebnis: `dist/notizbuch-linux.tar.gz` mit dem Programm und einer `.desktop`-Da
 ## Verschlüsselung
 Geschützte Abschnitte nutzen unter Linux dieselben Verfahren wie am Mac (PBKDF2-SHA256, AES-256-CBC, HMAC-SHA256). Die Dateien sind zwischen beiden Systemen austauschbar.
 
+## Optionale Systemprogramme
+Diese Funktionen nutzen kleine Programme, wenn sie installiert sind (`src/linuxsys.rs`); sonst sind sie aus:
+
+| Funktion | Programm |
+|---|---|
+| Rechtschreibprüfung | `hunspell` mit Wörterbuch `de_DE` (und `en_US`) |
+| Texterkennung in Bildern | `tesseract` (deu, eng) |
+| PDF-Seiten als Bilder, PDF-Suche | `pdftoppm`, `pdftotext` (poppler-utils) |
+| Drucken | `lp` (CUPS), sonst `xdg-open` |
+| Tonaufnahme | `arecord` (alsa-utils) |
+| Wiedergabe mit Springen und Tempo | `ffplay` (ffmpeg); sonst `paplay` oder `aplay` ohne beides |
+
+Debian/Ubuntu: `sudo apt install hunspell hunspell-de-de tesseract-ocr tesseract-ocr-deu poppler-utils cups-client alsa-utils ffmpeg`.
+
 ## Was noch fehlt
 Alles, was direkt an macOS hängt, ist unter Linux ein Platzhalter:
 - Native Menüs: Menüleiste und Kontextmenüs zeichnet die App selbst (Menüleiste oben im Fenster, Rechtsklick-Menüs am Mauszeiger), dieselben Menüs wie am Mac
-- Zwischenablage: Text und Bilder gehen (arboard), andere Formate nicht; Bildschirmfoto, Seitenvorschau
-- Texterkennung in Bildern und Handschrift, Rechtschreibprüfung
-- Tonaufnahme und -wiedergabe, PDF-Ausgabe über das System, Druckdialog
+- Zwischenablage: Text und Bilder gehen, andere Formate nicht; Bildschirmfoto und Seitenvorschau fehlen
 - Dock-Menü, `notizbuch://`-Links, „Öffnen mit“
 
 Windows hat dieselben Lücken; der Bau ist dort noch nicht ausprobiert.

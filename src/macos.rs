@@ -1097,41 +1097,8 @@ mod other {
         rgba.write_to(&mut out, image::ImageFormat::Png).ok()?;
         Some(out.into_inner())
     }
-    pub fn pdf_pages(_: &Path, _: f64, _: usize) -> Vec<(image::RgbaImage, f32, f32)> {
-        vec![]
-    }
-    pub fn pdf_text(_: &Path) -> Vec<String> {
-        vec![]
-    }
-    pub fn print_pdf(_: &Path) {}
+    pub use crate::linuxsys::{guesses, learn_word, ocr, pdf_pages, pdf_text, play_rate, play_pos, play_seek, play_toggle, playing, print_pdf, rate, record_start, record_stop, spell, stop_playing};
     pub fn haptic_align() {}
-    pub fn spell(_: &str) -> Vec<(usize, usize)> {
-        vec![]
-    }
-    pub fn guesses(_: &str) -> Vec<String> {
-        vec![]
-    }
-    pub fn learn_word(_: &str) {}
-    pub fn ocr(_: &[u8]) -> String {
-        String::new()
-    }
-    pub fn record_start(_: &Path) -> bool {
-        false
-    }
-    pub fn record_stop() {}
-    pub fn play_toggle(_: &Path) {}
-    pub fn play_pos(_: &Path) -> Option<(f64, f64)> {
-        None
-    }
-    pub fn play_seek(_: f64) {}
-    pub fn play_rate(_: f32) {}
-    pub fn rate() -> f32 {
-        1.0
-    }
-    pub fn stop_playing() {}
-    pub fn playing(_: &Path) -> bool {
-        false
-    }
 }
 #[cfg(not(target_os = "macos"))]
 pub use other::*;
