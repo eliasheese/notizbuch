@@ -18,16 +18,10 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **4** · S ⭐ · Jeden Eintrag der Mac-Menüleiste durchklicken und Fehler beheben
 - **5** · S ⭐ · ⌘V mit Bild, Drucken, Tonaufnahme und Texterkennung in Bildern real testen
 
-## Organisation und Navigation
-
-- **85** · L · Seite in eigenem Fenster öffnen
-
 ## Mac-Gefühl und Design
 
-- **133** · M · Ribbon anpassbar und einklappbar, kompakte Werkzeugleiste als Alternative
 - **136** · M · Vollständige Bedienung per Tastatur (Fokusrahmen, Tab-Reihenfolge)
 - **137** · L · VoiceOver-Unterstützung prüfen und verbessern
-- **142** · L · Sprache wählbar (Deutsch / Englisch)
 
 ## Neue Wünsche (18.12.2026)
 
@@ -128,6 +122,7 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **82** · S ⭐ · ~~Breite von Seitenleiste und Seitenliste ziehen~~
 - **83** · L · ~~Tabs: mehrere Seiten gleichzeitig offen~~
 - **84** · L · ~~Zwei Seiten nebeneinander (geteilte Ansicht)~~
+- **85** · L · ~~Seite in eigenem Fenster öffnen~~
 - **86** · M ⭐ · ~~Inhaltsverzeichnis der Seite aus den Überschriften~~
 - **87** · L · ~~Verknüpfungsübersicht (Graph aller Seitenlinks)~~
 - **88** · M · ~~Kalenderansicht und Tagesnotiz („Heute“)~~
@@ -170,12 +165,14 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **130** · M · ~~Trackpad-Gesten: Zwei-Finger-Zurück, sanftes Zoomen um den Mauszeiger~~
 - **131** · M · ~~Eigene Tastenkürzel festlegen~~
 - **132** · M ⭐ · ~~Befehlspalette: jede Funktion per Suche aufrufen~~
+- **133** · M · ~~Ribbon anpassbar und einklappbar, kompakte Werkzeugleiste als Alternative~~
 - **134** · S · ~~Akzentfarbe aus den Systemeinstellungen übernehmen~~
 - **135** · S · ~~„Bewegung reduzieren“ und „Kontrast erhöhen“ beachten~~
 - **138** · M · ~~Menüleisten-Symbol oder globales Kürzel für eine schnelle Notiz~~
 - **139** · S · ~~Dock-Menü mit „Neue Seite“ und zuletzt geöffneten Seiten~~
 - **140** · M · ~~Dateien aufs Dock-Symbol ziehen oder „Öffnen mit Notizbuch“~~
 - **141** · M · ~~Links der Form notizbuch://Seite, um Seiten von außen zu öffnen~~
+- **142** · L · ~~Sprache wählbar (Deutsch / Englisch)~~
 - **143** · M · ~~Kurze Einführung beim ersten Start~~
 - **144** · S ⭐ · ~~Übersicht aller Tastenkürzel und Formel-Eingaben, durchsuchbar~~
 - **145** · S · ~~Hinweise an Werkzeugen mit Tastenkürzel vereinheitlichen~~

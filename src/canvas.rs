@@ -1604,6 +1604,9 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             if scroll {
                 ui.scroll_to_rect(out.response.rect, Some(egui::Align::Center));
             }
+            if app.para_galleys.len() > 4000 {
+                app.para_galleys.clear();
+            }
             app.para_galleys.insert((cid, i), (out.galley_pos, out.galley.clone()));
             let job = out.galley.job.clone();
             let ink = |s: u32| job.sections.get(s as usize).map(|s| s.format.color).unwrap_or(text_color);
