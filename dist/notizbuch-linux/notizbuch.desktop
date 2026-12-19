@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Notizbuch
+Comment=Notizen wie in OneNote
+Exec=notizbuch
+Categories=Office;
+Terminal=false

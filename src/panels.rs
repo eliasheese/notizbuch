@@ -13,6 +13,60 @@ pub const TOOLBAR_H: f32 = 52.0;
 /// Room the traffic lights need when the sidebar is hidden.
 const TRAFFIC_W: f32 = 84.0;
 
+/// Without a system menu bar (Linux, Windows) the same menus are drawn at the top of the window.
+#[cfg(not(target_os = "macos"))]
+pub fn menu_bar(app: &mut App, ctx: &egui::Context) {
+    use crate::macos::{MItem, CTRL, SHIFT};
+    fn show(ui: &mut egui::Ui, items: &[MItem], out: &mut Option<crate::commands::Cmd>) {
+        for it in items {
+            match it {
+                MItem::Sep => {
+                    ui.separator();
+                }
+                MItem::Label(t) => {
+                    ui.add_enabled(false, egui::Label::new(t.as_str()));
+                }
+                MItem::Sub(t, sub) => {
+                    ui.menu_button(t.as_str(), |ui| show(ui, sub, out));
+                }
+                MItem::Item { title, cmd, key, mods, checked } => {
+                    let mut b = egui::Button::new(if *checked { format!("✓ {title}") } else { title.clone() });
+                    if !key.is_empty() {
+                        let mut k = String::from("Strg+");
+                        if mods & SHIFT != 0 { k.push_str("Umschalt+"); }
+                        if mods & CTRL != 0 { k.push_str("Meta+"); }
+                        if mods & crate::macos::ALT != 0 { k.push_str("Alt+"); }
+                        k.push_str(&key.to_uppercase());
+                        b = b.shortcut_text(k);
+                    }
+                    if ui.add(b).clicked() {
+                        *out = Some(cmd.clone());
+                        ui.close_menu();
+                    }
+                }
+            }
+        }
+    }
+    let p = mac::pal();
+    let mut menus = app.menus();
+    let mut picked = None;
+    egui::TopBottomPanel::top("linux_menu")
+        .exact_height(26.0)
+        .show_separator_line(true)
+        .frame(egui::Frame::none().fill(p.window).inner_margin(Margin::symmetric(8.0, 2.0)))
+        .show(ctx, |ui| {
+            egui::menu::bar(ui, |ui| {
+                for (name, items) in menus.drain(..) {
+                    let name = if name.is_empty() { "Notizbuch" } else { name };
+                    ui.menu_button(name, |ui| show(ui, &items, &mut picked));
+                }
+            });
+        });
+    if let Some(c) = picked {
+        app.pending_cmd = Some(c);
+    }
+}
+
 pub fn top_bar(app: &mut App, ctx: &egui::Context) {
     let p = mac::pal();
     let nav_open = !app.full_page && !app.nav_hidden;

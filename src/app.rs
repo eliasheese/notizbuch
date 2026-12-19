@@ -2701,6 +2701,8 @@ impl App {
         crate::mac::tab_group(ctx, "inspector");
         crate::panels::right_panel(self, ctx);
         crate::mac::tab_group(ctx, "top");
+        #[cfg(not(target_os = "macos"))]
+        crate::panels::menu_bar(self, ctx);
         crate::panels::top_bar(self, ctx);
         crate::ribbon::ribbon(self, ctx);
         self.sync_tabs();
