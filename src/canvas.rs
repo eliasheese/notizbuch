@@ -2899,6 +2899,15 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
     }
     // A video or an Office document shows its first picture; a click opens it in the system's preview.
     let is_video = ["mov", "mp4", "m4v"].contains(&ext_low.as_str());
+    let inline_video = is_video && app.video_open.contains(&cid) && !app.printing;
+    if inline_video {
+        let x = Rect::from_center_size(pos2(r.right() - 20.0 * z, r.center().y), vec2(26.0, 26.0) * z);
+        let xr = ui.interact(x, Id::new(("videoclose", cid)), Sense::click()).on_hover_text("Video schließen");
+        ui.painter().text(x.center(), egui::Align2::CENTER_CENTER, "✕", FontId::proportional(13.0 * z), if xr.hovered() { pal.label } else { pal.secondary });
+        if xr.clicked() {
+            app.video_open.remove(&cid);
+        }
+    }
     if (is_video || ["docx", "doc", "xlsx", "xls", "pptx", "ppt", "pages", "numbers", "key", "odt", "ods", "odp", "rtf"].contains(&ext_low.as_str())) && !app.printing {
         let key = format!("poster:{file}");
         if !app.textures.contains_key(&key) && !app.failed_posters.contains(&key) {
@@ -2924,8 +2933,18 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
             let size = tex.size_vec2();
             let ph = ((w - 8.0 * z) * size.y / size.x.max(1.0)).min(1200.0 * z);
             let pw = ph * size.x / size.y.max(1.0);
-            let (pr, presp) = ui.allocate_exact_size(vec2(w, ph + 6.0 * z), Sense::click());
+            let (pr, presp) = ui.allocate_exact_size(vec2(w, ph + 6.0 * z), if inline_video { Sense::hover() } else { Sense::click() });
             let img = Rect::from_min_size(pr.left_top() + vec2(4.0, 3.0) * z, vec2(pw, ph));
+            if inline_video {
+                // The player takes the place of the picture, so the note does not grow.
+                ui.painter().rect_filled(img, 6.0 * z, Color32::BLACK);
+                let shown = img.intersect(ui.clip_rect());
+                if ui.is_rect_visible(img) && ui.clip_rect().contains(img.center()) && shown.width() > 20.0 && shown.height() > 20.0 {
+                    let plain = app.plain_path("dateien", file);
+                    let url = format!("file://{}", plain.to_string_lossy().bytes().map(|b| if b.is_ascii_alphanumeric() || b"/-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>());
+                    crate::macos::web_view(cid, &url, [shown.left(), shown.top(), shown.width(), shown.height()], 0);
+                }
+            } else {
             ui.painter().image(tex.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
             let hv = crate::mac::anim(ui.ctx(), presp.id.with("hv"), presp.hovered(), 0.14);
             if is_video {
@@ -2947,21 +2966,7 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
                 select(app, ui, cid);
                 app.quick_look(file);
             }
-        }
-        // A video that was clicked plays right on the page, in a web view over the picture.
-        if is_video && app.video_open.contains(&cid) && !app.printing {
-            let ph = (w * 9.0 / 16.0).min(900.0 * z);
-            let (vr, vresp) = ui.allocate_exact_size(vec2(w, ph), Sense::click());
-            ui.painter().rect_filled(vr, 8.0 * z, Color32::BLACK);
-            let close = Rect::from_min_size(vr.right_top() + vec2(-26.0, 4.0) * z, vec2(22.0, 22.0) * z);
-            if ui.is_rect_visible(vr) && ui.clip_rect().contains(vr.center()) {
-                let shown = vr.intersect(ui.clip_rect());
-                if shown.width() > 20.0 && shown.height() > 20.0 {
-                    let plain = app.plain_path("dateien", file);
-                    crate::macos::web_view(cid, &format!("file://{}", plain.to_string_lossy().bytes().map(|b| if b.is_ascii_alphanumeric() || b"/-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>()), [shown.left(), shown.top(), shown.width(), shown.height()], 0);
-                }
             }
-            let _ = (vresp, close);
         }
     }
     // While a recording plays: a bar to jump around in it and the speed.
