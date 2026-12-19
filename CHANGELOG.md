@@ -11,7 +11,7 @@ Seit 0.1.0 (17.12.2026) sind rund 160 Aufgaben umgesetzt. Die vollständige List
 - Tabellen mit Excel-artigen Formeln, Kopfrechnen, Einheiten und Gleichungen im Text
 - Links zu Abschnitten, Tages- und Wochennotizen, gemerkte Suchen
 - Bedienung per Tastatur (Fokusring, Tab-Reihenfolge)
-- Linux-Entwicklungsstand ([docs/LINUX.md](docs/LINUX.md))
+- Linux-Entwicklungsstand mit eigener Menüleiste, Kontextmenüs und Zwischenablage ([docs/LINUX.md](docs/LINUX.md))
 - Neue Dokumentation: Bedienungsanleitung, FAQ
 - Lizenz GPL 3, NOTICE, SECURITY.md, CONTRIBUTING.md
 
