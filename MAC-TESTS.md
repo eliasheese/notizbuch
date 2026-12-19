@@ -50,3 +50,5 @@ Was nicht stimmt, bitte kurz mit der Nummer melden (z. B. „2b“).
 
 ## Nach den Linux-Änderungen (nur Absicherung)
 - [ ] Rechtschreibung, Texterkennung, PDF-Vorschau, Drucken und Tonaufnahme/-wiedergabe verhalten sich am Mac wie vorher (der Mac-Zweig in `macos.rs` blieb unverändert, nur die Ersatzfunktionen für andere Systeme sind neu).
+- [ ] `sh scripts/build-mac.sh` baut weiterhin (neu: Release mit `lto = "thin"` und `strip`), die App startet; PDF-Export einer Seite und Drucken gehen (die PDF-Transformation läuft jetzt über eine C-Struktur statt eines Arrays).
+- [ ] Rechtsklick auf das „+“ der Seitenliste zeigt die Vorlagen; unten steht jetzt auch „Eigene Vorlage entfernen“.

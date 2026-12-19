@@ -51,6 +51,18 @@ mod imp {
     extern "C" {}
 
     type CGFloat = f64;
+    /// CGAffineTransform: six doubles, passed like a C struct (an array would not be).
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct CGAffine {
+        a: CGFloat,
+        b: CGFloat,
+        c: CGFloat,
+        d: CGFloat,
+        tx: CGFloat,
+        ty: CGFloat,
+    }
+
     #[repr(C)]
     #[derive(Clone, Copy)]
     struct CGRect {
@@ -67,7 +79,7 @@ mod imp {
         fn CGPDFDocumentGetPage(doc: *const c_void, n: usize) -> *const c_void;
         fn CGPDFPageGetBoxRect(page: *const c_void, the_box: i32) -> CGRect;
         fn CGPDFPageGetRotationAngle(page: *const c_void) -> i32;
-        fn CGPDFPageGetDrawingTransform(page: *const c_void, the_box: i32, rect: CGRect, rotate: i32, keep: bool) -> [CGFloat; 6];
+        fn CGPDFPageGetDrawingTransform(page: *const c_void, the_box: i32, rect: CGRect, rotate: i32, keep: bool) -> CGAffine;
         fn CGColorSpaceCreateDeviceRGB() -> *const c_void;
         fn CGColorSpaceRelease(cs: *const c_void);
         fn CGBitmapContextCreate(data: *mut u8, w: usize, h: usize, bits: usize, row: usize, cs: *const c_void, info: u32) -> *mut c_void;
@@ -75,7 +87,7 @@ mod imp {
         fn CGContextSetRGBFillColor(c: *mut c_void, r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat);
         fn CGContextFillRect(c: *mut c_void, r: CGRect);
         fn CGContextScaleCTM(c: *mut c_void, x: CGFloat, y: CGFloat);
-        fn CGContextConcatCTM(c: *mut c_void, t: [CGFloat; 6]);
+        fn CGContextConcatCTM(c: *mut c_void, t: CGAffine);
         fn CGContextDrawPDFPage(c: *mut c_void, page: *const c_void);
     }
 
