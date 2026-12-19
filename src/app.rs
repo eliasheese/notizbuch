@@ -2509,6 +2509,7 @@ impl App {
         }
         let takes_formulas = self.prev_focus.is_some() || self.focused_cell.is_some();
         self.focused_cell = None;
+        crate::macos::draw_popup(ctx);
         self.run_menu_commands(ctx);
         if let Some(c) = self.pending_cmd.take() {
             self.run(ctx, c);
