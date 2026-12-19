@@ -596,6 +596,10 @@ impl App {
     }
 
     pub fn run(&mut self, ctx: &egui::Context, cmd: Cmd) {
+        // A locked library takes no commands, apart from quitting.
+        if self.lib_gate && !matches!(cmd, Cmd::Quit | Cmd::About) {
+            return;
+        }
         match cmd {
             Cmd::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Cmd::About => macos::about_panel(),

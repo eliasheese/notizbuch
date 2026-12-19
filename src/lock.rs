@@ -88,6 +88,13 @@ impl App {
         for sid in open {
             self.lock_section(sid);
         }
+        if self.lib.settings.lib_lock.is_some() {
+            // The whole library goes back behind its password.
+            self.lib_pw = None;
+            self.lib_gate = true;
+            self.gate_pw.clear();
+            self.gate_err = false;
+        }
         self.status = "Geschützte Abschnitte sind gesperrt".into();
     }
 
@@ -124,6 +131,69 @@ impl App {
             }
         }
         self.status = "Abschnitt ist verschlüsselt. Ältere Sicherungen enthalten ihn noch im Klartext.".into();
+    }
+
+    /// Protects the whole library with one password: from now on every section is encrypted with it.
+    pub fn enable_lib_lock(&mut self, password: &str) {
+        let key = Key::derive(password, crypto::new_salt());
+        self.lib.settings.lib_lock = Some(Lock::new(&key));
+        self.lib_pw = Some(password.to_string());
+        self.lib.settings.hide_locked_names = true;
+        self.enforce_lib_lock(true);
+        self.status = "Die ganze Bibliothek ist mit dem Kennwort geschützt. Es gibt keine Möglichkeit, es zurückzusetzen.".into();
+    }
+
+    /// While the library password is known, sections without protection (new, imported, duplicated) get it; one per frame unless `all`.
+    pub fn enforce_lib_lock(&mut self, all: bool) {
+        let Some(pw) = self.lib_pw.clone() else { return };
+        if self.lib.settings.lib_lock.is_none() || self.read_only {
+            return;
+        }
+        let todo: Vec<u64> = self.lib.notebooks.iter().flat_map(|n| n.sections.iter()).map(|s| s.id).filter(|sid| !self.protected(*sid)).collect();
+        for sid in todo.into_iter().take(if all { usize::MAX } else { 1 }) {
+            self.set_password(sid, &pw);
+        }
+    }
+
+    /// The password screen: opens every section that uses the library password.
+    pub fn gate_unlock(&mut self, password: &str) -> bool {
+        let Some(lock) = self.lib.settings.lib_lock.clone() else {
+            self.lib_gate = false;
+            return true;
+        };
+        if lock.key(password).is_none() {
+            return false;
+        }
+        self.lib_pw = Some(password.to_string());
+        let sids: Vec<u64> = self.lib.secmeta.iter().filter(|(_, m)| m.lock.is_some()).map(|(sid, _)| *sid).collect();
+        for sid in sids {
+            if !self.unlocked.contains(&sid) {
+                self.unlock(sid, password);
+            }
+        }
+        self.lib_gate = false;
+        self.gate_pw.clear();
+        self.gate_err = false;
+        true
+    }
+
+    /// Lifts the library password: sections that use it lose their protection. `false` if the password is wrong.
+    pub fn disable_lib_lock(&mut self, password: &str) -> bool {
+        let Some(lock) = self.lib.settings.lib_lock.clone() else { return true };
+        if lock.key(password).is_none() {
+            return false;
+        }
+        let sids: Vec<u64> = self.lib.notebooks.iter().flat_map(|n| n.sections.iter()).map(|s| s.id).collect();
+        for sid in sids {
+            let own = self.lib.secmeta.get(&sid).and_then(|m| m.lock.as_ref()).is_some_and(|l| l.key(password).is_some());
+            if own && !self.is_locked(sid) {
+                self.remove_password(sid);
+            }
+        }
+        self.lib.settings.lib_lock = None;
+        self.lib_pw = None;
+        self.status = "Der Schutz der ganzen Bibliothek ist aufgehoben".into();
+        true
     }
 
     pub fn remove_password(&mut self, sid: u64) -> bool {
