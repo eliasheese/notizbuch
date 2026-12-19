@@ -331,6 +331,8 @@ pub struct App {
     pub press_para: Option<(u64, usize)>,
     /// Character under the pointer where the press began (for selecting across paragraphs).
     pub press_char: usize,
+    /// A note to scroll into view on the next draw (a click on a formula reference).
+    pub reveal: Option<u64>,
     /// The table cell whose text the formatting buttons work on (the last one edited, until a paragraph is).
     pub cell_fmt_target: Option<(u64, usize, usize)>,
     /// A selection over several paragraphs starts at this character of its first and ends at this one of its last paragraph; None = whole paragraphs.
@@ -582,6 +584,7 @@ impl App {
             select_all_page: false,
             press_para: None,
             press_char: 0,
+            reveal: None,
             cell_fmt_target: None,
             para_ends: None,
             para_galleys: Default::default(),
@@ -2710,7 +2713,14 @@ impl App {
         }
 
         if let Some(link) = self.open_link.take() {
-            if let Some(name) = link.strip_prefix("page:").filter(|n| n.trim().to_lowercase().starts_with("abschnitt:")) {
+            if let Some(id) = link.strip_prefix("eq:").and_then(|n| n.parse::<u64>().ok()) {
+                if self.eq_nums.contains_key(&id) {
+                    self.selected = Some(id);
+                    self.reveal = Some(id);
+                } else {
+                    self.status = "Diese Formel ist nicht mehr nummeriert".into();
+                }
+            } else if let Some(name) = link.strip_prefix("page:").filter(|n| n.trim().to_lowercase().starts_with("abschnitt:")) {
                 let want = name.trim()["abschnitt:".len()..].trim().to_lowercase();
                 let hit = self.lib.notebooks.iter().enumerate().find_map(|(n, nb)| nb.sections.iter().position(|s| s.name.to_lowercase() == want).map(|s| (n, s)));
                 match hit {
