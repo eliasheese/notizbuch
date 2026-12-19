@@ -72,6 +72,7 @@ const TABLE: &[(&str, &str)] = &[
     ("Ordner importieren (Unterordner werden Abschnitte)", "Import Folder (Subfolders become Sections)"),
     ("Sicherung importieren", "Import Backup"),
     ("Exportieren", "Export"),
+    ("Auf Formel verweisen", "Refer to formula"),
     ("Links frei folgen", "Follow links freely"),
     ("Nur auf dieser Website bleiben", "Stay on this website"),
     ("Keine Links und Formulare folgen", "Follow no links or forms"),

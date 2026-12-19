@@ -112,6 +112,8 @@ pub enum Cmd {
     Present,
     CardFill(u64, Option<Rgb>),
     CardBorder(u64),
+    /// A reference to a numbered formula, put into a paragraph (note, paragraph, character, formula).
+    EqRef(u64, usize, usize, u64),
     /// Website on the page: back, forward, reload, open in the browser, copy the address.
     WebDo(u64, u8),
     /// What links of a website may do: 0 free, 1 same site, 2 none.
@@ -868,6 +870,18 @@ impl App {
                     }
                 }
             }
+            Cmd::EqRef(cid, pi, at, formula) => {
+                let Some(n) = self.eq_nums.get(&formula).copied() else { return };
+                self.push_page_undo();
+                let label = format!("({n})");
+                let link = crate::model::link_id(&format!("eq:{formula}"));
+                let len = label.chars().count();
+                self.with_para(cid, pi, |p| {
+                    p.insert_text(at, &label);
+                    p.format_range(at, at + len, |f| f.link = Some(link));
+                });
+                self.want_focus = Some(crate::app::FocusReq { cid, para: pi, cursor: Some(at + len) });
+            }
             Cmd::CardNumber(id) => {
                 self.push_page_undo();
                 if let Some(p) = self.cur_page_mut() {
@@ -1617,6 +1631,10 @@ impl App {
             m.push(MItem::Sep);
         }
         m.extend([item("Ausschneiden", Cmd::Cut), item("Kopieren", Cmd::Copy), item("Einsetzen", Cmd::Paste), item("Alles auswählen", Cmd::SelectAll), MItem::Sep]);
+        if !self.eq_nums.is_empty() {
+            let refs: Vec<MItem> = self.eq_nums.iter().map(|(id, n)| item(format!("Formel ({n})"), Cmd::EqRef(cid, pi, at, *id))).collect();
+            m.push(MItem::Sub("Auf Formel verweisen".into(), refs));
+        }
         m.push(MItem::Sub("Schrift".into(), vec![item("Fett", Cmd::Bold), item("Kursiv", Cmd::Italic), item("Unterstrichen", Cmd::Underline), item("Durchgestrichen", Cmd::Strike), item("Hervorheben", Cmd::Highlight), item("Formatierung löschen", Cmd::ClearFormat)]));
         let mut para = vec![item("Aufzählungszeichen", Cmd::Bullets), item("Nummerierung", Cmd::Numbers), item("Aufgabe", Cmd::TagToggle(0))];
         if numbered {

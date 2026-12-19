@@ -668,6 +668,10 @@ fn container(
             painter.rect_stroke(frame, 6.0, EStroke::new(1.2_f32, if dk { Color32::from_gray(0x77) } else { Color32::from_gray(0x9A) }));
         }
     }
+    if app.reveal == Some(cont.id) {
+        app.reveal = None;
+        ui.scroll_to_rect(frame, Some(egui::Align::Center));
+    }
     if let Some(n) = app.eq_nums.get(&cont.id) {
         painter.text(pos2(frame.right() + 12.0 * z, frame.center().y), egui::Align2::LEFT_CENTER, format!("({n})"), FontId::proportional(14.0 * z), text_color);
     }
@@ -1289,9 +1293,52 @@ fn folded_away(paras: &[Paragraph]) -> Vec<bool> {
     out
 }
 
+/// References to numbered formulas ("(2)" with a link `eq:<note>`) follow the numbers of the formulas.
+fn refresh_eq_refs(paras: &mut [Paragraph], nums: &std::collections::BTreeMap<u64, usize>) {
+    for p in paras.iter_mut() {
+        if p.fmt.iter().all(|f| f.link.is_none()) {
+            continue;
+        }
+        p.normalize();
+        let mut i = 0;
+        while i < p.fmt.len() {
+            let Some(l) = p.fmt[i].link else {
+                i += 1;
+                continue;
+            };
+            let mut j = i;
+            while j < p.fmt.len() && p.fmt[j].link == Some(l) {
+                j += 1;
+            }
+            let id = crate::model::link_url(l).and_then(|u| u.strip_prefix("eq:").and_then(|n| n.parse::<u64>().ok()));
+            let Some(id) = id else {
+                i = j;
+                continue;
+            };
+            let want = match nums.get(&id) {
+                Some(n) => format!("({n})"),
+                None => "(?)".to_string(),
+            };
+            let have: String = p.text.chars().skip(i).take(j - i).collect();
+            if have != want {
+                let mut chars: Vec<char> = p.text.chars().collect();
+                let f = p.fmt[i];
+                let new: Vec<char> = want.chars().collect();
+                let n = new.len();
+                chars.splice(i..j, new);
+                p.fmt.splice(i..j, std::iter::repeat(f).take(n));
+                p.text = chars.into_iter().collect();
+                j = i + n;
+            }
+            i = j;
+        }
+    }
+}
+
 fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z: f32, text_color: Color32) {
     let ctx = ui.ctx().clone();
     ui.spacing_mut().item_spacing = vec2(0.0, 1.0 * z);
+    refresh_eq_refs(paras, &app.eq_nums);
     let markers = list_markers(paras);
     let n = paras.len();
     // Jumping into folded text (search, arrow keys) unfolds it first.
@@ -3574,5 +3621,26 @@ fn web_body(app: &mut App, ui: &mut Ui, cid: u64, url: &str, w: f32, h: f32, z: 
         if shown.width() > 20.0 && shown.height() > 20.0 {
             crate::macos::web_view(cid, url, [shown.left(), shown.top(), shown.width(), shown.height()], nav);
         }
+    }
+}
+
+#[cfg(test)]
+mod eq_ref_tests {
+    use super::*;
+
+    #[test]
+    fn references_follow_the_numbers() {
+        let link = crate::model::link_id("eq:77");
+        let mut p = Paragraph::new("siehe (1) oben");
+        p.format_range(6, 9, |f| f.link = Some(link));
+        let mut nums = std::collections::BTreeMap::new();
+        nums.insert(77u64, 12usize);
+        refresh_eq_refs(std::slice::from_mut(&mut p), &nums);
+        assert_eq!(p.text, "siehe (12) oben");
+        assert_eq!(p.fmt.len(), p.text.chars().count());
+        assert!(p.fmt[6..10].iter().all(|f| f.link == Some(link)) && p.fmt[10].link.is_none());
+        nums.clear();
+        refresh_eq_refs(std::slice::from_mut(&mut p), &nums);
+        assert_eq!(p.text, "siehe (?) oben");
     }
 }
