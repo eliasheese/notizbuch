@@ -2380,7 +2380,8 @@ pub fn time_text(t: i64) -> String {
 }
 
 impl eframe::App for App {
-    fn raw_input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
+        crate::mac::tab_redirect(ctx, input);
         input.events.append(&mut self.inject);
         if self.no_save {
             // Screenshots must not depend on where the real mouse happens to be.
@@ -2690,17 +2691,24 @@ impl App {
             return;
         }
         self.enforce_lib_lock(false);
+        crate::mac::tab_group(ctx, "side");
         crate::panels::notebook_panel(self, ctx);
+        crate::mac::tab_group(ctx, "inspector");
         crate::panels::right_panel(self, ctx);
+        crate::mac::tab_group(ctx, "top");
         crate::panels::top_bar(self, ctx);
         crate::ribbon::ribbon(self, ctx);
         self.sync_tabs();
         crate::panels::tab_strip(self, ctx);
+        crate::mac::tab_group(ctx, "pages");
         crate::panels::page_panel(self, ctx);
+        crate::mac::tab_group(ctx, "status");
         crate::panels::status_bar(self, ctx);
+        crate::mac::tab_group(ctx, "canvas");
         egui::CentralPanel::default().frame(egui::Frame::none()).show(ctx, |ui| {
             crate::canvas::panes(self, ui);
         });
+        crate::mac::tab_group(ctx, "other");
         crate::panels::dialogs(self, ctx);
         crate::palette::show(self, ctx);
         if let Some(id) = self.go_later.take() {
