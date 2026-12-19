@@ -1664,3 +1664,26 @@ mod rich_cell_tests {
         assert!(!serde_json::to_string(&old).unwrap().contains("rich"));
     }
 }
+
+#[cfg(test)]
+mod frame_cost_tests {
+    use super::*;
+
+    /// Every frame copies the shown page and compares it afterwards (for undo); this must stay cheap even for a page full of ink.
+    #[test]
+    fn copy_and_compare_of_a_heavy_page_is_quick() {
+        let mut p = Page::new(1, "Schwer");
+        for i in 0..3000 {
+            let pts = (0..100).map(|k| [k as f32 + i as f32, k as f32]).collect();
+            p.strokes.push(Stroke { kind: InkKind::Pen, color: [0, 0, 0], mm: 0.5, pts, fill: None, dashed: false });
+        }
+        let t = std::time::Instant::now();
+        for _ in 0..20 {
+            let c = p.clone();
+            assert!(c == p);
+        }
+        let per_frame = t.elapsed().as_secs_f64() / 20.0;
+        eprintln!("Kopieren und Vergleichen einer Seite mit 3000 Strichen: {:.2} ms", per_frame * 1000.0);
+        assert!(per_frame < 0.05, "zu langsam: {per_frame}");
+    }
+}
