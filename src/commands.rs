@@ -66,7 +66,6 @@ pub enum Cmd {
     Theme(u8),
     Pane(u8),
     PageLines(u8),
-    Tab(u8),
     InsertNote,
     InsertTable,
     InsertImage,
@@ -196,7 +195,6 @@ pub enum Cmd {
     ChartKind(u64, u8),
     /// Page in a window of its own (0: the shown page).
     PageWindow(u64),
-    TabClose(usize),
     PageCopyLink(u64),
     PageMoveTo(u64, u64),
     PageMove(u64, i8),
@@ -722,7 +720,6 @@ impl App {
                     p.lines = Lines::ALL[i as usize % Lines::ALL.len()];
                 }
             }
-            Cmd::Tab(_) => self.tab = RibbonTab::Home,
             Cmd::InsertNote => self.new_container_with(Paragraph::new("")),
             Cmd::InsertTable => self.insert_table(3, 3),
             Cmd::InsertImage => self.insert_image(),
@@ -1274,7 +1271,6 @@ impl App {
                 let id = if id == 0 { self.cur_page().map(|p| p.id).unwrap_or(0) } else { id };
                 self.open_in_tab(id);
             }
-            Cmd::TabClose(i) => self.close_tab(i),
             Cmd::Split(id) => self.split = (id != 0 && self.cur_page().map_or(true, |p| p.id != id)).then_some(id),
             Cmd::InsertChart(kind) => {
                 let Some((source, ..)) = self.cur_table() else {

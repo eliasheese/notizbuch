@@ -454,7 +454,7 @@ mod tests {
         let t = Instant::now();
         let words: usize = back.notebooks.iter().flat_map(|n| &n.sections).flat_map(|s| &s.pages).map(|p| p.all_text().len()).sum();
         let texts = t.elapsed();
-        println!("1500 Seiten: erstes Speichern {first:?}, unverändert {again:?}, Laden {load:?}, Texte {texts:?} ({words} Zeichen)");
+        assert!(words > 0);
         assert!(first.as_secs() < 10 && again.as_millis() < 500 && load.as_secs() < 5 && texts.as_millis() < 1000);
         std::fs::remove_dir_all(dir).unwrap();
     }

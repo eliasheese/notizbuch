@@ -469,20 +469,6 @@ mod link_tests {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn mac_services() {
-        let text = "Hier ist ein Fheler drin. Ünd noch eyn fheler Halo Weld Tippfhler";
-        let bad = crate::macos::spell(text);
-        for (a, b) in &bad {
-            let w: String = text.chars().skip(*a).take(b - a).collect();
-            println!("{w}: {:?}", crate::macos::guesses(&w));
-        }
-        println!("{bad:?}");
-    }
-}
-
 fn encode_png(img: &image::DynamicImage) -> Option<Vec<u8>> {
     let mut out = std::io::Cursor::new(Vec::new());
     img.write_to(&mut out, image::ImageFormat::Png).ok()?;

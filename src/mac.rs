@@ -450,7 +450,6 @@ pub enum Icon {
     Sort,
     Trash,
     Tag,
-    Book,
     Clock,
     Back,
     Forward,
@@ -549,11 +548,6 @@ pub fn paint_icon(painter: &Painter, c: egui::Pos2, icon: Icon, color: Color32) 
             painter.circle_stroke(c, 6.8, s);
             line(vec2(0.0, 0.3), vec2(0.0, -4.0));
             line(vec2(0.0, 0.3), vec2(3.0, 1.8));
-        }
-        Icon::Book => {
-            let r = Rect::from_center_size(c, vec2(12.0, 15.0));
-            painter.rect_stroke(r, 2.0, s);
-            painter.line_segment([pos2(r.left() + 3.0, r.top()), pos2(r.left() + 3.0, r.bottom())], s);
         }
     }
 }
