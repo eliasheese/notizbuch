@@ -659,7 +659,7 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
     let id = if left { "pages" } else { "pages_r" };
     mac::side_panel(ctx, left, id, open, 240.0, (180.0, 400.0), frame, true, |ui| {
         let p = mac::pal();
-        let Some(sec) = app.cur_section().cloned() else {
+        let Some(sec) = app.cur_section().map(|s| s.stub()) else {
             ui.label(RichText::new("Kein Abschnitt").color(p.secondary));
             return;
         };

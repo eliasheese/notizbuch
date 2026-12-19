@@ -331,6 +331,8 @@ pub struct App {
     pub press_para: Option<(u64, usize)>,
     /// Character under the pointer where the press began (for selecting across paragraphs).
     pub press_char: usize,
+    /// Pages that link to the shown page, kept for a moment: (page, last change, number of pages, time, links, mentions).
+    pub backlink_cache: Option<(u64, u64, usize, f64, Vec<(u64, String)>, Vec<(u64, String)>)>,
     /// The whole library is locked: only the password screen is shown.
     pub lib_gate: bool,
     /// The library password while the library is open (never saved).
@@ -593,6 +595,7 @@ impl App {
             select_all_page: false,
             press_para: None,
             press_char: 0,
+            backlink_cache: None,
             lib_gate: false,
             lib_pw: None,
             gate_pw: String::new(),

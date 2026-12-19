@@ -639,7 +639,7 @@ pub fn focus_ring(ui: &Ui, resp: &Response, rect: Rect) {
     if resp.has_focus() && ui.ctx().data(|d| d.get_temp::<bool>(Id::new("kbd_nav"))).unwrap_or(false) {
         // On the top layer, inside the rectangle: neither the fill of a selected row nor the edge of a panel hides it.
         let top = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::new("focus_ring"))).with_clip_rect(ui.clip_rect().expand(2.0));
-        top.rect_stroke(rect.shrink(1.0), 7.0, Stroke::new(2.0, pal().accent));
+        top.rect_stroke(rect.shrink(1.0), 7.0, Stroke::new(2.0_f32, pal().accent));
     }
 }
 

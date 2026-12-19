@@ -966,6 +966,23 @@ impl Page {
         }
         s
     }
+    /// Only what the page list shows (title, marks, first words), without the contents: cheap to copy in every frame.
+    pub fn stub(&self) -> Page {
+        let mut s = Page::new(self.id, &self.title);
+        s.created = self.created;
+        s.modified = self.modified;
+        s.level = self.level;
+        s.collapsed = self.collapsed;
+        s.favorite = self.favorite;
+        s.mark = self.mark;
+        s.icon = self.icon.clone();
+        let text = self.preview();
+        if !text.is_empty() {
+            s.items = vec![Container { id: 1, x: 0.0, y: 0.0, w: 100.0, body: Body::Text { paras: vec![Paragraph::new(&text)] } }];
+        }
+        s
+    }
+
     pub fn preview(&self) -> String {
         for c in &self.items {
             let t = c.plain_text(&self.maths);
@@ -975,6 +992,13 @@ impl Page {
             }
         }
         String::new()
+    }
+}
+
+impl Section {
+    /// The section with page stubs (see `Page::stub`).
+    pub fn stub(&self) -> Section {
+        Section { id: self.id, name: self.name.clone(), color: self.color, pages: self.pages.iter().map(Page::stub).collect(), sealed: vec![] }
     }
 }
 
@@ -1685,5 +1709,26 @@ mod frame_cost_tests {
         let per_frame = t.elapsed().as_secs_f64() / 20.0;
         eprintln!("Kopieren und Vergleichen einer Seite mit 3000 Strichen: {:.2} ms", per_frame * 1000.0);
         assert!(per_frame < 0.05, "zu langsam: {per_frame}");
+    }
+}
+
+#[cfg(test)]
+mod stub_tests {
+    use super::*;
+
+    #[test]
+    fn a_stub_shows_what_the_page_list_needs() {
+        let mut p = Page::new(7, "Titel");
+        p.level = 1;
+        p.favorite = true;
+        p.mark = 2;
+        p.items.push(Container { id: 3, x: 0.0, y: 0.0, w: 200.0, body: Body::Text { paras: vec![Paragraph::new("Erste Zeile"), Paragraph::new("zweite")] } });
+        p.strokes.push(Stroke { kind: InkKind::Pen, color: [0, 0, 0], mm: 0.5, pts: vec![[0.0, 0.0]; 500], fill: None, dashed: false });
+        let s = p.stub();
+        assert_eq!((s.id, s.title.as_str(), s.level, s.favorite, s.mark), (7, "Titel", 1, true, 2));
+        assert_eq!(s.preview(), p.preview());
+        assert!(s.strokes.is_empty());
+        let sec = Section { id: 1, name: "A".into(), color: 0, pages: vec![p], sealed: vec![] };
+        assert_eq!(sec.stub().pages.len(), 1);
     }
 }
