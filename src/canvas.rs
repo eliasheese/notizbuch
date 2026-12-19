@@ -528,7 +528,22 @@ fn draw_title(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mut
             px = chip.right() + 6.0 * z;
         }
     }
-    let (links, named) = if app.printing { Default::default() } else { backlinks(app, page) };
+    let (links, named) = if app.printing {
+        Default::default()
+    } else {
+        // Looking through every page for links is not needed in every frame: it is redone when something was edited, or after a second.
+        let pages: usize = app.lib.notebooks.iter().flat_map(|n| n.sections.iter()).map(|s| s.pages.len()).sum();
+        let stamp = app.last_change.to_bits();
+        let now = ui.input(|i| i.time);
+        match &app.backlink_cache {
+            Some((id, st, n, at, l, m)) if *id == page.id && *st == stamp && *n == pages && now - *at < 1.0 => (l.clone(), m.clone()),
+            _ => {
+                let (l, m) = backlinks(app, page);
+                app.backlink_cache = Some((page.id, stamp, pages, now, l.clone(), m.clone()));
+                (l, m)
+            }
+        }
+    };
     let mut x = t.right() + 24.0 * z;
     for (label, list, color) in [("Verlinkt von:", links, pal.accent), ("Erwähnt in:", named, meta)] {
         if list.is_empty() {
