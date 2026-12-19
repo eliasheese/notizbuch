@@ -16,3 +16,6 @@ versions.json
 *.tmp
 .env
 .claude/settings.local.json
+
+# Gebaute Pakete (Linux/Mac)
+/dist/
