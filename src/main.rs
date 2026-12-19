@@ -32,6 +32,8 @@ mod winstate;
 mod io;
 mod mac;
 mod macos;
+#[cfg(not(target_os = "macos"))]
+mod linuxsys;
 mod markdown;
 mod math;
 mod mathsyms;

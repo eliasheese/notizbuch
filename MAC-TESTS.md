@@ -47,3 +47,6 @@ Was nicht stimmt, bitte kurz mit der Nummer melden (z. B. „2b“).
 - [ ] 137a: VoiceOver mit ⌘F5 einschalten; Seitenleiste: Notizbuch-, Abschnitts- und Seitenzeilen werden mit Namen vorgelesen; ein geschützter Abschnitt heißt „Geschützter Abschnitt“, wenn „Namen gesperrter Abschnitte verbergen“ an ist.
 - [ ] 137b: Menüband-Knöpfe nennen ihre Funktion (z. B. „Fett“), Symbolknöpfe in den Seitenpaneelen ebenfalls.
 - [ ] 137c: Ein Text lässt sich mit VoiceOver betreten und vorlesen; Dialoge (Kennwort, Löschen) werden angesagt und lassen sich mit Tab/Eingabe bedienen.
+
+## Nach den Linux-Änderungen (nur Absicherung)
+- [ ] Rechtschreibung, Texterkennung, PDF-Vorschau, Drucken und Tonaufnahme/-wiedergabe verhalten sich am Mac wie vorher (der Mac-Zweig in `macos.rs` blieb unverändert, nur die Ersatzfunktionen für andere Systeme sind neu).
