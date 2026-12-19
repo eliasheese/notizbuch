@@ -1,0 +1,23 @@
+Notizbuch
+Copyright (C) 2026 die Notizbuch-Mitwirkenden
+
+Notizbuch ist freie Software unter der GNU General Public License, Version 3 oder (nach Wahl)
+jeder späteren Version. Der Lizenztext steht in der Datei LICENSE.
+
+Fremde Anteile (Stand 19.12.2026, geprüft auf Vereinbarkeit mit der GPL 3):
+
+1. Angepasster Code und Daten aus NoteCraft (AlienTech Software), MIT-Lizenz.
+   Formel-Editor (Befehlsliste, Vorlagen), Seitenvorlagen und Farben, Formenerkennung.
+2. Schriften KaTeX_*.ttf (assets/fonts), SIL Open Font License 1.1, unverändert, mit der Lizenz in
+   assets/fonts/OFL-KaTeX.txt. Sie dürfen mitgeliefert, aber nicht allein verkauft werden.
+3. Rust-Bibliotheken, die beim Bau eingebunden werden (Liste: `cargo metadata` bzw. Cargo.lock).
+   Alle stehen unter Lizenzen, die sich mit der GPL 3 vertragen: MIT, Apache-2.0, BSD-2/3-Clause, Zlib,
+   ISC, 0BSD, CC0-1.0, BSL-1.0, Unlicense, Unicode-3.0. Die Standardschriften von egui
+   (Paket epaint_default_fonts) stehen unter OFL-1.1 und der Ubuntu Font Licence 1.0.
+   Es ist keine Bibliothek nur unter GPL 2, AGPL oder einer nicht freien Lizenz dabei.
+   Die Lizenzhinweise der Pakete liegen jeweils in deren Quelltext (`~/.cargo/registry`).
+4. App-Symbol (assets/icon.png, AppIcon.icns): mit scripts/make_icon.swift selbst gezeichnet,
+   kein fremdes Bildmaterial. SF Symbols werden nur zur Laufzeit vom System geladen und nicht mitgeliefert.
+
+Ausführlicher Text der Lizenzen von NoteCraft und KaTeX: LIZENZEN.txt
+Hinweis: Dieser Überblick ist keine Rechtsberatung.

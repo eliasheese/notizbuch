@@ -101,5 +101,5 @@ Offene Aufgaben stehen in den [Issues](../../issues) und in [AUFGABEN.md](AUFGAB
 <!-- /fortschritt -->
 
 ## Lizenz
-Das Repository enthält noch keine Lizenzdatei für den eigenen Code; ohne ausdrückliche Lizenz gelten die üblichen Urheberrechte.
-Fremde Anteile (NoteCraft unter MIT, KaTeX-Schriften unter OFL) sind in [LIZENZEN.txt](LIZENZEN.txt) aufgeführt.
+Notizbuch ist freie Software unter der [GNU General Public License 3](LICENSE) (oder später). Du darfst sie nutzen, ändern und weitergeben; Abwandlungen müssen unter derselben Lizenz bleiben.
+Fremde Anteile (NoteCraft unter MIT, KaTeX-Schriften unter OFL, Rust-Bibliotheken) sind in [NOTICE](NOTICE) und [LIZENZEN.txt](LIZENZEN.txt) aufgeführt.
