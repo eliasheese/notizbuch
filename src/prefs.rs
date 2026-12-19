@@ -389,6 +389,14 @@ fn contents(app: &mut App, ui: &mut Ui) {
                 app.remove_plaintext_backups();
             }
         });
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            let on = app.lib.settings.lib_lock.is_some();
+            if mac::push_button(ui, if on { "Schutz der ganzen Bibliothek aufheben …" } else { "Ganze Bibliothek mit Kennwort schützen …" }, mac::ButtonKind::Normal).on_hover_text("Verschlüsselt alle Abschnitte mit einem Kennwort; die App fragt beim Start danach. Ohne Zurücksetzen.").clicked() {
+                app.lib_dlg = Some((on, String::new(), String::new(), false));
+                app.gate_err = false;
+            }
+        });
         git_section(app, ui);
     }
     let s = &app.lib.settings;

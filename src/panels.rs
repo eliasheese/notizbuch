@@ -1507,6 +1507,7 @@ fn alert_buttons(ui: &mut egui::Ui, ok: &str, kind: ButtonKind) -> Option<bool> 
 }
 
 pub fn dialogs(app: &mut App, ctx: &egui::Context) {
+    lib_dialog(app, ctx);
     if let Some(text) = app.report.clone() {
         let done = alert(ctx, "report", "Bibliothek geprüft", &text, |ui| mac::push_button(ui, "OK", ButtonKind::Primary).clicked().then_some(()));
         if done.flatten().is_some() {
@@ -1727,5 +1728,107 @@ pub fn dialogs(app: &mut App, ctx: &egui::Context) {
             }
             app.confirm_empty_trash = false;
         }
+    }
+}
+
+/// The screen of a locked library: nothing else is drawn until the password is right.
+pub fn lib_gate(app: &mut App, ctx: &egui::Context) {
+    let p = mac::pal();
+    if app.gate_work {
+        app.gate_work = false;
+        let pw = app.gate_pw.clone();
+        if !app.gate_unlock(&pw) {
+            app.gate_err = true;
+            app.gate_pw.clear();
+        }
+        ctx.request_repaint();
+        return;
+    }
+    egui::CentralPanel::default().frame(egui::Frame::none().fill(p.window)).show(ctx, |ui| {
+        ui.vertical_centered(|ui| {
+            ui.add_space((ui.available_height() * 0.28).max(40.0));
+            ui.label(RichText::new("🔒").size(40.0).color(p.tertiary));
+            ui.add_space(6.0);
+            ui.label(RichText::new(crate::lang::tr("Notizbuch ist gesperrt")).font(mac::semibold(18.0)).color(p.label));
+            ui.add_space(10.0);
+            let field = ui.add(egui::TextEdit::singleline(&mut app.gate_pw).password(true).hint_text(crate::lang::tr("Kennwort")).margin(Margin::symmetric(8.0, 6.0)).desired_width(240.0));
+            if !field.has_focus() {
+                field.request_focus();
+            }
+            let enter = field.lost_focus() && ctx.input(|i| i.key_pressed(egui::Key::Enter));
+            ui.add_space(8.0);
+            if app.gate_err {
+                ui.colored_label(p.destructive, crate::lang::tr("Das Kennwort stimmt nicht"));
+                ui.add_space(4.0);
+            }
+            let busy = app.gate_work;
+            if (mac::push_button(ui, "Entsperren", ButtonKind::Primary).clicked() || enter) && !app.gate_pw.is_empty() && !busy {
+                app.gate_work = true;
+                app.gate_err = false;
+            }
+            ui.add_space(10.0);
+            ui.label(RichText::new(crate::lang::tr("Das Kennwort lässt sich nicht zurücksetzen.")).font(mac::font(11.0)).color(p.tertiary));
+            if app.gate_work {
+                ui.label(RichText::new(crate::lang::tr("Entsperre …")).font(mac::font(11.0)).color(p.secondary));
+            }
+        });
+    });
+    if app.gate_work {
+        ctx.request_repaint();
+    }
+}
+
+/// The dialog that protects the whole library or lifts that protection.
+pub fn lib_dialog(app: &mut App, ctx: &egui::Context) {
+    let Some((disable, mut pw1, mut pw2, mut agree)) = app.lib_dlg.clone() else { return };
+    let (title, msg) = if disable {
+        ("Schutz der Bibliothek aufheben", "Zur Bestätigung das Kennwort der Bibliothek eingeben. Danach sind die Abschnitte wieder ohne Kennwort lesbar.")
+    } else {
+        ("Ganze Bibliothek schützen", "Alle Abschnitte werden mit einem gemeinsamen Kennwort verschlüsselt und die App fragt beim Start danach. Das Kennwort lässt sich NICHT zurücksetzen: Wer es vergisst, verliert alle Notizen für immer. Ältere Sicherungen enthalten die Notizen weiterhin unverschlüsselt.")
+    };
+    let mismatch = !disable && !pw2.is_empty() && pw1 != pw2;
+    let wrong = app.gate_err;
+    let done = alert(ctx, "lib_dlg", title, msg, |ui| {
+        let field = |ui: &mut egui::Ui, text: &mut String, hint: &str| ui.add(egui::TextEdit::singleline(text).password(true).hint_text(hint).margin(Margin::symmetric(8.0, 5.0)).desired_width(f32::INFINITY));
+        let first = field(ui, &mut pw1, "Kennwort");
+        if pw1.is_empty() && ui.memory(|m| m.focused().is_none()) {
+            first.request_focus();
+        }
+        if !disable {
+            field(ui, &mut pw2, "Kennwort wiederholen");
+            ui.checkbox(&mut agree, "Ich habe verstanden: ohne das Kennwort ist alles verloren");
+        }
+        if mismatch {
+            ui.colored_label(mac::pal().destructive, "Die Eingaben stimmen nicht überein");
+        }
+        if wrong {
+            ui.colored_label(mac::pal().destructive, "Das Kennwort stimmt nicht");
+        }
+        ui.add_space(8.0);
+        alert_buttons(ui, "OK", ButtonKind::Primary)
+    })
+    .flatten();
+    match done {
+        Some(true) => {
+            if disable {
+                if app.disable_lib_lock(&pw1) {
+                    app.lib_dlg = None;
+                    app.gate_err = false;
+                } else {
+                    app.gate_err = true;
+                    app.lib_dlg = Some((disable, String::new(), pw2, agree));
+                }
+            } else if !pw1.is_empty() && pw1 == pw2 && agree {
+                app.lib_dlg = None;
+                app.enable_lib_lock(&pw1);
+            } else {
+                app.lib_dlg = Some((disable, pw1, pw2, agree));
+            }
+        }
+        Some(false) => {
+            app.lib_dlg = None;
+            app.gate_err = false;
+        }
+        None => app.lib_dlg = Some((disable, pw1, pw2, agree)),
     }
 }

@@ -331,6 +331,15 @@ pub struct App {
     pub press_para: Option<(u64, usize)>,
     /// Character under the pointer where the press began (for selecting across paragraphs).
     pub press_char: usize,
+    /// The whole library is locked: only the password screen is shown.
+    pub lib_gate: bool,
+    /// The library password while the library is open (never saved).
+    pub lib_pw: Option<String>,
+    pub gate_pw: String,
+    pub gate_err: bool,
+    pub gate_work: bool,
+    /// Dialog to protect the library (false) or lift the protection (true): mode, password, repeat, understood.
+    pub lib_dlg: Option<(bool, String, String, bool)>,
     /// A note to scroll into view on the next draw (a click on a formula reference).
     pub reveal: Option<u64>,
     /// The table cell whose text the formatting buttons work on (the last one edited, until a paragraph is).
@@ -584,6 +593,12 @@ impl App {
             select_all_page: false,
             press_para: None,
             press_char: 0,
+            lib_gate: false,
+            lib_pw: None,
+            gate_pw: String::new(),
+            gate_err: false,
+            gate_work: false,
+            lib_dlg: None,
             reveal: None,
             cell_fmt_target: None,
             para_ends: None,
@@ -2669,6 +2684,14 @@ impl App {
 
         // Layout like a modern Mac app: full-height sidebar, unified toolbar to its right,
         // then the page list, the inspector and the page itself.
+        if self.frame <= 2 && self.lib.settings.lib_lock.is_some() && self.lib_pw.is_none() {
+            self.lib_gate = true;
+        }
+        if self.lib_gate {
+            crate::panels::lib_gate(self, ctx);
+            return;
+        }
+        self.enforce_lib_lock(false);
         crate::panels::notebook_panel(self, ctx);
         crate::panels::right_panel(self, ctx);
         crate::panels::top_bar(self, ctx);
