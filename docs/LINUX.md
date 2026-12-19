@@ -7,7 +7,7 @@ Bauen: `sh scripts/build-linux.sh` → `dist/notizbuch-linux.tar.gz` (Programm u
 
 ## Was unter Linux noch fehlt
 Alles, was direkt an macOS hängt, ist dort ein Platzhalter (`src/macos.rs`, Zweig ohne `macos`):
-- native Menüleiste und Kontextmenüs (stattdessen keine Menüs; Ribbon und Tastenkürzel gehen)
+- native Menüleiste und Kontextmenüs: die Menüleiste wird unter Linux/Windows oben im Fenster von der App selbst gezeichnet (`panels::menu_bar`, dieselben Menüs wie am Mac); Kontextmenüs fehlen noch
 - Zwischenablage mit Bildern und Formaten, Screenshot, Seitenvorschau (QuickLook)
 - Texterkennung (OCR) in Bildern und Handschrift, Rechtschreibprüfung
 - Audio-Aufnahme und -Wiedergabe, PDF-Ausgabe über das System, Druckdialog
