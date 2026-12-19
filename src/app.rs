@@ -2427,29 +2427,27 @@ impl eframe::App for App {
 }
 
 impl App {
-    /// Extra windows of the same program (like several windows of one browser), showing a page each.
+    /// Extra windows of the same program (like several windows of one browser), each showing a page that can be edited there.
     fn page_windows(&mut self, ctx: &egui::Context) {
         let mut closed = vec![];
-        for &id in &self.windows {
+        for id in self.windows.clone() {
             let Some((n, s, p)) = self.lib.find_page(id) else { closed.push(id); continue };
             let page = &self.lib.notebooks[n].sections[s].pages[p];
             let title = if page.title.is_empty() { "Ohne Titel".to_string() } else { page.title.clone() };
-            let texts: Vec<String> = page.items.iter().map(|c| c.plain_text(&page.maths)).filter(|t| !t.trim().is_empty()).collect();
             let vid = egui::ViewportId::from_hash_of(("seite", id));
-            let builder = egui::ViewportBuilder::default().with_title(title.clone()).with_inner_size([620.0, 720.0]);
+            let builder = egui::ViewportBuilder::default().with_title(title).with_inner_size([700.0, 760.0]);
             ctx.show_viewport_immediate(vid, builder, |ctx, _| {
-                egui::CentralPanel::default().show(ctx, |ui| {
-                    egui::ScrollArea::vertical().show(ui, |ui| {
-                        ui.heading(&title);
-                        ui.add_space(8.0);
-                        for t in &texts {
-                            ui.label(t);
-                            ui.add_space(10.0);
-                        }
-                        ui.separator();
-                        ui.weak("Ansicht zum Lesen – bearbeitet wird im Hauptfenster.");
-                    });
+                // The page is drawn by the same code as in the main window, with the position of the page swapped in.
+                let saved = (self.nb, self.sec, self.page);
+                (self.nb, self.sec, self.page) = (n, s, p);
+                egui::CentralPanel::default().frame(egui::Frame::none()).show(ctx, |ui| {
+                    crate::canvas::page_area(self, ui);
                 });
+                (self.nb, self.sec, self.page) = saved;
+                // A click in this window makes its page the one that the ribbon and the menus work on.
+                if ctx.input(|i| i.pointer.primary_pressed()) && self.cur_page().map_or(false, |c| c.id != id) {
+                    self.go_later = Some(id);
+                }
                 if ctx.input(|i| i.viewport().close_requested()) {
                     closed.push(id);
                 }
