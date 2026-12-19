@@ -24,11 +24,6 @@ enum ParaAct {
     Swap(usize, usize),
 }
 
-enum ContAct {
-    Delete(u64),
-    Front(u64),
-}
-
 /// The page area, or two pages side by side when a second page is open next to the shown one.
 pub fn panes(app: &mut App, ui: &mut Ui) {
     let second = app.split.and_then(|id| app.lib.find_page(id).map(|loc| (id, loc)));
@@ -350,22 +345,9 @@ fn draw_page(app: &mut App, ui: &mut Ui, page: &mut Page) {
                 app.chart_tables = page.items.iter().filter_map(|c| match &c.body { Body::Table { cells, style, .. } => Some((c.id, (cells.clone(), style.header))), _ => None }).collect();
                 app.snap_rects = page.items.iter().map(|c| (c.id, c.x, c.y, c.w, app.heights.get(&c.id).copied().unwrap_or(30.0))).collect();
                 draw_connectors(app, &painter, origin, z, page);
-                let mut acts = vec![];
                 for idx in 0..page.items.len() {
-                    container(app, ui, &painter, origin, z, text_color, &mut page.items[idx], &mut page.looks, &mut acts);
+                    container(app, ui, &painter, origin, z, text_color, &mut page.items[idx], &mut page.looks);
                 }
-                for a in acts {
-                    match a {
-                        ContAct::Delete(id) => page.items.retain(|c| c.id != id),
-                        ContAct::Front(id) => {
-                            if let Some(i) = page.items.iter().position(|c| c.id == id) {
-                                let it = page.items.remove(i);
-                                page.items.push(it);
-                            }
-                        }
-                    }
-                }
-
                 draw_ink(app, &painter, origin, z, page);
                 ink_input(app, ui, rect, origin, z, page);
                 if app.tool == Tool::Type {
@@ -603,7 +585,6 @@ fn container(
     text_color: Color32,
     cont: &mut Container,
     page_looks: &mut std::collections::BTreeMap<u64, crate::model::CardLook>,
-    _acts: &mut Vec<ContAct>,
 ) {
     let fill_slot = painter.add(Shape::Noop);
     let pos = origin + vec2(cont.x, cont.y) * z;
