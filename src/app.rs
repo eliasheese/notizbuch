@@ -104,7 +104,6 @@ pub enum CharOp {
     All(CharFmt),
     Grow(bool),
     Clear,
-    Link(Option<u32>),
 }
 
 #[derive(Clone)]
@@ -2287,7 +2286,6 @@ fn mutate(f: &mut CharFmt, op: CharOp, all_on: bool, style: ParaStyle) {
             f.mono = false;
         }
         CharOp::All(g) => *f = CharFmt { link: f.link, ..g },
-        CharOp::Link(l) => f.link = l,
         CharOp::Grow(up) => {
             let cur = f.size.unwrap_or(style.props().size_pt);
             let sizes = style::FONT_SIZES;

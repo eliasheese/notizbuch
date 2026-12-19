@@ -23,7 +23,6 @@ pub fn lang_from_name(name: &str) -> u8 {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Tok {
-    Plain,
     Keyword,
     Str,
     Comment,
@@ -125,7 +124,6 @@ pub fn colors(line: &str, lang: u8, dark: bool) -> Vec<Option<Rgb>> {
     let mut out = vec![None; line.chars().count()];
     for (a, b, t) in tokens(line, lang) {
         let col = match (t, dark) {
-            (Tok::Plain, _) => continue,
             (Tok::Keyword, false) => [0xA6, 0x2B, 0x8C],
             (Tok::Keyword, true) => [0xE0, 0x7A, 0xC8],
             (Tok::Str, false) => [0xC2, 0x3A, 0x1F],
