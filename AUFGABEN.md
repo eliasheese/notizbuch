@@ -18,10 +18,6 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **4** · S ⭐ · Jeden Eintrag der Mac-Menüleiste durchklicken und Fehler beheben
 - **5** · S ⭐ · ⌘V mit Bild, Drucken, Tonaufnahme und Texterkennung in Bildern real testen
 
-## Formeln, Rechnen, Graphen
-
-- **71** · M · Formeln nummerieren und darauf verweisen
-
 ## Organisation und Navigation
 
 - **85** · L · Seite in eigenem Fenster öffnen
@@ -122,6 +118,7 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **68** · M ⭐ · ~~Rechnen mit Variablen über mehrere Zeilen (a = 5, b = a·2)~~
 - **69** · M · ~~Einheiten umrechnen (z. B. 5 km in m)~~
 - **70** · M · ~~Einfache Gleichungen lösen (linear, quadratisch)~~
+- **71** · M · ~~Formeln nummerieren und darauf verweisen~~
 - **72** · S · ~~Eigene Formel-Kürzel und gespeicherte Lieblingsformeln~~
 - **73** · M · ~~LaTeX-Text einfügen und automatisch als Formel erkennen~~
 - **74** · M ⭐ · ~~Seiten, Abschnitte und Notizbücher per Ziehen sortieren und verschieben~~
