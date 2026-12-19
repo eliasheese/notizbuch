@@ -18,10 +18,6 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 - **4** · S ⭐ · Jeden Eintrag der Mac-Menüleiste durchklicken und Fehler beheben
 - **5** · S ⭐ · ⌘V mit Bild, Drucken, Tonaufnahme und Texterkennung in Bildern real testen
 
-## Tabellen
-
-- **33** · L ⭐ · Formatierter Text und Formeln in Tabellenzellen
-
 ## Formeln, Rechnen, Graphen
 
 - **71** · M · Formeln nummerieren und darauf verweisen
@@ -88,6 +84,7 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **30** · S · ~~Emoji- und Sonderzeichenauswahl über Menü und Ribbon~~
 - **31** · M · ~~Fußnoten~~
 - **32** · S · ~~Vorlesen lassen (macOS-Sprachausgabe)~~
+- **33** · L ⭐ · ~~Formatierter Text und Formeln in Tabellenzellen~~
 - **34** · S ⭐ · ~~Spaltenbreite mit der Maus ziehen~~
 - **35** · M · ~~Zellen verbinden und teilen~~
 - **36** · M ⭐ · ~~Zellbereiche markieren, kopieren und einfügen (auch aus Excel/Numbers)~~
