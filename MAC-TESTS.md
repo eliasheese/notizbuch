@@ -1,10 +1,9 @@
 # Mac-Tests
 
-(Alles bisher Gemergte ist am Mac bestätigt, außer den Punkten unten.)
+(Alles bisher Gemergte ist am Mac bestätigt. Neue Punkte kommen hier mit der Nummer des Pull Requests dazu.)
 
-- [ ] Tab-Reihenfolge (PR 360): Tab geht von der Seitenleiste direkt in die Seitenliste (jede Seite zeigt sich), dann Werkzeugleiste/Menüband, dann die Seite, dann Seitenpanel und Statusleiste, dann wieder von vorn; Umschalt+Tab geht rückwärts
+- [ ] Version 1.0.0: Info › „Über Notizbuch“ zeigt 1.0.0; die App hat jetzt die Kennung `de.notizbuch.app` (statt `de.example.notizbuch`): Mikrofon-Zugriff beim ersten Aufnehmen neu erlauben, Fensterlage und Einstellungen bleiben (liegen im Datenordner).
 
-- [ ] Nach den Optimierungen erneut prüfen (PR 361 und 362): (a) Seitenliste: Vorschauzeile, Datum, Favoritenstern, Farbmarke, Symbol, Unterseiten ein-/ausklappen, Sortierung, Mehrfachauswahl mit ⌘/⇧, Ziehen zum Umsortieren, Rechtsklick-Menü, Seite anlegen/löschen: alles wie vorher. (b) Zeile „Verlinkt von: / Erwähnt in:“ unter dem Seitentitel erscheint höchstens eine Sekunde nach dem Setzen oder Entfernen eines [[Links]] auf einer anderen Seite. (c) Durch viele Seiten mit Bildern blättern und zurück: die Bilder erscheinen jeweils wieder (Bildspeicher wird bei über 80 Bildern geleert). (d) Tippen und Scrollen auf einer großen Seite (viel Handschrift) fühlt sich nicht langsamer an als vorher.
 ---
 
 # Deine Aufgaben am Mac (#1 bis #5, #136, #137)

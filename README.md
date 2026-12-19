@@ -36,7 +36,7 @@ Eine ausführliche Bedienungsanleitung steht unter [docs/BEDIENUNG.md](docs/BEDI
 **Voraussetzung:** Mac mit Apple Silicon (M1 oder neuer).
 
 ### Variante A: Fertige App laden
-1. Unter [Releases](../../releases) die Datei `Notizbuch-v0.1.0-arm64.zip` (bzw. die der neuesten Version) laden und entpacken.
+1. Unter [Releases](../../releases) die Datei `Notizbuch-vX.Y.Z-arm64.zip` der neuesten Version (liegt sie nicht bei, Variante B) laden und entpacken.
 2. `Notizbuch.app` in den Ordner „Programme“ ziehen.
 3. Beim ersten Start per **Rechtsklick › Öffnen** starten und die Rückfrage bestätigen.
    Die App ist nicht bei Apple notarisiert, weil dafür ein kostenpflichtiges Entwicklerkonto nötig wäre. macOS fragt deshalb einmalig nach.
