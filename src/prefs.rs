@@ -142,9 +142,10 @@ fn contents(app: &mut App, ui: &mut Ui) {
             });
             row(ui, "Register zeigen", |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    for (i, name) in [(0u8, "Datei"), (2, "Einfügen"), (3, "Zeichnen"), (4, "Ansicht")] {
-                        let mut on = !s.hidden_tabs.contains(&i);
-                        if ui.checkbox(&mut on, crate::lang::tr(name)).changed() {
+                    // Start bleibt immer; Formel, Tabelle und Bild erscheinen nur, wenn sie gebraucht werden.
+                    for (i, name) in [(0u8, "Datei"), (1, "Start"), (2, "Einfügen"), (3, "Zeichnen"), (4, "Ansicht"), (5, "Formel"), (6, "Tabelle"), (7, "Bild")] {
+                        let mut on = i == 1 || !s.hidden_tabs.contains(&i);
+                        if ui.add_enabled(i != 1, egui::Checkbox::new(&mut on, crate::lang::tr(name))).changed() {
                             s.hidden_tabs.retain(|x| *x != i);
                             if !on {
                                 s.hidden_tabs.push(i);

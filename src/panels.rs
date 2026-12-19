@@ -130,6 +130,7 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                     }
                 }
                 let context = app.context_tab();
+                let context = context.filter(|t| !app.lib.settings.hidden_tabs.contains(&if *t == RibbonTab::Table { 6 } else { 7 }));
                 if let Some(t) = context {
                     tabs.push(t);
                     labels.push(if t == RibbonTab::Table { "Tabelle" } else { "Bild" });
