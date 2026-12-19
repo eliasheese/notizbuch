@@ -2471,6 +2471,10 @@ impl App {
         }
         let now = ctx.input(|i| i.time);
         self.frame += 1;
+        // Pictures are loaded again when a page needs them; browsing through many pages must not pile them up.
+        if self.textures.len() > 80 {
+            self.textures.clear();
+        }
         self.auto_lock(ctx);
         self.clamp_nav();
         richtext::set_search_mode(self.search_case, self.search_regex);
