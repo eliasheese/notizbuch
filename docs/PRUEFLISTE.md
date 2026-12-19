@@ -25,3 +25,8 @@ Was nicht stimmt, bitte kurz mit Punktnummer melden; abgehakt wird in diesem Dok
 - [ ] Drucken (⌘P): Vorschau, PDF speichern, Seitenumbruch sinnvoll.
 - [ ] Tonaufnahme starten, stoppen, abspielen, in geschütztem Abschnitt.
 - [ ] Bild mit Text einfügen: Suche findet den Text im Bild.
+
+## Abschlussprüfung (Stand 19.12.2026, #181)
+- Leistung: Pro Bild laufen nur günstige Prüfungen (Formelverweise, Tabellenformate nur bei vorhandenen Einträgen, Sperrprüfung je Abschnitt); gemerkte Absatz-Layouts werden bei über 4000 Einträgen verworfen.
+- Sicherheit: Bibliothekskennwort nutzt dieselbe Verschlüsselung wie geschützte Abschnitte (PBKDF2, AES-256, HMAC), kein Zurücksetzen, gesperrt nimmt die App keine Befehle an. Offen bleibt: Das Video-Fenster darf für seine eigene kleine Hülle in `/tmp` lesen (Dateizugriff nur durch diese Hülle); ältere Tagessicherungen enthalten Notizen weiterhin im Klartext (steht im Dialog).
+- Altlasten: Warnungen zu nie gebauten Varianten (`Cmd::Tab`, `Cmd::Front`, `ContAct::Delete` …) sind harmlos und bleiben, bis die Menüs sie wieder brauchen; Tests sind grün (127).
