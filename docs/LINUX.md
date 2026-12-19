@@ -14,7 +14,7 @@ Geschützte Abschnitte nutzen unter Linux dieselben Verfahren wie am Mac (PBKDF2
 
 ## Was noch fehlt
 Alles, was direkt an macOS hängt, ist unter Linux ein Platzhalter:
-- Menüleiste und Kontextmenüs (Menüband und Tastenkürzel funktionieren)
+- Native Kontextmenüs (die Menüleiste zeichnet die App selbst oben im Fenster, dieselben Menüs wie am Mac)
 - Zwischenablage mit Bildern und Formaten, Bildschirmfoto, Seitenvorschau
 - Texterkennung in Bildern und Handschrift, Rechtschreibprüfung
 - Tonaufnahme und -wiedergabe, PDF-Ausgabe über das System, Druckdialog
