@@ -33,7 +33,6 @@ Langfristig:
 
 - **179** · L · Windows-Unterstützung
 - **180** · L · Linux-Unterstützung
-- **181** · L · Bei Fertigstellung: Leistung, Sicherheit, veraltete Tests und Altlasten prüfen
 
 ## Bewusst nicht dabei
 
@@ -182,6 +181,7 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **175** · M · ~~Anleitungen zur App, aus dem Hilfe-Menü zu öffnen~~
 - **176** · M · ~~Notizbuch als Git-Repository führen (ohne Konto, versteckt in den Notizbuch-Einstellungen)~~
 - **177** · M · ~~Verweise auf andere Seiten und Abschnitte im Text, mit einem Klick öffnen~~
+- **181** · L · ~~Bei Fertigstellung: Leistung, Sicherheit, veraltete Tests und Altlasten prüfen~~
 - **182** · M · ~~Seiteneigenschaften (z. B. Status, Datum, Person)~~
 - **185** · M · ~~#Schlagwörter im Text mit Übersicht~~
 - **186** · M · ~~Eine Seite in eine andere einbetten (![[Seite]])~~
