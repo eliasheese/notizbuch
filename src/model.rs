@@ -1120,6 +1120,9 @@ pub struct Settings {
     /// Locked sections show “Geschützter Abschnitt” instead of their name in the sidebar.
     #[serde(default)]
     pub hide_locked_names: bool,
+    /// Whole library protected by one password: every section is encrypted with it and the app asks for it at start. There is no way to reset it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lib_lock: Option<Lock>,
     /// Own menu shortcuts: (menu item title, key, modifiers). An empty key removes the shortcut.
     #[serde(default)]
     pub custom_keys: Vec<(String, String, u8)>,
@@ -1232,6 +1235,7 @@ impl Default for Settings {
             hidden_tabs: vec![],
             english: false,
             hide_locked_names: false,
+            lib_lock: None,
             custom_keys: vec![],
             trusted_plugins: vec![],
             spellcheck: true,
