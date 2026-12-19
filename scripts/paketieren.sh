@@ -2,7 +2,7 @@
 # Baut Notizbuch am Mac und packt es für ein GitHub-Release (nichts wird veröffentlicht):
 #   Notizbuch-vX.Y.Z-arm64.zip und Prüfsumme in dist/. Aufruf: sh scripts/paketieren.sh
 # Danach von Hand:  git tag vX.Y.Z && git push origin vX.Y.Z
-#                   gh release create vX.Y.Z dist/Notizbuch-vX.Y.Z-arm64.zip* --title "Notizbuch X.Y.Z" --notes-file docs/RELEASE-NOTES-ENTWURF.md --draft
+#                   gh release upload vX.Y.Z dist/Notizbuch-vX.Y.Z-arm64.zip*   (oder gh release create mit --notes-file)
 set -e
 cd "$(dirname "$0")/.."
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)

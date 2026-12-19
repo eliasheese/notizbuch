@@ -20,7 +20,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
 <dict>
   <key>CFBundleName</key><string>Notizbuch</string>
   <key>CFBundleDisplayName</key><string>Notizbuch</string>
-  <key>CFBundleIdentifier</key><string>de.example.notizbuch</string>
+  <key>CFBundleIdentifier</key><string>de.notizbuch.app</string>
   <key>CFBundleExecutable</key><string>Notizbuch</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
