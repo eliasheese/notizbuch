@@ -542,6 +542,7 @@ mod imp {
     }
 
     /// Replaces the menu bar. `menus` are (title, entries); the application menu is added here.
+    pub fn draw_popup(_: &egui::Context) {}
     pub fn set_menu_bar(ctx: &egui::Context, app_menu: Vec<MItem>, menus: Vec<(&str, Vec<MItem>)>) {
         *WAKE.lock().unwrap() = Some(ctx.clone());
         unsafe {
@@ -1034,10 +1035,39 @@ mod imp {
 #[cfg(not(target_os = "macos"))]
 mod other {
     use super::*;
-    pub fn take_commands() -> Vec<Cmd> {
-        vec![]
+    thread_local! {
+        static POPUP: std::cell::RefCell<Option<(Vec<MItem>, Option<egui::Pos2>)>> = const { std::cell::RefCell::new(None) };
+        static PICKED: std::cell::RefCell<Vec<Cmd>> = const { std::cell::RefCell::new(Vec::new()) };
     }
-    pub fn popup(_: Vec<MItem>) {}
+    pub fn take_commands() -> Vec<Cmd> {
+        PICKED.with(|p| std::mem::take(&mut *p.borrow_mut()))
+    }
+    /// Context menu: shown at the pointer by `draw_popup` (no system menus here).
+    pub fn popup(items: Vec<MItem>) {
+        POPUP.with(|p| *p.borrow_mut() = Some((items, None)));
+    }
+    pub fn draw_popup(ctx: &egui::Context) {
+        let Some((items, pos)) = POPUP.with(|p| p.borrow_mut().take()) else { return };
+        let pos = pos.or_else(|| ctx.pointer_latest_pos()).unwrap_or(egui::pos2(100.0, 100.0));
+        let mut picked = None;
+        let area = egui::Area::new(egui::Id::new("ctx_popup")).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.set_min_width(180.0);
+                ui.style_mut().visuals.widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
+                ui.style_mut().visuals.widgets.inactive.bg_stroke = egui::Stroke::NONE;
+                ui.style_mut().spacing.button_padding = egui::vec2(8.0, 3.0);
+                crate::panels::menu_items(ui, &items, &mut picked);
+            });
+        });
+        let outside = ctx.input(|i| i.pointer.any_pressed()) && !ctx.input(|i| i.pointer.interact_pos()).map_or(false, |p| area.response.rect.contains(p));
+        let esc = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        if let Some(c) = picked {
+            PICKED.with(|p| p.borrow_mut().push(c));
+            ctx.request_repaint();
+        } else if !outside && !esc {
+            POPUP.with(|p| *p.borrow_mut() = Some((items, Some(pos))));
+        }
+    }
     pub fn take_opened() -> Vec<String> {
         vec![]
     }
