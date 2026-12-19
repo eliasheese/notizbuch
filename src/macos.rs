@@ -1087,10 +1087,15 @@ mod other {
         None
     }
     pub fn clipboard_string() -> Option<String> {
-        None
+        arboard::Clipboard::new().ok()?.get_text().ok().filter(|t| !t.is_empty())
     }
+    /// The picture on the clipboard as PNG bytes.
     pub fn clipboard_image() -> Option<Vec<u8>> {
-        None
+        let img = arboard::Clipboard::new().ok()?.get_image().ok()?;
+        let rgba = image::RgbaImage::from_raw(img.width as u32, img.height as u32, img.bytes.into_owned())?;
+        let mut out = std::io::Cursor::new(Vec::new());
+        rgba.write_to(&mut out, image::ImageFormat::Png).ok()?;
+        Some(out.into_inner())
     }
     pub fn pdf_pages(_: &Path, _: f64, _: usize) -> Vec<(image::RgbaImage, f32, f32)> {
         vec![]
