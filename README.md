@@ -1,6 +1,98 @@
+<div align="center">
+
 # Notizbuch
 
-Eine lokale Notiz-App für den Mac, angelehnt an OneNote. Rust + egui, ohne Konto und ohne Server.
+**Deine Notizen auf dem Mac – so vertraut wie OneNote, ganz ohne Konto und Cloud.**
+
+Notizbücher, Abschnitte und Seiten. Schreiben, zeichnen, rechnen, Formeln setzen. Alles bleibt auf deinem Rechner.
+
+![Notizbuch](docs/screenshot.png)
+
+</div>
+
+## Warum Notizbuch?
+- **Privat:** Keine Anmeldung, kein Server, keine Werbung, keine Datenübertragung. Deine Notizen liegen als Dateien auf deinem Mac.
+- **Vertraut:** Aufbau und Bedienung folgen OneNote: Notizbücher › Abschnitte › Seiten, Notizfelder frei auf der Seite.
+- **Wie eine Mac-App:** Native Menüleiste, Kontextmenüs und Kurzbefehle, helles und dunkles Aussehen, sanfte Übergänge.
+- **Mit starkem Formeleditor:** Formeln tippst du wie in OneNote (UnicodeMath), ohne LaTeX zu kennen.
+- **Schnell und klein:** Eine einzelne App in Rust, keine Browser-Hülle.
+
+## Funktionen
+| | |
+|---|---|
+| **Ordnen** | Notizbücher, Abschnitte, Seiten und Unterseiten, Favoriten, Farben, Seitenvorlagen, Papierkorb (60 Tage) |
+| **Schreiben** | Notizfelder frei platzieren, Überschriften, Listen, Aufgaben mit Kästchen, Tags, Links zwischen Seiten mit `[[…]]`, Tages- und Wochennotizen |
+| **Formeln und Rechnen** | Formeleditor, Funktionsgraphen, Kopfrechnen im Text (`12*3=`), Einheiten, Gleichungen, Tabellen mit Excel-artigen Formeln |
+| **Zeichnen** | Stift, Bleistift, Marker, Radierer, Formenerkennung, Lasso |
+| **Medien** | Bilder, PDF-Ausdrucke, Anhänge, Tonaufnahmen |
+| **Finden** | Suche über alle Notizen, auch bei Tippfehlern und im Text von Bildern; gemerkte Suchen |
+| **Schützen** | Abschnitte mit Kennwort verschlüsseln (AES-256), tägliche Sicherungen, Versionsverlauf |
+| **Weitergeben** | Export als PDF, Markdown, Webseite, Text oder Bild; Sicherung mit allen Bildern als ZIP |
+| **Erweitern** | Eigene Plugins als einfache Skripte ([Anleitung](docs/PLUGINS.md)) |
+
+Eine ausführliche Bedienungsanleitung steht unter [docs/BEDIENUNG.md](docs/BEDIENUNG.md).
+
+## Installieren
+**Voraussetzung:** Mac mit Apple Silicon (M1 oder neuer).
+
+### Variante A: Fertige App laden
+1. Unter [Releases](../../releases) die Datei `Notizbuch-v0.1.0-arm64.zip` (bzw. die der neuesten Version) laden und entpacken.
+2. `Notizbuch.app` in den Ordner „Programme“ ziehen.
+3. Beim ersten Start per **Rechtsklick › Öffnen** starten und die Rückfrage bestätigen.
+   Die App ist nicht bei Apple notarisiert, weil dafür ein kostenpflichtiges Entwicklerkonto nötig wäre. macOS fragt deshalb einmalig nach.
+
+### Variante B: Selbst bauen (immer der neueste Stand)
+Einmalig [Rust](https://rustup.rs) installieren, das Repo klonen und im Ordner ausführen:
+
+```sh
+sh scripts/lokal-aktualisieren.sh
+```
+
+Das Skript holt den neuesten Stand, führt die Tests aus, baut die App, legt sie nach „Programme“ und startet sie.
+Notizbuch vorher beenden (⌘Q); deine Notizen bleiben unberührt. Mehr dazu in [docs/LOKAL-BAUEN.md](docs/LOKAL-BAUEN.md).
+
+Nur bauen, ohne zu installieren: `sh scripts/build-mac.sh` legt `Notizbuch.app` in den Ordner des Repos.
+
+### Linux und Windows
+Linux läuft als Entwicklungsstand mit Einschränkungen ([docs/LINUX.md](docs/LINUX.md)), Windows ist geplant.
+
+## Schnellstart
+1. **Seite anlegen:** ⌘N.
+2. **Schreiben:** Klicke irgendwo auf die Seite und tippe. Jedes Notizfeld verschiebst du am oberen Rand.
+3. **Formatieren:** `- ` beginnt eine Aufzählung, `# ` eine Überschrift, `[ ] ` eine Aufgabe; `/` öffnet das Einfügen-Menü.
+4. **Seiten verknüpfen:** `[[` tippen und eine Seite wählen; ⌘-Klick öffnet den Link.
+5. **Formel:** ⌥= drücken und lostippen.
+6. **Suchen:** ⌘F durchsucht alles. ⌘O springt zu einer Seite, ⇧⌘P zeigt alle Befehle.
+7. **Schützen:** Rechtsklick auf einen Abschnitt › „Kennwort festlegen“.
+
+Gespeichert wird automatisch.
+
+## Wichtige Kurzbefehle
+| Kurzbefehl | Wirkung |
+|---|---|
+| ⌘N / ⌥⌘N / ⌘T | Neue Seite / Unterseite / Abschnitt |
+| ⌘F | In allen Notizen suchen |
+| ⌘O | Seite über den Namen öffnen |
+| ⇧⌘P | Alle Befehle durchsuchen |
+| ⌘[ / ⌘] | Zurück / Vor |
+| ⌥= oder ⌥⌘M | Formel einfügen |
+| ⌘1 bis ⌘9, ⌘0 | Tags setzen, entfernen |
+| ⇧⌘T | Tagesnotiz |
+| ⌥⌘L | Geschützte Abschnitte sofort sperren |
+| ⌘, | Einstellungen (dort lassen sich Kurzbefehle ändern) |
+
+Alle Kurzbefehle und Eingabehilfen findest du in der App unter **Hilfe**.
+
+## Deine Daten
+Alles liegt in `~/Library/Application Support/Notizbuch/`: eine Datei je Seite, dazu Bilder, Anhänge und eine Tagessicherung je Tag in `sicherungen/`.
+Das sind normale Dateien, du kannst sie mit Time Machine sichern oder kopieren. Notizbuch löscht oder überschreibt nie Dateien, die es nicht kennt.
+
+## Häufige Fragen
+Antworten zu Kennwörtern, Sicherungen, Umzug auf einen neuen Mac und mehr stehen in der [FAQ](docs/FAQ.md).
+
+## Mitwirken
+Fehler gefunden oder eine Idee? Lege ein [Issue](../../issues/new/choose) an. Wer am Code mitarbeiten will, findet Aufbau, Gestaltungsregeln und Testwege in [CLAUDE.md](CLAUDE.md).
+Offene Aufgaben stehen in den [Issues](../../issues) und in [AUFGABEN.md](AUFGABEN.md), was noch am Mac geprüft werden muss in [MAC-TESTS.md](MAC-TESTS.md).
 
 <!-- fortschritt -->
 **Fortschritt:** 162 von 172 Aufgaben erledigt (94 %)
@@ -8,39 +100,6 @@ Eine lokale Notiz-App für den Mac, angelehnt an OneNote. Rust + egui, ohne Kont
 `████████████████████████████░░`
 <!-- /fortschritt -->
 
-![Notizbuch](docs/screenshot.png)
-
-## Kann
-- Notizbücher, Abschnitte, Seiten und Unterseiten; Notizfelder frei auf der Seite
-- Formeleditor mit Eingabe wie in OneNote (UnicodeMath), Funktionsgraphen
-- Tabellen mit Excel-artigen Formeln (SUMME, WENN, SVERWEIS …), Tags, Stift und Formen, Bilder, PDF-Ausdrucke, Anhänge, Tonaufnahmen
-- Suche (auch Text in Bildern), Seitenlinks, Vorlagen, Versionen, Papierkorb
-- Verschlüsselte Abschnitte, tägliche Sicherungen, Export nach PDF/Markdown/HTML/Text
-
-## Installieren
-**Neuester Stand** (Apple Silicon): einmalig `brew install gh` und `gh auth login`, dann im Ordner des Repos
-
-```sh
-sh scripts/update-mac.sh
-```
-
-Das Skript macht zuerst selbst `git pull`, holt dann die zuletzt aus `main` gebaute App, legt sie nach „Programme“ und startet sie. Vorher
-die App beenden. Die Notizen bleiben unberührt.
-
-**Von Hand:** unter [Releases](../../releases) die `.zip` laden, entpacken, beim ersten Start Rechtsklick →
-Öffnen (die App ist nicht notarisiert). „latest“ ist der Stand von `main`, `v…` sind Versionen (Tag
-`vX.Y.Z` pushen). Einen Bau ohne Release startet man unter Actions → CI → „Run workflow“; die `.zip`
-hängt dann am Lauf.
-
-**Selbst bauen** (Rust über [rustup](https://rustup.rs)):
-
-```sh
-sh scripts/build-mac.sh
-```
-
-## Entwickeln
-Aufbau, Regeln und Testwege stehen in [CLAUDE.md](CLAUDE.md). Aufgaben stehen in den
-[Issues](../../issues), eine Übersicht in [AUFGABEN.md](AUFGABEN.md). Was noch am Mac zu
-testen ist, steht in [MAC-TESTS.md](MAC-TESTS.md).
-
-Lizenzen fremder Anteile: [LIZENZEN.txt](LIZENZEN.txt).
+## Lizenz
+Das Repository enthält noch keine Lizenzdatei für den eigenen Code; ohne ausdrückliche Lizenz gelten die üblichen Urheberrechte.
+Fremde Anteile (NoteCraft unter MIT, KaTeX-Schriften unter OFL) sind in [LIZENZEN.txt](LIZENZEN.txt) aufgeführt.
