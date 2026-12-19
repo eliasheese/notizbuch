@@ -1,16 +1,23 @@
-# Linux und Windows (Stand: Entwicklung)
+# Notizbuch unter Linux (Entwicklungsstand)
 
-Die App läuft auf Linux, und die Verschlüsselung geschützter Abschnitte ist dort in reinem Rust umgesetzt
-(PBKDF2-SHA256, AES-256-CBC, HMAC-SHA256 – dieselben Bytes wie unter macOS, Bibliotheken sind austauschbar).
+Notizbuch ist eine Mac-App. Unter Linux läuft sie als Entwicklungsstand: Notizen schreiben, ordnen und verschlüsseln geht, einige Teile fehlen noch.
 
-Bauen: `sh scripts/build-linux.sh` → `dist/notizbuch-linux.tar.gz` (Programm und `.desktop`-Datei).
+## Bauen
+Voraussetzung ist [Rust](https://rustup.rs) samt den üblichen Entwicklungspaketen für Fenster und Grafik (X11 oder Wayland, OpenGL).
+```sh
+sh scripts/build-linux.sh
+```
+Ergebnis: `dist/notizbuch-linux.tar.gz` mit dem Programm und einer `.desktop`-Datei. Entpacken, `notizbuch` starten, die `.desktop`-Datei nach `~/.local/share/applications/` kopieren, damit die App im Anwendungsmenü erscheint.
 
-## Was unter Linux noch fehlt
-Alles, was direkt an macOS hängt, ist dort ein Platzhalter (`src/macos.rs`, Zweig ohne `macos`):
-- native Menüleiste und Kontextmenüs: die Menüleiste wird unter Linux/Windows oben im Fenster von der App selbst gezeichnet (`panels::menu_bar`, dieselben Menüs wie am Mac); Kontextmenüs fehlen noch
-- Zwischenablage mit Bildern und Formaten, Screenshot, Seitenvorschau (QuickLook)
-- Texterkennung (OCR) in Bildern und Handschrift, Rechtschreibprüfung
-- Audio-Aufnahme und -Wiedergabe, PDF-Ausgabe über das System, Druckdialog
+## Verschlüsselung
+Geschützte Abschnitte nutzen unter Linux dieselben Verfahren wie am Mac (PBKDF2-SHA256, AES-256-CBC, HMAC-SHA256). Die Dateien sind zwischen beiden Systemen austauschbar.
+
+## Was noch fehlt
+Alles, was direkt an macOS hängt, ist unter Linux ein Platzhalter:
+- Native Kontextmenüs (die Menüleiste zeichnet die App selbst oben im Fenster, dieselben Menüs wie am Mac)
+- Zwischenablage mit Bildern und Formaten, Bildschirmfoto, Seitenvorschau
+- Texterkennung in Bildern und Handschrift, Rechtschreibprüfung
+- Tonaufnahme und -wiedergabe, PDF-Ausgabe über das System, Druckdialog
 - Dock-Menü, `notizbuch://`-Links, „Öffnen mit“
 
-Windows: gleiche Lücken; zusätzlich ist der Bau noch nicht ausprobiert.
+Windows hat dieselben Lücken; der Bau ist dort noch nicht ausprobiert.

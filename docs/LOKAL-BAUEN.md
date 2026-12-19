@@ -1,16 +1,28 @@
-# Ohne GitHub-Minuten bauen und testen
+# Selbst bauen und aktualisieren
 
-GitHub rechnet macOS-Läufe zehnfach. Ist das Kontingent oder die Zahlung ein Problem, gibt es zwei Wege, die nichts davon brauchen.
+Notizbuch entsteht direkt auf deinem Mac. Dafür brauchst du weder GitHub-Actions noch einen Download.
 
-## 1. Direkt am Mac (einfachster Weg)
+**Voraussetzungen:** Mac mit Apple Silicon, [Rust](https://rustup.rs) (`curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`) und die Kommandozeilenwerkzeuge (`xcode-select --install`).
+
+## Aktualisieren und installieren (empfohlen)
+Im Ordner des Repos:
 ```sh
-sh scripts/lokal-aktualisieren.sh        # main holen, testen, bauen, nach /Applications legen
-TESTS=0 sh scripts/lokal-aktualisieren.sh # ohne Tests, schneller
+sh scripts/lokal-aktualisieren.sh          # holt main, testet, baut, legt die App nach /Applications
+TESTS=0 sh scripts/lokal-aktualisieren.sh  # ohne Tests, schneller
 ```
-Voraussetzung: Rust (rustup.rs). Notizbuch vorher beenden (⌘Q).
+Notizbuch vorher beenden (⌘Q). Deine Notizen bleiben unberührt, die alte App wird zuerst weggelegt.
 
-## 2. Eigener Runner auf dem Mac (CI läuft weiter)
-1. Im Repo: Settings › Actions › Runners › New self-hosted runner › macOS, den Anweisungen folgen.
-2. Settings › Secrets and variables › Actions › Variables › `MAC_RUNNER` = `self-hosted`.
-Danach läuft der Job „Test und Bau (macOS)“ auf dem eigenen Mac; ohne die Variable bleibt `macos-latest`.
-Hinweis: Der Job „Release latest erneuern“ läuft auf `ubuntu-latest` und braucht GitHub-Minuten; wer das nicht will, nimmt Weg 1.
+## Nur bauen
+```sh
+sh scripts/build-mac.sh
+```
+Das Ergebnis ist `Notizbuch.app` im Ordner des Repos (arm64, ad-hoc signiert). Die Versionsnummer kommt aus `Cargo.toml`.
+
+## Fertige App laden
+Wer nicht bauen will: `sh scripts/update-mac.sh` lädt die zuletzt veröffentlichte App „latest“ (braucht die [GitHub-CLI](https://cli.github.com): `brew install gh` und `gh auth login`).
+Beachte: Die automatischen Builds auf GitHub sind abgeschaltet, „latest“ ist deshalb ein älterer Stand als `main`. Aktuell ist nur der Weg über `lokal-aktualisieren.sh`.
+
+## Probleme
+- **„Notizbuch läuft noch“:** App mit ⌘Q beenden und das Skript erneut starten.
+- **`git pull` geht nicht:** Es liegen eigene Änderungen im Ordner (`git status`) oder du bist nicht auf `main` (`git switch main`).
+- **Die App lässt sich nicht öffnen:** Rechtsklick › Öffnen (die App ist nicht notarisiert).

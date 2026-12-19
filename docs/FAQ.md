@@ -1,0 +1,51 @@
+# Häufige Fragen
+
+## Installation
+**macOS sagt, die App stamme von einem nicht verifizierten Entwickler.**
+Notizbuch ist nicht bei Apple notarisiert (dafür wäre ein kostenpflichtiges Entwicklerkonto nötig). Einmalig mit **Rechtsklick › Öffnen** starten und bestätigen. Danach startet die App normal.
+
+**Läuft Notizbuch auf einem Intel-Mac?**
+Die fertigen Apps sind für Apple Silicon (M1 und neuer). Auf einem Intel-Mac lässt sich die App mit etwas Rust-Erfahrung selbst bauen, getestet ist das nicht.
+
+**Gibt es Notizbuch für Windows, Linux, iPhone oder iPad?**
+Linux läuft als Entwicklungsstand mit Lücken ([LINUX.md](LINUX.md)), Windows ist geplant. Eine App für iPhone oder iPad gibt es nicht.
+
+**Wie aktualisiere ich?**
+Notizbuch beenden (⌘Q) und `sh scripts/lokal-aktualisieren.sh` ausführen, oder die neue Version von der Releases-Seite des Repos laden. Deine Notizen bleiben dabei unberührt.
+
+## Daten
+**Wo liegen meine Notizen?**
+In `~/Library/Application Support/Notizbuch/`. Im Finder: **Gehe zu › Gehe zum Ordner…** und den Pfad einfügen.
+
+**Werden meine Notizen irgendwo hochgeladen?**
+Nein. Notizbuch hat keinen Server, kein Konto und keine Verbindung ins Netz für deine Notizen.
+
+**Wie ziehe ich auf einen neuen Mac um?**
+Entweder den Ordner `Notizbuch` aus `Application Support` kopieren (Notizbuch vorher beenden), oder **Ablage › Sicherung mit Bildern und Anhängen (ZIP) …** erstellen und auf dem neuen Mac über **Sicherung importieren …** einlesen.
+
+**Ich habe eine Seite aus Versehen gelöscht.**
+Sie liegt 60 Tage im Papierkorb. Außerdem gibt es täglich eine Sicherung (**Ablage › Automatische Sicherungen zeigen**) und den Versionsverlauf der Seite.
+
+**Kann ich Notizen aus OneNote übernehmen?**
+Ein direkter Import aus OneNote ist nicht vorgesehen. Exportiere dort als PDF oder Text; Texte lassen sich in Notizbuch einfügen.
+
+## Kennwörter
+**Ich habe das Kennwort eines Abschnitts vergessen.**
+Es gibt keine Möglichkeit, es zurückzusetzen, auch nicht für uns. Das ist der Preis echter Verschlüsselung. Eine Tagessicherung aus der Zeit vor dem Schützen kann den Inhalt noch enthalten.
+
+**Sind meine Bilder im geschützten Abschnitt auch verschlüsselt?**
+Ja, Bilder und Anhänge liegen dort nur verschlüsselt auf der Platte.
+
+## Bedienung
+**Wie finde ich einen Kurzbefehl?**
+⇧⌘P durchsucht alle Befehle, **Hilfe** zeigt eine Liste der Kurzbefehle und Eingabehilfen. Eigene Kurzbefehle legst du in den Einstellungen (⌘,) fest.
+
+**Die Formel soll nicht gerechnet werden, nur stehen bleiben.**
+`12*3=` rechnet erst nach einem Leerzeichen; schreibst du keins, bleibt der Text, wie er ist.
+
+**Die Suche findet Text in einem Bild nicht.**
+Die Texterkennung braucht nach dem Einfügen einen Moment. Bei geschützten Abschnitten wird der Inhalt von Bildern erst durchsucht, wenn der Abschnitt entsperrt ist.
+
+## Hilfe und Fehler
+**Etwas funktioniert nicht.**
+Lege im Repo ein Issue an. Hilfreich sind: was du getan hast, was passiert ist, was du erwartet hast, und deine macOS-Version. Hänge bitte **keine** echten Notizen an.
