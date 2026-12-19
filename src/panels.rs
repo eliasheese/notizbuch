@@ -750,8 +750,14 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                 let has_children = sec.pages.get(pi + 1).map(|n| n.level > pg.level).unwrap_or(false) && app.lib.settings.page_sort == PageSort::Manual;
                 let h = if app.lib.settings.show_dates { 50.0 } else { 30.0 };
                 let manual = app.lib.settings.page_sort == PageSort::Manual;
-                let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), h), if manual { Sense::click_and_drag() } else { Sense::click() });
+                // A fixed id per page, so that the keyboard focus stays on a row when others come and go.
+                let (_, r) = ui.allocate_space(vec2(ui.available_width(), h));
+                let resp = ui.interact(r, Id::new(("pagerow", pg.id)), if manual { Sense::click_and_drag() } else { Sense::click() });
                 row_rects.push((pi, r));
+                // Tab moves from page to page and shows each one.
+                if resp.gained_focus() && !on && ui.ctx().data(|d| d.get_temp::<bool>(Id::new("kbd_nav"))).unwrap_or(false) {
+                    act = Some(("open", pi));
+                }
                 if manual && resp.dragged() {
                     dragged = Some((pi, false));
                 } else if manual && resp.drag_stopped() {
