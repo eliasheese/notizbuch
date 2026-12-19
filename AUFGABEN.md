@@ -22,10 +22,6 @@ Jede Aufgabe ist ein GitHub-Issue mit derselben Nummer. **Der Status steht im Is
 
 - **85** · L · Seite in eigenem Fenster öffnen
 
-## Datenschutz
-
-- **126** · M · Ganze Bibliothek optional mit Kennwort verschlüsseln
-
 ## Mac-Gefühl und Design
 
 - **133** · M · Ribbon anpassbar und einklappbar, kompakte Werkzeugleiste als Alternative
@@ -167,6 +163,7 @@ Zu aufwendig oder von Externem abhängig: Echtzeit-Zusammenarbeit, eigener Sync-
 - **123** · M · ~~Unterschiede zwischen Seitenversionen farbig anzeigen~~
 - **124** · S ⭐ · ~~Geschützte Abschnitte nach Inaktivität und beim Ruhezustand automatisch sperren~~
 - **125** · M ⭐ · ~~Alte unverschlüsselte Sicherungen nach Rückfrage entfernen oder verschlüsseln~~
+- **126** · M · ~~Ganze Bibliothek optional mit Kennwort verschlüsseln~~
 - **127** · M · ~~Abschnittsnamen geschützter Abschnitte verbergen (optional)~~
 - **128** · M · ~~Kennwort-Hinweis und druckbarer Wiederherstellungsschlüssel~~
 - **129** · S ⭐ · ~~Fenstergröße, Position, Leisten und Zoom beim Neustart merken~~
