@@ -743,22 +743,8 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                     app.add_page(0, "");
                 }
                 if plus.secondary_clicked() {
-                use crate::commands::Cmd;
-                use crate::macos::{item, MItem};
-                let mut m = vec![];
-                let mut last = "";
-                for (i, t) in crate::extras::TEMPLATES.iter().enumerate() {
-                    if t.group != last {
-                        m.push(MItem::Label(t.group.into()));
-                        last = t.group;
-                    }
-                    m.push(item(t.name, Cmd::Template(i)));
-                }
-                if !app.lib.templates.is_empty() {
-                    m.push(MItem::Label("Eigene Vorlagen".into()));
-                    m.extend(app.lib.templates.iter().enumerate().map(|(i, t)| item(t.title.clone(), Cmd::OwnTemplate(i))));
-                }
-                crate::macos::popup(m);
+                let own: Vec<String> = app.lib.templates.iter().map(|t| t.title.clone()).collect();
+                crate::macos::popup(crate::ribbon::template_items(&own));
             }
                 let resp = mac::hint(mac::icon_button(ui, Icon::Sort, false), "Seiten sortieren");
                 let pop = ui.make_persistent_id("sort_popup");
