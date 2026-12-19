@@ -585,7 +585,57 @@ pub fn hint(resp: Response, tip: &str) -> Response {
 }
 
 /// Keyboard focus (Tab) shows a soft ring around the control; with the pointer there is none.
+/// The areas of the window in the order Tab walks through them: sidebar, page list, toolbar and ribbon, the page, the inspector, the status bar.
+const TAB_ORDER: [&str; 6] = ["side", "pages", "top", "canvas", "inspector", "status"];
+
+/// Widgets made from here on belong to this area (see `tab_redirect`).
+pub fn tab_group(ctx: &egui::Context, name: &'static str) {
+    ctx.data_mut(|d| d.insert_temp(Id::new("tab_marker"), name));
+}
+
+/// Remembers the first and the last focusable widget of each area in this pass.
+fn tab_note(ctx: &egui::Context, id: Id) {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| {
+        let Some(name) = d.get_temp::<&'static str>(Id::new("tab_marker")) else { return };
+        let key = Id::new(("tab_area", name));
+        let cur = d.get_temp::<(u64, Id, Id)>(key);
+        let new = match cur {
+            Some((p, first, _)) if p == pass => (pass, first, id),
+            _ => (pass, id, id),
+        };
+        d.insert_temp(key, new);
+    });
+}
+
+/// Tab at the end of an area goes to the start of the next one (and Shift+Tab back), so the page list follows the sidebar
+/// instead of coming after the whole ribbon. Inside an area egui's own order stays.
+pub fn tab_redirect(ctx: &egui::Context, raw: &mut egui::RawInput) {
+    let Some(at) = raw.events.iter().position(|e| matches!(e, egui::Event::Key { key: egui::Key::Tab, pressed: true, modifiers, .. } if !modifiers.command && !modifiers.alt && !modifiers.ctrl)) else { return };
+    let shift = matches!(&raw.events[at], egui::Event::Key { modifiers, .. } if modifiers.shift);
+    let Some(cur) = ctx.memory(|m| m.focused()) else { return };
+    let now = ctx.cumulative_pass_nr();
+    let areas: Vec<(Id, Id)> = ctx.data(|d| {
+        TAB_ORDER
+            .iter()
+            .filter_map(|n| d.get_temp::<(u64, Id, Id)>(Id::new(("tab_area", *n))))
+            .filter(|(p, _, _)| p + 3 >= now)
+            .map(|(_, f, l)| (f, l))
+            .collect()
+    });
+    let Some(g) = areas.iter().position(|(f, l)| if shift { *f == cur } else { *l == cur }) else { return };
+    if areas.len() < 2 {
+        return;
+    }
+    let target = if shift { areas[(g + areas.len() - 1) % areas.len()].1 } else { areas[(g + 1) % areas.len()].0 };
+    raw.events.remove(at);
+    ctx.memory_mut(|m| m.request_focus(target));
+    ctx.data_mut(|d| d.insert_temp(Id::new("kbd_nav"), true));
+    ctx.request_repaint();
+}
+
 pub fn focus_ring(ui: &Ui, resp: &Response, rect: Rect) {
+    tab_note(ui.ctx(), resp.id);
     if resp.has_focus() && ui.ctx().data(|d| d.get_temp::<bool>(Id::new("kbd_nav"))).unwrap_or(false) {
         // On the top layer, inside the rectangle: neither the fill of a selected row nor the edge of a panel hides it.
         let top = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::new("focus_ring"))).with_clip_rect(ui.clip_rect().expand(2.0));
@@ -1066,5 +1116,48 @@ mod focus_tests {
             seen.push(ids.iter().position(|i| Some(*i) == f));
         }
         assert_eq!(seen, vec![Some(0), Some(1), Some(2), Some(3)], "Tab-Reihenfolge: {seen:?}");
+    }
+
+    /// The page list comes right after the sidebar, although it is made after the toolbar.
+    #[test]
+    fn tab_goes_from_the_sidebar_to_the_pages_before_the_toolbar() {
+        let ctx = egui::Context::default();
+        let mut ids: Vec<(&'static str, egui::Id)> = vec![];
+        let mut ui_fn = |ctx: &egui::Context, ids: &mut Vec<(&'static str, egui::Id)>| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                for (group, names) in [("side", ["s1", "s2"]), ("top", ["t1", "t2"]), ("pages", ["p1", "p2"])] {
+                    tab_group(ctx, group);
+                    for n in names {
+                        ids.push((n, tool_button(ui, n, false).id));
+                    }
+                }
+            });
+        };
+        let step = |ctx: &egui::Context, ids: &mut Vec<(&'static str, egui::Id)>, ui_fn: &mut dyn FnMut(&egui::Context, &mut Vec<(&'static str, egui::Id)>), shift: bool| {
+            let mut raw = tab();
+            if shift {
+                if let Some(egui::Event::Key { modifiers, .. }) = raw.events.first_mut() {
+                    modifiers.shift = true;
+                }
+            }
+            tab_redirect(ctx, &mut raw);
+            let _ = ctx.run(raw, |c| {
+                ids.clear();
+                ui_fn(c, ids)
+            });
+            let f = ctx.memory(|m| m.focused());
+            ids.iter().find(|(_, i)| Some(*i) == f).map(|(n, _)| *n)
+        };
+        let _ = ctx.run(egui::RawInput::default(), |c| {
+            ids.clear();
+            ui_fn(c, &mut ids)
+        });
+        let mut seen = vec![];
+        for _ in 0..7 {
+            seen.push(step(&ctx, &mut ids, &mut ui_fn, false));
+        }
+        assert_eq!(seen, vec![Some("s1"), Some("s2"), Some("p1"), Some("p2"), Some("t1"), Some("t2"), Some("s1")], "vorwärts: {seen:?}");
+        let back = step(&ctx, &mut ids, &mut ui_fn, true);
+        assert_eq!(back, Some("t2"), "rückwärts von s1 zum letzten Bereich");
     }
 }
