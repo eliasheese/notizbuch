@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privatsphäre und Verschlüsselung – Notizbuch</title>
+<meta name="description" content="Notizbuch speichert alles lokal, ohne Konto und Cloud. Geschützte Abschnitte sind mit AES-256 verschlüsselt.">
+<meta name="theme-color" content="#7c4ddb">
+<meta property="og:title" content="Privatsphäre und Verschlüsselung – Notizbuch">
+<meta property="og:description" content="Notizbuch speichert alles lokal, ohne Konto und Cloud. Geschützte Abschnitte sind mit AES-256 verschlüsselt.">
+<meta property="og:image" content="assets/icon.png">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menü" aria-expanded="false">☰</button>
+<nav><a href="index.html">Start</a><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeln</a><a href="sicherheit.html" aria-current="page">Privatsphäre</a><a href="anleitungen.html">Anleitungen</a><a href="faq.html">FAQ</a><a class="cta" href="download.html">Laden</a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">Privatsphäre</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Deine Notizen gehören dir.</h1><p class="lead rv" style="--d:.14s">Kein Konto, kein Server, keine Datenübertragung. So einfach ist das Konzept und so konsequent ist es umgesetzt.</p></div></section>
+<section style="padding-top:20px"><div class="wrap"><div class="grid g3">
+<div class="rv" style="--d:0.00s"><div class="card"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><h3>Normale Dateien</h3><p>Eine Datei je Seite im Ordner <code>~/Library/Application Support/Notizbuch/</code>. Du kannst sie mit Time Machine sichern oder einfach kopieren.</p></div></div><div class="rv" style="--d:0.07s"><div class="card"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><h3>Offline</h3><p>Notizbuch hat keine Verbindung ins Netz für deine Notizen. Es gibt kein Konto, keine Telemetrie und keine Werbung.</p></div></div><div class="rv" style="--d:0.14s"><div class="card"><span class="ico"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12l3 3 5-6"/></svg></span><h3>Fasst nichts Fremdes an</h3><p>Notizbuch löscht oder überschreibt nie Dateien, die es nicht kennt. Gespeichert wird atomar, nur was sich geändert hat.</p></div></div>
+</div></div></section>
+
+<section><div class="wrap"><div class="demo"><div><span class="eyebrow rv">Geschützte Abschnitte</span><h2 class="rv" style="--d:.07s">Verschlüsselt, nicht nur versteckt.</h2>
+<p class="lead rv" style="--d:.14s">Rechtsklick auf einen Abschnitt › „Kennwort festlegen“. Der Inhalt wird mit AES-256 verschlüsselt, auch Bilder und Anhänge.</p></div>
+<div class="rv" style="--d:.1s"><table style="margin:0"><tr><th>Baustein</th><th>Verfahren</th></tr><tr><td>Schlüsselableitung</td><td>PBKDF2-SHA256</td></tr><tr><td>Verschlüsselung</td><td>AES-256-CBC</td></tr><tr><td>Echtheit</td><td>HMAC-SHA256</td></tr><tr><td>Gilt für</td><td>Seiten, Bilder, Anhänge</td></tr></table></div></div></div></section>
+
+<section><div class="wrap narrow"><h2 class="rv">Worauf du achten solltest</h2>
+<ul class="prose rv" style="padding-left:1.2em"><li><b>Ein vergessenes Kennwort lässt sich nicht zurücksetzen.</b> Auch von uns aus nicht. Das ist der Preis echter Verschlüsselung.</li>
+<li><b>⌥⌘L</b> sperrt alle geschützten Abschnitte sofort, sonst sperrt die App nach einiger Zeit von selbst.</li>
+<li>Gesperrte Abschnitte sind nicht durchsuchbar. Exportieren und Drucken gehen nur entsperrt.</li>
+<li>Ältere automatische Sicherungen, die vor dem Schützen entstanden sind, enthalten den Inhalt weiterhin unverschlüsselt.</li>
+<li>Plugins erhalten bei entsperrtem Abschnitt den Klartext der geöffneten Seite. Starte nur Plugins, denen du vertraust.</li>
+<li>Die App ist nicht bei Apple notarisiert. Das ändert nichts an der Verschlüsselung, macOS fragt beim ersten Start nur einmal nach.</li></ul></div></section>
+
+<section><div class="wrap narrow"><h2 class="rv">Sichern, ohne zu sammeln</h2>
+<p class="rv">Jeden Tag entsteht eine Sicherung der Bibliothek. Zusätzlich gibt es den Versionsverlauf je Seite und die ZIP-Sicherung samt Bildern und Anhängen, ideal für den Umzug auf einen neuen Mac. Wer möchte, führt sein Notizbuch als lokales Git-Repository, geschützte Abschnitte bleiben dabei verschlüsselt.</p>
+<p class="rv"><a href="https://github.com/eliasheese/notizbuch/blob/main/SECURITY.md">Sicherheitshinweise im Projekt →</a></p></div></section>
+<section style="padding-top:0"><div class="wrap"><div class="cta-band rv">
+<h2>Schreib los, wo du bist.</h2><p>Notizbuch ist kostenlos, quelloffen und liegt als einzelne App auf deinem Mac. Keine Anmeldung, kein Abo.</p>
+<a class="btn primary" href="download.html">Notizbuch laden</a> <a class="btn ghost" href="anleitungen.html">Anleitungen lesen</a>
+</div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Deine Notizen auf dem Mac. Ohne Konto, ohne Cloud, ohne Werbung.</p></div>
+<div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a></div>
+<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="plugins.html">Plugins</a><a href="faq.html">Häufige Fragen</a><a href="changelog.html">Änderungen</a></div>
+<div><h4>Projekt</h4><a href="https://github.com/eliasheese/notizbuch">GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Fehler melden</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="impressum.html">Impressum</a></div>
+</div>
+<div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später.</span><span>Version 1.0.0</span></div>
+</div></footer>
+<script src="assets/site.js"></script>
+</body></html>
