@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plugins – Notizbuch</title>
+<meta name="description" content="Eigene Befehle für Notizbuch als einfache Skripte: Aufbau der plugin.json, Ein- und Ausgabe, Sicherheit.">
+<meta name="theme-color" content="#7c4ddb">
+<meta property="og:title" content="Plugins – Notizbuch">
+<meta property="og:description" content="Eigene Befehle für Notizbuch als einfache Skripte: Aufbau der plugin.json, Ein- und Ausgabe, Sicherheit.">
+<meta property="og:image" content="assets/icon.png">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menü" aria-expanded="false">☰</button>
+<nav><a href="index.html">Start</a><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeln</a><a href="sicherheit.html">Privatsphäre</a><a href="anleitungen.html">Anleitungen</a><a href="faq.html">FAQ</a><a class="cta" href="download.html">Laden</a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">Erweitern</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Plugins: eigene Befehle in Minuten.</h1><p class="lead rv" style="--d:.14s">Ein Plugin ist ein Ordner mit einer kleinen Beschreibung und einem Skript. Mehr braucht es nicht.</p></div></section>
+<section style="padding-top:20px"><div class="wrap narrow prose">
+<h2 class="rv">So sieht ein Plugin aus</h2>
+<pre class="rv"><code>plugins/woerter/plugin.json
+plugins/woerter/zaehlen.sh      (ausführbar: chmod +x)</code></pre>
+<p class="rv"><code>plugin.json</code>:</p>
+<pre class="rv"><code>{
+  "name": "Wörter",
+  "beschreibung": "Zählt Wörter der Seite",
+  "befehle": [
+    { "titel": "Wörter zählen", "start": "zaehlen.sh", "eingabe": "seite", "ausgabe": "status" }
+  ]
+}</code></pre>
+<p class="rv"><code>zaehlen.sh</code>:</p>
+<pre class="rv"><code>#!/bin/sh
+echo "$(wc -w) Wörter"</code></pre>
+
+<h2 class="rv">Schritt für Schritt</h2>
+<ol class="steps rv">
+<li>Menü <b>Plugins › Plugins-Ordner öffnen</b> und dort einen Unterordner anlegen, z. B. <code>woerter</code>.</li>
+<li><code>plugin.json</code> und das Skript hineinlegen und das Skript ausführbar machen: <code>chmod +x zaehlen.sh</code>.</li>
+<li><b>Plugins › Plugins neu laden.</b> Der Befehl erscheint im Menü Plugins.</li>
+<li>Beim ersten Start fragt Notizbuch nach, ob du dem Plugin vertraust.</li></ol>
+
+<h2 class="rv">Referenz</h2>
+<table class="rv"><tr><th>Feld</th><th>Werte</th></tr>
+<tr><td><code>eingabe</code></td><td><code>seite</code> (Titel und Text der Seite), <code>auswahl</code> (gewähltes Feld oder Absatz) oder <code>keine</code>. Der Text kommt auf stdin.</td></tr>
+<tr><td><code>ausgabe</code></td><td><code>status</code> (erste Zeile in der Statusleiste), <code>einfuegen</code> (neues Notizfeld mit der ganzen Ausgabe) oder <code>zwischenablage</code>.</td></tr>
+<tr><td><code>start</code></td><td>Pfad innerhalb des Plugin-Ordners, kein <code>..</code>, kein absoluter Pfad.</td></tr>
+<tr><td>Grenzen</td><td>Das Programm läuft im Plugin-Ordner, höchstens 15 Sekunden, mit höchstens 1 MB Ausgabe.</td></tr>
+<tr><td>Umgebung</td><td><code>NOTIZBUCH_PLUGIN</code> enthält den Namen des Plugins.</td></tr></table>
+
+<div class="note warn rv"><b>Sicherheit:</b> Ein Plugin ist ein gewöhnliches Programm und läuft mit den Rechten des Nutzers. Notizbuch fragt vor dem ersten Start je Plugin. Bei geschützten Abschnitten bekommt ein Plugin den entschlüsselten Text der geöffneten Seite, sobald der Abschnitt entsperrt ist. Starte nur Plugins, denen du vertraust.</div>
+</div></section><section style="padding-top:0"><div class="wrap"><div class="cta-band rv">
+<h2>Schreib los, wo du bist.</h2><p>Notizbuch ist kostenlos, quelloffen und liegt als einzelne App auf deinem Mac. Keine Anmeldung, kein Abo.</p>
+<a class="btn primary" href="download.html">Notizbuch laden</a> <a class="btn ghost" href="anleitungen.html">Anleitungen lesen</a>
+</div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Deine Notizen auf dem Mac. Ohne Konto, ohne Cloud, ohne Werbung.</p></div>
+<div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a></div>
+<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="plugins.html">Plugins</a><a href="faq.html">Häufige Fragen</a><a href="changelog.html">Änderungen</a></div>
+<div><h4>Projekt</h4><a href="https://github.com/eliasheese/notizbuch">GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Fehler melden</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="impressum.html">Impressum</a></div>
+</div>
+<div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später.</span><span>Version 1.0.0</span></div>
+</div></footer>
+<script src="assets/site.js"></script>
+</body></html>

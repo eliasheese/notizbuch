@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anleitungen – Notizbuch</title>
+<meta name="description" content="Bedienungsanleitung für Notizbuch: erste Schritte, Schreiben, Formeln, Tabellen, Zeichnen, Verschlüsseln, Sichern, Plugins und Kurzbefehle.">
+<meta name="theme-color" content="#7c4ddb">
+<meta property="og:title" content="Anleitungen – Notizbuch">
+<meta property="og:description" content="Bedienungsanleitung für Notizbuch: erste Schritte, Schreiben, Formeln, Tabellen, Zeichnen, Verschlüsseln, Sichern, Plugins und Kurzbefehle.">
+<meta property="og:image" content="assets/icon.png">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menü" aria-expanded="false">☰</button>
+<nav><a href="index.html">Start</a><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeln</a><a href="sicherheit.html">Privatsphäre</a><a href="anleitungen.html" aria-current="page">Anleitungen</a><a href="faq.html">FAQ</a><a class="cta" href="download.html">Laden</a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">Anleitungen</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Notizbuch Schritt für Schritt.</h1><p class="lead rv" style="--d:.14s">Die Bedienungsanleitung der App, erweitert um Beispiele und Tabellen. Dieselben Grundlagen findest du in der App unter „Hilfe“.</p></div></section>
+<section style="padding-top:10px"><div class="wrap"><div class="doc">
+<aside class="toc"><h4>Inhalt</h4><a href="#start">Erste Schritte</a><a href="#schreiben">Schreiben</a><a href="#verbinden">Seiten verbinden</a><a href="#formeln">Formeln und Rechnen</a><a href="#tabellen">Tabellen</a><a href="#zeichnen">Zeichnen</a><a href="#medien">Medien und Aufnahmen</a><a href="#finden">Ordnen und Finden</a><a href="#ansicht">Tabs und Fenster</a><a href="#vorlagen">Vorlagen</a><a href="#schutz">Geschützte Abschnitte</a><a href="#sichern">Sichern und Weitergeben</a><a href="#einstellungen">Einstellungen und Kurzbefehle</a><a href="#plugins">Plugins</a><a href="#linux">Linux (Entwicklungsstand)</a><a href="#hilfe">Wenn etwas nicht klappt</a></aside>
+<article class="prose"><h2 id="start">Erste Schritte</h2>
+<p>Ein <b>Notizbuch</b> enthält <b>Abschnitte</b>, ein Abschnitt enthält <b>Seiten</b> (und Unterseiten). Links stehen Notizbücher und Abschnitte, daneben die Seitenliste, rechts die Seite selbst. Auf der Seite stehen <b>Notizfelder</b>, die du frei platzieren kannst.</p>
+<ol class="steps">
+<li><b>Seite anlegen:</b> <kbd>⌘N</kbd>.</li>
+<li><b>Schreiben:</b> Klicke irgendwo auf die Seite und tippe. Jedes Notizfeld verschiebst du am oberen Rand.</li>
+<li><b>Formatieren:</b> <code>- </code> beginnt eine Aufzählung, <code># </code> eine Überschrift, <code>[ ] </code> eine Aufgabe. <code>/</code> öffnet das Einfügen-Menü.</li>
+<li><b>Seiten verknüpfen:</b> <code>[[</code> tippen und eine Seite wählen. <kbd>⌘</kbd>-Klick öffnet den Link.</li>
+<li><b>Formel:</b> <kbd>⌥=</kbd> drücken und lostippen.</li>
+<li><b>Suchen:</b> <kbd>⌘F</kbd> durchsucht alles. <kbd>⌘O</kbd> springt zu einer Seite, <kbd>⇧⌘P</kbd> zeigt alle Befehle.</li>
+<li><b>Schützen:</b> Rechtsklick auf einen Abschnitt › „Kennwort festlegen“.</li></ol>
+<div class="note">Gespeichert wird automatisch, alle zwei Sekunden und nur, was sich geändert hat. Du musst nichts sichern.</div>
+<table><tr><th>Aktion</th><th>Kurzbefehl</th></tr><tr><td>Neue Seite</td><td><kbd>⌘N</kbd></td></tr><tr><td>Neue Unterseite</td><td><kbd>⌥⌘N</kbd></td></tr><tr><td>Neuer Abschnitt</td><td><kbd>⌘T</kbd></td></tr><tr><td>Seite über den Namen öffnen</td><td><kbd>⌘O</kbd></td></tr><tr><td>Alle Befehle durchsuchen</td><td><kbd>⇧⌘P</kbd></td></tr></table><h2 id="schreiben">Schreiben</h2>
+<p>Klicke irgendwo auf die Seite und tippe. Ein Notizfeld verschiebst du an seinem oberen Rand. Viele Formatierungen entstehen beim Tippen:</p>
+<table><tr><th>Eingabe</th><th>Ergebnis</th></tr>
+<tr><td><code>- </code> oder <code>* </code></td><td>Aufzählung</td></tr><tr><td><code>1. </code></td><td>Nummerierung</td></tr><tr><td><code>[ ] </code></td><td>Aufgabe mit Kästchen</td></tr>
+<tr><td><code># </code>, <code>## </code>, <code>### </code></td><td>Überschriften</td></tr><tr><td><code>&gt; </code></td><td>Zitat</td></tr><tr><td><code>---</code> in leerer Zeile</td><td>Trennlinie</td></tr>
+<tr><td><code>**fett**</code>, <code>*kursiv*</code>, <code>~~durchgestrichen~~</code></td><td>wird beim Tippen übernommen</td></tr>
+<tr><td><code>-&gt;</code>, <code>&lt;-</code>, <code>=&gt;</code></td><td>Pfeile</td></tr><tr><td><code>/</code></td><td>Menü zum Einfügen</td></tr>
+<tr><td><kbd>⇥</kbd> / <kbd>⇧⇥</kbd></td><td>Einzug vergrößern / verkleinern</td></tr><tr><td><kbd>⌥⇧↑</kbd> / <kbd>⌥⇧↓</kbd></td><td>Absatz verschieben</td></tr></table>
+<h3>Kürzel</h3><p>Eigene Kürzel („mfg“ wird zu „Mit freundlichen Grüßen“) legst du unter <b>Einstellungen › Schreiben</b> an.</p>
+<h3>Bilder und Anhänge</h3><p>Bilder und Screenshots fügst du mit <kbd>⌘V</kbd> ein, Dateien als Anhang über das Menü <b>Einfügen</b>. PDF-, Bild- und Office-Anhänge zeigen eine Vorschau.</p><h2 id="verbinden">Seiten verbinden</h2>
+<ul><li><code>[[</code> tippen und eine Seite oder einen Abschnitt wählen. <kbd>⌘</kbd>-Klick auf den Link öffnet sie. Abschnittslinks sehen so aus: <code>[[Abschnitt: Name]]</code>. Den Link kopierst du im Rechtsklick-Menü des Abschnitts.</li>
+<li>Unter dem Seitentitel steht, welche Seiten hierher verlinken oder den Titel erwähnen.</li>
+<li><kbd>⌘[</kbd> und <kbd>⌘]</kbd> gehen zurück und vor.</li>
+<li><b>Ablage › Tagesnotiz</b> (<kbd>⇧⌘T</kbd>) und <b>Wochennotiz</b> öffnen die Seite für heute oder diese Woche.</li></ul>
+<div class="note">Tipp: Lege eine Tagesnotiz als Vorlage mit <code>{{datum}}</code> an und verlinke aus ihr auf deine laufenden Projekte. So wächst von selbst ein Netz aus Seiten.</div><h2 id="formeln">Formeln und Rechnen</h2>
+<ul><li><kbd>⌥=</kbd> oder <kbd>⌥⌘M</kbd> beginnt eine Formel. LaTeX brauchst du nicht; Zeichen und Vorlagen findest du im Menüband.</li>
+<li>In der Formel: <code>^</code> hochstellen, <code>_</code> tiefstellen.</li>
+<li>Wer mag, tippt <code>\alpha</code> und wählt das Zeichen; unter <b>Hilfe</b> lassen sich alle Zeichen durchsuchen.</li></ul>
+<h3>Rechnen im Text</h3>
+<table><tr><th>Du tippst</th><th>Ergebnis</th></tr>
+<tr><td><code>12*3= </code></td><td>36 (das Ergebnis erscheint nach dem Leerzeichen)</td></tr>
+<tr><td><code>a = 5</code></td><td>gilt in späteren Zeilen desselben Felds</td></tr>
+<tr><td><code>5 km in m= </code></td><td>rechnet Einheiten um</td></tr>
+<tr><td><code>2x+3=7 =&gt; </code></td><td>löst die Gleichung</td></tr></table><h2 id="tabellen">Tabellen</h2>
+<p>Zellen, die mit <code>=</code> beginnen, rechnen wie in Excel, zum Beispiel <code>=SUMME(A1:A3)</code>. Zellen heißen A1, B2, Bereiche <code>A1:B3</code>, Argumente trennt <code>;</code>, das Dezimalzeichen ist das Komma. Texte stehen in <code>"…"</code>.</p>
+<p>Zellen lassen sich verbinden und teilen, Zeilen und Spalten per Ziehen umsortieren, nach Wert einfärben, und aus Tabellen entstehen Diagramme. Die Summe der Markierung steht in der Statusleiste. Alle Funktionen listet die Seite <a href="formeln.html">Formeleditor und Rechnen</a>.</p><h2 id="zeichnen">Zeichnen</h2>
+<p>Im Reiter <b>Zeichnen</b> wählst du Stift, Bleistift, Marker, Radierer oder eine Form.</p>
+<ul><li>Mit dem <b>Lasso</b> umkreist du Striche und kannst sie färben, vergrößern, drehen oder duplizieren.</li>
+<li>Stifte, die du oft brauchst, merkst du dir unter „Meine Stifte“.</li>
+<li>Gezeichnete Formen werden erkannt und begradigt.</li>
+<li>Lineal und Geodreieck (mit Winkelmesser) helfen bei sauberen Linien.</li>
+<li>Handschrift lässt sich in Text umwandeln und durchsuchbar machen.</li></ul><h2 id="medien">Medien und Aufnahmen</h2>
+<ul><li><b>Bilder:</b> mit <kbd>⌘V</kbd> einfügen, korrigieren und mit Rahmen versehen.</li>
+<li><b>PDF-Ausdrucke und Anhänge:</b> über <b>Einfügen</b>; PDF, Bilder und Office-Dateien zeigen eine Vorschau.</li>
+<li><b>Videos und Websites</b> lassen sich direkt auf der Seite einbetten.</li>
+<li><b>Tonaufnahmen:</b> mit Spulen, Tempo und Merken der Stelle.</li>
+<li><b>QR-Codes</b> lassen sich auf der Seite erzeugen.</li></ul><h2 id="finden">Ordnen und Finden</h2>
+<ul><li><kbd>⌘F</kbd> sucht in allen Notizen, auch bei kleinen Tippfehlern und im Text von Bildern. Suchen lassen sich merken, Filter und reguläre Ausdrücke sind möglich.</li>
+<li><b>Tags:</b> <kbd>⌘1</kbd> bis <kbd>⌘9</kbd> setzen sie, <kbd>⌘0</kbd> entfernt sie. Offene Aufgaben findest du unten links.</li>
+<li><b>Papierkorb:</b> Gelöschte Seiten bleiben 60 Tage erhalten.</li>
+<li><b>Rechtsklick auf einen Abschnitt</b> legt Farbe, Vorlage für neue Seiten und Kennwort fest.</li>
+<li>Seiten lassen sich per Ziehen umsortieren, als Favorit markieren und mit Farbe oder Symbol versehen.</li>
+<li>Frühere Stände einer Seite findest du im <b>Versionsverlauf</b>.</li></ul><h2 id="ansicht">Tabs und Fenster</h2>
+<ul><li>Seiten lassen sich in <b>Tabs</b> öffnen, nebeneinander in der <b>geteilten Ansicht</b> oder in einem <b>zweiten Fenster</b>, das ebenfalls bearbeitbar ist.</li>
+<li><kbd>⌘O</kbd> ist der Schnellwechsler, <kbd>⇧⌘P</kbd> die Befehlspalette.</li>
+<li>Das Menüband lässt sich einklappen; unter Einstellungen wählst du, welche Register es zeigt (Start, Formel, Tabelle, Bild und weitere).</li>
+<li>Es gibt einen <b>Präsentationsmodus</b>.</li></ul><h2 id="vorlagen">Vorlagen</h2>
+<p>Eine Seite lässt sich als eigene Vorlage speichern. Für jeden Abschnitt legst du per Rechtsklick fest, welche Vorlage neue Seiten bekommen. In Vorlagen werden diese Platzhalter beim Anlegen einer Seite ersetzt:</p>
+<table><tr><th>Platzhalter</th><th>Wird zu</th></tr><tr><td><code>{{datum}}</code></td><td>heutiges Datum</td></tr><tr><td><code>{{uhrzeit}}</code></td><td>aktuelle Uhrzeit</td></tr><tr><td><code>{{wochentag}}</code></td><td>Wochentag</td></tr><tr><td><code>{{kw}}</code></td><td>Kalenderwoche</td></tr><tr><td><code>{{jahr}}</code></td><td>Jahr</td></tr></table><h2 id="schutz">Geschützte Abschnitte</h2>
+<p>Rechtsklick auf den Abschnitt › <b>Kennwort festlegen</b>. Der Inhalt wird mit AES-256 verschlüsselt, auch Bilder und Anhänge.</p>
+<ul><li><b>Ein vergessenes Kennwort lässt sich nicht zurücksetzen.</b> Notiere es dir an einem sicheren Ort.</li>
+<li><kbd>⌥⌘L</kbd> sperrt sofort; sonst sperrt die App nach einiger Zeit von selbst.</li>
+<li>Gesperrte Abschnitte sind nicht durchsuchbar; Exportieren und Drucken gehen nur entsperrt.</li>
+<li>Ältere automatische Sicherungen, die vor dem Schützen entstanden sind, enthalten den Inhalt weiterhin unverschlüsselt.</li>
+<li>Plugins erhalten bei entsperrtem Abschnitt den Klartext der geöffneten Seite.</li></ul><h2 id="sichern">Sichern und Weitergeben</h2>
+<ul><li><b>Ablage › Exportieren:</b> PDF, Markdown, Webseite, Text oder Bild, für eine Seite, einen Abschnitt oder das Notizbuch.</li>
+<li><b>Tagessicherung:</b> Jeden Tag entsteht eine Sicherung. <b>Ablage › Automatische Sicherungen zeigen</b> öffnet den Ordner.</li>
+<li><b>Ablage › Sicherung mit Bildern und Anhängen (ZIP) …</b> nimmt alles mit, zum Beispiel für den Umzug auf einen anderen Mac. Eingelesen wird sie mit <b>Sicherung importieren …</b>.</li>
+<li><b>Ablage › Bibliothek prüfen</b> meldet fehlende Dateien.</li>
+<li>Drucken mit <kbd>⌘P</kbd>.</li></ul>
+<h3>Wo liegen die Dateien?</h3>
+<pre><code>~/Library/Application Support/Notizbuch/
+  bibliothek/index.json        Struktur, Einstellungen, Papierkorb, Vorlagen
+  bibliothek/seiten/&lt;id&gt;.json  eine Seite  (.nbp = verschlüsselt)
+  bilder/  dateien/            Bilder und Anhänge
+  versions.json                Seitenverlauf
+  sicherungen/&lt;datum&gt;.json     ganze Bibliothek, eine je Tag</code></pre><h2 id="einstellungen">Einstellungen und Kurzbefehle</h2>
+<p><kbd>⌘,</kbd> öffnet die Einstellungen. Unter „Tastenkürzel der Menüs“ wählst du <b>Ändern</b> und drückst die neue Kombination; <kbd>⌫</kbd> entfernt das Kürzel, <kbd>⎋</kbd> bricht ab.</p>
+<table><tr><th>Kurzbefehl</th><th>Wirkung</th></tr>
+<tr><td><kbd>⌘N</kbd> / <kbd>⌥⌘N</kbd> / <kbd>⌘T</kbd></td><td>Neue Seite / Unterseite / Abschnitt</td></tr>
+<tr><td><kbd>⌘F</kbd></td><td>In allen Notizen suchen</td></tr><tr><td><kbd>⌘O</kbd></td><td>Seite über den Namen öffnen</td></tr>
+<tr><td><kbd>⇧⌘P</kbd></td><td>Alle Befehle durchsuchen</td></tr><tr><td><kbd>⌘[</kbd> / <kbd>⌘]</kbd></td><td>Zurück / Vor</td></tr>
+<tr><td><kbd>⌥=</kbd> oder <kbd>⌥⌘M</kbd></td><td>Formel einfügen</td></tr><tr><td><kbd>⌘1</kbd> bis <kbd>⌘9</kbd>, <kbd>⌘0</kbd></td><td>Tags setzen, entfernen</td></tr>
+<tr><td><kbd>⇧⌘T</kbd></td><td>Tagesnotiz</td></tr><tr><td><kbd>⌥⌘L</kbd></td><td>Geschützte Abschnitte sofort sperren</td></tr>
+<tr><td><kbd>⌘P</kbd></td><td>Drucken</td></tr><tr><td><kbd>⌘,</kbd></td><td>Einstellungen</td></tr></table>
+<p>Alle Kurzbefehle und Eingabehilfen findest du in der App unter <b>Hilfe</b>.</p><h2 id="plugins">Plugins</h2><p>Eigene Befehle als kleine Skripte: Ordner mit <code>plugin.json</code> und einem Programm im Plugins-Ordner, danach <b>Plugins › Plugins neu laden</b>. Die komplette Anleitung mit Beispiel steht auf der Seite <a href="plugins.html">Plugins</a>.</p><h2 id="linux">Linux (Entwicklungsstand)</h2>
+<p>Notizbuch ist eine Mac-App. Unter Linux läuft sie als Entwicklungsstand: Notizen schreiben, ordnen und verschlüsseln geht, einige Teile fehlen noch.</p>
+<h3>Bauen</h3>
+<p>Voraussetzung ist <a href="https://rustup.rs">Rust</a> samt den üblichen Entwicklungspaketen für Fenster und Grafik (X11 oder Wayland, OpenGL).</p>
+<pre><code>sh scripts/build-linux.sh</code></pre>
+<p>Ergebnis: <code>dist/notizbuch-linux.tar.gz</code> mit dem Programm und einer <code>.desktop</code>-Datei. Entpacken, <code>notizbuch</code> starten, die <code>.desktop</code>-Datei nach <code>~/.local/share/applications/</code> kopieren, damit die App im Anwendungsmenü erscheint.</p>
+<h3>Optionale Systemprogramme</h3>
+<table><tr><th>Funktion</th><th>Programm</th></tr><tr><td>Rechtschreibprüfung</td><td><code>hunspell</code> mit Wörterbuch <code>de_DE</code> (und <code>en_US</code>)</td></tr><tr><td>Texterkennung in Bildern</td><td><code>tesseract</code> (deu, eng)</td></tr><tr><td>PDF-Seiten als Bilder, PDF-Suche</td><td><code>pdftoppm</code>, <code>pdftotext</code> (poppler-utils)</td></tr><tr><td>Drucken</td><td><code>lp</code> (CUPS), sonst <code>xdg-open</code></td></tr><tr><td>Tonaufnahme</td><td><code>arecord</code> (alsa-utils)</td></tr><tr><td>Wiedergabe mit Springen und Tempo</td><td><code>ffplay</code> (ffmpeg)</td></tr></table>
+<pre><code>sudo apt install hunspell hunspell-de-de tesseract-ocr tesseract-ocr-deu poppler-utils cups-client alsa-utils ffmpeg</code></pre>
+<h3>Was noch fehlt</h3>
+<ul><li>Zwischenablage: Text und Bilder gehen, andere Formate nicht; Bildschirmfoto und Seitenvorschau fehlen.</li><li>Dock-Menü, <code>notizbuch://</code>-Links, „Öffnen mit“.</li></ul>
+<p>Die Menüleiste und Kontextmenüs zeichnet die App unter Linux selbst. Verschlüsselte Dateien sind zwischen Mac und Linux austauschbar.</p><h2 id="hilfe">Wenn etwas nicht klappt</h2>
+<ul><li>Die Suche findet Text in einem Bild nicht? Die Texterkennung braucht nach dem Einfügen einen Moment.</li>
+<li>Eine Seite fehlt? Schau in den Papierkorb, in die Tagessicherungen und in den Versionsverlauf.</li>
+<li>Dateien fehlen? <b>Ablage › Bibliothek prüfen</b> meldet es.</li>
+<li>Mehr in den <a href="faq.html">häufigen Fragen</a>.</li></ul>
+<p>Fehler melden kannst du als <a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Issue</a>. Nenne, was du getan hast, was passiert ist, was du erwartet hast und deine macOS-Version, aber hänge keine echten Notizen an.</p></article></div></div></section><section style="padding-top:0"><div class="wrap"><div class="cta-band rv">
+<h2>Schreib los, wo du bist.</h2><p>Notizbuch ist kostenlos, quelloffen und liegt als einzelne App auf deinem Mac. Keine Anmeldung, kein Abo.</p>
+<a class="btn primary" href="download.html">Notizbuch laden</a> <a class="btn ghost" href="anleitungen.html">Anleitungen lesen</a>
+</div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Deine Notizen auf dem Mac. Ohne Konto, ohne Cloud, ohne Werbung.</p></div>
+<div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a></div>
+<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="plugins.html">Plugins</a><a href="faq.html">Häufige Fragen</a><a href="changelog.html">Änderungen</a></div>
+<div><h4>Projekt</h4><a href="https://github.com/eliasheese/notizbuch">GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Fehler melden</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="impressum.html">Impressum</a></div>
+</div>
+<div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später.</span><span>Version 1.0.0</span></div>
+</div></footer>
+<script src="assets/site.js"></script>
+</body></html>
