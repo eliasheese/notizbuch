@@ -84,6 +84,7 @@ fn contents(app: &mut App, ui: &mut Ui) {
     let s = &mut app.lib.settings;
     let templates = &mut app.lib.templates;
     let mut edit_tpl: Option<usize> = None;
+    let mut check_now = false;
     egui::Grid::new("prefs_grid").num_columns(2).spacing(vec2(18.0, 12.0)).min_col_width(170.0).show(ui, |ui| match app.prefs_tab {
         0 => {
             row(ui, "Erscheinungsbild", |ui| {
@@ -121,6 +122,12 @@ fn contents(app: &mut App, ui: &mut Ui) {
             });
             row(ui, "Gesperrte Abschnitte", |ui| {
                 mac::switch(ui, &mut s.hide_locked_names, "Namen in der Liste verbergen");
+            });
+            row(ui, "Updates", |ui| {
+                mac::switch(ui, &mut s.check_updates, "Beim Start nach neuer Version suchen");
+                if mac::push_button(ui, "Jetzt suchen", mac::ButtonKind::Normal).clicked() {
+                    check_now = true;
+                }
             });
             row(ui, "Sprache", |ui| {
                 let cur = s.english as usize;
@@ -401,6 +408,9 @@ fn contents(app: &mut App, ui: &mut Ui) {
         git_section(app, ui);
     }
     let s = &app.lib.settings;
+    if check_now {
+        app.updater.check(ui.ctx(), true);
+    }
     if let Some(i) = edit_tpl {
         app.pending_cmd = Some(crate::commands::Cmd::OwnTemplate(i));
     }

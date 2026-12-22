@@ -208,6 +208,14 @@ pub fn status_bar(app: &mut App, ctx: &egui::Context) {
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
+                    if let Some(v) = app.updater.available().map(|r| r.version.clone()) {
+                        let fade = mac::anim(ctx, Id::new("update_chip"), true, 0.3);
+                        let label = format!("{} {v}", crate::lang::tr("Update"));
+                        if mac::tool_button(ui, RichText::new(label).font(small.clone()).color(p.accent.gamma_multiply(fade)), false).on_hover_text("Neue Version verfügbar").clicked() {
+                            app.updater.dialog = true;
+                        }
+                        ui.add_space(10.0);
+                    }
                     if mac::tool_button(ui, RichText::new("+").font(mac::font(13.0)), false).on_hover_text("Vergrößern (⌘ + Mausrad)").clicked() {
                         app.zoom = (app.zoom + 0.1).min(4.0);
                     }
@@ -1569,7 +1577,86 @@ fn alert_buttons(ui: &mut egui::Ui, ok: &str, kind: ButtonKind) -> Option<bool> 
     out
 }
 
+/// Hinweis auf eine neue Version: „Aktualisieren“ (macOS, wenn das Ersetzen geht) oder Link zur Release-Seite.
+fn update_dialog(app: &mut App, ctx: &egui::Context) {
+    use crate::updater::State;
+    if !app.updater.dialog {
+        return;
+    }
+    let p = mac::pal();
+    let buttons = |ui: &mut egui::Ui, primary: &str, extra: Option<&str>, later: &str| -> Option<u8> {
+        let mut out = None;
+        ui.add_space(4.0);
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), 28.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            if mac::push_button(ui, primary, ButtonKind::Primary).clicked() {
+                out = Some(0);
+            }
+            if let Some(e) = extra {
+                if mac::push_button(ui, e, ButtonKind::Normal).clicked() {
+                    out = Some(1);
+                }
+            }
+            if mac::push_button(ui, later, ButtonKind::Normal).clicked() {
+                out = Some(2);
+            }
+        });
+        out
+    };
+    match &app.updater.state {
+        State::Available(rel) => {
+            let rel = rel.clone();
+            let can_replace = cfg!(target_os = "macos") && rel.asset.is_some() && rel.sum.is_some() && crate::updater::running_bundle().is_ok();
+            let why = if cfg!(target_os = "macos") { crate::updater::running_bundle().err().unwrap_or("") } else { "" };
+            let msg = format!("Du hast Version {}, neu ist {}.{}", crate::updater::CURRENT, rel.version, if why.is_empty() { String::new() } else { format!("\n{why}") });
+            let title = format!("Notizbuch {} ist verfügbar", rel.version);
+            let primary = if can_replace { "Aktualisieren" } else { "Release-Seite öffnen" };
+            let pick = alert(ctx, "update", &title, &msg, |ui| buttons(ui, &crate::lang::tr(primary), Some("Neuigkeiten"), &crate::lang::tr("Später")));
+            match pick.flatten() {
+                Some(0) if can_replace => {
+                    app.updater.install(ctx);
+                }
+                Some(0) => {
+                    crate::updater::open_page(&rel.page);
+                    app.updater.dialog = false;
+                }
+                Some(1) => crate::updater::open_page(&rel.page),
+                Some(2) => {
+                    app.updater.dialog = false;
+                    app.updater.later = true;
+                }
+                _ => {}
+            }
+        }
+        State::Installing(step) => {
+            let step = step.clone();
+            alert(ctx, "update", &crate::lang::tr("Update wird installiert …"), &step, |ui| {
+                ui.vertical_centered(|ui| ui.label(RichText::new("Notizbuch startet danach neu.").font(mac::font(11.0)).color(p.tertiary)));
+            });
+            ctx.request_repaint_after(std::time::Duration::from_millis(200));
+        }
+        State::Failed(e) => {
+            let e = e.clone();
+            let done = alert(ctx, "update", &crate::lang::tr("Update nicht möglich"), &e, |ui| buttons(ui, &crate::lang::tr("Release-Seite öffnen"), None, "OK"));
+            match done.flatten() {
+                Some(0) => {
+                    crate::updater::open_page(&format!("https://github.com/{}/releases/latest", crate::updater::REPO));
+                    app.updater.dialog = false;
+                    app.updater.state = crate::updater::State::Idle;
+                }
+                Some(2) => {
+                    app.updater.dialog = false;
+                    app.updater.state = crate::updater::State::Idle;
+                }
+                _ => {}
+            }
+        }
+        _ => app.updater.dialog = false,
+    }
+}
+
 pub fn dialogs(app: &mut App, ctx: &egui::Context) {
+    update_dialog(app, ctx);
     lib_dialog(app, ctx);
     if let Some(text) = app.report.clone() {
         let done = alert(ctx, "report", "Bibliothek geprüft", &text, |ui| mac::push_button(ui, "OK", ButtonKind::Primary).clicked().then_some(()));

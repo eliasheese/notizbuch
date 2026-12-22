@@ -11,7 +11,7 @@ Die fertigen Apps sind für Apple Silicon (M1 und neuer). Auf einem Intel-Mac l�
 Linux läuft als Entwicklungsstand mit Lücken ([LINUX.md](LINUX.md)), Windows ist geplant. Eine App für iPhone oder iPad gibt es nicht.
 
 **Wie aktualisiere ich?**
-Notizbuch beenden (⌘Q) und `sh scripts/lokal-aktualisieren.sh` ausführen, oder die neue Version von der Releases-Seite des Repos laden. Deine Notizen bleiben dabei unberührt.
+Notizbuch zeigt beim Start in der Statusleiste „Update X.Y.Z“, sobald auf GitHub eine neuere Version liegt; ein Klick darauf und „Aktualisieren“ ersetzt die App und startet sie neu (abschaltbar unter Einstellungen › Allgemein › Updates; am Mac nur, wenn die App in „Programme“ liegt). Von Hand: Notizbuch beenden (⌘Q) und `sh scripts/lokal-aktualisieren.sh` ausführen, oder die neue Version von der Releases-Seite des Repos laden. Deine Notizen bleiben dabei unberührt.
 
 ## Daten
 **Wo liegen meine Notizen?**

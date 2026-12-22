@@ -57,6 +57,7 @@ mod structure;
 mod style;
 mod tasks;
 mod typing;
+mod updater;
 mod zip;
 
 use eframe::egui;

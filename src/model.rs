@@ -1217,6 +1217,9 @@ pub struct Settings {
     /// Locked sections show “Geschützter Abschnitt” instead of their name in the sidebar.
     #[serde(default)]
     pub hide_locked_names: bool,
+    /// Beim Start auf GitHub nach einer neueren Version fragen.
+    #[serde(default = "yes")]
+    pub check_updates: bool,
     /// Whole library protected by one password: every section is encrypted with it and the app asks for it at start. There is no way to reset it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lib_lock: Option<Lock>,
@@ -1332,6 +1335,7 @@ impl Default for Settings {
             hidden_tabs: vec![],
             english: false,
             hide_locked_names: false,
+            check_updates: true,
             lib_lock: None,
             custom_keys: vec![],
             trusted_plugins: vec![],

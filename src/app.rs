@@ -129,6 +129,7 @@ pub struct App {
     /// Direction of the last tab switch (+1 right, -1 left) for the slide.
     pub tab_dir: f32,
     pub confirm_empty_trash: bool,
+    pub updater: crate::updater::Updater,
     pub tool: Tool,
     pub pen: (Rgb, f32),
     pub pencil: (Rgb, f32),
@@ -579,6 +580,7 @@ impl App {
             tab_switched: -10.0,
             tab_dir: 1.0,
             confirm_empty_trash: false,
+            updater: Default::default(),
             tool: Tool::Type,
             pen: DEFAULT_PEN,
             pencil: DEFAULT_PENCIL,
@@ -877,6 +879,10 @@ impl App {
         }
         crate::mac::set_theme_mix(if app.lib.settings.dark { 1.0 } else { 0.0 });
         app.purge_trash();
+        // Nicht blockierend (eigener Thread) und still, wenn das Netz fehlt. Nie in Screenshots, Seitenfenstern, Tests.
+        if app.lib.settings.check_updates && !app.no_save && !app.read_only && window_page.is_none() && std::env::var_os("NOTIZBUCH_NO_UPDATE_CHECK").is_none() {
+            app.updater.check(&cc.egui_ctx, false);
+        }
         if let Some(msg) = notice {
             app.status = msg;
         }
@@ -2664,6 +2670,13 @@ impl App {
 
     fn show_frame(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.page_windows(ctx);
+        let (note, restart) = self.updater.poll();
+        if let Some(n) = note {
+            self.status = n;
+        }
+        if restart {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
         #[cfg(target_os = "macos")]
         crate::mac::place_traffic_lights(_frame, 20.0, crate::panels::TOOLBAR_H as f64 / 2.0);
         #[cfg(target_os = "macos")]
