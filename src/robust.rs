@@ -394,3 +394,58 @@ fn check_report_mentions_orphans_and_backup_age() {
     assert!(report.contains("Noch keine Sicherung"), "{report}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn sealed_data_damaged_never_opens_and_never_panics() {
+    let key = crate::crypto::Key::derive("pw", [3; 16]);
+    let sealed = key.try_seal(b"Inhalt der Seite").unwrap();
+    assert_eq!(key.open(&sealed).unwrap(), b"Inhalt der Seite");
+    for bad in damaged(&sealed) {
+        if bad != sealed {
+            assert!(key.open(&bad).is_none());
+        }
+    }
+    let other = crate::crypto::Key::derive("anders", [3; 16]);
+    assert!(other.open(&sealed).is_none());
+    assert!(Lock::try_new(&key).unwrap().key("pw").is_some());
+    assert!(Lock::try_new(&key).unwrap().key("falsch").is_none());
+}
+
+#[test]
+fn data_base_paths() {
+    use crate::app::data_base;
+    let h = Some("/home/x".to_string());
+    assert_eq!(data_base(true, None, h.clone()).unwrap(), PathBuf::from("/home/x/.local/share"));
+    assert_eq!(data_base(true, Some("/data".into()), h.clone()).unwrap(), PathBuf::from("/data"));
+    // A relative XDG path is ignored, as the standard says.
+    assert_eq!(data_base(true, Some("rel".into()), h.clone()).unwrap(), PathBuf::from("/home/x/.local/share"));
+    assert_eq!(data_base(false, Some("/data".into()), h).unwrap(), PathBuf::from("/home/x/Library/Application Support"));
+    assert!(data_base(true, None, None).is_none());
+}
+
+#[test]
+fn page_changed_from_outside_is_kept_aside_before_overwriting() {
+    let dir = tmp("aussen");
+    let mut lib = saved_library(&dir);
+    let (_, mut st, _) = Store::load(&dir).unwrap().unwrap();
+    let id = lib.notebooks[0].sections[0].pages[0].id;
+    let file = dir.join(format!("bibliothek/seiten/{id}.json"));
+    // Another machine writes the page (different size and time).
+    let mut theirs = lib.notebooks[0].sections[0].pages[0].clone();
+    theirs.title = "Von dem anderen Rechner, ziemlich lang damit sich die Größe ändert".into();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(&file, serde_json::to_vec(&theirs).unwrap()).unwrap();
+    lib.notebooks[0].sections[0].pages[0].title = "Meine Fassung".into();
+    st.save(&dir, &lib, &Keys::new()).unwrap();
+    let conflicts = st.take_conflicts();
+    assert_eq!(conflicts.len(), 1, "{conflicts:?}");
+    let kept: Vec<_> = std::fs::read_dir(dir.join("bibliothek/seiten/.konflikt")).unwrap().flatten().collect();
+    assert_eq!(kept.len(), 1);
+    assert!(String::from_utf8_lossy(&std::fs::read(kept[0].path()).unwrap()).contains("anderen Rechner"));
+    assert!(String::from_utf8_lossy(&std::fs::read(&file).unwrap()).contains("Meine Fassung"));
+    // The next save is not a conflict again.
+    lib.notebooks[0].sections[0].pages[0].title = "Noch einmal".into();
+    st.save(&dir, &lib, &Keys::new()).unwrap();
+    assert!(st.take_conflicts().is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}

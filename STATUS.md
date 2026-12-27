@@ -13,8 +13,8 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 |---|---|---|
 | 1 | 5.1 Testkorpus; 1.3, 1.5, 1.10, 1.11, 2.1, 3.2, 3.5, 4.2 | gemergt (#378) |
 | 2 | 1.1, 1.2, 1.7, 3.1, 3.3, 3.4 | gemergt (#379) |
-| 3 | 1.4, 1.6, 1.9, 2.3, 2.5, 2.6, 4.1, 4.4, 4.5 | umgesetzt, PR offen (siehe unten) |
-| 4 | 2.2, 2.4, 1.8, 4.3 (einzeln, mit Mac-Test) | offen |
+| 3 | 1.4, 1.6, 1.9, 2.3, 2.5, 2.6, 4.1, 4.4, 4.5 | gemergt (#380) |
+| 4 | 2.2, 2.4, 1.8, 4.3 | 2.4, 1.8, 4.3 umgesetzt, PR offen; 2.2 bewusst offen (siehe unten) |
 | später | 5.2 Zufallsfolgen, 5.3 Fehlerverlauf | offen |
 
 ## Paket 1: Was geändert wurde
@@ -46,6 +46,14 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 - 4.1 Gemeinsame Kodierungserkennung (UTF-8, UTF-16 mit Marke, Windows-1252) für `.md`, `.txt`, `.html`, CSV; Obergrenzen (5000 Blöcke, 20 000 Zeilen, 200 Spalten) mit Hinweis im Text; Sammelimport nennt die nicht lesbaren Dateien. Nicht umgesetzt: Regex-Parser durch echten HTML/XML-Parser ersetzen.
 - 4.4 `safety::portable_name` (reservierte Windows-Namen, Punkt/Leerzeichen am Ende) und `name_key` (Groß/Klein und NFC/NFD gelten als gleich) für Git, Markdown-Ordner, ZIP und PDF-Export.
 - 4.5 Verlaufsabstand mit `abs()` (Uhr springt zurück). Nicht umgesetzt: zweite Tagessicherung, wenn die letzte deutlich älter als die Bibliothek ist.
+
+## Paket 4: Was geändert wurde
+- 2.4 `Key::try_derive`, `Key::try_seal`, `Lock::try_new`, `crypto::try_new_salt`: Fehler der Systemfunktionen (Zufall, PBKDF2, AES) führen nicht mehr zum Absturz. Kennwort setzen/ändern und Bibliothekskennwort legen den neuen Schlüssel zuerst an und ändern bei Fehler nichts (auch nicht den alten Schutz); Speichern und Verschlüsseln von Dateien melden den Fehler je Seite. Test: beschädigte, abgeschnittene, leere und fremd verschlüsselte Daten lassen sich nie öffnen. Nicht umgestellt: `seal_page` beim Sperren und Verschieben (dort bleibt das Panic, das die Rettungskopie auslöst) und `derive`/`seal` in Tests.
+- 1.8 Je Seitendatei merkt sich die App Größe und Änderungszeit. Wurde sie von außen geändert (Sync-Dienst, zweiter Rechner), kommt die fremde Fassung vor dem Überschreiben nach `seiten/.konflikt/`, die Statusleiste meldet es. Lässt sich der Datenordner gar nicht sperren, warnt die App beim Start. Nicht umgesetzt: Rechnername in `sperre`, Warnung bei Sync-Ordnern, eigene Fassung als zusätzliche Seite „(Konflikt)“.
+- 4.3 Linux: Standardordner `$XDG_DATA_HOME/Notizbuch` bzw. `~/.local/share/Notizbuch`; liegt die Bibliothek noch im Mac-Pfad, fragt die App einmal, ob sie kopiert werden soll (der alte Ordner bleibt). `NOTIZBUCH_DATEN` verlegt den Ordner zum Testen, `APPDATA` gilt weiter (und ist unter Windows der übliche Ort). Mac unverändert.
+
+## 2.2 Kennwortwechsel: geprüft, nicht umgebaut
+Der Wechsel geht heute über „kein Kennwort“: Seiten und Dateien liegen zwischen zwei Speichervorgängen kurz im Klartext auf der Platte. Daten gehen dabei nicht verloren (nur die Vertraulichkeit leidet bei einem Absturz genau in dieser Lücke). Ein Umbau auf direktes Neuverschlüsseln hätte keine atomare Reihenfolge: Index (Salt) und Seiten sind getrennte Dateien; bei einem Absturz dazwischen wären Seiten mit dem neuen Schlüssel verschlüsselt, während der Index noch das alte Kennwort prüft, oder umgekehrt. Das wäre ein Datenverlust-Risiko und ließe sich ohne Mac-Test nicht absichern. Vorschlag, falls gewünscht: vorübergehend beide Sperren im Index führen (`lock` und `lock_next`) und beim Entsperren je Seite beide Schlüssel versuchen. Das ist ein eigener, größerer Auftrag.
 
 ## Nicht geprüft
 Nur Linux-VM (`cargo test`, `cargo check --target aarch64-apple-darwin`). Mac-Punkte stehen in `MAC-TESTS.md`.

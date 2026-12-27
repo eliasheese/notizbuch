@@ -1087,7 +1087,10 @@ pub struct Lock {
 
 impl Lock {
     pub fn new(key: &crate::crypto::Key) -> Lock {
-        Lock { salt: crate::crypto::to_b64(&key.salt), check: crate::crypto::to_b64(&key.seal(b"Notizbuch")) }
+        Self::try_new(key).expect("encryption failed")
+    }
+    pub fn try_new(key: &crate::crypto::Key) -> Option<Lock> {
+        Some(Lock { salt: crate::crypto::to_b64(&key.salt), check: crate::crypto::to_b64(&key.try_seal(b"Notizbuch")?) })
     }
     /// The key, if the password is right.
     pub fn key(&self, password: &str) -> Option<crate::crypto::Key> {
@@ -1103,7 +1106,7 @@ impl Lock {
             }
         }
         tries.iter().find_map(|p| {
-            let key = crate::crypto::Key::derive(p, salt);
+            let key = crate::crypto::Key::try_derive(p, salt)?;
             key.open(&check).map(|_| key)
         })
     }

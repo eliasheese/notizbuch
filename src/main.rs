@@ -107,7 +107,13 @@ fn main() -> eframe::Result<()> {
     }
     let _lock = if screenshot.is_none() && !page_window {
         match store::claim(&app::data_dir()) {
-            Ok(file) => file,
+            Ok(file) => {
+                if file.is_none() {
+                    // No lock possible (read-only folder, odd file system): the app says so instead of staying silent.
+                    std::env::set_var("NOTIZBUCH_OHNE_SPERRE", "1");
+                }
+                file
+            }
             Err(()) => {
                 rfd::MessageDialog::new()
                     .set_title("Notizbuch läuft bereits")

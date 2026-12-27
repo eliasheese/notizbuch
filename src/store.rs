@@ -39,8 +39,18 @@ pub struct Store {
     index: String,
     /// What happened while loading that the user should hear about (rescued index, damaged pages).
     pub notice: Option<String>,
+    /// Size and time of each page file as this app last wrote or read it: another machine (a sync
+    /// service) changing it in between is noticed before it is overwritten.
+    stamps: HashMap<PathBuf, (u64, std::time::SystemTime)>,
+    /// Pages changed from outside whose disk version was kept aside before ours replaced it.
+    conflicts: Vec<String>,
     /// Files already known to be encrypted with the key of this salt.
     checked: HashMap<PathBuf, [u8; 16]>,
+}
+
+fn stamp_of(path: &Path) -> Option<(u64, std::time::SystemTime)> {
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.len(), m.modified().ok()?))
 }
 
 /// Title of the stand-in for a page that could not be read.
@@ -226,6 +236,7 @@ impl Store {
                     if r.sealed {
                         match std::fs::read(&file) {
                             Ok(data) if crypto::is_sealed(&data) => {
+                                store.written(&file);
                                 sec.sealed.push(Sealed { id: r.id, data: crypto::to_b64(&data) });
                                 store.saved.insert(r.id, Saved::Sealed(data, None));
                             }
@@ -236,6 +247,7 @@ impl Store {
                             }
                         }
                     } else {
+                        store.written(&file);
                         match std::fs::read(&file).ok().and_then(|d| serde_json::from_slice::<Page>(&d).ok()) {
                             Some(mut page) => {
                                 page.sanitize();
@@ -272,6 +284,31 @@ impl Store {
             });
         }
         Ok(Some((lib, store, broken)))
+    }
+
+    /// Before a page file is written: was it changed from outside since this app last touched it? Then the
+    /// disk version is copied to `seiten/.konflikt/` first, so neither version is lost.
+    fn guard_write(&mut self, dir: &Path, path: &Path) {
+        let (Some(known), Some(now)) = (self.stamps.get(path).copied(), stamp_of(path)) else { return };
+        if known == now {
+            return;
+        }
+        let aside = root(dir).join("seiten").join(".konflikt");
+        let name = format!("{}-{}", chrono::Local::now().format("%Y-%m-%d-%H%M%S"), path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+        if std::fs::create_dir_all(&aside).is_ok() && std::fs::copy(path, aside.join(&name)).is_ok() {
+            self.conflicts.push(format!("Die Seitendatei {} wurde von außen geändert; die andere Fassung liegt als {name} in seiten/.konflikt.", path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+        }
+    }
+
+    fn written(&mut self, path: &Path) {
+        if let Some(s) = stamp_of(path) {
+            self.stamps.insert(path.to_path_buf(), s);
+        }
+    }
+
+    /// What `save` found changed from outside since the last call.
+    pub fn take_conflicts(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.conflicts)
     }
 
     /// Is this page a stand-in for a file that could not be read?
@@ -339,8 +376,12 @@ impl Store {
                                     }
                                 }
                                 tryp!(moved, page.id, true, list, live);
-                                let data = key.seal(&tryp!(serde_json::to_vec(page), page.id, true, list, live));
-                                tryp!(write_atomic(&page_file(dir, page.id, true), &data), page.id, true, list, live);
+                                let json = tryp!(serde_json::to_vec(page), page.id, true, list, live);
+                                let data = tryp!(key.try_seal(&json).ok_or_else(|| std::io::Error::other("Verschlüsselung fehlgeschlagen")), page.id, true, list, live);
+                                let target = page_file(dir, page.id, true);
+                                self.guard_write(dir, &target);
+                                tryp!(write_atomic(&target, &data), page.id, true, list, live);
+                                self.written(&target);
                                 self.saved.insert(page.id, Saved::Sealed(data, Some((key.salt, page.clone()))));
                             }
                             list.push(PageRef { id: page.id, sealed: true });
@@ -355,7 +396,10 @@ impl Store {
                                 }
                                 tryp!(moved, page.id, false, list, live);
                                 let json = tryp!(serde_json::to_vec(page), page.id, false, list, live);
-                                tryp!(write_atomic(&page_file(dir, page.id, false), &json), page.id, false, list, live);
+                                let target = page_file(dir, page.id, false);
+                                self.guard_write(dir, &target);
+                                tryp!(write_atomic(&target, &json), page.id, false, list, live);
+                                self.written(&target);
                                 self.saved.insert(page.id, Saved::Plain(page.clone()));
                             }
                             list.push(PageRef { id: page.id, sealed: false });
@@ -367,7 +411,10 @@ impl Store {
                     if !s.data.is_empty() {
                         let data = crypto::from_b64(&s.data);
                         if !matches!(self.saved.get(&s.id), Some(Saved::Sealed(d, _)) if *d == data) {
-                            tryp!(write_atomic(&page_file(dir, s.id, true), &data), s.id, true, list, live);
+                            let target = page_file(dir, s.id, true);
+                            self.guard_write(dir, &target);
+                            tryp!(write_atomic(&target, &data), s.id, true, list, live);
+                            self.written(&target);
                             self.saved.insert(s.id, Saved::Sealed(data, None));
                         }
                     }
@@ -470,7 +517,8 @@ impl Store {
             } else {
                 data
             };
-            write_atomic(path, &key.seal(&plain))?;
+            let sealed = key.try_seal(&plain).ok_or_else(|| std::io::Error::other("Verschlüsselung fehlgeschlagen"))?;
+            write_atomic(path, &sealed)?;
         }
         self.checked.insert(path.to_path_buf(), key.salt);
         Ok(())

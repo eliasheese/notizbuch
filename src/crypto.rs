@@ -17,15 +17,16 @@ mod prim {
         fn arc4random_buf(buf: *mut c_void, n: usize);
     }
 
-    pub fn random(b: &mut [u8]) {
+    pub fn random(b: &mut [u8]) -> bool {
         // SAFETY: the buffer has exactly its length.
         unsafe { arc4random_buf(b.as_mut_ptr() as *mut c_void, b.len()) };
+        true
     }
 
-    pub fn pbkdf2(password: &str, salt: &[u8; 16], rounds: u32, out: &mut [u8; 64]) {
+    pub fn pbkdf2(password: &str, salt: &[u8; 16], rounds: u32, out: &mut [u8; 64]) -> bool {
         // SAFETY: all pointers come with their lengths. PBKDF2 (2) with HMAC-SHA256 (3).
         let status = unsafe { CCKeyDerivationPBKDF(2, password.as_ptr(), password.len(), salt.as_ptr(), salt.len(), 3, rounds, out.as_mut_ptr(), out.len()) };
-        assert_eq!(status, 0, "key derivation failed");
+        status == 0
     }
 
     pub fn hmac(key: &[u8; 32], data: &[u8]) -> [u8; 32] {
@@ -51,12 +52,13 @@ mod prim {
     use hmac::{Hmac, Mac};
     use sha2::Sha256;
 
-    pub fn random(b: &mut [u8]) {
-        getrandom::getrandom(b).expect("no random numbers available");
+    pub fn random(b: &mut [u8]) -> bool {
+        getrandom::getrandom(b).is_ok()
     }
 
-    pub fn pbkdf2(password: &str, salt: &[u8; 16], rounds: u32, out: &mut [u8; 64]) {
+    pub fn pbkdf2(password: &str, salt: &[u8; 16], rounds: u32, out: &mut [u8; 64]) -> bool {
         pbkdf2::pbkdf2_hmac::<Sha256>(password.as_bytes(), salt, rounds, out);
+        true
     }
 
     pub fn hmac(key: &[u8; 32], data: &[u8]) -> [u8; 32] {
@@ -82,24 +84,35 @@ pub struct Key {
     pub salt: [u8; 16],
 }
 
-fn random<const N: usize>() -> [u8; N] {
+fn try_random<const N: usize>() -> Option<[u8; N]> {
     let mut b = [0u8; N];
-    prim::random(&mut b);
-    b
+    prim::random(&mut b).then_some(b)
+}
+
+/// A fresh salt; `None` if the system has no random numbers (nothing may be encrypted then).
+pub fn try_new_salt() -> Option<[u8; 16]> {
+    try_random()
 }
 
 pub fn new_salt() -> [u8; 16] {
-    random()
+    try_new_salt().expect("no random numbers available")
 }
 
 impl Key {
-    pub fn derive(password: &str, salt: [u8; 16]) -> Key {
+    /// `None` if the system could not derive a key (nothing is then encrypted or opened with a wrong key).
+    pub fn try_derive(password: &str, salt: [u8; 16]) -> Option<Key> {
         let mut out = [0u8; 64];
-        prim::pbkdf2(password, &salt, ROUNDS, &mut out);
+        if !prim::pbkdf2(password, &salt, ROUNDS, &mut out) {
+            return None;
+        }
         let mut k = Key { enc: [0; 32], mac: [0; 32], salt };
         k.enc.copy_from_slice(&out[..32]);
         k.mac.copy_from_slice(&out[32..]);
-        k
+        Some(k)
+    }
+
+    pub fn derive(password: &str, salt: [u8; 16]) -> Key {
+        Self::try_derive(password, salt).expect("key derivation failed")
     }
 
     fn mac(&self, data: &[u8]) -> [u8; 32] {
@@ -110,14 +123,19 @@ impl Key {
         prim::aes(decrypt, &self.enc, iv, input)
     }
 
-    pub fn seal(&self, plain: &[u8]) -> Vec<u8> {
-        let iv: [u8; 16] = random();
+    /// `None` if the system fails to encrypt: the caller keeps the data as it is and reports it.
+    pub fn try_seal(&self, plain: &[u8]) -> Option<Vec<u8>> {
+        let iv: [u8; 16] = try_random()?;
         let mut out = MAGIC.to_vec();
         out.extend(iv);
-        out.extend(self.aes(false, &iv, plain).expect("encryption failed"));
+        out.extend(self.aes(false, &iv, plain)?);
         let mac = self.mac(&out);
         out.extend(mac);
-        out
+        Some(out)
+    }
+
+    pub fn seal(&self, plain: &[u8]) -> Vec<u8> {
+        self.try_seal(plain).expect("encryption failed")
     }
 
     /// `None` if the key is wrong or the data was changed.
