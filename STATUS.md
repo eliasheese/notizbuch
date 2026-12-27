@@ -16,8 +16,8 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 | 3 | 1.4, 1.6, 1.9, 2.3, 2.5, 2.6, 4.1, 4.4, 4.5 | gemergt (#380) |
 | 4 | 2.2, 2.4, 1.8, 4.3 | 2.4, 1.8, 4.3 gemergt (#381); 2.2 bewusst offen (siehe unten) |
 | 5 | 5.3 Fehlerverlauf | gemergt (#382) |
-| 6 | 5.2 Zufallsfolgen | umgesetzt, PR offen |
-| 7 | Reste: ZIP-Vollsicherung, zweite Tagessicherung, Zeichen-/Byte-Audit | offen |
+| 6 | 5.2 Zufallsfolgen | gemergt (#383) |
+| 7 | Reste: ZIP-Vollsicherung, zweite Tagessicherung, Zeichen-/Byte-Audit | umgesetzt, PR offen |
 
 ## Paket 1: Was geändert wurde
 - 5.1 `src/robust.rs`: Testkorpus mit beschädigten Varianten von `index.json`, Seitendateien, HTML/Markdown/CSV, DOCX/XLSX/ZIP, ZIP-Sicherung, `fenster.json`, Plugin-Manifest, Bildern. Prüft: kein Panic, Datei bleibt unverändert.
@@ -59,6 +59,16 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 
 ## Paket 6: Was geändert wurde
 - 5.2 `flows.rs::random_sequences_keep_the_library_consistent`: vier feste Seeds mit je 60 zufälligen Schritten (Seite anlegen, löschen, zurückholen, verschieben, speichern und neu laden, Abschnitt schützen, sperren, entsperren). Nach jedem Schritt: Seitennummern eindeutig, keine lesbaren Seiten in gesperrten Abschnitten, Titel aus geschützten Abschnitten nirgends lesbar auf der Platte, Seitenzahl nach Neuladen gleich. Ohne funktionierende Verschlüsselung (Stub auf der VM) laufen nur die Schritte ohne Schutz. Keine Fehler gefunden. Nicht enthalten: Undo/Redo und Kennwortwechsel in der Folge.
+
+## Paket 7: Was geändert wurde
+- ZIP-Vollsicherung (aus 1.9): `bulk::weekly_zip` legt je Kalenderwoche `sicherungen/voll-JJJJ-Www.zip` an (mit Bildern und Anhängen, geschützte Abschnitte bleiben verschlüsselt), liest sie vor dem Ablegen zurück, behält die letzten vier, läuft im Hintergrund beim Start und beim Datumswechsel. Über 1 GB Bilder und Anhänge unterbleibt sie (steht im Fehlerverlauf).
+- Zweite Tagessicherung (aus 4.5): Wurde die Bibliothek mehr als 6 Stunden nach der heutigen Sicherung noch geändert, entsteht beim nächsten Start bzw. Datumswechsel `<Tag>-spaeter.json` (wird ersetzt, nicht gehäuft; fällt mit der Tagessicherung aus der Aufbewahrung).
+- Zeichen-/Byte-Audit (aus 3.4): Test über Eingabe-, Such-, Link-, Import- und Formatfunktionen mit Umlauten, kombinierenden Zeichen, Emoji, RTL, Nullbreit-Zeichen und 100 000 Zeichen, mit allen Cursorpositionen. Keine Panics gefunden, daher keine Änderung am Code.
+
+## Was noch offen ist
+- 2.2 Kennwortwechsel (siehe unten, braucht eigenen Auftrag).
+- Echter HTML/XML-Parser statt Regex im Importer (4.1), Rechnername in `sperre` und Warnung bei Sync-Ordnern (1.8), eigene Fassung als Seite „(Konflikt)“ (1.8), `seal_page` beim Sperren ohne Panic (2.4).
+- Alles in `MAC-TESTS.md`, PR #377 (In-App-Updates) und das Windows-Paket.
 
 ## 2.2 Kennwortwechsel: geprüft, nicht umgebaut
 Der Wechsel geht heute über „kein Kennwort“: Seiten und Dateien liegen zwischen zwei Speichervorgängen kurz im Klartext auf der Platte. Daten gehen dabei nicht verloren (nur die Vertraulichkeit leidet bei einem Absturz genau in dieser Lücke). Ein Umbau auf direktes Neuverschlüsseln hätte keine atomare Reihenfolge: Index (Salt) und Seiten sind getrennte Dateien; bei einem Absturz dazwischen wären Seiten mit dem neuen Schlüssel verschlüsselt, während der Index noch das alte Kennwort prüft, oder umgekehrt. Das wäre ein Datenverlust-Risiko und ließe sich ohne Mac-Test nicht absichern. Vorschlag, falls gewünscht: vorübergehend beide Sperren im Index führen (`lock` und `lock_next`) und beim Entsperren je Seite beide Schlüssel versuchen. Das ist ein eigener, größerer Auftrag.

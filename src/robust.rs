@@ -463,3 +463,99 @@ fn errors_are_noted_but_missing_files_are_not() {
     assert_eq!(note_err(Ok::<_, std::io::Error>(3), "x"), Some(3));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Texte, an denen Zeichen- und Byte-Indizes scheitern: Umlaute, Emoji, kombinierende Zeichen, RTL.
+fn nasty_texts() -> Vec<String> {
+    vec![
+        String::new(),
+        "äöüß ÄÖÜ".into(),
+        "a\u{0308}u\u{0308} e\u{0301}".into(),
+        "😀 Emoji 👨‍👩‍👧‍👦 und 🇩🇪".into(),
+        "שלום עולם مرحبا".into(),
+        "# Überschrift #tag ☐ https://x.de/ä?q=😀 www.beispiel.de".into(),
+        "**fett ä** ~~weg~~ `code 😀` [Link ä](http://a.de) - [ ] 1. a) → ==".into(),
+        "\u{200b}\u{feff}\t\r\n".into(),
+        "x".repeat(100_000),
+        "ä".repeat(30_000),
+        "(c) -> <- 1/2 :) ;) -- ... ä(c)".into(),
+    ]
+}
+
+#[test]
+fn text_functions_survive_umlauts_emoji_and_huge_input() {
+    use crate::{complete, find, richtext, typing};
+    for text in nasty_texts() {
+        let n = text.chars().count();
+        // All cursor positions for short texts, a sample for the long ones, and one beyond the end.
+        let cursors: Vec<usize> = if n < 80 { (0..=n + 3).collect() } else { vec![0, 1, n / 2, n - 1, n, n + 5] };
+        for &c in &cursors {
+            let _ = typing::todo_marker(&text, c);
+            let _ = typing::replacement(&text, c);
+            let _ = typing::shortcut(&text, c, &[("x".into(), "y".into())]);
+            let _ = typing::heading_marker(&text, c);
+            let _ = typing::inline_marker(&text, c);
+            let _ = complete::trigger(&text, c);
+        }
+        for needle in ["ä", "😀", "a\u{0308}", "", "x", "(", "[", ".*"] {
+            let _ = richtext::find_ranges(&text, needle);
+            let _ = richtext::fuzzy_at(&text, needle);
+        }
+        let _ = richtext::hashtag_ranges(&text);
+        let _ = richtext::link_ranges(&text);
+        let _ = find::split_query(&text);
+        let (t, f) = crate::markdown::inline(&text);
+        assert_eq!(t.chars().count(), f.len(), "Format je Zeichen");
+        let mut p = Paragraph::new(&text);
+        p.normalize();
+        assert_eq!(p.fmt.len(), p.text.chars().count());
+        let _ = richtext::edit_fmt(&text, &format!("{text}ä"), &p.fmt, None);
+        let _ = richtext::edit_fmt(&text, "", &p.fmt, None);
+        let _ = crate::markdown::parse(&text);
+        let _ = crate::importer::html_blocks(&text);
+        let _ = crate::csv::parse(&text);
+    }
+}
+
+#[test]
+fn weekly_zip_is_made_once_and_old_ones_go() {
+    let dir = tmp("woche");
+    let lib = saved_library(&dir);
+    std::fs::create_dir_all(dir.join("bilder")).unwrap();
+    std::fs::write(dir.join("bilder/a.png"), b"bild").unwrap();
+    std::fs::create_dir_all(dir.join("sicherungen")).unwrap();
+    for w in ["2020-W01", "2020-W02", "2020-W03", "2020-W04", "2020-W05"] {
+        std::fs::write(dir.join(format!("sicherungen/voll-{w}.zip")), b"alt").unwrap();
+    }
+    assert!(crate::bulk::weekly_zip(&dir, &lib));
+    assert!(!crate::bulk::weekly_zip(&dir, &lib), "zweiter Aufruf in derselben Woche");
+    let zips: Vec<String> = std::fs::read_dir(dir.join("sicherungen")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(".zip")).collect();
+    assert_eq!(zips.len(), 4, "{zips:?}");
+    let new = zips.iter().find(|n| !n.contains("2020")).unwrap();
+    let data = std::fs::read(dir.join("sicherungen").join(new)).unwrap();
+    let target = tmp("woche-ziel");
+    let back = crate::bulk::unpack_zip(&target, &data).unwrap();
+    assert_eq!(back.notebooks.len(), lib.notebooks.len());
+    assert!(target.join("bilder/a.png").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&target);
+}
+
+#[test]
+fn a_later_backup_is_made_when_the_library_changed_long_after_the_first() {
+    let dir = tmp("spaeter");
+    let lib = saved_library(&dir);
+    crate::extras::daily_backup(&dir, &lib, 7);
+    let day = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let first = dir.join(format!("sicherungen/{day}.json"));
+    assert!(first.exists());
+    let later = dir.join(format!("sicherungen/{day}-spaeter.json"));
+    // Nothing changed since: no second backup.
+    crate::extras::daily_backup(&dir, &lib, 7);
+    assert!(!later.exists());
+    // The first backup is older than the newest page by more than six hours.
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(8 * 3600);
+    std::fs::File::options().write(true).open(&first).unwrap().set_modified(old).unwrap();
+    crate::extras::daily_backup(&dir, &lib, 7);
+    assert!(later.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}

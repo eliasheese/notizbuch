@@ -92,6 +92,46 @@ pub fn backup_zip(data: &Path, lib: &Library, keys: &crate::store::Keys) -> std:
     zip.finish()
 }
 
+/// Eine ZIP-Vollsicherung je Kalenderwoche in `sicherungen/voll-JJJJ-Www.zip` (mit Bildern und Anhängen;
+/// geschützte Abschnitte bleiben verschlüsselt). Die letzten vier bleiben. Bei mehr als 1 GB Bildern
+/// und Anhängen unterbleibt sie (die Sicherung läge sonst ganz im Speicher). `true`, wenn eine entstand.
+pub fn weekly_zip(data: &Path, lib: &Library) -> bool {
+    let week = chrono::Local::now().format("%G-W%V").to_string();
+    let dir = data.join("sicherungen");
+    let file = dir.join(format!("voll-{week}.zip"));
+    if file.exists() {
+        return false;
+    }
+    let size: u64 = ["bilder", "dateien"].iter().flat_map(|f| std::fs::read_dir(data.join(f)).into_iter().flatten().flatten()).filter_map(|e| e.metadata().ok()).map(|m| m.len()).sum();
+    if size > 1_000_000_000 {
+        crate::safety::note_err(Err::<(), _>("zu groß für die Wochensicherung (über 1 GB Bilder und Anhänge)"), "ZIP-Vollsicherung");
+        return false;
+    }
+    let _ = std::fs::create_dir_all(&dir);
+    // The library as loaded already holds protected sections sealed, so no keys are needed.
+    let Some(zip) = crate::safety::note_err(backup_zip(data, lib, &Default::default()), "ZIP-Vollsicherung") else { return false };
+    // Only a backup that reads back counts.
+    if unpack_check(&zip).is_none() {
+        crate::safety::note_err(Err::<(), _>("nicht lesbar nach dem Schreiben"), "ZIP-Vollsicherung");
+        return false;
+    }
+    if crate::safety::note_err(crate::store::write_atomic(&file, &zip), "ZIP-Vollsicherung schreiben").is_none() {
+        return false;
+    }
+    let mut old: Vec<PathBuf> = std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("voll-") && n.ends_with(".zip"))).collect();
+    old.sort();
+    for f in old.iter().take(old.len().saturating_sub(4)) {
+        crate::safety::note_err(std::fs::remove_file(f), "Alte ZIP-Sicherung entfernen");
+    }
+    true
+}
+
+fn unpack_check(zip: &[u8]) -> Option<()> {
+    let entries = crate::zip::read(zip)?;
+    let json = entries.iter().find(|e| e.0 == "notizbuch.json")?.1;
+    serde_json::from_slice::<Library>(json).ok().map(|_| ())
+}
+
 /// Holt die Bibliothek aus einer ZIP-Sicherung und legt fehlende Bilder und Anhänge ab. Vorhandene
 /// Dateien bleiben; steht unter demselben Namen etwas anderes, bekommt das neue einen neuen Namen.
 pub fn unpack_zip(data: &Path, zip: &[u8]) -> Option<Library> {
