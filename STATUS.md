@@ -15,8 +15,8 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 | 2 | 1.1, 1.2, 1.7, 3.1, 3.3, 3.4 | gemergt (#379) |
 | 3 | 1.4, 1.6, 1.9, 2.3, 2.5, 2.6, 4.1, 4.4, 4.5 | gemergt (#380) |
 | 4 | 2.2, 2.4, 1.8, 4.3 | 2.4, 1.8, 4.3 gemergt (#381); 2.2 bewusst offen (siehe unten) |
-| 5 | 5.3 Fehlerverlauf | umgesetzt, PR offen |
-| 6 | 5.2 Zufallsfolgen | offen |
+| 5 | 5.3 Fehlerverlauf | gemergt (#382) |
+| 6 | 5.2 Zufallsfolgen | umgesetzt, PR offen |
 | 7 | Reste: ZIP-Vollsicherung, zweite Tagessicherung, Zeichen-/Byte-Audit | offen |
 
 ## Paket 1: Was geändert wurde
@@ -56,6 +56,9 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 
 ## Paket 5: Was geändert wurde
 - 5.3 `safety::note_err(result, "was")` merkt Fehler, die die Arbeit nicht stoppen sollen (Entfernen und Kopieren von Seitendateien, alte Sicherungen, entschlüsselte Kopien, Umwandeln von Dateien beim Verschlüsseln, `index.json.bak`), und „Bibliothek prüfen“ zeigt die letzten sechs. Fehlende Dateien zählen nicht. Noch nicht umgestellt: die übrigen `let _ =` bei reinem `create_dir_all`/Aufräumen von Testdateien.
+
+## Paket 6: Was geändert wurde
+- 5.2 `flows.rs::random_sequences_keep_the_library_consistent`: vier feste Seeds mit je 60 zufälligen Schritten (Seite anlegen, löschen, zurückholen, verschieben, speichern und neu laden, Abschnitt schützen, sperren, entsperren). Nach jedem Schritt: Seitennummern eindeutig, keine lesbaren Seiten in gesperrten Abschnitten, Titel aus geschützten Abschnitten nirgends lesbar auf der Platte, Seitenzahl nach Neuladen gleich. Ohne funktionierende Verschlüsselung (Stub auf der VM) laufen nur die Schritte ohne Schutz. Keine Fehler gefunden. Nicht enthalten: Undo/Redo und Kennwortwechsel in der Folge.
 
 ## 2.2 Kennwortwechsel: geprüft, nicht umgebaut
 Der Wechsel geht heute über „kein Kennwort“: Seiten und Dateien liegen zwischen zwei Speichervorgängen kurz im Klartext auf der Platte. Daten gehen dabei nicht verloren (nur die Vertraulichkeit leidet bei einem Absturz genau in dieser Lücke). Ein Umbau auf direktes Neuverschlüsseln hätte keine atomare Reihenfolge: Index (Salt) und Seiten sind getrennte Dateien; bei einem Absturz dazwischen wären Seiten mit dem neuen Schlüssel verschlüsselt, während der Index noch das alte Kennwort prüft, oder umgekehrt. Das wäre ein Datenverlust-Risiko und ließe sich ohne Mac-Test nicht absichern. Vorschlag, falls gewünscht: vorübergehend beide Sperren im Index führen (`lock` und `lock_next`) und beim Entsperren je Seite beide Schlüssel versuchen. Das ist ein eigener, größerer Auftrag.
