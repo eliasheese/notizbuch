@@ -317,3 +317,80 @@ fn clampf_never_panics() {
     assert_eq!(clampf(1.5, f32::NAN, f32::NAN), 0.0);
     assert_eq!(clampf(0.5, 0.0, 1.0), 0.5);
 }
+
+#[test]
+fn password_opens_with_either_way_of_writing_umlauts() {
+    let nfd = "Schu\u{0308}ler"; // u + Trema
+    let nfc = "Sch\u{00fc}ler";
+    let key = crate::crypto::Key::derive(nfd, [7; 16]);
+    let lock = Lock::new(&key);
+    assert!(lock.key(nfd).is_some());
+    assert!(lock.key(nfc).is_some());
+    assert!(lock.key("Schueler").is_none());
+}
+
+#[test]
+fn portable_names() {
+    use crate::safety::{name_key, portable_name};
+    assert_eq!(portable_name("CON".into()), "_CON");
+    assert_eq!(portable_name("nul.txt".into()), "_nul.txt");
+    assert_eq!(portable_name("com1".into()), "_com1");
+    assert_eq!(portable_name("COM0".into()), "COM0");
+    assert_eq!(portable_name("Notiz. ".into()), "Notiz");
+    assert_eq!(portable_name("...".into()), "Unbenannt");
+    assert_eq!(name_key("Sch\u{00fc}ler"), name_key("SCHU\u{0308}LER"));
+}
+
+#[test]
+fn duplicate_page_ids_get_new_numbers() {
+    let mut lib = Library::sample();
+    let first = lib.notebooks[0].sections[0].pages[0].clone();
+    let mut again = first.clone();
+    again.title = "Zweite".into();
+    lib.notebooks[0].sections[0].pages.push(again);
+    assert_eq!(lib.fix_duplicate_page_ids(), 1);
+    let ids: Vec<u64> = lib.notebooks.iter().flat_map(|n| &n.sections).flat_map(|s| &s.pages).map(|p| p.id).collect();
+    let mut sorted = ids.clone();
+    sorted.sort();
+    sorted.dedup();
+    assert_eq!(sorted.len(), ids.len());
+    assert_eq!(lib.notebooks[0].sections[0].pages[0].id, first.id);
+}
+
+#[test]
+fn texts_in_other_encodings_are_read() {
+    use crate::importer::decode_text;
+    assert_eq!(decode_text("\u{feff}Grüße".as_bytes()), "Grüße");
+    assert_eq!(decode_text(b"Gr\xfc\xdfe \x80 \x93x\x94"), "Grüße € “x”");
+    let mut utf16 = vec![0xFF, 0xFE];
+    utf16.extend("Äb".encode_utf16().flat_map(|u| u.to_le_bytes()));
+    assert_eq!(decode_text(&utf16), "Äb");
+    assert_eq!(decode_text(&[0xFF, 0xFE, 0x41]), "");
+}
+
+#[test]
+fn duplicate_ids_are_fixed_on_load() {
+    let dir = tmp("doppelt");
+    let mut lib = Library::sample();
+    let dup = lib.notebooks[0].sections[0].pages[0].clone();
+    lib.notebooks[0].sections[0].pages.push(dup);
+    // Written as it is (the save does not repair), loaded again: the load repairs.
+    let mut st = Store::default();
+    st.save(&dir, &lib, &Keys::new()).unwrap();
+    let (back, st, _) = Store::load(&dir).unwrap().unwrap();
+    assert!(st.notice.unwrap().contains("doppelte Nummer"));
+    let ids: Vec<u64> = back.notebooks[0].sections[0].pages.iter().map(|p| p.id).collect();
+    assert_ne!(ids[0], ids[ids.len() - 1]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn check_report_mentions_orphans_and_backup_age() {
+    let dir = tmp("pruefen");
+    let lib = saved_library(&dir);
+    std::fs::write(dir.join("bibliothek/seiten/999999.json"), b"{}").unwrap();
+    let report = crate::safety::check(&dir, &lib, std::iter::empty::<&Page>(), false);
+    assert!(report.contains("gehören zu keiner Seite"), "{report}");
+    assert!(report.contains("Noch keine Sicherung"), "{report}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

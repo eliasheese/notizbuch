@@ -301,6 +301,7 @@ impl App {
             return;
         }
         let (mut done, mut failed, mut pictures) = (0, 0, 0);
+        let mut failed_names: Vec<String> = vec![];
         for path in files {
             if crate::importer::extension(path) == "pdf" {
                 // PDF-Dateien kommen als Ausdruck auf eine eigene Seite.
@@ -317,6 +318,7 @@ impl App {
             }
             let Some((title, blocks)) = crate::importer::load(path) else {
                 failed += 1;
+                failed_names.push(path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
                 continue;
             };
             let title = title.unwrap_or_else(|| path.file_stem().and_then(|n| n.to_str()).unwrap_or("").to_string());
@@ -363,7 +365,8 @@ impl App {
         self.reset_focus();
         self.status = format!("{done} Seite(n) importiert");
         if failed > 0 {
-            self.status += &format!(", {failed} Datei(en) nicht lesbar");
+            let shown: Vec<_> = failed_names.iter().take(3).cloned().collect();
+            self.status += &format!(", {failed} Datei(en) nicht lesbar ({}{})", shown.join(", "), if failed > 3 { ", …" } else { "" });
         }
         if pictures > 0 {
             self.status += &format!(", {pictures} Bild(er) nicht gefunden");

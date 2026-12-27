@@ -256,7 +256,7 @@ impl App {
         }
         let list = self.versions.entry(page.id).or_default();
         if let Some(last) = list.last() {
-            if last.page == *page || (!force && now - last.at < 600) {
+            if last.page == *page || (!force && (now - last.at).abs() < 600) {
                 return;
             }
         }
@@ -550,6 +550,11 @@ fn dated_backup(out: &Path, lib: &crate::model::Library, keep: u32) {
     }
     let Ok(json) = serde_json::to_vec(lib) else { return };
     if crate::store::write_atomic(&today, &json).is_err() {
+        return;
+    }
+    // A backup that cannot be read again is none: it goes, so the next start tries once more.
+    if std::fs::read(&today).ok().and_then(|d| serde_json::from_slice::<crate::model::Library>(&d).ok()).is_none() {
+        let _ = std::fs::remove_file(&today);
         return;
     }
     // The last `keep` days are kept. Only files with a date for a name are ever touched.

@@ -21,11 +21,11 @@ pub fn supported(path: &Path) -> bool {
 pub fn load(path: &Path) -> Option<(Option<String>, Vec<Block>)> {
     let name = || path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
     match extension(path).as_str() {
-        "md" | "markdown" => Some(parse(&read_text(path)?)),
-        "txt" => Some((None, vec![Block::Text(text_paragraphs(&read_text(path)?))])),
-        "html" | "htm" => Some(html_blocks(&read_text(path)?)),
-        "docx" => Some((None, docx_blocks(&read_limited(path)?)?)),
-        "xlsx" => Some((None, xlsx_blocks(&read_limited(path)?)?)),
+        "md" | "markdown" => parse(&read_text(path)?).pipe_limited(),
+        "txt" => Some((None, limited(vec![Block::Text(text_paragraphs(&read_text(path)?))]))),
+        "html" | "htm" => html_blocks(&read_text(path)?).pipe_limited(),
+        "docx" => Some((None, limited(docx_blocks(&read_limited(path)?)?))),
+        "xlsx" => Some((None, limited(xlsx_blocks(&read_limited(path)?)?))),
         "png" | "jpg" | "jpeg" | "gif" => Some((None, vec![Block::Image(name())])),
         _ => None,
     }
@@ -297,5 +297,66 @@ pub fn read_limited(path: &std::path::Path) -> Option<Vec<u8>> {
 }
 
 fn read_text(path: &std::path::Path) -> Option<String> {
-    String::from_utf8(read_limited(path)?).ok()
+    Some(decode_text(&read_limited(path)?))
+}
+
+/// Text of a file in any of the usual encodings: UTF-8 (with or without the mark), UTF-16 with the
+/// mark, otherwise Windows-1252 (what older programs on Windows write).
+pub fn decode_text(bytes: &[u8]) -> String {
+    if let Some(rest) = bytes.strip_prefix(&[0xFF, 0xFE]).or_else(|| bytes.strip_prefix(&[0xFE, 0xFF])) {
+        let le = bytes[0] == 0xFF;
+        let units: Vec<u16> = rest.chunks_exact(2).map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect();
+        return String::from_utf16_lossy(&units);
+    }
+    match std::str::from_utf8(bytes) {
+        Ok(s) => s.trim_start_matches('\u{feff}').to_string(),
+        Err(_) => bytes.iter().map(|b| cp1252(*b)).collect(),
+    }
+}
+
+fn cp1252(b: u8) -> char {
+    const HIGH: [char; 32] = [
+        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž', '\u{8f}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', 'ž', 'Ÿ',
+    ];
+    if (0x80..0xA0).contains(&b) {
+        HIGH[(b - 0x80) as usize]
+    } else {
+        b as char
+    }
+}
+
+/// An import stops somewhere sensible: a pathological file must not make an unusable page.
+const MAX_BLOCKS: usize = 5000;
+const MAX_ROWS: usize = 20_000;
+const MAX_COLS: usize = 200;
+
+fn limited(mut blocks: Vec<Block>) -> Vec<Block> {
+    let mut cut = false;
+    if blocks.len() > MAX_BLOCKS {
+        blocks.truncate(MAX_BLOCKS);
+        cut = true;
+    }
+    for b in blocks.iter_mut() {
+        if let Block::Table(rows) = b {
+            if rows.len() > MAX_ROWS || rows.iter().any(|r| r.len() > MAX_COLS) {
+                rows.truncate(MAX_ROWS);
+                rows.iter_mut().for_each(|r| r.truncate(MAX_COLS));
+                cut = true;
+            }
+        }
+    }
+    if cut {
+        blocks.push(Block::Text(text_paragraphs("[Der Rest der Datei wurde beim Import weggelassen: zu groß.]")));
+    }
+    blocks
+}
+
+trait PipeLimited {
+    fn pipe_limited(self) -> Option<(Option<String>, Vec<Block>)>;
+}
+
+impl PipeLimited for (Option<String>, Vec<Block>) {
+    fn pipe_limited(self) -> Option<(Option<String>, Vec<Block>)> {
+        Some((self.0, limited(self.1)))
+    }
 }

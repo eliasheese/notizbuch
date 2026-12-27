@@ -416,7 +416,7 @@ impl App {
 
     pub fn export_pdf(&mut self) {
         let Some(title) = self.cur_page().map(crate::app::page_title) else { return };
-        let name: String = title.chars().filter(|c| !"\\/:*?\"<>|".contains(*c)).collect();
+        let name: String = crate::safety::portable_name(title.chars().filter(|c| !"\\/:*?\"<>|".contains(*c) && !c.is_control()).collect());
         if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{name}.pdf")).add_filter("PDF", &["pdf"]).save_file() {
             let done = self.page_pdf().map(|data| crate::store::write_atomic(&path, &data));
             self.status = match done {

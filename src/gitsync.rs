@@ -17,7 +17,7 @@ pub fn repo_dir(data: &Path, nb: &Notebook) -> PathBuf {
 fn clean(name: &str) -> String {
     let s: String = name.chars().map(|c| if c.is_control() || "/\\:*?\"<>|".contains(c) { '-' } else { c }).collect();
     let s = s.trim().trim_matches('.').trim();
-    if s.is_empty() { "Unbenannt".into() } else { s.chars().take(60).collect() }
+    crate::safety::portable_name(if s.is_empty() { "Unbenannt".into() } else { s.chars().take(60).collect() })
 }
 
 /// Eine geschützte Seite verschlüsselt. Hat sie sich seit dem letzten Mal nicht geändert, bleiben die
@@ -107,18 +107,38 @@ pub fn snapshot(data: &Path, nb: &Notebook, protected: impl Fn(u64) -> bool, key
 
 /// `name`, bei doppelter Verwendung mit der Nummer.
 fn unique(used: &mut HashSet<String>, name: String, id: u64) -> String {
-    let key = name.to_lowercase();
+    let key = crate::safety::name_key(&name);
     if used.insert(key) {
         name
     } else {
         let n = format!("{name} ({id})");
-        used.insert(n.to_lowercase());
+        used.insert(crate::safety::name_key(&n));
         n
     }
 }
 
+/// One git job at a time (start thread and „Jetzt festhalten“ must not meet in the same folder).
+static GIT_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// The git to use. A Mac app has a short PATH, and `/usr/bin/git` there only asks to install the developer
+/// tools if they are missing: it is used only when they are there.
+fn git_program() -> Option<&'static str> {
+    static PROG: std::sync::OnceLock<Option<&'static str>> = std::sync::OnceLock::new();
+    *PROG.get_or_init(|| {
+        let works = |p: &str| Command::new(p).arg("--version").output().map(|o| o.status.success()).unwrap_or(false);
+        for p in ["git", "/opt/homebrew/bin/git", "/usr/local/bin/git"] {
+            if works(p) {
+                return Some(p);
+            }
+        }
+        let tools = if cfg!(target_os = "macos") { Command::new("xcode-select").arg("-p").output().map(|o| o.status.success()).unwrap_or(false) } else { true };
+        (tools && works("/usr/bin/git")).then_some("/usr/bin/git")
+    })
+}
+
 fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let out = Command::new("git")
+    let prog = git_program().ok_or_else(|| "Git ist nicht installiert (in Terminal „git --version“ eingeben, macOS bietet die Installation an).".to_string())?;
+    let out = Command::new(prog)
         .arg("-C")
         .arg(dir)
         .args(["-c", "user.name=Notizbuch", "-c", "user.email=notizbuch@localhost", "-c", "commit.gpgsign=false", "-c", "core.quotepath=off"])
@@ -135,6 +155,7 @@ fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
 /// Schreibt das Notizbuch ins Repository (es wird bei Bedarf angelegt) und hält die Änderungen fest.
 /// `Ok(true)`, wenn es etwas Neues gab.
 pub fn commit(data: &Path, nb: &Notebook, protected: impl Fn(u64) -> bool, keys: &crate::store::Keys, message: &str) -> Result<bool, String> {
+    let _one_at_a_time = crate::safety::lock_ok(&GIT_LOCK);
     let dir = repo_dir(data, nb);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     if !dir.join(".git").exists() {
@@ -145,7 +166,9 @@ pub fn commit(data: &Path, nb: &Notebook, protected: impl Fn(u64) -> bool, keys:
     for e in std::fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten() {
         if e.file_name() != ".git" {
             let p = e.path();
-            let _ = if p.is_dir() { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
+            if let Err(e) = if p.is_dir() { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) } {
+                return Err(format!("{} ließ sich nicht entfernen: {e}", p.display()));
+            }
         }
     }
     std::fs::write(dir.join(".gitignore"), ".offen/\n.DS_Store\n").map_err(|e| e.to_string())?;
