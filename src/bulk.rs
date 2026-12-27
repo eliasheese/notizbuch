@@ -9,18 +9,14 @@ use std::path::{Path, PathBuf};
 fn clean(name: &str) -> String {
     let s: String = name.chars().filter(|c| !"\\/:*?\"<>|".contains(*c) && !c.is_control()).collect();
     let s = s.trim().trim_start_matches('.').chars().take(80).collect::<String>();
-    if s.is_empty() {
-        "Unbenannt".into()
-    } else {
-        s
-    }
+    crate::safety::portable_name(s)
 }
 
 /// Hängt eine Zahl an, bis der Name in `used` noch nicht vorkommt (Groß und klein gilt als gleich).
 fn unique(used: &mut HashSet<String>, name: &str) -> String {
     let mut n = 1;
     let mut out = name.to_string();
-    while !used.insert(out.to_lowercase()) {
+    while !used.insert(crate::safety::name_key(&out)) {
         n += 1;
         out = format!("{name} {n}");
     }

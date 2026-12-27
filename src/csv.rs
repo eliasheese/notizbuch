@@ -9,10 +9,7 @@ const MAX_CELLS: usize = 5000;
 
 /// UTF-8 (mit oder ohne BOM); sonst Latin-1, wie ältere Tabellenprogramme speichern.
 fn decode(bytes: &[u8]) -> String {
-    match std::str::from_utf8(bytes) {
-        Ok(s) => s.trim_start_matches('\u{feff}').to_string(),
-        Err(_) => bytes.iter().map(|b| *b as char).collect(),
-    }
+    crate::importer::decode_text(bytes)
 }
 
 /// Das Trennzeichen, das in der ersten Zeile am häufigsten außerhalb von Anführungszeichen steht.

@@ -263,6 +263,14 @@ impl Store {
             }
         }
         lib.raise_next_id();
+        let renumbered = lib.fix_duplicate_page_ids();
+        if renumbered > 0 {
+            let note = format!("{renumbered} Seite(n) hatten eine doppelte Nummer und haben eine neue bekommen.");
+            store.notice = Some(match store.notice.take() {
+                Some(n) => format!("{n} {note}"),
+                None => note,
+            });
+        }
         Ok(Some((lib, store, broken)))
     }
 

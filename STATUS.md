@@ -12,8 +12,8 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 | Paket | Inhalt | Stand |
 |---|---|---|
 | 1 | 5.1 Testkorpus; 1.3, 1.5, 1.10, 1.11, 2.1, 3.2, 3.5, 4.2 | gemergt (#378) |
-| 2 | 1.1, 1.2, 1.7, 3.1, 3.3, 3.4 | umgesetzt, PR offen (siehe unten) |
-| 3 | 1.4, 1.6, 1.9, 2.3, 2.5, 2.6, 4.1, 4.4, 4.5 | offen |
+| 2 | 1.1, 1.2, 1.7, 3.1, 3.3, 3.4 | gemergt (#379) |
+| 3 | 1.4, 1.6, 1.9, 2.3, 2.5, 2.6, 4.1, 4.4, 4.5 | umgesetzt, PR offen (siehe unten) |
 | 4 | 2.2, 2.4, 1.8, 4.3 (einzeln, mit Mac-Test) | offen |
 | später | 5.2 Zufallsfolgen, 5.3 Fehlerverlauf | offen |
 
@@ -35,6 +35,17 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 - 3.1 `safety::guard` und `spawn_guarded` für Threads (Git, OCR) und Rückrufe in `macos.rs`; Absturzschleife: Marke `start-seite` verhindert, dass die zuletzt geöffnete Seite nach einem Absturz beim Start wieder geöffnet wird.
 - 3.3 `Page::sanitize` beim Laden (leere Tabellen, leerer Text, Striche ohne Punkte, NaN/absurde Größen, Pfeile zu fehlenden Notizen).
 - 3.4 `clampf` ersetzt die `clamp`-Aufrufe mit veränderlichen Grenzen (Übersicht, Graph, Render, Formelsatz). Nicht umgesetzt: Audit der Zeichen-/Byte-Indizes mit Emoji-Tests (kommt in Paket 3 zu 4.1 hinzu).
+
+## Paket 3: Was geändert wurde
+- 1.4 Doppelte Seitennummern werden beim Laden neu vergeben (die erste behält ihre); „Bibliothek prüfen“ meldet doppelte Nummern, verwaiste Seitendateien, fehlende eingebettete Seiten.
+- 1.6 Zeigt `ort.txt` auf einen fehlenden Ordner, fragt die App beim Start (erneut versuchen / anderen Ordner wählen / mit leerer Bibliothek starten, ohne den Verweis zu ändern).
+- 1.9 Tagessicherung wird nach dem Schreiben zurückgelesen (nicht lesbar: wieder gelöscht), entsteht auch bei laufender App beim Datumswechsel; Bericht nennt das Alter der letzten Sicherung. Nicht umgesetzt: ZIP-Vollsicherung mit Bildern als Wochenaufgabe (bleibt offen).
+- 2.3 Kennwort wird wie getippt, dann als NFC, dann als NFD versucht (neue Abhängigkeit `unicode-normalization`).
+- 2.5 „Bibliothek prüfen“ nennt Abschnitte mit nicht lesbaren Seiten und Seiten, die beim Entsperren verschlossen blieben.
+- 2.6 Ein globales Schloss für Git-Aufgaben, Fehler beim Aufräumen der Arbeitskopie werden gemeldet, Git wird auch unter `/opt/homebrew/bin` und `/usr/local/bin` gesucht; `/usr/bin/git` nur, wenn die Entwicklerwerkzeuge da sind.
+- 4.1 Gemeinsame Kodierungserkennung (UTF-8, UTF-16 mit Marke, Windows-1252) für `.md`, `.txt`, `.html`, CSV; Obergrenzen (5000 Blöcke, 20 000 Zeilen, 200 Spalten) mit Hinweis im Text; Sammelimport nennt die nicht lesbaren Dateien. Nicht umgesetzt: Regex-Parser durch echten HTML/XML-Parser ersetzen.
+- 4.4 `safety::portable_name` (reservierte Windows-Namen, Punkt/Leerzeichen am Ende) und `name_key` (Groß/Klein und NFC/NFD gelten als gleich) für Git, Markdown-Ordner, ZIP und PDF-Export.
+- 4.5 Verlaufsabstand mit `abs()` (Uhr springt zurück). Nicht umgesetzt: zweite Tagessicherung, wenn die letzte deutlich älter als die Bibliothek ist.
 
 ## Nicht geprüft
 Nur Linux-VM (`cargo test`, `cargo check --target aarch64-apple-darwin`). Mac-Punkte stehen in `MAC-TESTS.md`.

@@ -1092,8 +1092,20 @@ impl Lock {
     /// The key, if the password is right.
     pub fn key(&self, password: &str) -> Option<crate::crypto::Key> {
         let salt: [u8; 16] = crate::crypto::from_b64(&self.salt).try_into().ok()?;
-        let key = crate::crypto::Key::derive(password, salt);
-        key.open(&crate::crypto::from_b64(&self.check)).map(|_| key)
+        let check = crate::crypto::from_b64(&self.check);
+        // As typed first; then the other ways to write umlauts (NFC from one keyboard or system,
+        // NFD from another): the same password must open on Mac and Linux alike.
+        use unicode_normalization::UnicodeNormalization;
+        let mut tries = vec![password.to_string()];
+        for alt in [password.nfc().collect::<String>(), password.nfd().collect::<String>()] {
+            if !tries.contains(&alt) {
+                tries.push(alt);
+            }
+        }
+        tries.iter().find_map(|p| {
+            let key = crate::crypto::Key::derive(p, salt);
+            key.open(&check).map(|_| key)
+        })
     }
 }
 
@@ -1417,6 +1429,41 @@ impl Library {
         let templates = self.templates.iter().map(page).max().unwrap_or(0);
         let meta = self.secmeta.keys().copied().max().unwrap_or(0);
         nb.max(trash).max(templates).max(meta)
+    }
+
+    /// Two pages with one id share one file on disk, and the later one would be lost. The first keeps
+    /// its id, each later one gets a new one (its content is the same until it is edited). Returns how many.
+    pub fn fix_duplicate_page_ids(&mut self) -> usize {
+        let mut seen: std::collections::HashSet<u64> = Default::default();
+        let mut dup: Vec<(usize, usize, usize)> = vec![];
+        for (n, nb) in self.notebooks.iter().enumerate() {
+            for (s, sec) in nb.sections.iter().enumerate() {
+                for (p, page) in sec.pages.iter().enumerate() {
+                    if !seen.insert(page.id) {
+                        dup.push((n, s, p));
+                    }
+                }
+                for sl in &sec.sealed {
+                    seen.insert(sl.id);
+                }
+            }
+        }
+        let mut fixed = dup.len();
+        for (n, s, p) in dup {
+            let id = self.new_id();
+            self.notebooks[n].sections[s].pages[p].id = id;
+        }
+        for i in 0..self.trash.len() {
+            let id = match &self.trash[i].what {
+                Trashed::Page { page, .. } if seen.contains(&page.id) => self.new_id(),
+                _ => continue,
+            };
+            if let Trashed::Page { page, .. } = &mut self.trash[i].what {
+                page.id = id;
+                fixed += 1;
+            }
+        }
+        fixed
     }
 
     /// After loading (an older backup, an import): new ids must never repeat one that is in use, or a

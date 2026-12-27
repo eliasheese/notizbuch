@@ -380,6 +380,8 @@ pub struct App {
     /// Seit wann (hh:mm) und wie oft hintereinander das Speichern scheitert.
     pub save_failed_since: Option<String>,
     pub save_fail_count: u32,
+    /// Der Tag (JJJJ-MM-TT), für den die Tagessicherung schon da ist.
+    pub backup_day: String,
     pub window: crate::winstate::Keeper,
     pub window_placed: bool,
     /// Laufende Sprachausgabe.
@@ -408,10 +410,39 @@ pub fn data_dir() -> PathBuf {
         let moved = std::fs::read_to_string(base.join("ort.txt")).map(|s| PathBuf::from(s.trim())).ok();
         match moved {
             Some(p) if !p.as_os_str().is_empty() && p.is_dir() && std::env::var("APPDATA").is_err() => p,
+            // The folder is set but not there (drive not plugged in): never start an empty library silently.
+            Some(p) if !p.as_os_str().is_empty() && std::env::var("APPDATA").is_err() && !std::env::args().any(|a| a == "--screenshot") => missing_data_dir(&base, p),
             _ => base,
         }
     })
     .clone()
+}
+
+/// `ort.txt` points to a folder that does not exist: ask what to do, and change nothing on disk unless
+/// the user picks another folder.
+fn missing_data_dir(base: &std::path::Path, target: PathBuf) -> PathBuf {
+    loop {
+        if target.is_dir() {
+            return target;
+        }
+        let answer = rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Warning)
+            .set_title("Datenordner nicht gefunden")
+            .set_description(format!("Die Notizen sollen in „{}“ liegen, der Ordner ist aber nicht da (ist die Festplatte angeschlossen?).", target.display()))
+            .set_buttons(rfd::MessageButtons::YesNoCancelCustom("Erneut versuchen".into(), "Anderen Ordner wählen".into(), "Mit leerer Bibliothek starten".into()))
+            .show();
+        match answer {
+            rfd::MessageDialogResult::Custom(c) if c == "Erneut versuchen" => continue,
+            rfd::MessageDialogResult::Custom(c) if c == "Anderen Ordner wählen" => {
+                if let Some(dir) = rfd::FileDialog::new().set_title("Ordner mit den Notizen").pick_folder() {
+                    let _ = crate::store::write_atomic(&base.join("ort.txt"), dir.to_string_lossy().as_bytes());
+                    return dir;
+                }
+            }
+            // The link stays as it is: the next start asks again.
+            _ => return base.to_path_buf(),
+        }
+    }
 }
 
 /// Kopiert den Datenordner nach `to` (ohne Sperrdatei und Verweis) und prüft, dass alles ankam.
@@ -660,6 +691,7 @@ impl App {
             save_failed: false,
             save_failed_since: None,
             save_fail_count: 0,
+            backup_day: chrono::Local::now().format("%Y-%m-%d").to_string(),
             window: Default::default(),
             window_placed: false,
             speech: None,
@@ -2023,6 +2055,13 @@ impl App {
         }
         self.last_save = now;
         let _ = std::fs::create_dir_all(&self.data_dir);
+        // An app that runs for days still makes one backup per day.
+        let day = chrono::Local::now().format("%Y-%m-%d").to_string();
+        if day != self.backup_day {
+            self.backup_day = day;
+            let copy = crate::store::sealed_copy(&self.lib, &self.keys);
+            crate::extras::daily_backup(&self.data_dir, &copy, self.lib.settings.backup_days);
+        }
         let saved = self.store.save(&self.data_dir, &self.lib, &self.keys);
         self.save_failed = saved.is_err();
         if let Err(e) = saved {

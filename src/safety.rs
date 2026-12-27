@@ -27,6 +27,28 @@ pub fn spawn_guarded<F: FnOnce() + Send + 'static>(f: F) -> std::thread::JoinHan
     })
 }
 
+/// Makes a name safe on every system: no trailing dots or spaces, no reserved Windows names (`CON`,
+/// `NUL`, `COM1` …, also with an extension), and a key to compare names without regard to case or
+/// the way umlauts are written.
+pub fn portable_name(name: String) -> String {
+    let s = name.trim_end_matches(|c: char| c == '.' || c.is_whitespace()).to_string();
+    let stem = s.split('.').next().unwrap_or("").to_uppercase();
+    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL") || ((stem.starts_with("COM") || stem.starts_with("LPT")) && stem.len() == 4 && stem.as_bytes()[3].is_ascii_digit() && stem.as_bytes()[3] != b'0');
+    if s.is_empty() {
+        "Unbenannt".into()
+    } else if reserved {
+        format!("_{s}")
+    } else {
+        s
+    }
+}
+
+/// Names that differ only by case or by NFC/NFD are the same name on many file systems.
+pub fn name_key(name: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    name.nfc().collect::<String>().to_lowercase()
+}
+
 pub fn log_panics(dir: std::path::PathBuf) {
     let before = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -176,6 +198,50 @@ fn pages<'a>(lib: &'a Library) -> impl Iterator<Item = &'a Page> {
     live.chain(trash).chain(&lib.templates)
 }
 
+/// Structure, page files and backups: what a damaged library would show first.
+fn integrity_report(dir: &Path, lib: &Library) -> String {
+    let mut out = String::new();
+    let mut ids = std::collections::HashMap::<u64, usize>::new();
+    for p in lib.notebooks.iter().flat_map(|n| &n.sections).flat_map(|s| &s.pages) {
+        *ids.entry(p.id).or_default() += 1;
+    }
+    let dup = ids.values().filter(|n| **n > 1).count();
+    if dup > 0 {
+        out += &format!("{dup} Seitennummer(n) kommen doppelt vor.\n");
+    }
+    let all: BTreeSet<u64> = pages(lib).map(|p| p.id).chain(lib.notebooks.iter().flat_map(|n| &n.sections).flat_map(|s| s.sealed.iter().map(|x| x.id))).collect();
+    let broken: Vec<String> = lib.notebooks.iter().flat_map(|n| &n.sections).filter(|s| s.pages.iter().any(|p| p.title == crate::store::BROKEN_TITLE)).map(|s| s.name.clone()).collect();
+    if !broken.is_empty() {
+        out += &format!("Nicht lesbare Seiten in: {}. Die Dateien liegen unverändert in seiten/.defekt.\n", broken.join(", "));
+    }
+    let stuck: Vec<String> = lib.notebooks.iter().flat_map(|n| &n.sections).filter(|s| !s.sealed.is_empty() && !s.pages.is_empty()).map(|s| format!("{} ({})", s.name, s.sealed.len())).collect();
+    if !stuck.is_empty() {
+        out += &format!("Beim Entsperren blieben Seiten verschlossen (beschädigt): {}. Die Dateien bleiben unverändert.\n", stuck.join(", "));
+    }
+    let orphans = std::fs::read_dir(dir.join("bibliothek").join("seiten"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().is_file())
+        .filter_map(|e| e.path().file_stem().and_then(|s| s.to_str()).and_then(|s| s.parse::<u64>().ok()))
+        .filter(|id| !all.contains(id))
+        .count();
+    if orphans > 0 {
+        out += &format!("{orphans} Seitendatei(en) gehören zu keiner Seite der Bibliothek (sie bleiben liegen).\n");
+    }
+    let embeds = pages(lib).flat_map(|p| &p.items).filter(|c| matches!(&c.body, Body::Embed { page, .. } if !all.contains(page))).count();
+    if embeds > 0 {
+        out += &format!("{embeds} eingebettete Seite(n) gibt es nicht mehr.\n");
+    }
+    let newest = std::fs::read_dir(dir.join("sicherungen")).into_iter().flatten().flatten().filter_map(|e| e.metadata().ok()?.modified().ok()).max();
+    match newest.and_then(|t| std::time::SystemTime::now().duration_since(t).ok()) {
+        Some(age) => out += &format!("Letzte Sicherung vor {} Tag(en).\n", age.as_secs() / 86_400),
+        None if dir.join("sicherungen").is_dir() => {}
+        None => out += "Noch keine Sicherung.\n",
+    }
+    out
+}
+
 /// Fehlende und nicht mehr benutzte Bilder und Anhänge. Es wird nichts verändert.
 pub fn check<'a>(dir: &Path, lib: &'a Library, versions: impl Iterator<Item = &'a Page>, locked: bool) -> String {
     let mut used = BTreeSet::new();
@@ -209,6 +275,7 @@ pub fn check<'a>(dir: &Path, lib: &'a Library, versions: impl Iterator<Item = &'
         }
     }
     let mut out = format!("{count} Seiten geprüft. ");
+    out += &integrity_report(dir, lib);
     if missing.is_empty() {
         out += "Alle Bilder und Anhänge sind da. ";
     } else {
