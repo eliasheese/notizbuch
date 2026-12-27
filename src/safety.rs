@@ -14,6 +14,19 @@ pub fn lock_ok<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Runs `f` and keeps a panic inside it from going on: callbacks from the system (a panic through
+/// `extern "C"` ends the whole program) and background jobs. The panic hook has already written the place.
+pub fn guard<F: FnOnce()>(f: F) -> bool {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).is_ok()
+}
+
+/// A thread whose panic stays in the thread.
+pub fn spawn_guarded<F: FnOnce() + Send + 'static>(f: F) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || {
+        guard(f);
+    })
+}
+
 pub fn log_panics(dir: std::path::PathBuf) {
     let before = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -38,6 +51,16 @@ impl App {
             let name = format!("absturz-{}.json", chrono::Local::now().format("%Y-%m-%d-%H%M%S"));
             let _ = crate::store::write_atomic(&dir.join(name), &json);
         }
+    }
+
+    /// A copy of the state in the temp folder: for when the data folder cannot be written.
+    pub fn rescue_elsewhere(&self) -> Option<std::path::PathBuf> {
+        let dir = std::env::temp_dir().join("Notizbuch-Rettung");
+        std::fs::create_dir_all(&dir).ok()?;
+        let json = serde_json::to_vec(&crate::store::sealed_copy(&self.lib, &self.keys)).ok()?;
+        let path = dir.join(format!("rettung-{}.json", chrono::Local::now().format("%Y-%m-%d-%H%M%S")));
+        crate::store::write_atomic(&path, &json).ok()?;
+        Some(path)
     }
 
     /// Daily backups (named by date) that still hold the readable pages of a section that is protected now.

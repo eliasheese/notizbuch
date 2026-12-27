@@ -11,8 +11,8 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 ## Pakete
 | Paket | Inhalt | Stand |
 |---|---|---|
-| 1 | 5.1 Testkorpus; 1.3, 1.5, 1.10, 1.11, 2.1, 3.2, 3.5, 4.2 | umgesetzt, PR offen (siehe unten) |
-| 2 | 1.1, 1.2, 1.7, 3.1, 3.3, 3.4 | offen |
+| 1 | 5.1 Testkorpus; 1.3, 1.5, 1.10, 1.11, 2.1, 3.2, 3.5, 4.2 | gemergt (#378) |
+| 2 | 1.1, 1.2, 1.7, 3.1, 3.3, 3.4 | umgesetzt, PR offen (siehe unten) |
 | 3 | 1.4, 1.6, 1.9, 2.3, 2.5, 2.6, 4.1, 4.4, 4.5 | offen |
 | 4 | 2.2, 2.4, 1.8, 4.3 (einzeln, mit Mac-Test) | offen |
 | später | 5.2 Zufallsfolgen, 5.3 Fehlerverlauf | offen |
@@ -27,6 +27,14 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 - 3.2 `safety::lock_ok` statt `lock().unwrap()` in `macos.rs` und `linuxsys.rs`.
 - 3.5 `io::decode_image` (Maße vorab, Speichergrenze, 100 Mio. Pixel); Importdateien höchstens 100 MB.
 - 4.2 Markdown-Import lädt Bilder nur unterhalb des Ordners der Datei (Hinweis: Bilder in Geschwisterordnern per `../` werden nun übersprungen).
+
+## Paket 2: Was geändert wurde
+- 1.1 `index.json.bak` wird bei jeder Änderung der Struktur angelegt. Ist `index.json` nicht lesbar: erst `.bak`, dann die jüngste lesbare Tagessicherung (Seiten, die noch auf der Platte liegen, sind neuer und gewinnen). Die beschädigte Datei bleibt als `index-defekt-<zeit>.json`. Meldung beim Start.
+- 1.2 `Store::save` schreibt weiter, wenn eine Seite scheitert; der Index wird nur ersetzt, wenn alle Seiten geschrieben sind, und nichts wird gelöscht. Statusleiste zeigt „Nicht gespeichert“ mit Uhrzeit; nach dem dritten Fehlschlag Rettungskopie in `Notizbuch-Rettung` im Systemordner für Temporäres; beim Beenden mit offenem Fehler Rückfrage.
+- 1.7 Nicht lesbare Seiten: Datei bleibt, Kopie in `seiten/.defekt/`, Seite zeigt Hinweis (schreibgeschützt) und „Rohtext als neue Seite öffnen“.
+- 3.1 `safety::guard` und `spawn_guarded` für Threads (Git, OCR) und Rückrufe in `macos.rs`; Absturzschleife: Marke `start-seite` verhindert, dass die zuletzt geöffnete Seite nach einem Absturz beim Start wieder geöffnet wird.
+- 3.3 `Page::sanitize` beim Laden (leere Tabellen, leerer Text, Striche ohne Punkte, NaN/absurde Größen, Pfeile zu fehlenden Notizen).
+- 3.4 `clampf` ersetzt die `clamp`-Aufrufe mit veränderlichen Grenzen (Übersicht, Graph, Render, Formelsatz). Nicht umgesetzt: Audit der Zeichen-/Byte-Indizes mit Emoji-Tests (kommt in Paket 3 zu 4.1 hinzu).
 
 ## Nicht geprüft
 Nur Linux-VM (`cargo test`, `cargo check --target aarch64-apple-darwin`). Mac-Punkte stehen in `MAC-TESTS.md`.

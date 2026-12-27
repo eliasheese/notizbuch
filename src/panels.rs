@@ -223,7 +223,7 @@ pub fn status_bar(app: &mut App, ctx: &egui::Context) {
                     ui.add_space(10.0);
                     if app.save_failed {
                         ui.label(RichText::new("Nicht gespeichert").font(small.clone()).color(egui::Color32::from_rgb(0xD1, 0x24, 0x2F)))
-                            .on_hover_text("Das letzte Speichern ist fehlgeschlagen. Die App versucht es weiter.");
+                            .on_hover_text(format!("Speichern fehlgeschlagen seit {}. Die App versucht es weiter; ab dem dritten Mal liegt eine Kopie im Ordner Notizbuch-Rettung des Systems.", app.save_failed_since.clone().unwrap_or_default()));
                         ui.add_space(14.0);
                     } else if !app.read_only {
                         let pending = app.last_change > app.last_save;

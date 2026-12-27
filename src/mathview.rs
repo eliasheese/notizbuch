@@ -487,7 +487,7 @@ impl Setter<'_> {
         let w = b.w;
         let lean = if b.single { 0.05 * em } else { 0.0 };
         let (mid, top) = (w / 2.0 + lean, -b.asc.max(0.43 * em));
-        let half = if b.single { 0.2 * em } else { (w * 0.46).clamp(0.2 * em, 1.1 * em) };
+        let half = if b.single { 0.2 * em } else { crate::model::clampf(w * 0.46, 0.2 * em, 1.1 * em) };
         let y = top - 0.1 * em;
         let mut extra = 0.0;
         match d {

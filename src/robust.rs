@@ -207,3 +207,113 @@ fn markdown_pictures_stay_inside_the_import_folder() {
     assert!(app.copy_picture(&src, "ok.png", 1).is_some());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn damaged_index_is_rebuilt_from_the_last_good_copy() {
+    let dir = tmp("bak");
+    let mut lib = saved_library(&dir);
+    // A second save makes the first index the `.bak`.
+    let mut st = Store::load(&dir).unwrap().unwrap().1;
+    lib.notebooks[0].name = "Umbenannt".into();
+    st.save(&dir, &lib, &Keys::new()).unwrap();
+    let file = dir.join("bibliothek/index.json");
+    let good = std::fs::read(&file).unwrap();
+    for bad in damaged(&good).into_iter().take(12) {
+        std::fs::write(&file, &bad).unwrap();
+        let (back, st, _) = Store::load(&dir).unwrap().unwrap();
+        assert!(st.notice.is_some() || bad == good);
+        assert_eq!(back.notebooks.len(), lib.notebooks.len());
+        // The damaged file was kept aside.
+        assert!(std::fs::read_dir(dir.join("bibliothek")).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with("index-defekt-")));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn damaged_index_without_copy_is_rebuilt_from_a_daily_backup() {
+    let dir = tmp("sich");
+    let lib = saved_library(&dir);
+    std::fs::create_dir_all(dir.join("sicherungen")).unwrap();
+    std::fs::write(dir.join("sicherungen/2026-12-01.json"), serde_json::to_vec(&lib).unwrap()).unwrap();
+    std::fs::write(dir.join("bibliothek/index.json"), b"{\"version\":1,\"libr").unwrap();
+    let (back, st, broken) = Store::load(&dir).unwrap().unwrap();
+    assert!(st.notice.unwrap().contains("Sicherung"));
+    assert_eq!(broken, 0);
+    assert_eq!(back.notebooks.len(), lib.notebooks.len());
+    assert_eq!(back.notebooks[0].sections[0].pages.len(), lib.notebooks[0].sections[0].pages.len());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn one_failing_page_does_not_stop_the_others_or_the_old_index() {
+    let dir = tmp("fehler");
+    let mut lib = saved_library(&dir);
+    let mut st = Store::load(&dir).unwrap().unwrap().1;
+    let old_index = std::fs::read(dir.join("bibliothek/index.json")).unwrap();
+    let ids: Vec<u64> = lib.notebooks[0].sections[0].pages.iter().map(|p| p.id).collect();
+    assert!(ids.len() >= 2, "Beispielbibliothek braucht zwei Seiten");
+    // The first page cannot be written: a folder sits in the way of its file.
+    let blocked = dir.join(format!("bibliothek/seiten/{}.json", ids[0]));
+    std::fs::remove_file(&blocked).unwrap();
+    std::fs::create_dir_all(&blocked).unwrap();
+    lib.notebooks[0].sections[0].pages[0].title = "neu A".into();
+    lib.notebooks[0].sections[0].pages[1].title = "neu B".into();
+    lib.notebooks[0].name = "Neuer Name".into();
+    assert!(st.save(&dir, &lib, &Keys::new()).is_err());
+    let second: Page = serde_json::from_slice(&std::fs::read(dir.join(format!("bibliothek/seiten/{}.json", ids[1]))).unwrap()).unwrap();
+    assert_eq!(second.title, "neu B");
+    assert_eq!(std::fs::read(dir.join("bibliothek/index.json")).unwrap(), old_index);
+    // Once the way is free the next save goes through.
+    std::fs::remove_dir_all(&blocked).unwrap();
+    st.save(&dir, &lib, &Keys::new()).unwrap();
+    assert_ne!(std::fs::read(dir.join("bibliothek/index.json")).unwrap(), old_index);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn unreadable_page_is_kept_aside_once() {
+    let dir = tmp("defekt");
+    let lib = saved_library(&dir);
+    let id = lib.notebooks[0].sections[0].pages[0].id;
+    let file = dir.join(format!("bibliothek/seiten/{id}.json"));
+    std::fs::write(&file, b"{kaputt").unwrap();
+    let (_, st, broken) = Store::load(&dir).unwrap().unwrap();
+    assert_eq!(broken, 1);
+    assert!(st.is_broken(id));
+    assert_eq!(std::fs::read(dir.join(format!("bibliothek/seiten/.defekt/{id}.json"))).unwrap(), b"{kaputt");
+    assert_eq!(std::fs::read(&file).unwrap(), b"{kaputt");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn sanitize_repairs_degenerate_pages() {
+    let mut page = Page::new(1, "x");
+    page.items = vec![
+        Container { id: 5, x: f32::NAN, y: f32::INFINITY, w: -4.0, body: Body::Table { cells: vec![], widths: vec![], borders: true, style: Default::default() } },
+        Container { id: 6, x: 0.0, y: 0.0, w: 100.0, body: Body::Text { paras: vec![] } },
+        Container { id: 7, x: 0.0, y: 0.0, w: 100.0, body: Body::Image { file: "a.png".into(), h: f32::NAN, text: String::new(), caption: String::new() } },
+    ];
+    page.strokes = vec![Stroke { kind: InkKind::Pen, color: Default::default(), mm: f32::NAN, pts: vec![], fill: None, dashed: false }, Stroke { kind: InkKind::Pen, color: Default::default(), mm: 1.0, pts: vec![[1.0, 1.0]], fill: None, dashed: false }];
+    page.connectors = vec![Connector { from: 5, to: 99, label: String::new() }];
+    page.sanitize();
+    assert!(page.items.iter().all(|c| c.x.is_finite() && c.y.is_finite() && c.w >= 20.0));
+    match &page.items[0].body {
+        Body::Table { cells, widths, .. } => assert!(cells.len() == 1 && cells[0].len() == 1 && widths.len() == 1),
+        _ => panic!(),
+    }
+    match &page.items[1].body {
+        Body::Text { paras } => assert_eq!(paras.len(), 1),
+        _ => panic!(),
+    }
+    assert_eq!(page.strokes.len(), 1);
+    assert!(page.strokes[0].pts.len() >= 2 && page.strokes[0].mm.is_finite());
+    assert!(page.connectors.is_empty());
+}
+
+#[test]
+fn clampf_never_panics() {
+    assert_eq!(clampf(5.0, 10.0, 2.0), 10.0);
+    assert_eq!(clampf(f32::NAN, 1.0, 2.0), 1.0);
+    assert_eq!(clampf(1.5, f32::NAN, f32::NAN), 0.0);
+    assert_eq!(clampf(0.5, 0.0, 1.0), 0.5);
+}

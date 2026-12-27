@@ -108,6 +108,25 @@ pub fn page_area(app: &mut App, ui: &mut Ui) {
     };
     // Switching pages cross-fades the new page in instead of cutting hard.
     let pid = app.lib.notebooks[n].sections[s].pages[p].id;
+    // A page whose file could not be read: read only, with a way to get at the raw text.
+    if app.store.is_broken(pid) {
+        let file = app.data_dir.join("bibliothek").join("seiten").join(format!("{pid}.json"));
+        let mut rescue = false;
+        ui.vertical_centered(|ui| {
+            ui.add_space(120.0);
+            ui.label(egui::RichText::new("Diese Seite lässt sich nicht lesen").font(crate::mac::semibold(17.0)).color(pal.label));
+            ui.label(egui::RichText::new("Die Datei bleibt unverändert; Änderungen werden hier nicht gespeichert.").color(pal.secondary));
+            ui.label(egui::RichText::new(file.display().to_string()).size(12.0).color(pal.tertiary));
+            ui.add_space(10.0);
+            rescue = crate::mac::push_button(ui, "Rohtext als neue Seite öffnen", crate::mac::ButtonKind::Primary).clicked();
+        });
+        if rescue {
+            let raw: String = std::fs::read(&file).map(|d| String::from_utf8_lossy(&d).chars().take(200_000).collect()).unwrap_or_default();
+            app.add_page(0, "Gerettete Seite (Rohtext)");
+            app.new_container_with(Paragraph::new(&raw));
+        }
+        return;
+    }
     let now = ui.input(|i| i.time);
     let key = Id::new(("page_fade", ui.id()));
     let (last, since) = ui.ctx().data(|d| d.get_temp::<(u64, f64)>(key)).unwrap_or((pid, -10.0));
@@ -2763,7 +2782,7 @@ fn graph_body(app: &mut App, ui: &mut Ui, cid: u64, expr: &mut String, range: &m
     let small = FontId::proportional(9.5 * z);
     let label = |v: f32| format!("{}", (v * 1000.0).round() / 1000.0);
     // Liegt eine Achse außerhalb, bleiben ihre Zahlen am Rand stehen.
-    let (axis_x, axis_y) = (0f32.clamp(left + rx * 0.12, right), 0f32.clamp(bottom, top - ry * 0.14));
+    let (axis_x, axis_y) = (crate::model::clampf(0.0, left + rx * 0.12, right), crate::model::clampf(0.0, bottom, top - ry * 0.14));
     for i in (left / step).floor() as i64..=(right / step).ceil() as i64 {
         let v = i as f32 * step;
         p.line_segment([at(v, bottom), at(v, top)], EStroke::new(1.0_f32, pal.separator));

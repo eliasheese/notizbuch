@@ -256,8 +256,8 @@ pub fn layout_step(pos: &mut [[f32; 2]], edges: &[(usize, usize)], size: [f32; 2
         force[i][1] -= (pos[i][1] - size[1] / 2.0) * 0.5;
         let len = force[i][0].hypot(force[i][1]).max(0.001);
         let step = len.min(8.0) * 0.5;
-        pos[i][0] = (pos[i][0] + force[i][0] / len * step).clamp(30.0, size[0] - 30.0);
-        pos[i][1] = (pos[i][1] + force[i][1] / len * step).clamp(20.0, size[1] - 20.0);
+        pos[i][0] = crate::model::clampf(pos[i][0] + force[i][0] / len * step, 30.0, size[0] - 30.0);
+        pos[i][1] = crate::model::clampf(pos[i][1] + force[i][1] / len * step, 20.0, size[1] - 20.0);
         moved += step;
     }
     moved

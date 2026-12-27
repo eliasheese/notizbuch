@@ -866,7 +866,65 @@ pub struct Connector {
 /// Names and sizes (width, height in page units) of the fixed sheet sizes.
 pub const SHEETS: [(&str, f32, f32); 4] = [("Frei", 0.0, 0.0), ("A4", 794.0, 1123.0), ("A5", 559.0, 794.0), ("Letter", 816.0, 1056.0)];
 
+/// Like `f32::clamp`, but without a panic when the bounds are swapped or NaN (tiny windows, bad data).
+pub fn clampf(v: f32, lo: f32, hi: f32) -> f32 {
+    let lo = if lo.is_nan() { 0.0 } else { lo };
+    let hi = if hi.is_nan() { lo } else { hi.max(lo) };
+    if v.is_nan() {
+        lo
+    } else {
+        v.max(lo).min(hi)
+    }
+}
+
 impl Page {
+    /// Makes a page that was read from a file safe to draw: no empty tables, no empty text, no
+    /// strokes without points, no NaN or absurd sizes, no arrows to notes that do not exist.
+    pub fn sanitize(&mut self) {
+        let fin = |v: f32, lo: f32, hi: f32, dflt: f32| if v.is_finite() { v.clamp(lo, hi) } else { dflt };
+        for c in self.items.iter_mut() {
+            c.x = fin(c.x, -1.0e6, 1.0e6, 0.0);
+            c.y = fin(c.y, -1.0e6, 1.0e6, 0.0);
+            c.w = fin(c.w, 20.0, 20_000.0, 300.0);
+            match &mut c.body {
+                Body::Text { paras } => {
+                    if paras.is_empty() {
+                        paras.push(Paragraph::new(""));
+                    }
+                    paras.iter_mut().for_each(|p| p.normalize());
+                }
+                Body::Table { cells, widths, .. } => {
+                    cells.retain(|r| !r.is_empty());
+                    if cells.is_empty() {
+                        cells.push(vec![String::new()]);
+                    }
+                    let cols = cells.iter().map(|r| r.len()).max().unwrap_or(1);
+                    cells.iter_mut().for_each(|r| r.resize(cols, String::new()));
+                    widths.resize(cols, 120.0);
+                    widths.iter_mut().for_each(|w| *w = fin(*w, 10.0, 5000.0, 120.0));
+                }
+                Body::Image { h, .. } | Body::Graph { h, .. } | Body::Chart { h, .. } | Body::Web { h, .. } | Body::Embed { h, .. } => *h = fin(*h, 1.0, 20_000.0, 200.0),
+                _ => {}
+            }
+            if let Body::Graph { range, center, .. } = &mut c.body {
+                *range = fin(*range, 1.0e-6, 1.0e9, 10.0);
+                center.iter_mut().for_each(|v| *v = fin(*v, -1.0e9, 1.0e9, 0.0));
+            }
+        }
+        let ids: std::collections::HashSet<u64> = self.items.iter().map(|c| c.id).collect();
+        self.looks.retain(|id, _| ids.contains(id));
+        self.connectors.retain(|c| ids.contains(&c.from) && ids.contains(&c.to));
+        for s in self.strokes.iter_mut() {
+            s.pts.retain(|p| p[0].is_finite() && p[1].is_finite());
+            s.mm = fin(s.mm, 0.05, 100.0, 0.5);
+            if s.pts.len() == 1 {
+                let p = s.pts[0];
+                s.pts.push(p);
+            }
+        }
+        self.strokes.retain(|s| s.pts.len() >= 2);
+    }
+
     pub fn new(id: u64, title: &str) -> Self {
         let t = now_secs();
         Page {
