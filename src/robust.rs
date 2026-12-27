@@ -449,3 +449,17 @@ fn page_changed_from_outside_is_kept_aside_before_overwriting() {
     assert!(st.take_conflicts().is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn errors_are_noted_but_missing_files_are_not() {
+    use crate::safety::{error_log, note_err};
+    let before = error_log().len();
+    assert_eq!(note_err(std::fs::remove_file("/nicht/da/gibts/nicht"), "Test A"), None);
+    assert_eq!(error_log().len(), before, "fehlende Datei zählt nicht");
+    let dir = tmp("fehlerlog");
+    // A directory cannot be removed as a file: a real error.
+    assert_eq!(note_err(std::fs::remove_file(&dir), "Test B"), None);
+    assert!(error_log().iter().any(|l| l.contains("Test B")));
+    assert_eq!(note_err(Ok::<_, std::io::Error>(3), "x"), Some(3));
+    let _ = std::fs::remove_dir_all(&dir);
+}

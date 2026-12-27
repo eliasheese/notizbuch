@@ -14,8 +14,10 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 | 1 | 5.1 Testkorpus; 1.3, 1.5, 1.10, 1.11, 2.1, 3.2, 3.5, 4.2 | gemergt (#378) |
 | 2 | 1.1, 1.2, 1.7, 3.1, 3.3, 3.4 | gemergt (#379) |
 | 3 | 1.4, 1.6, 1.9, 2.3, 2.5, 2.6, 4.1, 4.4, 4.5 | gemergt (#380) |
-| 4 | 2.2, 2.4, 1.8, 4.3 | 2.4, 1.8, 4.3 umgesetzt, PR offen; 2.2 bewusst offen (siehe unten) |
-| später | 5.2 Zufallsfolgen, 5.3 Fehlerverlauf | offen |
+| 4 | 2.2, 2.4, 1.8, 4.3 | 2.4, 1.8, 4.3 gemergt (#381); 2.2 bewusst offen (siehe unten) |
+| 5 | 5.3 Fehlerverlauf | umgesetzt, PR offen |
+| 6 | 5.2 Zufallsfolgen | offen |
+| 7 | Reste: ZIP-Vollsicherung, zweite Tagessicherung, Zeichen-/Byte-Audit | offen |
 
 ## Paket 1: Was geändert wurde
 - 5.1 `src/robust.rs`: Testkorpus mit beschädigten Varianten von `index.json`, Seitendateien, HTML/Markdown/CSV, DOCX/XLSX/ZIP, ZIP-Sicherung, `fenster.json`, Plugin-Manifest, Bildern. Prüft: kein Panic, Datei bleibt unverändert.
@@ -51,6 +53,9 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 - 2.4 `Key::try_derive`, `Key::try_seal`, `Lock::try_new`, `crypto::try_new_salt`: Fehler der Systemfunktionen (Zufall, PBKDF2, AES) führen nicht mehr zum Absturz. Kennwort setzen/ändern und Bibliothekskennwort legen den neuen Schlüssel zuerst an und ändern bei Fehler nichts (auch nicht den alten Schutz); Speichern und Verschlüsseln von Dateien melden den Fehler je Seite. Test: beschädigte, abgeschnittene, leere und fremd verschlüsselte Daten lassen sich nie öffnen. Nicht umgestellt: `seal_page` beim Sperren und Verschieben (dort bleibt das Panic, das die Rettungskopie auslöst) und `derive`/`seal` in Tests.
 - 1.8 Je Seitendatei merkt sich die App Größe und Änderungszeit. Wurde sie von außen geändert (Sync-Dienst, zweiter Rechner), kommt die fremde Fassung vor dem Überschreiben nach `seiten/.konflikt/`, die Statusleiste meldet es. Lässt sich der Datenordner gar nicht sperren, warnt die App beim Start. Nicht umgesetzt: Rechnername in `sperre`, Warnung bei Sync-Ordnern, eigene Fassung als zusätzliche Seite „(Konflikt)“.
 - 4.3 Linux: Standardordner `$XDG_DATA_HOME/Notizbuch` bzw. `~/.local/share/Notizbuch`; liegt die Bibliothek noch im Mac-Pfad, fragt die App einmal, ob sie kopiert werden soll (der alte Ordner bleibt). `NOTIZBUCH_DATEN` verlegt den Ordner zum Testen, `APPDATA` gilt weiter (und ist unter Windows der übliche Ort). Mac unverändert.
+
+## Paket 5: Was geändert wurde
+- 5.3 `safety::note_err(result, "was")` merkt Fehler, die die Arbeit nicht stoppen sollen (Entfernen und Kopieren von Seitendateien, alte Sicherungen, entschlüsselte Kopien, Umwandeln von Dateien beim Verschlüsseln, `index.json.bak`), und „Bibliothek prüfen“ zeigt die letzten sechs. Fehlende Dateien zählen nicht. Noch nicht umgestellt: die übrigen `let _ =` bei reinem `create_dir_all`/Aufräumen von Testdateien.
 
 ## 2.2 Kennwortwechsel: geprüft, nicht umgebaut
 Der Wechsel geht heute über „kein Kennwort“: Seiten und Dateien liegen zwischen zwei Speichervorgängen kurz im Klartext auf der Platte. Daten gehen dabei nicht verloren (nur die Vertraulichkeit leidet bei einem Absturz genau in dieser Lücke). Ein Umbau auf direktes Neuverschlüsseln hätte keine atomare Reihenfolge: Index (Salt) und Seiten sind getrennte Dateien; bei einem Absturz dazwischen wären Seiten mit dem neuen Schlüssel verschlüsselt, während der Index noch das alte Kennwort prüft, oder umgekehrt. Das wäre ein Datenverlust-Risiko und ließe sich ohne Mac-Test nicht absichern. Vorschlag, falls gewünscht: vorübergehend beide Sperren im Index führen (`lock` und `lock_next`) und beim Entsperren je Seite beide Schlüssel versuchen. Das ist ein eigener, größerer Auftrag.
