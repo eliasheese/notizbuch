@@ -567,7 +567,7 @@ fn dated_backup(out: &Path, lib: &crate::model::Library, keep: u32) {
         .collect();
     days.sort();
     for old in days.iter().take(days.len().saturating_sub(keep.max(1) as usize)) {
-        let _ = std::fs::remove_file(old);
+        crate::safety::note_err(std::fs::remove_file(old), "Alte Sicherung entfernen");
     }
 }
 

@@ -49,6 +49,33 @@ pub fn name_key(name: &str) -> String {
     name.nfc().collect::<String>().to_lowercase()
 }
 
+static ERRORS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Notes a failure that must not stop the work (a file that could not be removed, a copy that did not
+/// work) so it shows up under „Bibliothek prüfen“ instead of vanishing. A file that is simply not
+/// there does not count. Returns the value on success.
+pub fn note_err<T, E: std::fmt::Display + 'static>(result: Result<T, E>, what: &str) -> Option<T> {
+    match result {
+        Ok(v) => Some(v),
+        Err(e) => {
+            let missing = (&e as &dyn std::any::Any).downcast_ref::<std::io::Error>().is_some_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+            if !missing {
+                eprintln!("{what}: {e}");
+                let mut log = lock_ok(&ERRORS);
+                log.push(format!("{} {what}: {e}", chrono::Local::now().format("%d.%m. %H:%M")));
+                let extra = log.len().saturating_sub(50);
+                log.drain(..extra);
+            }
+            None
+        }
+    }
+}
+
+/// The notes of `note_err`, oldest first.
+pub fn error_log() -> Vec<String> {
+    lock_ok(&ERRORS).clone()
+}
+
 pub fn log_panics(dir: std::path::PathBuf) {
     let before = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -276,6 +303,10 @@ pub fn check<'a>(dir: &Path, lib: &'a Library, versions: impl Iterator<Item = &'
     }
     let mut out = format!("{count} Seiten geprüft. ");
     out += &integrity_report(dir, lib);
+    let errors = error_log();
+    if !errors.is_empty() {
+        out += &format!("{} Meldung(en) seit dem Start:\n{}\n", errors.len(), errors.iter().rev().take(6).cloned().collect::<Vec<_>>().join("\n"));
+    }
     if missing.is_empty() {
         out += "Alle Bilder und Anhänge sind da. ";
     } else {

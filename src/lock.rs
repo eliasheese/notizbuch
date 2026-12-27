@@ -132,7 +132,7 @@ impl App {
         self.autosave(now, true);
         for p in pages {
             if !self.no_save && !self.read_only {
-                let _ = self.store.convert_files(&self.data_dir, &p, Some(&key), &self.keys);
+                crate::safety::note_err(self.store.convert_files(&self.data_dir, &p, Some(&key), &self.keys), "Dateien verschlüsseln");
             }
         }
         self.status = "Abschnitt ist verschlüsselt. Ältere Sicherungen enthalten ihn noch im Klartext.".into();
@@ -232,7 +232,7 @@ impl App {
         self.autosave(now, true);
         for p in pages {
             if !self.no_save && !self.read_only {
-                let _ = self.store.convert_files(&self.data_dir, &p, None, &self.keys);
+                crate::safety::note_err(self.store.convert_files(&self.data_dir, &p, None, &self.keys), "Dateien entschlüsseln");
             }
         }
         self.status = "Schutz entfernt".into();
@@ -307,7 +307,7 @@ impl App {
         if !(out.exists() && fresh && size > 0) {
             if let Some(data) = store::read_file(&path, self.keys.values()) {
                 if let Some(parent) = out.parent() {
-                    let _ = std::fs::create_dir_all(parent);
+                    crate::safety::note_err(std::fs::create_dir_all(parent), "Ordner für entschlüsselte Kopien anlegen");
                     #[cfg(unix)]
                     {
                         use std::os::unix::fs::PermissionsExt;
@@ -315,9 +315,7 @@ impl App {
                         let _ = std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
                     }
                 }
-                if let Err(e) = std::fs::write(&out, data) {
-                    eprintln!("Entschlüsselte Kopie nicht geschrieben: {e}");
-                }
+                crate::safety::note_err(std::fs::write(&out, data), "Entschlüsselte Kopie schreiben");
             }
         }
         out

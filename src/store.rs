@@ -69,7 +69,7 @@ fn read_index(dir: &Path) -> Result<(Index, String, Option<String>), String> {
     let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S");
     let keep_damaged = || {
         if let Ok(data) = std::fs::read(&file) {
-            let _ = write_atomic(&root(dir).join(format!("index-defekt-{stamp}.json")), &data);
+            crate::safety::note_err(write_atomic(&root(dir).join(format!("index-defekt-{stamp}.json")), &data), "Beschädigte index.json sichern");
         }
     };
     // 1. The copy of the last good write.
@@ -262,7 +262,7 @@ impl Store {
                                 if file.exists() && std::fs::create_dir_all(&aside).is_ok() {
                                     let to = aside.join(file.file_name().unwrap_or_default());
                                     if !to.exists() {
-                                        let _ = std::fs::copy(&file, to);
+                                        crate::safety::note_err(std::fs::copy(&file, to), "Defekte Seite sichern");
                                     }
                                 }
                                 sec.pages.push(Page::new(r.id, BROKEN_TITLE));
@@ -434,7 +434,7 @@ impl Store {
         if index != self.index {
             // The last good index stays next to the new one.
             if !self.index.is_empty() {
-                let _ = write_atomic(&root(dir).join("index.json.bak"), self.index.as_bytes());
+                crate::safety::note_err(write_atomic(&root(dir).join("index.json.bak"), self.index.as_bytes()), "index.json.bak schreiben");
             }
             write_atomic(&root(dir).join("index.json"), index.as_bytes())?;
             self.index = index;
@@ -444,15 +444,15 @@ impl Store {
         let gone: Vec<u64> = self.saved.iter().filter(|(id, s)| !live.contains_key(id) && !matches!(s, Saved::Broken)).map(|(id, _)| *id).collect();
         for id in gone {
             self.saved.remove(&id);
-            let _ = std::fs::remove_file(page_file(dir, id, false));
-            let _ = std::fs::remove_file(page_file(dir, id, true));
+            crate::safety::note_err(std::fs::remove_file(page_file(dir, id, false)), "Seitendatei entfernen");
+            crate::safety::note_err(std::fs::remove_file(page_file(dir, id, true)), "Seitendatei entfernen");
         }
         // A page that changed between plain and encrypted leaves no copy of the other kind behind.
         for (id, sealed) in live {
             if !matches!(self.saved.get(&id), Some(Saved::Broken)) {
                 let other = page_file(dir, id, !sealed);
                 if other.exists() {
-                    let _ = std::fs::remove_file(other);
+                    crate::safety::note_err(std::fs::remove_file(other), "Alte Seitenfassung entfernen");
                 }
             }
         }
