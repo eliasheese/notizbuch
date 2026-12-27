@@ -147,7 +147,7 @@ impl App {
         let skipped = whole_notebook && sections.len() < self.lib.notebooks[self.nb].sections.len();
         let result = if html {
             let Some(path) = rfd::FileDialog::new().set_file_name(format!("{}.html", clean(&title))).add_filter("Webseite", &["html"]).save_file() else { return };
-            std::fs::write(&path, html_book(&title, &sections)).map(|_| format!("Exportiert: {}", path.display()))
+            crate::store::write_atomic(&path, html_book(&title, &sections).as_bytes()).map(|_| format!("Exportiert: {}", path.display()))
         } else {
             let Some(dir) = rfd::FileDialog::new().pick_folder() else { return };
             markdown_tree(&self.data_dir, &sections, &dir).map(|n| format!("{n} Seite(n) nach {} exportiert", dir.display()))
@@ -170,7 +170,7 @@ impl App {
         let title = if whole_notebook { nb.name.clone() } else { nb.sections[self.sec].name.clone() };
         let Some(path) = rfd::FileDialog::new().set_file_name(format!("{}.pdf", clean(&title))).add_filter("PDF", &["pdf"]).save_file() else { return };
         let data = self.pages_pdf(&ids);
-        self.status = match std::fs::write(&path, data) {
+        self.status = match crate::store::write_atomic(&path, &data) {
             Ok(()) => format!("{} Seite(n) exportiert: {}", ids.len(), path.display()),
             Err(e) => format!("Export fehlgeschlagen: {e}"),
         };
@@ -206,7 +206,7 @@ impl App {
         let Some(path) = rfd::FileDialog::new().set_file_name("notizbuch-sicherung.zip").add_filter("Sicherung", &["zip"]).save_file() else { return };
         let now = self.last_save;
         self.autosave(now, true);
-        let result = backup_zip(&self.data_dir, &self.lib, &self.keys).and_then(|z| std::fs::write(&path, z));
+        let result = backup_zip(&self.data_dir, &self.lib, &self.keys).and_then(|z| crate::store::write_atomic(&path, &z));
         self.status = match result {
             Ok(()) => "Sicherung mit Bildern und Anhängen gespeichert".into(),
             Err(e) => format!("Sicherung fehlgeschlagen: {e}"),

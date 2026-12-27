@@ -86,7 +86,7 @@ impl App {
             self.status = "Öffne zuerst eine Seite".into();
             return;
         }
-        let Ok(bytes) = std::fs::read(path) else {
+        let Some(bytes) = crate::importer::read_limited(path) else {
             self.status = "Datei konnte nicht gelesen werden".into();
             return;
         };

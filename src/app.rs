@@ -2311,6 +2311,7 @@ fn open_library(dir: &std::path::Path) -> (Library, crate::store::Store, bool, O
     use crate::store::{self, Store};
     let days = |l: &Library| l.settings.backup_days;
     crate::lock::wipe_open_files(dir);
+    crate::store::clean_tmp(dir);
     if store::exists(dir) {
         return match Store::load(dir) {
             Ok(Some((lib, st, broken))) => {
@@ -2556,7 +2557,9 @@ impl App {
                 "pdf" => {
                     let out = std::env::var("NB_PDF").unwrap_or_default();
                     if let Some((img, bg)) = crate::render::page(self) {
-                        let _ = std::fs::write(out, crate::render::pdf(&img, bg));
+                        if let Err(e) = crate::store::write_atomic(std::path::Path::new(&out), &crate::render::pdf(&img, bg)) {
+                            self.status = format!("PDF nicht geschrieben: {e}");
+                        }
                     }
                 }
                 _ => {

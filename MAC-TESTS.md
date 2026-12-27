@@ -2,6 +2,7 @@
 
 (Alles bisher Gemergte ist am Mac bestätigt. Neue Punkte kommen hier mit der Nummer des Pull Requests dazu.)
 
+- [ ] Stabilität Paket 1: Geschützten Abschnitt mit Bild und Anhang gleichen Namens öffnen, Bild und Anhang per „Öffnen/Teilen“ ansehen (kopiert nach `.offen/bilder` bzw. `.offen/dateien`). Markdown-Datei mit Bild daneben importieren (Bild kommt), mit `![](../x.png)` (wird übersprungen, Hinweis „nicht gefunden"). Ein sehr großes Foto (über 100 Megapixel) einfügen: Meldung statt Hänger. Seite als PDF/Markdown exportieren und eine vorhandene Datei überschreiben: klappt.
 - [ ] Version 1.0.0: Info › „Über Notizbuch“ zeigt 1.0.0; die App hat jetzt die Kennung `de.notizbuch.app` (statt `de.example.notizbuch`): Mikrofon-Zugriff beim ersten Aufnehmen neu erlauben, Fensterlage und Einstellungen bleiben (liegen im Datenordner).
 
 ---

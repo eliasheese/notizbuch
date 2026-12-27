@@ -56,7 +56,51 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
     let mut f = std::fs::File::create(&tmp)?;
     f.write_all(data)?;
     f.sync_all()?;
-    std::fs::rename(&tmp, path)
+    drop(f);
+    std::fs::rename(&tmp, path)?;
+    // The rename itself lives in the folder: on Linux and network drives it is only safe after this.
+    if let Some(dir) = path.parent() {
+        if let Ok(d) = std::fs::File::open(dir) {
+            let _ = d.sync_all();
+        }
+    }
+    Ok(())
+}
+
+/// Deletes `*.tmp` files that a crash left behind in the data folder and the page folder
+/// (only the names `write_atomic` makes: `<file>.tmp`).
+pub fn clean_tmp(dir: &Path) -> usize {
+    let mut n = 0;
+    for d in [dir.to_path_buf(), root(dir).join("seiten"), dir.join("sicherungen")] {
+        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if name.ends_with(".json.tmp") || name.ends_with(".nbp.tmp") || name.ends_with(".txt.tmp") {
+                if std::fs::remove_file(e.path()).is_ok() {
+                    n += 1;
+                }
+            }
+        }
+    }
+    n
+}
+
+/// Writes a new file next to `dir`: `<stem><n>.<ext>`, taking the next free number if the name is
+/// taken. Never overwrites. Returns the file name.
+pub fn write_new(dir: &Path, stem: &str, ext: &str, data: &[u8]) -> std::io::Result<String> {
+    use std::io::Write;
+    let _ = std::fs::create_dir_all(dir);
+    for n in 0..10_000u32 {
+        let name = if n == 0 { format!("{stem}.{ext}") } else { format!("{stem}-{n}.{ext}") };
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(dir.join(&name)) {
+            Ok(mut f) => {
+                f.write_all(data)?;
+                return Ok(name);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, "kein freier Dateiname"))
 }
 
 pub fn exists(dir: &Path) -> bool {
@@ -137,6 +181,7 @@ impl Store {
                 }
             }
         }
+        lib.raise_next_id();
         Ok(Some((lib, store, broken)))
     }
 

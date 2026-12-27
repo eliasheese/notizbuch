@@ -371,20 +371,26 @@ impl App {
     }
 
     /// Kopiert ein Bild, das neben der Datei liegt, in den Bilderordner. Adressen im Netz bleiben aus.
-    fn copy_picture(&mut self, source: &Path, target: &str, cid: u64) -> Option<(String, u32, u32)> {
+    pub(crate) fn copy_picture(&mut self, source: &Path, target: &str, cid: u64) -> Option<(String, u32, u32)> {
         if target.contains("://") {
             return None;
         }
-        let data = std::fs::read(source.parent()?.join(target)).ok()?;
-        let img = image::load_from_memory(&data).ok()?;
+        // Only pictures below the folder of the imported file: a foreign file must not pull in
+        // private pictures from elsewhere (`../../x.png`, `/Users/...`).
+        let base = source.parent()?.canonicalize().ok()?;
+        let path = base.join(target.trim()).canonicalize().ok()?;
+        if !path.starts_with(&base) {
+            return None;
+        }
+        let data = crate::importer::read_limited(&path)?;
+        let img = crate::io::decode_image(&data).ok()?;
         let mut png = std::io::Cursor::new(vec![]);
         img.write_to(&mut png, image::ImageFormat::Png).ok()?;
-        let file = format!("bild-{cid}.png");
+        let mut file = format!("bild-{cid}.png");
         if !self.no_save {
             let dir = self.data_dir.join("bilder");
-            std::fs::create_dir_all(&dir).ok()?;
             // In geschützten Abschnitten liegt auch das Bild verschlüsselt auf der Platte (beim Speichern).
-            std::fs::write(dir.join(&file), png.into_inner()).ok()?;
+            file = crate::store::write_new(&dir, &format!("bild-{cid}"), "png", &png.into_inner()).ok()?;
         }
         Some((file, img.width(), img.height()))
     }

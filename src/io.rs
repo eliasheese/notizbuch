@@ -7,6 +7,24 @@ use eframe::egui;
 use std::collections::HashMap;
 use std::path::Path;
 
+/// Largest picture the app opens: a few bytes of PNG can claim 60 000 × 60 000 pixels.
+pub const MAX_DECODE_PIXELS: u64 = 100_000_000;
+
+/// Like `image::load_from_memory`, but checks the size from the header first and sets memory limits,
+/// so a decompression bomb gives an error instead of filling the memory.
+pub fn decode_image(bytes: &[u8]) -> image::ImageResult<image::DynamicImage> {
+    use image::ImageReader;
+    let mut reader = ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format()?;
+    let mut limits = image::Limits::default();
+    limits.max_alloc = Some(1 << 30);
+    reader.limits(limits);
+    let (w, h) = ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format()?.into_dimensions()?;
+    if w as u64 * h as u64 > MAX_DECODE_PIXELS {
+        return Err(image::ImageError::Limits(image::error::LimitError::from_kind(image::error::LimitErrorKind::DimensionError)));
+    }
+    reader.decode()
+}
+
 pub const AUDIO: [&str; 4] = ["m4a", "mp3", "wav", "aac"];
 
 impl App {
@@ -14,12 +32,11 @@ impl App {
     fn add_image(&mut self, png: &[u8], w: f32, y: f32, text: String) -> Option<f32> {
         let smaller = if self.lib.settings.shrink_images { shrink(png) } else { None };
         let png = smaller.as_deref().unwrap_or(png);
-        let (iw, ih) = image::load_from_memory(png).map(|i| (i.width(), i.height())).ok()?;
+        let (iw, ih) = crate::io::decode_image(png).map(|i| (i.width(), i.height())).ok()?;
         let cid = self.lib.new_id();
         let dir = self.data_dir.join("bilder");
-        let _ = std::fs::create_dir_all(&dir);
-        let file = format!("bild-{cid}.png");
-        std::fs::write(dir.join(&file), png).ok()?;
+        // Never over an existing picture: a name that is taken gets a number.
+        let file = crate::store::write_new(&dir, &format!("bild-{cid}"), "png", png).ok()?;
         let h = w * ih as f32 / iw.max(1) as f32;
         let needs_ocr = text.trim().is_empty();
         let page = self.cur_page_mut()?;
@@ -66,7 +83,7 @@ impl App {
         }) else {
             return;
         };
-        let Some(img) = crate::store::read_file(&self.data_dir.join("bilder").join(&file), self.keys.values()).and_then(|d| image::load_from_memory(&d).ok()) else {
+        let Some(img) = crate::store::read_file(&self.data_dir.join("bilder").join(&file), self.keys.values()).and_then(|d| crate::io::decode_image(&d).ok()) else {
             self.status = "Das Bild lässt sich nicht lesen".into();
             return;
         };
@@ -86,10 +103,16 @@ impl App {
             _ => return,
         };
         let Some(png) = encode_png(&out) else { return };
-        let new = format!("bild-{}.png", self.lib.new_id());
-        if !self.no_save && std::fs::write(self.data_dir.join("bilder").join(&new), png).is_err() {
-            self.status = "Das Bild ließ sich nicht speichern".into();
-            return;
+        let mut new = format!("bild-{}.png", self.lib.new_id());
+        if !self.no_save {
+            let stem = new.trim_end_matches(".png").to_string();
+            match crate::store::write_new(&self.data_dir.join("bilder"), &stem, "png", &png) {
+                Ok(n) => new = n,
+                Err(_) => {
+                    self.status = "Das Bild ließ sich nicht speichern".into();
+                    return;
+                }
+            }
         }
         let ratio = out.height() as f32 / out.width().max(1) as f32;
         if let Some(c) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|c| c.id == cid)) {
@@ -131,16 +154,22 @@ impl App {
             return;
         };
         let turned = crate::store::read_file(&self.data_dir.join("bilder").join(&file), self.keys.values())
-            .and_then(|d| image::load_from_memory(&d).ok())
+            .and_then(|d| crate::io::decode_image(&d).ok())
             .and_then(|i| encode_png(&i.rotate90()));
         let Some(png) = turned else {
             self.status = "Das Bild lässt sich nicht lesen".into();
             return;
         };
-        let new = format!("bild-{}.png", self.lib.new_id());
-        if !self.no_save && std::fs::write(self.data_dir.join("bilder").join(&new), png).is_err() {
-            self.status = "Das gedrehte Bild ließ sich nicht speichern".into();
-            return;
+        let mut new = format!("bild-{}.png", self.lib.new_id());
+        if !self.no_save {
+            let stem = new.trim_end_matches(".png").to_string();
+            match crate::store::write_new(&self.data_dir.join("bilder"), &stem, "png", &png) {
+                Ok(n) => new = n,
+                Err(_) => {
+                    self.status = "Das gedrehte Bild ließ sich nicht speichern".into();
+                    return;
+                }
+            }
         }
         if let Some(c) = self.cur_page_mut().and_then(|p| p.items.iter_mut().find(|c| c.id == cid)) {
             c.w = h;
@@ -268,7 +297,7 @@ impl App {
         if self.cur_page().is_none() {
             return;
         }
-        let Ok(iw) = image::load_from_memory(png).map(|i| i.width()) else {
+        let Ok(iw) = crate::io::decode_image(png).map(|i| i.width()) else {
             self.status = "Das Bild in der Zwischenablage lässt sich nicht lesen".into();
             return;
         };
@@ -323,7 +352,7 @@ impl App {
         let ext = Path::new(&file).extension().and_then(|e| e.to_str()).unwrap_or("png").to_string();
         if let Some(to) = rfd::FileDialog::new().set_file_name(format!("Bild.{ext}")).save_file() {
             let data = crate::store::read_file(&self.data_dir.join("bilder").join(&file), self.keys.values());
-            self.status = match data.ok_or_else(|| std::io::Error::other("Bild nicht lesbar")).and_then(|d| std::fs::write(&to, d)) {
+            self.status = match data.ok_or_else(|| std::io::Error::other("Bild nicht lesbar")).and_then(|d| crate::store::write_atomic(&to, &d)) {
                 Ok(_) => format!("Gesichert: {}", to.display()),
                 Err(e) => format!("Sichern fehlgeschlagen: {e}"),
             };
@@ -389,7 +418,7 @@ impl App {
         let Some(title) = self.cur_page().map(crate::app::page_title) else { return };
         let name: String = title.chars().filter(|c| !"\\/:*?\"<>|".contains(*c)).collect();
         if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{name}.pdf")).add_filter("PDF", &["pdf"]).save_file() {
-            let done = self.page_pdf().map(|data| std::fs::write(&path, data));
+            let done = self.page_pdf().map(|data| crate::store::write_atomic(&path, &data));
             self.status = match done {
                 Some(Ok(_)) => format!("Exportiert: {}", path.display()),
                 _ => "PDF konnte nicht erstellt werden".into(),
@@ -403,7 +432,7 @@ impl App {
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("druck.pdf");
         match self.page_pdf() {
-            Some(data) if std::fs::write(&path, &data).is_ok() => macos::print_pdf(&path),
+            Some(data) if crate::store::write_atomic(&path, &data).is_ok() => macos::print_pdf(&path),
             _ => self.status = "Die Seite konnte nicht zum Drucken vorbereitet werden".into(),
         }
     }
@@ -480,7 +509,7 @@ const MAX_PIXELS: u32 = 2400;
 
 /// Die verkleinerte Fassung eines zu großen Bildes; `None`, wenn nichts zu tun ist.
 fn shrink(data: &[u8]) -> Option<Vec<u8>> {
-    let img = image::load_from_memory(data).ok()?;
+    let img = crate::io::decode_image(data).ok()?;
     if img.width().max(img.height()) <= MAX_PIXELS {
         return None;
     }
@@ -517,7 +546,7 @@ mod qr_tests {
     #[test]
     fn makes_a_png() {
         let png = super::qr_png("https://example.org/seite").unwrap();
-        let img = image::load_from_memory(&png).unwrap();
+        let img = crate::io::decode_image(&png).unwrap();
         assert!(img.width() > 100 && img.width() == img.height());
     }
 }
