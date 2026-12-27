@@ -185,7 +185,7 @@ impl App {
             return;
         }
         let tx = self.ocr_tx.clone();
-        std::thread::spawn(move || {
+        crate::safety::spawn_guarded(move || {
             let text = macos::ocr(&picture);
             if !text.is_empty() {
                 let _ = tx.send((page, cid, text));
@@ -271,7 +271,7 @@ impl App {
             return;
         }
         let tx = self.ocr_tx.clone();
-        std::thread::spawn(move || {
+        crate::safety::spawn_guarded(move || {
             let refs: Vec<&Stroke> = strokes.iter().collect();
             if let Some((png, _)) = crate::render::strokes_png(&refs) {
                 let _ = tx.send((pid, u64::MAX, macos::ocr(&png).trim().to_string()));

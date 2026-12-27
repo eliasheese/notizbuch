@@ -15,8 +15,8 @@ struct Tex {
 
 impl Tex {
     fn sample(&self, u: f32, v: f32) -> [f32; 4] {
-        let x = (u * self.w as f32 - 0.5).clamp(0.0, (self.w - 1) as f32);
-        let y = (v * self.h as f32 - 0.5).clamp(0.0, (self.h - 1) as f32);
+        let x = crate::model::clampf(u * self.w as f32 - 0.5, 0.0, self.w.saturating_sub(1) as f32);
+        let y = crate::model::clampf(v * self.h as f32 - 0.5, 0.0, self.h.saturating_sub(1) as f32);
         let (x0, y0) = (x as usize, y as usize);
         let (x1, y1) = ((x0 + 1).min(self.w - 1), (y0 + 1).min(self.h - 1));
         let (fx, fy) = (x - x0 as f32, y - y0 as f32);

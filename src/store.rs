@@ -37,8 +37,78 @@ enum Saved {
 pub struct Store {
     saved: HashMap<u64, Saved>,
     index: String,
+    /// What happened while loading that the user should hear about (rescued index, damaged pages).
+    pub notice: Option<String>,
     /// Files already known to be encrypted with the key of this salt.
     checked: HashMap<PathBuf, [u8; 16]>,
+}
+
+/// Title of the stand-in for a page that could not be read.
+pub const BROKEN_TITLE: &str = "Nicht lesbare Seite";
+
+/// Reads `index.json`. If that fails: the copy from before the last write (`index.json.bak`), then the
+/// newest daily backup together with the page files that are still there. The damaged file is kept as
+/// `index-defekt-<zeit>.json`, never overwritten.
+fn read_index(dir: &Path) -> Result<(Index, String, Option<String>), String> {
+    let file = root(dir).join("index.json");
+    let first = std::fs::read_to_string(&file).map_err(|e| e.to_string()).and_then(|t| serde_json::from_str::<Index>(&t).map(|i| (i, t)).map_err(|e| e.to_string()));
+    let err = match first {
+        Ok((i, t)) => return Ok((i, t, None)),
+        Err(e) => e,
+    };
+    let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S");
+    let keep_damaged = || {
+        if let Ok(data) = std::fs::read(&file) {
+            let _ = write_atomic(&root(dir).join(format!("index-defekt-{stamp}.json")), &data);
+        }
+    };
+    // 1. The copy of the last good write.
+    let bak = root(dir).join("index.json.bak");
+    if let Some((i, t)) = std::fs::read_to_string(&bak).ok().and_then(|t| serde_json::from_str::<Index>(&t).ok().map(|i| (i, t))) {
+        keep_damaged();
+        let _ = write_atomic(&file, t.as_bytes());
+        return Ok((i, t, Some("Die Strukturdatei war beschädigt und wurde aus der letzten guten Fassung wiederhergestellt. Die beschädigte liegt als index-defekt-….json daneben.".into())));
+    }
+    // 2. The newest daily backup that can be read, with the pages that are on disk now.
+    let mut backups: Vec<PathBuf> = std::fs::read_dir(dir.join("sicherungen")).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
+    backups.sort();
+    for path in backups.iter().rev() {
+        let Some(lib) = std::fs::read(path).ok().and_then(|d| serde_json::from_slice::<Library>(&d).ok()) else { continue };
+        if lib.notebooks.is_empty() {
+            continue;
+        }
+        let mut pages = std::collections::BTreeMap::new();
+        let seiten = root(dir).join("seiten");
+        let _ = std::fs::create_dir_all(&seiten);
+        for nb in &lib.notebooks {
+            for s in &nb.sections {
+                let mut list = vec![];
+                for p in &s.pages {
+                    // A page file that is still there is newer than the backup.
+                    if !page_file(dir, p.id, false).exists() {
+                        if let Ok(json) = serde_json::to_vec(p) {
+                            let _ = write_atomic(&page_file(dir, p.id, false), &json);
+                        }
+                    }
+                    list.push(PageRef { id: p.id, sealed: false });
+                }
+                for p in &s.sealed {
+                    if !page_file(dir, p.id, true).exists() && !p.data.is_empty() {
+                        let _ = write_atomic(&page_file(dir, p.id, true), &crypto::from_b64(&p.data));
+                    }
+                    list.push(PageRef { id: p.id, sealed: true });
+                }
+                pages.insert(s.id, list);
+            }
+        }
+        let index = Index { version: 1, library: without_pages(&lib), pages };
+        let Ok(text) = serde_json::to_string(&index) else { continue };
+        keep_damaged();
+        let _ = write_atomic(&file, text.as_bytes());
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        return Ok((index, text, Some(format!("Die Strukturdatei war nicht lesbar. Aufbau aus der Sicherung {name}; Seiten, die noch auf der Platte lagen, sind neuer und wurden behalten. Die beschädigte Datei liegt als index-defekt-….json daneben."))));
+    }
+    Err(err)
 }
 
 fn root(dir: &Path) -> PathBuf {
@@ -117,6 +187,7 @@ pub fn open_page(key: &Key, sealed: &Sealed) -> Option<Page> {
     let plain = key.open(&crypto::from_b64(&sealed.data))?;
     let mut page: Page = serde_json::from_slice(&plain).ok()?;
     page.id = sealed.id;
+    page.sanitize();
     Some(page)
 }
 
@@ -144,10 +215,9 @@ impl Store {
         if !exists(dir) {
             return Ok(None);
         }
-        let text = std::fs::read_to_string(root(dir).join("index.json")).map_err(|e| e.to_string())?;
-        let index: Index = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+        let (index, text, notice) = read_index(dir)?;
         let mut lib = index.library;
-        let mut store = Store { index: text, ..Default::default() };
+        let mut store = Store { index: text, notice, ..Default::default() };
         let mut broken = 0;
         for nb in lib.notebooks.iter_mut() {
             for sec in nb.sections.iter_mut() {
@@ -167,12 +237,23 @@ impl Store {
                         }
                     } else {
                         match std::fs::read(&file).ok().and_then(|d| serde_json::from_slice::<Page>(&d).ok()) {
-                            Some(page) => {
+                            Some(mut page) => {
+                                page.sanitize();
+                                // Saved as read (before sanitizing) would rewrite every damaged page at once;
+                                // what was repaired is saved with the next change of that page.
                                 store.saved.insert(r.id, Saved::Plain(page.clone()));
                                 sec.pages.push(page);
                             }
                             None => {
-                                sec.pages.push(Page::new(r.id, "Nicht lesbare Seite"));
+                                // The file stays as it is; a copy goes to `seiten/.defekt/` once.
+                                let aside = root(dir).join("seiten").join(".defekt");
+                                if file.exists() && std::fs::create_dir_all(&aside).is_ok() {
+                                    let to = aside.join(file.file_name().unwrap_or_default());
+                                    if !to.exists() {
+                                        let _ = std::fs::copy(&file, to);
+                                    }
+                                }
+                                sec.pages.push(Page::new(r.id, BROKEN_TITLE));
                                 store.saved.insert(r.id, Saved::Broken);
                                 broken += 1;
                             }
@@ -185,7 +266,13 @@ impl Store {
         Ok(Some((lib, store, broken)))
     }
 
-    /// Writes what changed since the last call.
+    /// Is this page a stand-in for a file that could not be read?
+    pub fn is_broken(&self, id: u64) -> bool {
+        matches!(self.saved.get(&id), Some(Saved::Broken))
+    }
+
+    /// Writes what changed since the last call. A page that fails does not stop the others; the index
+    /// is only replaced when every page it points to is in place.
     pub fn save(&mut self, dir: &Path, lib: &Library, keys: &Keys) -> std::io::Result<()> {
         std::fs::create_dir_all(root(dir).join("seiten"))?;
         let protected = |sid: u64| lib.secmeta.get(&sid).is_some_and(|m| m.lock.is_some());
@@ -208,6 +295,21 @@ impl Store {
 
         let mut refs = std::collections::BTreeMap::new();
         let mut live: HashMap<u64, bool> = HashMap::new();
+        let mut errs: Vec<std::io::Error> = vec![];
+        // Writes one page's files; on a failure the page is noted and the next one is tried.
+        macro_rules! tryp {
+            ($e:expr, $id:expr, $sealed:expr, $list:expr, $live:expr) => {
+                match $e {
+                    Ok(v) => v,
+                    Err(e) => {
+                        errs.push(e.into());
+                        $list.push(PageRef { id: $id, sealed: $sealed });
+                        $live.insert($id, $sealed);
+                        continue;
+                    }
+                }
+            };
+        }
         for nb in &lib.notebooks {
             for sec in &nb.sections {
                 let key = if protected(sec.id) { keys.get(&sec.id) } else { None };
@@ -222,13 +324,15 @@ impl Store {
                         Some(key) => {
                             let same = matches!(self.saved.get(&page.id), Some(Saved::Sealed(_, Some((salt, p)))) if *salt == key.salt && p == page);
                             if !same {
+                                let mut moved: std::io::Result<()> = Ok(());
                                 for (folder, name) in files(page) {
                                     if !open_files.contains(&(folder, name)) {
-                                        self.encrypt_file(&dir.join(folder).join(name), key, keys)?;
+                                        moved = moved.and_then(|_| self.encrypt_file(&dir.join(folder).join(name), key, keys));
                                     }
                                 }
-                                let data = key.seal(&serde_json::to_vec(page)?);
-                                write_atomic(&page_file(dir, page.id, true), &data)?;
+                                tryp!(moved, page.id, true, list, live);
+                                let data = key.seal(&tryp!(serde_json::to_vec(page), page.id, true, list, live));
+                                tryp!(write_atomic(&page_file(dir, page.id, true), &data), page.id, true, list, live);
                                 self.saved.insert(page.id, Saved::Sealed(data, Some((key.salt, page.clone()))));
                             }
                             list.push(PageRef { id: page.id, sealed: true });
@@ -237,10 +341,13 @@ impl Store {
                         None => {
                             let same = matches!(self.saved.get(&page.id), Some(Saved::Plain(p)) if p == page);
                             if !same {
+                                let mut moved: std::io::Result<()> = Ok(());
                                 for (folder, name) in files(page) {
-                                    self.decrypt_file(&dir.join(folder).join(name), keys)?;
+                                    moved = moved.and_then(|_| self.decrypt_file(&dir.join(folder).join(name), keys));
                                 }
-                                write_atomic(&page_file(dir, page.id, false), &serde_json::to_vec(page)?)?;
+                                tryp!(moved, page.id, false, list, live);
+                                let json = tryp!(serde_json::to_vec(page), page.id, false, list, live);
+                                tryp!(write_atomic(&page_file(dir, page.id, false), &json), page.id, false, list, live);
                                 self.saved.insert(page.id, Saved::Plain(page.clone()));
                             }
                             list.push(PageRef { id: page.id, sealed: false });
@@ -252,7 +359,7 @@ impl Store {
                     if !s.data.is_empty() {
                         let data = crypto::from_b64(&s.data);
                         if !matches!(self.saved.get(&s.id), Some(Saved::Sealed(d, _)) if *d == data) {
-                            write_atomic(&page_file(dir, s.id, true), &data)?;
+                            tryp!(write_atomic(&page_file(dir, s.id, true), &data), s.id, true, list, live);
                             self.saved.insert(s.id, Saved::Sealed(data, None));
                         }
                     }
@@ -263,8 +370,17 @@ impl Store {
             }
         }
 
+        if !errs.is_empty() {
+            // Nothing is deleted and the old index stays: it only points to files that exist.
+            let first = errs.remove(0);
+            return Err(std::io::Error::new(first.kind(), format!("{} Seite(n) nicht geschrieben: {first}", errs.len() + 1)));
+        }
         let index = serde_json::to_string(&Index { version: 1, library: without_pages(lib), pages: refs })?;
         if index != self.index {
+            // The last good index stays next to the new one.
+            if !self.index.is_empty() {
+                let _ = write_atomic(&root(dir).join("index.json.bak"), self.index.as_bytes());
+            }
             write_atomic(&root(dir).join("index.json"), index.as_bytes())?;
             self.index = index;
         }

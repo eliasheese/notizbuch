@@ -377,6 +377,9 @@ pub struct App {
     pub viewer: Option<String>,
     /// Das letzte Speichern ist fehlgeschlagen.
     pub save_failed: bool,
+    /// Seit wann (hh:mm) und wie oft hintereinander das Speichern scheitert.
+    pub save_failed_since: Option<String>,
+    pub save_fail_count: u32,
     pub window: crate::winstate::Keeper,
     pub window_placed: bool,
     /// Laufende Sprachausgabe.
@@ -655,6 +658,8 @@ impl App {
             show_archived: false,
             viewer: None,
             save_failed: false,
+            save_failed_since: None,
+            save_fail_count: 0,
             window: Default::default(),
             window_placed: false,
             speech: None,
@@ -706,13 +711,26 @@ impl App {
             app.go_page_id(id);
             app.status = "Seitenfenster: nur zum Ansehen, Änderungen werden nicht gespeichert".into();
         }
-        if window_page.is_none() && app.lib.settings.reopen_last {
-            let last = app.lib.settings.last_page;
-            app.go_page_id(last);
+        // Absturzschleife brechen: blieb die Marke vom letzten Start liegen, brach der Start beim Öffnen
+        // einer Seite ab; dann wird keine Seite automatisch geöffnet.
+        let marker = app.data_dir.join("start-seite");
+        let crashed_last = !app.no_save && marker.exists();
+        if crashed_last {
+            let _ = std::fs::remove_file(&marker);
+            app.status = "Der letzte Start endete beim Öffnen einer Seite. Es wurde keine Seite automatisch geöffnet.".into();
         }
-        // Eine gelöschte oder gesperrte Startseite wird einfach übergangen.
-        if let Some(start) = app.lib.settings.start_page.filter(|_| window_page.is_none()) {
-            app.go_page_id(start);
+        if window_page.is_none() && !crashed_last {
+            if !app.no_save && !app.read_only {
+                let _ = std::fs::write(&marker, b"1");
+            }
+            if app.lib.settings.reopen_last {
+                let last = app.lib.settings.last_page;
+                app.go_page_id(last);
+            }
+            // Eine gelöschte oder gesperrte Startseite wird einfach übergangen.
+            if let Some(start) = app.lib.settings.start_page {
+                app.go_page_id(start);
+            }
         }
         crate::macos::set_app_icon(include_bytes!("../assets/icon.png"));
         // First start: the guide opens once.
@@ -2009,6 +2027,17 @@ impl App {
         self.save_failed = saved.is_err();
         if let Err(e) = saved {
             self.status = format!("Speichern fehlgeschlagen: {e}");
+            self.save_fail_count += 1;
+            if self.save_failed_since.is_none() {
+                self.save_failed_since = Some(chrono::Local::now().format("%H:%M").to_string());
+            }
+            // After three failures a copy goes to a place that is not the data folder.
+            if self.save_fail_count == 3 {
+                self.rescue_elsewhere();
+            }
+        } else {
+            self.save_fail_count = 0;
+            self.save_failed_since = None;
         }
         self.save_versions();
     }
@@ -2319,11 +2348,15 @@ fn open_library(dir: &std::path::Path) -> (Library, crate::store::Store, bool, O
                 if !lib.settings.git_notebooks.is_empty() {
                     // Beim Start festhalten, was das letzte Mal übrig blieb; Fehler zeigt „Jetzt festhalten“.
                     let (dir, lib) = (dir.to_path_buf(), lib.clone());
-                    std::thread::spawn(move || {
+                    crate::safety::spawn_guarded(move || {
                         crate::gitsync::commit_all(&dir, &lib, &Default::default(), &format!("Stand vom {}", chrono::Local::now().format("%d.%m.%Y %H:%M")));
                     });
                 }
-                let note = (broken > 0).then(|| format!("{broken} Seite(n) ließen sich nicht lesen; die Dateien bleiben unangetastet."));
+                let broken_note = (broken > 0).then(|| format!("{broken} Seite(n) ließen sich nicht lesen; die Dateien bleiben unangetastet (Kopie in seiten/.defekt)."));
+                let note = match (st.notice.clone(), broken_note) {
+                    (Some(a), Some(b)) => Some(format!("{a} {b}")),
+                    (a, b) => a.or(b),
+                };
                 (lib, st, false, note)
             }
             _ => (Library::sample(), Store::default(), true, Some("Die Bibliothek ist nicht lesbar. Es wird nichts gespeichert.".into())),
@@ -2470,6 +2503,10 @@ impl App {
         }
         let now = ctx.input(|i| i.time);
         self.frame += 1;
+        if self.frame == 60 {
+            // The first seconds drew fine: the start is not stuck on its page.
+            let _ = std::fs::remove_file(self.data_dir.join("start-seite"));
+        }
         // Pictures are loaded again when a page needs them; browsing through many pages must not pile them up.
         if self.textures.len() > 80 {
             self.textures.clear();
@@ -2815,6 +2852,23 @@ impl App {
             self.window.track(ctx, &self.data_dir, self.zoom, self.nav_hidden, closing);
         }
         crate::ink::viewer(self, ctx);
+        if closing && self.save_failed && !self.no_save && !self.read_only {
+            // Quitting now would lose what could not be written: a copy first, then ask.
+            let copy = self.rescue_elsewhere();
+            let leave = rfd::MessageDialog::new()
+                .set_title("Nicht gespeichert")
+                .set_description(format!(
+                    "Das Speichern ist seit {} fehlgeschlagen. Der Stand liegt als Kopie in {}. Trotzdem beenden?",
+                    self.save_failed_since.clone().unwrap_or_default(),
+                    copy.map(|p| p.display().to_string()).unwrap_or_else(|| "(Kopie ebenfalls fehlgeschlagen)".into())
+                ))
+                .set_buttons(rfd::MessageButtons::OkCancel)
+                .show();
+            if !matches!(leave, rfd::MessageDialogResult::Ok) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                return;
+            }
+        }
         if closing {
             self.stop_speech();
             crate::macos::stop_playing();

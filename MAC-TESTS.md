@@ -2,6 +2,7 @@
 
 (Alles bisher Gemergte ist am Mac bestätigt. Neue Punkte kommen hier mit der Nummer des Pull Requests dazu.)
 
+- [ ] Stabilität Paket 2 (an einer Datenkopie): `bibliothek/index.json` mit Texteditor abschneiden, App starten: Meldung „aus der letzten guten Fassung wiederhergestellt“, alle Notizen da, `index-defekt-….json` liegt daneben. Eine Seitendatei kaputt machen: Seite zeigt Hinweis mit Knopf „Rohtext als neue Seite öffnen“, Kopie liegt in `seiten/.defekt/`. Den Ordner `bibliothek/seiten` schreibgeschützt machen (`chmod -w`), tippen: unten „Nicht gespeichert“, ⌘Q fragt nach; danach wieder freigeben, es speichert wieder. Menüleiste, Rechtsklick-Menüs und Drucken einmal benutzen (Rückrufe sind jetzt abgesichert).
 - [ ] Stabilität Paket 1: Geschützten Abschnitt mit Bild und Anhang gleichen Namens öffnen, Bild und Anhang per „Öffnen/Teilen“ ansehen (kopiert nach `.offen/bilder` bzw. `.offen/dateien`). Markdown-Datei mit Bild daneben importieren (Bild kommt), mit `![](../x.png)` (wird übersprungen, Hinweis „nicht gefunden"). Ein sehr großes Foto (über 100 Megapixel) einfügen: Meldung statt Hänger. Seite als PDF/Markdown exportieren und eine vorhandene Datei überschreiben: klappt.
 - [ ] Version 1.0.0: Info › „Über Notizbuch“ zeigt 1.0.0; die App hat jetzt die Kennung `de.notizbuch.app` (statt `de.example.notizbuch`): Mikrofon-Zugriff beim ersten Aufnehmen neu erlauben, Fensterlage und Einstellungen bleiben (liegen im Datenordner).
 

@@ -338,7 +338,11 @@ mod imp {
         unsafe { Retained::autorelease_return(build(&items, "")) }
     }
 
-    extern "C" fn open_urls(_this: *mut AnyObject, _cmd: Sel, _app: *mut AnyObject, urls: *mut AnyObject) {
+    extern "C" fn open_urls(this: *mut AnyObject, cmd: Sel, app: *mut AnyObject, urls: *mut AnyObject) {
+        crate::safety::guard(|| open_urls_inner(this, cmd, app, urls));
+    }
+
+    fn open_urls_inner(_this: *mut AnyObject, _cmd: Sel, _app: *mut AnyObject, urls: *mut AnyObject) {
         unsafe {
             if urls.is_null() {
                 return;
@@ -398,6 +402,23 @@ mod imp {
         unsafe impl Target {
             #[method(menuAction:)]
             fn menu_action(&self, sender: &AnyObject) {
+                crate::safety::guard(|| self.menu_action_inner(sender));
+            }
+
+            #[method(showPopup:)]
+            fn show_popup(&self, arg: *const AnyObject) {
+                crate::safety::guard(|| self.show_popup_inner(arg));
+            }
+
+            #[method(runPrint:)]
+            fn run_print(&self, arg: *const AnyObject) {
+                crate::safety::guard(|| self.run_print_inner(arg));
+            }
+        }
+    );
+
+    impl Target {
+        fn menu_action_inner(&self, sender: &AnyObject) {
                 let tag: isize = unsafe { msg_send![sender, tag] };
                 let cmd = crate::safety::lock_ok(&TAGS).get(tag as usize).cloned();
                 if let Some(c) = cmd {
@@ -414,10 +435,9 @@ mod imp {
                     }
                     push(c);
                 }
-            }
+        }
 
-            #[method(showPopup:)]
-            fn show_popup(&self, _arg: *const AnyObject) {
+        fn show_popup_inner(&self, _arg: *const AnyObject) {
                 let spec = crate::safety::lock_ok(&POPUP).take();
                 if let Some(spec) = spec {
                     unsafe {
@@ -427,17 +447,15 @@ mod imp {
                         let _: bool = msg_send![&menu, popUpMenuPositioningItem: nil, atLocation: loc, inView: nil];
                     }
                 }
-            }
+        }
 
-            #[method(runPrint:)]
-            fn run_print(&self, _arg: *const AnyObject) {
+        fn run_print_inner(&self, _arg: *const AnyObject) {
                 let path = crate::safety::lock_ok(&PRINT).take();
                 if let Some(p) = path {
                     unsafe { print_now(&p) }
                 }
-            }
         }
-    );
+    }
 
     fn target() -> &'static Target {
         static T: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
