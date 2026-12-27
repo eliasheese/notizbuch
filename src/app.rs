@@ -2116,6 +2116,10 @@ impl App {
             self.backup_day = day;
             let copy = crate::store::sealed_copy(&self.lib, &self.keys);
             crate::extras::daily_backup(&self.data_dir, &copy, self.lib.settings.backup_days);
+            let dir = self.data_dir.clone();
+            crate::safety::spawn_guarded(move || {
+                crate::bulk::weekly_zip(&dir, &copy);
+            });
         }
         let saved = self.store.save(&self.data_dir, &self.lib, &self.keys);
         let conflicts = self.store.take_conflicts();
@@ -2443,6 +2447,12 @@ fn open_library(dir: &std::path::Path) -> (Library, crate::store::Store, bool, O
         return match Store::load(dir) {
             Ok(Some((lib, st, broken))) => {
                 crate::extras::daily_backup(dir, &lib, days(&lib));
+                {
+                    let (dir, lib) = (dir.to_path_buf(), lib.clone());
+                    crate::safety::spawn_guarded(move || {
+                        crate::bulk::weekly_zip(&dir, &lib);
+                    });
+                }
                 if !lib.settings.git_notebooks.is_empty() {
                     // Beim Start festhalten, was das letzte Mal übrig blieb; Fehler zeigt „Jetzt festhalten“.
                     let (dir, lib) = (dir.to_path_buf(), lib.clone());

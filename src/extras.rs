@@ -531,21 +531,44 @@ pub fn size_text(n: u64) -> String {
 
 /// Writes the whole library as it was at the start of the day into `sicherungen`.
 pub fn daily_backup(dir: &Path, lib: &crate::model::Library, keep: u32) {
-    dated_backup(&dir.join("sicherungen"), lib, keep);
+    let newest = newest_page_change(dir);
+    dated_backup(&dir.join("sicherungen"), lib, keep, newest);
     if let Some(second) = &lib.settings.backup_dir {
         // Nur in einen vorhandenen Ordner: ein abgezogenes Laufwerk wird nicht nachgebaut.
         let second = Path::new(second);
         if second.is_dir() {
-            dated_backup(second, lib, keep);
+            dated_backup(second, lib, keep, newest);
         }
     }
 }
 
-/// Eine Sicherung je Tag in `out`.
-fn dated_backup(out: &Path, lib: &crate::model::Library, keep: u32) {
+/// The newest change time among the page files and the index.
+fn newest_page_change(dir: &Path) -> Option<std::time::SystemTime> {
+    let root = dir.join("bibliothek");
+    std::fs::read_dir(root.join("seiten"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| e.metadata().ok()?.modified().ok())
+        .chain(std::fs::metadata(root.join("index.json")).and_then(|m| m.modified()).ok())
+        .max()
+}
+
+/// Eine Sicherung je Tag in `out`. Hat sich die Bibliothek nach der heutigen Sicherung noch lange
+/// geändert (mehr als 6 Stunden später, etwa bei einer App, die tagelang läuft), kommt eine zweite,
+/// `<Tag>-spaeter.json`, die bei jedem solchen Anlass ersetzt wird.
+fn dated_backup(out: &Path, lib: &crate::model::Library, keep: u32, newest: Option<std::time::SystemTime>) {
     let _ = std::fs::create_dir_all(out);
     let today = out.join(format!("{}.json", chrono::Local::now().format("%Y-%m-%d")));
     if today.exists() {
+        let made = std::fs::metadata(&today).and_then(|m| m.modified()).ok();
+        let stale = matches!((made, newest), (Some(m), Some(n)) if n > m + std::time::Duration::from_secs(6 * 3600));
+        if stale {
+            let later = out.join(format!("{}-spaeter.json", chrono::Local::now().format("%Y-%m-%d")));
+            if let Ok(json) = serde_json::to_vec(lib) {
+                crate::safety::note_err(crate::store::write_atomic(&later, &json), "Zweite Tagessicherung schreiben");
+            }
+        }
         return;
     }
     let Ok(json) = serde_json::to_vec(lib) else { return };
@@ -568,6 +591,9 @@ fn dated_backup(out: &Path, lib: &crate::model::Library, keep: u32) {
     days.sort();
     for old in days.iter().take(days.len().saturating_sub(keep.max(1) as usize)) {
         crate::safety::note_err(std::fs::remove_file(old), "Alte Sicherung entfernen");
+        if let Some(stem) = old.file_stem().and_then(|s| s.to_str()) {
+            let _ = std::fs::remove_file(out.join(format!("{stem}-spaeter.json")));
+        }
     }
 }
 
