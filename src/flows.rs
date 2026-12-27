@@ -365,3 +365,119 @@ fn backup_restores_only_chosen_sections() {
     assert_eq!(added.sections.len(), 1);
     assert_eq!(added.sections[0].name, name);
 }
+
+// ---------------------------------------------------------------- Zufallsfolgen
+
+/// Kleiner Zufallsgenerator mit festem Anfangswert: dieselbe Folge bei jedem Lauf.
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() % n.max(1) as u64) as usize
+    }
+}
+
+fn crypto_works() -> bool {
+    let k = crate::crypto::Key::derive("a", [1; 16]);
+    k.try_seal(b"x").and_then(|s| k.open(&s)).is_some_and(|p| p == b"x")
+}
+
+/// Was nach jedem Schritt gelten muss.
+fn check_invariants(app: &App, dir: &Path, step: usize, log: &[String]) {
+    let ctx = || format!("nach Schritt {step}: {}", log.join(" | "));
+    let mut ids = std::collections::HashSet::new();
+    for s in app.lib.notebooks.iter().flat_map(|n| &n.sections) {
+        for p in &s.pages {
+            assert!(ids.insert(p.id), "doppelte Seitennummer {} ({})", p.id, ctx());
+        }
+        for sl in &s.sealed {
+            assert!(ids.insert(sl.id), "doppelte Nummer (verschlossen) {} ({})", sl.id, ctx());
+        }
+        if app.is_locked(s.id) {
+            assert!(s.pages.is_empty(), "lesbare Seiten in gesperrtem Abschnitt ({})", ctx());
+        }
+    }
+    // Was in einem geschützten Abschnitt liegt, steht nirgends lesbar auf der Platte.
+    let mut secret = vec![];
+    for s in app.lib.notebooks.iter().flat_map(|n| &n.sections).filter(|s| app.protected(s.id)) {
+        secret.extend(s.pages.iter().map(|p| p.title.clone()));
+    }
+    for title in secret.iter().filter(|t| t.starts_with("ZUFALL-")) {
+        assert!(!on_disk(dir, title), "{title} liegt lesbar auf der Platte ({})", ctx());
+    }
+}
+
+fn random_run(seed: u64, steps: usize, with_crypto: bool) {
+    let (mut app, dir) = start(&format!("zufall{seed}"));
+    let mut rng = Rng(seed);
+    let mut log: Vec<String> = vec![];
+    let mut counter = 0;
+    for step in 0..steps {
+        let sections = app.lib.notebooks[0].sections.len();
+        let s = rng.below(sections);
+        let sid = app.lib.notebooks[0].sections[s].id;
+        let locked = app.is_locked(sid);
+        let op = rng.below(if with_crypto { 10 } else { 6 });
+        match op {
+            0 | 1 if !locked => {
+                counter += 1;
+                app.go(0, s, 0);
+                app.add_page(0, &format!("ZUFALL-{seed}-{counter}"));
+                log.push(format!("neu in {s}"));
+            }
+            2 if !locked && !app.lib.notebooks[0].sections[s].pages.is_empty() => {
+                let p = rng.below(app.lib.notebooks[0].sections[s].pages.len());
+                app.delete_page(0, s, p);
+                log.push(format!("löschen {s}/{p}"));
+            }
+            3 if !app.lib.trash.is_empty() => {
+                let i = rng.below(app.lib.trash.len());
+                app.restore(i);
+                log.push(format!("zurückholen {i}"));
+            }
+            4 if !locked && !app.lib.notebooks[0].sections[s].pages.is_empty() => {
+                let p = rng.below(app.lib.notebooks[0].sections[s].pages.len());
+                let to = rng.below(sections);
+                if app.move_page((0, s, p), (0, to)) {
+                    log.push(format!("verschieben {s}/{p} -> {to}"));
+                }
+            }
+            5 => {
+                save(&mut app);
+                let back = reload(&dir.0);
+                let count = |l: &Library| l.notebooks.iter().flat_map(|n| &n.sections).map(|s| s.pages.len() + s.sealed.len()).sum::<usize>();
+                assert_eq!(count(&back), count(&app.lib), "Seitenzahl nach Neuladen ({})", log.join(" | "));
+                log.push("speichern+laden".into());
+            }
+            6 | 7 if !locked && !app.protected(sid) => {
+                app.set_password(sid, "pw");
+                log.push(format!("schützen {s}"));
+            }
+            8 if !locked && app.protected(sid) => {
+                app.lock_section(sid);
+                log.push(format!("sperren {s}"));
+            }
+            9 if locked => {
+                assert!(app.unlock(sid, "pw"), "Entsperren schlug fehl ({})", log.join(" | "));
+                log.push(format!("entsperren {s}"));
+            }
+            _ => {}
+        }
+        save(&mut app);
+        check_invariants(&app, &dir.0, step, &log);
+    }
+}
+
+#[test]
+fn random_sequences_keep_the_library_consistent() {
+    let crypto = crypto_works();
+    for seed in [1u64, 7, 42, 2026] {
+        random_run(seed, 60, crypto);
+    }
+}
