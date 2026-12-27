@@ -73,7 +73,7 @@ impl Keeper {
         }
         self.at = now;
         if let Ok(text) = serde_json::to_vec(&self.state) {
-            if std::fs::write(dir.join("fenster.json"), text).is_ok() {
+            if crate::store::write_atomic(&dir.join("fenster.json"), &text).is_ok() {
                 self.written = self.state;
             }
         }

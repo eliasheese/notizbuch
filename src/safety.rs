@@ -8,6 +8,12 @@ use std::path::Path;
 
 /// Hält bei einem Absturz fest, wo er passiert ist. Die Meldung selbst bleibt weg: sie kann Text
 /// aus den Notizen enthalten, auch aus geschützten.
+/// Locks a mutex even if a panic poisoned it: the data is still usable, and a second panic would only
+/// bring the whole app down.
+pub fn lock_ok<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 pub fn log_panics(dir: std::path::PathBuf) {
     let before = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {

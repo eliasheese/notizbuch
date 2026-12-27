@@ -101,7 +101,7 @@ mod imp {
 
     /// Files and `notizbuch://` links that were handed to the app from outside (Finder, Dock, other programs).
     pub fn take_opened() -> Vec<String> {
-        std::mem::take(&mut *OPENED.lock().unwrap())
+        std::mem::take(&mut *crate::safety::lock_ok(&OPENED))
     }
 
     /// Entries of the Dock menu below the fixed ones: (title, command).
@@ -122,7 +122,7 @@ mod imp {
             MItem::Sep,
             front("Suchen", Cmd::Pane(0)),
         ];
-        let recent = STATUS_RECENT.lock().unwrap().clone();
+        let recent = crate::safety::lock_ok(&STATUS_RECENT).clone();
         if !recent.is_empty() {
             items.push(MItem::Sep);
             items.push(MItem::Label("Zuletzt bearbeitet".into()));
@@ -135,12 +135,12 @@ mod imp {
 
     /// The last pages for the menu-bar icon's menu; the menu is rebuilt when they changed.
     pub fn set_status_recent(items: Vec<(String, Cmd)>) {
-        let changed = *STATUS_RECENT.lock().unwrap() != items;
+        let changed = *crate::safety::lock_ok(&STATUS_RECENT) != items;
         if !changed {
             return;
         }
-        *STATUS_RECENT.lock().unwrap() = items;
-        let cur = *STATUS.lock().unwrap();
+        *crate::safety::lock_ok(&STATUS_RECENT) = items;
+        let cur = *crate::safety::lock_ok(&STATUS);
         if cur != 0 {
             unsafe {
                 let menu = build(&status_items(), "");
@@ -177,7 +177,7 @@ mod imp {
             let flipped: bool = msg_send![content, isFlipped];
             let y = if flipped { rect[1] as f64 } else { bounds.size.height - rect[1] as f64 - rect[3] as f64 };
             let frame = NSRect::new(NSPoint::new(rect[0] as f64, y), NSSize::new(rect[2].max(10.0) as f64, rect[3].max(10.0) as f64));
-            let mut webs = WEBS.lock().unwrap();
+            let mut webs = crate::safety::lock_ok(&WEBS);
             let key = format!("{url}\u{1}{nav}");
             let view = match webs.iter().find(|w| w.0 == id && w.2 == key) {
                 Some(w) => w.1 as *mut AnyObject,
@@ -234,13 +234,13 @@ mod imp {
             };
             let _: () = msg_send![view, setFrame: frame];
             let _: () = msg_send![view, setHidden: false];
-            WEBS_SEEN.lock().unwrap().push(id);
+            crate::safety::lock_ok(&WEBS_SEEN).push(id);
         }
     }
 
     /// Back (0), forward (1) or reload (2) in the web view of a note.
     pub fn web_do(id: u64, op: u8) {
-        let webs = WEBS.lock().unwrap();
+        let webs = crate::safety::lock_ok(&WEBS);
         if let Some(w) = webs.iter().find(|w| w.0 == id) {
             let v = w.1 as *mut AnyObject;
             unsafe {
@@ -261,8 +261,8 @@ mod imp {
 
     /// Hides the web views that no note asked for in this frame (scrolled away, other page).
     pub fn web_end_frame() {
-        let mut seen = WEBS_SEEN.lock().unwrap();
-        let webs = WEBS.lock().unwrap();
+        let mut seen = crate::safety::lock_ok(&WEBS_SEEN);
+        let webs = crate::safety::lock_ok(&WEBS);
         for (id, v, _) in webs.iter() {
             if !seen.contains(id) {
                 unsafe {
@@ -286,7 +286,7 @@ mod imp {
 
     /// Shows or removes the icon in the menu bar with “Neue Notiz” and “Notizbuch öffnen”.
     pub fn set_status_item(on: bool) {
-        let mut cur = STATUS.lock().unwrap();
+        let mut cur = crate::safety::lock_ok(&STATUS);
         unsafe {
             let bar: *mut AnyObject = msg_send![class!(NSStatusBar), systemStatusBar];
             if on && *cur == 0 {
@@ -324,12 +324,12 @@ mod imp {
     }
 
     pub fn set_dock_items(items: Vec<(String, Cmd)>) {
-        *DOCK.lock().unwrap() = items;
+        *crate::safety::lock_ok(&DOCK) = items;
     }
 
     extern "C" fn dock_menu(_this: *mut AnyObject, _cmd: Sel, _app: *mut AnyObject) -> *mut AnyObject {
         let mut items = vec![MItem::Item { title: "Neue Seite".into(), cmd: Cmd::NewPage, key: "", mods: 0, checked: false }];
-        let recent = DOCK.lock().unwrap().clone();
+        let recent = crate::safety::lock_ok(&DOCK).clone();
         if !recent.is_empty() {
             items.push(MItem::Sep);
             items.push(MItem::Label("Zuletzt bearbeitet".into()));
@@ -349,11 +349,11 @@ mod imp {
                 let is_file: bool = msg_send![url, isFileURL];
                 let s: Option<Retained<NSString>> = if is_file { msg_send_id![url, path] } else { msg_send_id![url, absoluteString] };
                 if let Some(s) = s {
-                    OPENED.lock().unwrap().push(s.to_string());
+                    crate::safety::lock_ok(&OPENED).push(s.to_string());
                 }
             }
         }
-        if let Some(ctx) = WAKE.lock().unwrap().as_ref() {
+        if let Some(ctx) = crate::safety::lock_ok(&WAKE).as_ref() {
             ctx.request_repaint();
         }
     }
@@ -374,14 +374,14 @@ mod imp {
     }
 
     fn push(c: Cmd) {
-        QUEUE.lock().unwrap().push(c);
-        if let Some(ctx) = WAKE.lock().unwrap().as_ref() {
+        crate::safety::lock_ok(&QUEUE).push(c);
+        if let Some(ctx) = crate::safety::lock_ok(&WAKE).as_ref() {
             ctx.request_repaint();
         }
     }
 
     pub fn take_commands() -> Vec<Cmd> {
-        std::mem::take(&mut *QUEUE.lock().unwrap())
+        std::mem::take(&mut *crate::safety::lock_ok(&QUEUE))
     }
 
     declare_class!(
@@ -399,7 +399,7 @@ mod imp {
             #[method(menuAction:)]
             fn menu_action(&self, sender: &AnyObject) {
                 let tag: isize = unsafe { msg_send![sender, tag] };
-                let cmd = TAGS.lock().unwrap().get(tag as usize).cloned();
+                let cmd = crate::safety::lock_ok(&TAGS).get(tag as usize).cloned();
                 if let Some(c) = cmd {
                     // In a file panel the editing commands belong to the panel, not the page.
                     if let Some(s) = c.native_selector() {
@@ -418,7 +418,7 @@ mod imp {
 
             #[method(showPopup:)]
             fn show_popup(&self, _arg: *const AnyObject) {
-                let spec = POPUP.lock().unwrap().take();
+                let spec = crate::safety::lock_ok(&POPUP).take();
                 if let Some(spec) = spec {
                     unsafe {
                         let menu = build(&spec, "");
@@ -431,7 +431,7 @@ mod imp {
 
             #[method(runPrint:)]
             fn run_print(&self, _arg: *const AnyObject) {
-                let path = PRINT.lock().unwrap().take();
+                let path = crate::safety::lock_ok(&PRINT).take();
                 if let Some(p) = path {
                     unsafe { print_now(&p) }
                 }
@@ -511,7 +511,7 @@ mod imp {
                 }
                 MItem::Item { title, cmd, key, mods, checked } => {
                     let tag = {
-                        let mut t = TAGS.lock().unwrap();
+                        let mut t = crate::safety::lock_ok(&TAGS);
                         match t.iter().position(|c| c == cmd) {
                             Some(i) => i,
                             None => {
@@ -549,14 +549,14 @@ mod imp {
 
     /// Shows a native context menu at the pointer, after the current frame.
     pub fn popup(items: Vec<MItem>) {
-        *POPUP.lock().unwrap() = Some(items);
+        *crate::safety::lock_ok(&POPUP) = Some(items);
         later(sel!(showPopup:));
     }
 
     /// Replaces the menu bar. `menus` are (title, entries); the application menu is added here.
     pub fn draw_popup(_: &egui::Context) {}
     pub fn set_menu_bar(ctx: &egui::Context, app_menu: Vec<MItem>, menus: Vec<(&str, Vec<MItem>)>) {
-        *WAKE.lock().unwrap() = Some(ctx.clone());
+        *crate::safety::lock_ok(&WAKE) = Some(ctx.clone());
         unsafe {
             let app = shared_app();
             let bar = new_menu("");
@@ -668,7 +668,7 @@ mod imp {
             let tiff: Option<Retained<AnyObject>> = msg_send_id![&img, TIFFRepresentation];
             let rep: Option<Retained<AnyObject>> = msg_send_id![class!(NSBitmapImageRep), imageRepWithData: &*tiff?];
             let png = { let rep = rep?; png_of_rep(&rep)? };
-            let rgba = image::load_from_memory(&png).ok()?.to_rgba8();
+            let rgba = crate::io::decode_image(&png).ok()?.to_rgba8();
             let pixels = rgba.pixels().map(|p| egui::Color32::from_white_alpha(p.0[3])).collect();
             Some(egui::ColorImage { size: [rgba.width() as usize, rgba.height() as usize], pixels })
         }
@@ -791,7 +791,7 @@ mod imp {
 
     /// Opens the print panel for a PDF file.
     pub fn print_pdf(path: &Path) {
-        *PRINT.lock().unwrap() = Some(path.to_path_buf());
+        *crate::safety::lock_ok(&PRINT) = Some(path.to_path_buf());
         later(sel!(runPrint:));
     }
 
@@ -921,7 +921,7 @@ mod imp {
 
     /// Position and length in seconds of the file that is playing.
     pub fn play_pos(path: &Path) -> Option<(f64, f64)> {
-        let g = PLAYER.lock().unwrap();
+        let g = crate::safety::lock_ok(&PLAYER);
         let (p, name) = g.as_ref()?;
         if *name != path.to_string_lossy() {
             return None;
@@ -939,7 +939,7 @@ mod imp {
     }
 
     pub fn play_seek(t: f64) {
-        if let Some((p, _)) = PLAYER.lock().unwrap().as_ref() {
+        if let Some((p, _)) = crate::safety::lock_ok(&PLAYER).as_ref() {
             unsafe {
                 let _: () = msg_send![*p as *const AnyObject, setCurrentTime: t];
             }
@@ -948,8 +948,8 @@ mod imp {
 
     /// Playback speed, kept for the next recording as well.
     pub fn play_rate(r: f32) {
-        *RATE.lock().unwrap() = r;
-        if let Some((p, _)) = PLAYER.lock().unwrap().as_ref() {
+        *crate::safety::lock_ok(&RATE) = r;
+        if let Some((p, _)) = crate::safety::lock_ok(&PLAYER).as_ref() {
             unsafe {
                 let _: () = msg_send![*p as *const AnyObject, setRate: r];
             }
@@ -957,7 +957,7 @@ mod imp {
     }
 
     pub fn rate() -> f32 {
-        *RATE.lock().unwrap()
+        *crate::safety::lock_ok(&RATE)
     }
 
     pub fn record_start(path: &Path) -> bool {
@@ -979,14 +979,14 @@ mod imp {
             let Some(rec) = rec else { return false };
             let ok: bool = msg_send![&rec, record];
             if ok {
-                *RECORDER.lock().unwrap() = Some(Retained::into_raw(rec) as usize);
+                *crate::safety::lock_ok(&RECORDER) = Some(Retained::into_raw(rec) as usize);
             }
             ok
         }
     }
 
     pub fn record_stop() {
-        if let Some(p) = RECORDER.lock().unwrap().take() {
+        if let Some(p) = crate::safety::lock_ok(&RECORDER).take() {
             unsafe {
                 if let Some(rec) = Retained::from_raw(p as *mut AnyObject) {
                     let _: () = msg_send![&rec, stop];
@@ -998,7 +998,7 @@ mod imp {
     /// Starts playing a file, or stops it if it is the one playing.
     pub fn play_toggle(path: &Path) {
         let key = path.to_string_lossy().into_owned();
-        let old = PLAYER.lock().unwrap().take();
+        let old = crate::safety::lock_ok(&PLAYER).take();
         if let Some((p, name)) = old {
             unsafe {
                 if let Some(pl) = Retained::from_raw(p as *mut AnyObject) {
@@ -1017,15 +1017,15 @@ mod imp {
             let pl: Option<Retained<AnyObject>> = msg_send_id![a, initWithContentsOfURL: &*url, error: &mut err as *mut *const AnyObject];
             if let Some(pl) = pl {
                 let _: () = msg_send![&pl, setEnableRate: true];
-                let _: () = msg_send![&pl, setRate: *RATE.lock().unwrap()];
+                let _: () = msg_send![&pl, setRate: *crate::safety::lock_ok(&RATE)];
                 let _: bool = msg_send![&pl, play];
-                *PLAYER.lock().unwrap() = Some((Retained::into_raw(pl) as usize, key));
+                *crate::safety::lock_ok(&PLAYER) = Some((Retained::into_raw(pl) as usize, key));
             }
         }
     }
 
     pub fn stop_playing() {
-        if let Some((p, _)) = PLAYER.lock().unwrap().take() {
+        if let Some((p, _)) = crate::safety::lock_ok(&PLAYER).take() {
             unsafe {
                 if let Some(pl) = Retained::from_raw(p as *mut AnyObject) {
                     let _: () = msg_send![&pl, stop];
@@ -1035,7 +1035,7 @@ mod imp {
     }
 
     pub fn playing(path: &Path) -> bool {
-        let g = PLAYER.lock().unwrap();
+        let g = crate::safety::lock_ok(&PLAYER);
         let Some((p, name)) = g.as_ref() else { return false };
         if *name != path.to_string_lossy() {
             return false;

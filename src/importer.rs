@@ -21,11 +21,11 @@ pub fn supported(path: &Path) -> bool {
 pub fn load(path: &Path) -> Option<(Option<String>, Vec<Block>)> {
     let name = || path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
     match extension(path).as_str() {
-        "md" | "markdown" => Some(parse(&std::fs::read_to_string(path).ok()?)),
-        "txt" => Some((None, vec![Block::Text(text_paragraphs(&std::fs::read_to_string(path).ok()?))])),
-        "html" | "htm" => Some(html_blocks(&std::fs::read_to_string(path).ok()?)),
-        "docx" => Some((None, docx_blocks(&std::fs::read(path).ok()?)?)),
-        "xlsx" => Some((None, xlsx_blocks(&std::fs::read(path).ok()?)?)),
+        "md" | "markdown" => Some(parse(&read_text(path)?)),
+        "txt" => Some((None, vec![Block::Text(text_paragraphs(&read_text(path)?))])),
+        "html" | "htm" => Some(html_blocks(&read_text(path)?)),
+        "docx" => Some((None, docx_blocks(&read_limited(path)?)?)),
+        "xlsx" => Some((None, xlsx_blocks(&read_limited(path)?)?)),
         "png" | "jpg" | "jpeg" | "gif" => Some((None, vec![Block::Image(name())])),
         _ => None,
     }
@@ -283,4 +283,19 @@ mod tests {
         assert!(blocks.iter().any(|b| matches!(b, Block::Table(r) if r == &vec![vec!["a".to_string(), "b".to_string()]])));
         assert_eq!(text_paragraphs("a\nb").len(), 2);
     }
+}
+
+/// Largest file an import reads (100 MB).
+pub const MAX_IMPORT: u64 = 100 * 1024 * 1024;
+
+/// Reads a file unless it is larger than `MAX_IMPORT`.
+pub fn read_limited(path: &std::path::Path) -> Option<Vec<u8>> {
+    if std::fs::metadata(path).ok()?.len() > MAX_IMPORT {
+        return None;
+    }
+    std::fs::read(path).ok()
+}
+
+fn read_text(path: &std::path::Path) -> Option<String> {
+    String::from_utf8(read_limited(path)?).ok()
 }

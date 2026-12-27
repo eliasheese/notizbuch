@@ -1337,6 +1337,36 @@ impl Library {
         self.next_id
     }
 
+    /// The highest id in use anywhere: notebooks, sections, pages, notes, trash and templates.
+    pub fn max_id(&self) -> u64 {
+        fn page(p: &Page) -> u64 {
+            p.items.iter().map(|c| c.id).chain([p.id]).max().unwrap_or(0)
+        }
+        fn section(s: &Section) -> u64 {
+            s.pages.iter().map(page).chain(s.sealed.iter().map(|x| x.id)).chain([s.id]).max().unwrap_or(0)
+        }
+        let nb = self.notebooks.iter().flat_map(|n| n.sections.iter().map(section).chain([n.id])).max().unwrap_or(0);
+        let trash = self
+            .trash
+            .iter()
+            .map(|t| match &t.what {
+                Trashed::Page { page: p, .. } => page(p),
+                Trashed::Section { section: s, .. } => section(s),
+                Trashed::SealedPage { page: p, .. } => p.id,
+            })
+            .max()
+            .unwrap_or(0);
+        let templates = self.templates.iter().map(page).max().unwrap_or(0);
+        let meta = self.secmeta.keys().copied().max().unwrap_or(0);
+        nb.max(trash).max(templates).max(meta)
+    }
+
+    /// After loading (an older backup, an import): new ids must never repeat one that is in use, or a
+    /// new picture file could overwrite a picture that is still shown somewhere.
+    pub fn raise_next_id(&mut self) {
+        self.next_id = self.next_id.max(self.max_id());
+    }
+
     /// Gives every note of a copied page its own id and keeps what refers to notes (looks, arrows,
     /// charts, embedded notes) pointing at the copies.
     pub fn fresh_note_ids(&mut self, page: &mut Page) {

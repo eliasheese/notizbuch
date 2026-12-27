@@ -285,8 +285,21 @@ impl App {
     }
 
     pub fn load_versions(&mut self) {
-        let text = std::fs::read_to_string(self.data_dir.join("versions.json")).unwrap_or_default();
-        self.versions = serde_json::from_str(&text).unwrap_or_default();
+        let file = self.data_dir.join("versions.json");
+        let text = std::fs::read_to_string(&file).unwrap_or_default();
+        self.versions = match serde_json::from_str(&text) {
+            Ok(v) => v,
+            Err(_) => {
+                // Unreadable (not just missing): keep it aside, a save must not replace it with nothing.
+                if !text.trim().is_empty() || file.exists() {
+                    let aside = self.data_dir.join("versions-defekt.json");
+                    if file.exists() && std::fs::rename(&file, &aside).is_ok() {
+                        self.status = "Der Seitenverlauf war nicht lesbar; die Datei liegt als versions-defekt.json daneben".into();
+                    }
+                }
+                Default::default()
+            }
+        };
         // Versions of pages that no longer exist, not even in the trash, go.
         let mut ids: std::collections::HashSet<u64> = self.lib.notebooks.iter().flat_map(|n| &n.sections).flat_map(|s| &s.pages).map(|p| p.id).collect();
         for t in &self.lib.trash {
@@ -326,9 +339,9 @@ impl App {
         }
         let shown: std::collections::BTreeMap<_, _> = self.versions.iter().filter(|(id, _)| !secret.contains(id)).collect();
         if let Ok(json) = serde_json::to_string(&shown) {
-            let tmp = self.data_dir.join("versions.json.tmp");
-            if std::fs::write(&tmp, json).is_ok() {
-                let _ = std::fs::rename(&tmp, self.data_dir.join("versions.json"));
+            if let Err(e) = crate::store::write_atomic(&self.data_dir.join("versions.json"), json.as_bytes()) {
+                self.status = format!("Seitenverlauf nicht gespeichert: {e}");
+                self.versions_dirty = true;
             }
         }
     }

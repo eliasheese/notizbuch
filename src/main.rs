@@ -49,6 +49,7 @@ mod render;
 mod ribbon;
 mod richtext;
 mod safety;
+mod robust;
 mod sheet;
 mod solve;
 mod structure;

@@ -250,7 +250,11 @@ impl App {
                     _ => continue,
                 };
                 let dir = self.data_dir.join(folder);
-                let copy = format!("{}-{file}", self.lib.next_id);
+                let mut copy = format!("{}-{file}", self.lib.next_id);
+                while dir.join(&copy).exists() {
+                    self.lib.next_id += 1;
+                    copy = format!("{}-{file}", self.lib.next_id);
+                }
                 if let Some(data) = store::read_file(&dir.join(&*file), self.keys.values()) {
                     if store::write_atomic(&dir.join(&copy), &self.keys[&to].seal(&data)).is_ok() {
                         *file = copy;
@@ -286,11 +290,25 @@ impl App {
         if std::fs::File::open(&path).and_then(|mut f| f.read_exact(&mut head)).is_err() || !crypto::is_sealed(&head) {
             return path;
         }
-        let out = self.data_dir.join(".offen").join(file);
-        if !out.exists() {
+        // Pictures and attachments may share a name: each folder gets its own place.
+        let out = self.data_dir.join(".offen").join(folder).join(file);
+        let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        // A copy older than its source (or from another file of the same name) is made again.
+        let fresh = std::fs::metadata(&out).and_then(|m| m.modified()).ok().zip(std::fs::metadata(&path).and_then(|m| m.modified()).ok()).is_some_and(|(o, s)| o >= s);
+        if !(out.exists() && fresh && size > 0) {
             if let Some(data) = store::read_file(&path, self.keys.values()) {
-                let _ = std::fs::create_dir_all(self.data_dir.join(".offen"));
-                let _ = std::fs::write(&out, data);
+                if let Some(parent) = out.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::PermissionsExt;
+                        let _ = std::fs::set_permissions(self.data_dir.join(".offen"), std::fs::Permissions::from_mode(0o700));
+                        let _ = std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
+                    }
+                }
+                if let Err(e) = std::fs::write(&out, data) {
+                    eprintln!("Entschlüsselte Kopie nicht geschrieben: {e}");
+                }
             }
         }
         out

@@ -132,7 +132,7 @@ pub fn pdf_pages(path: &Path, scale: f64, max: usize) -> Vec<(image::RgbaImage, 
     files.sort();
     let out = files
         .iter()
-        .filter_map(|f| image::open(f).ok())
+        .filter_map(|f| std::fs::read(f).ok().and_then(|d| crate::io::decode_image(&d).ok()))
         .map(|i| {
             let rgba = i.to_rgba8();
             let (w, h) = (rgba.width() as f32 / scale as f32, rgba.height() as f32 / scale as f32);
@@ -158,7 +158,7 @@ pub fn record_start(path: &Path) -> bool {
     let child = Command::new("arecord").args(["-q", "-f", "cd", "-t", "wav"]).arg(path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
     match child {
         Ok(c) => {
-            *REC.lock().unwrap() = Some(c);
+            *crate::safety::lock_ok(&REC) = Some(c);
             true
         }
         Err(_) => false,
@@ -166,7 +166,7 @@ pub fn record_start(path: &Path) -> bool {
 }
 
 pub fn record_stop() {
-    if let Some(mut c) = REC.lock().unwrap().take() {
+    if let Some(mut c) = crate::safety::lock_ok(&REC).take() {
         // SIGINT lets arecord finish the file header.
         let _ = Command::new("kill").args(["-INT", &c.id().to_string()]).status();
         let _ = c.wait();
@@ -216,19 +216,19 @@ fn spawn_player(path: &Path, from: f64, rate: f32) -> Option<Child> {
 }
 
 fn start(path: &Path, from: f64) {
-    let rate = *RATE.lock().unwrap();
-    *PLAY.lock().unwrap() = spawn_player(path, from, rate).map(|child| Play { path: path.to_path_buf(), child, from, since: Instant::now(), rate });
+    let rate = *crate::safety::lock_ok(&RATE);
+    *crate::safety::lock_ok(&PLAY) = spawn_player(path, from, rate).map(|child| Play { path: path.to_path_buf(), child, from, since: Instant::now(), rate });
 }
 
 fn stop() {
-    if let Some(mut p) = PLAY.lock().unwrap().take() {
+    if let Some(mut p) = crate::safety::lock_ok(&PLAY).take() {
         let _ = p.child.kill();
         let _ = p.child.wait();
     }
 }
 
 pub fn playing(path: &Path) -> bool {
-    let mut g = PLAY.lock().unwrap();
+    let mut g = crate::safety::lock_ok(&PLAY);
     match g.as_mut() {
         Some(p) if p.path == path => p.child.try_wait().ok().flatten().is_none(),
         _ => false,
@@ -247,7 +247,7 @@ pub fn play_pos(path: &Path) -> Option<(f64, f64)> {
     if !playing(path) {
         return None;
     }
-    let g = PLAY.lock().unwrap();
+    let g = crate::safety::lock_ok(&PLAY);
     let p = g.as_ref()?;
     let dur = wav_seconds(path);
     let t = p.from + p.since.elapsed().as_secs_f64() * p.rate as f64;
@@ -255,7 +255,7 @@ pub fn play_pos(path: &Path) -> Option<(f64, f64)> {
 }
 
 pub fn play_seek(t: f64) {
-    let path = PLAY.lock().unwrap().as_ref().map(|p| p.path.clone());
+    let path = crate::safety::lock_ok(&PLAY).as_ref().map(|p| p.path.clone());
     if let Some(path) = path {
         stop();
         start(&path, t.max(0.0));
@@ -263,8 +263,8 @@ pub fn play_seek(t: f64) {
 }
 
 pub fn play_rate(r: f32) {
-    let now = PLAY.lock().unwrap().as_ref().map(|p| (p.path.clone(), p.from + p.since.elapsed().as_secs_f64() * p.rate as f64));
-    *RATE.lock().unwrap() = r.clamp(0.5, 2.0);
+    let now = crate::safety::lock_ok(&PLAY).as_ref().map(|p| (p.path.clone(), p.from + p.since.elapsed().as_secs_f64() * p.rate as f64));
+    *crate::safety::lock_ok(&RATE) = r.clamp(0.5, 2.0);
     if let Some((path, t)) = now {
         stop();
         start(&path, t);
@@ -272,7 +272,7 @@ pub fn play_rate(r: f32) {
 }
 
 pub fn rate() -> f32 {
-    *RATE.lock().unwrap()
+    *crate::safety::lock_ok(&RATE)
 }
 
 pub fn stop_playing() {

@@ -2915,7 +2915,7 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
             let _ = std::fs::create_dir_all(&dir);
             let shot = std::process::Command::new("qlmanage").arg("-t").arg("-s").arg("720").arg("-o").arg(&dir).arg(&plain).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
             let png = dir.join(format!("{}.png", plain.file_name().and_then(|n| n.to_str()).unwrap_or("")));
-            let loaded = shot.ok().and_then(|_| std::fs::read(&png).ok()).and_then(|d| image::load_from_memory(&d).ok()).map(|i| i.to_rgba8());
+            let loaded = shot.ok().and_then(|_| std::fs::read(&png).ok()).and_then(|d| crate::io::decode_image(&d).ok()).map(|i| i.to_rgba8());
             let _ = std::fs::remove_file(&png);
             match loaded {
                 Some(img) => {
@@ -3005,7 +3005,7 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
                 let plain = app.plain_path("dateien", file);
                 crate::macos::pdf_pages(&plain, 1.5, 1).into_iter().next().map(|x| x.0)
             } else {
-                crate::store::read_file(&app.data_dir.join("dateien").join(file), app.keys.values()).and_then(|d| image::load_from_memory(&d).ok()).map(|i| i.to_rgba8())
+                crate::store::read_file(&app.data_dir.join("dateien").join(file), app.keys.values()).and_then(|d| crate::io::decode_image(&d).ok()).map(|i| i.to_rgba8())
             };
             if let Some(img) = loaded {
                 let ci = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
@@ -3053,7 +3053,7 @@ fn image_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, w: f32, h: f32, 
     if !app.textures.contains_key(&key) {
         let path = app.data_dir.join("bilder").join(file);
         let data = crate::store::read_file(&path, app.keys.values());
-        if let Some(Ok(img)) = data.map(|d| image::load_from_memory(&d)) {
+        if let Some(Ok(img)) = data.map(|d| crate::io::decode_image(&d)) {
             let mut rgba = img.to_rgba8();
             if look.corrected() {
                 look.correct(&mut rgba);

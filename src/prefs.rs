@@ -607,7 +607,7 @@ fn move_data(app: &mut App) {
     match crate::app::copy_data(&here, &target) {
         Ok(n) => {
             let _ = std::fs::create_dir_all(crate::app::default_data_dir());
-            match std::fs::write(crate::app::default_data_dir().join("ort.txt"), target.to_string_lossy().as_bytes()) {
+            match crate::store::write_atomic(&crate::app::default_data_dir().join("ort.txt"), target.to_string_lossy().as_bytes()) {
                 Ok(()) => app.status = format!("{n} Dateien kopiert. Beim nächsten Start liegen die Notizen in {}", target.display()),
                 Err(e) => app.status = format!("Verweis nicht gespeichert: {e}"),
             }

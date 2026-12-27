@@ -226,7 +226,7 @@ pub fn export_page(app: &mut App, kind: &str) {
         "html" => ("Webseite", page_html(&page)),
         "docx" => {
             if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{name}.docx")).add_filter("Word", &["docx"]).save_file() {
-                app.status = match crate::docx::page_docx(&page).and_then(|b| std::fs::write(&path, b)) {
+                app.status = match crate::docx::page_docx(&page).and_then(|b| crate::store::write_atomic(&path, &b)) {
                     Ok(_) => format!("Exportiert: {}", path.display()),
                     Err(e) => format!("Export fehlgeschlagen: {e}"),
                 };
@@ -236,7 +236,7 @@ pub fn export_page(app: &mut App, kind: &str) {
         _ => ("Text", page.all_text()),
     };
     if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{name}.{kind}")).add_filter(filter, &[kind]).save_file() {
-        app.status = match std::fs::write(&path, text) {
+        app.status = match crate::store::write_atomic(&path, text.as_bytes()) {
             Ok(_) => format!("Exportiert: {}", path.display()),
             Err(e) => format!("Export fehlgeschlagen: {e}"),
         };
@@ -246,7 +246,7 @@ pub fn export_page(app: &mut App, kind: &str) {
 pub fn backup(app: &mut App) {
     if let Some(path) = rfd::FileDialog::new().set_file_name("notizbuch-sicherung.json").add_filter("Sicherung", &["json"]).save_file() {
         let json = serde_json::to_string_pretty(&crate::store::sealed_copy(&app.lib, &app.keys)).unwrap_or_default();
-        app.status = match std::fs::write(&path, json) {
+        app.status = match crate::store::write_atomic(&path, json.as_bytes()) {
             Ok(_) => "Sicherung gespeichert".into(),
             Err(e) => format!("Sicherung fehlgeschlagen: {e}"),
         };
