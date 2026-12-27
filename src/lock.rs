@@ -103,15 +103,20 @@ impl App {
         if self.is_locked(sid) {
             return;
         }
+        // First the new key: if the system cannot make one, nothing changes (not even the old protection).
+        let made = crypto::try_new_salt().and_then(|salt| Key::try_derive(password, salt)).and_then(|k| Lock::try_new(&k).map(|l| (k, l)));
+        let Some((key, lock)) = made else {
+            self.status = "Die Verschlüsselung ist auf diesem System fehlgeschlagen; der Abschnitt bleibt unverändert.".into();
+            return;
+        };
         // A change goes by way of no password, so a crash never leaves two keys behind.
         if self.lib.secmeta.get(&sid).is_some_and(|m| m.lock.is_some()) && !self.remove_password(sid) {
             return;
         }
-        let key = Key::derive(password, crypto::new_salt());
         self.keys.insert(sid, key.clone());
         self.unlocked.insert(sid);
         let meta = self.lib.secmeta.entry(sid).or_default();
-        meta.lock = Some(Lock::new(&key));
+        meta.lock = Some(lock);
         meta.pw = None;
         let mut pages = vec![];
         for t in self.lib.trash.iter_mut() {
@@ -135,8 +140,12 @@ impl App {
 
     /// Protects the whole library with one password: from now on every section is encrypted with it.
     pub fn enable_lib_lock(&mut self, password: &str) {
-        let key = Key::derive(password, crypto::new_salt());
-        self.lib.settings.lib_lock = Some(Lock::new(&key));
+        let made = crypto::try_new_salt().and_then(|salt| Key::try_derive(password, salt)).and_then(|k| Lock::try_new(&k));
+        let Some(lock) = made else {
+            self.status = "Die Verschlüsselung ist auf diesem System fehlgeschlagen; die Bibliothek bleibt ungeschützt.".into();
+            return;
+        };
+        self.lib.settings.lib_lock = Some(lock);
         self.lib_pw = Some(password.to_string());
         self.lib.settings.hide_locked_names = true;
         self.enforce_lib_lock(true);

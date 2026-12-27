@@ -393,13 +393,58 @@ pub struct App {
     pub started: std::time::Instant,
 }
 
-/// Der Standard-Datenordner; `APPDATA` verlegt ihn (zum Testen).
+/// Das Verzeichnis, in dem der Ordner „Notizbuch“ liegt: unter Linux `$XDG_DATA_HOME` oder `~/.local/share`,
+/// sonst `~/Library/Application Support` (macOS).
+pub fn data_base(linux: bool, xdg: Option<String>, home: Option<String>) -> Option<PathBuf> {
+    let home = home.filter(|h| !h.is_empty()).map(PathBuf::from);
+    if linux {
+        xdg.filter(|x| x.starts_with('/')).map(PathBuf::from).or_else(|| home.map(|h| h.join(".local").join("share")))
+    } else {
+        home.map(|h| h.join("Library").join("Application Support"))
+    }
+}
+
+/// Der Ort der Notizen vor der Linux-Anpassung (auf jedem System der Mac-Pfad).
+fn old_data_dir() -> Option<PathBuf> {
+    data_base(false, None, std::env::var("HOME").ok()).map(|b| b.join("Notizbuch"))
+}
+
+/// Der Standard-Datenordner; `NOTIZBUCH_DATEN` oder `APPDATA` verlegen ihn (zum Testen; unter Windows ist
+/// `APPDATA` ohnehin der übliche Ort).
 pub fn default_data_dir() -> PathBuf {
-    std::env::var("APPDATA")
+    std::env::var("NOTIZBUCH_DATEN")
+        .or_else(|_| std::env::var("APPDATA"))
         .map(PathBuf::from)
-        .or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join("Library").join("Application Support")))
-        .unwrap_or_else(|_| std::env::temp_dir())
+        .ok()
+        .or_else(|| data_base(cfg!(target_os = "linux"), std::env::var("XDG_DATA_HOME").ok(), std::env::var("HOME").ok()))
+        .unwrap_or_else(std::env::temp_dir)
         .join("Notizbuch")
+}
+
+/// Linux: lag die Bibliothek bisher im Mac-Pfad, wird einmal gefragt, ob sie in den neuen Ordner kopiert
+/// werden soll (der alte bleibt unberührt). `None`: nichts zu tun.
+fn linux_migration(new: &std::path::Path) -> Option<PathBuf> {
+    if !cfg!(target_os = "linux") || std::env::var("APPDATA").is_ok() || std::env::var("NOTIZBUCH_DATEN").is_ok() || std::env::args().any(|a| a == "--screenshot") {
+        return None;
+    }
+    let old = old_data_dir()?;
+    if new.exists() || old == new || !crate::store::exists(&old) {
+        return None;
+    }
+    let copy = matches!(
+        rfd::MessageDialog::new()
+            .set_title("Notizen übernehmen?")
+            .set_description(format!("Die Notizen liegen bisher in „{}“. Unter Linux ist der Ort jetzt „{}“. Kopieren? (Der alte Ordner bleibt unverändert.)", old.display(), new.display()))
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .show(),
+        rfd::MessageDialogResult::Yes
+    );
+    if copy && copy_data(&old, new).is_ok() {
+        None
+    } else {
+        // Not copied (or the copy failed): keep working where the notes are.
+        Some(old)
+    }
 }
 
 /// Der Datenordner: der Standard, oder der Ordner, auf den `ort.txt` im Standardordner zeigt.
@@ -407,6 +452,9 @@ pub fn data_dir() -> PathBuf {
     static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     DIR.get_or_init(|| {
         let base = default_data_dir();
+        if let Some(old) = linux_migration(&base) {
+            return old;
+        }
         let moved = std::fs::read_to_string(base.join("ort.txt")).map(|s| PathBuf::from(s.trim())).ok();
         match moved {
             Some(p) if !p.as_os_str().is_empty() && p.is_dir() && std::env::var("APPDATA").is_err() => p,
@@ -725,6 +773,13 @@ impl App {
             store = opened.1;
             read_only = opened.2 || std::env::args().any(|x| x == "--window");
             notice = opened.3;
+            if std::env::var("NOTIZBUCH_OHNE_SPERRE").is_ok() {
+                let warn = "Der Datenordner lässt sich nicht sperren. Starte Notizbuch nicht ein zweites Mal und lass keinen zweiten Rechner gleichzeitig darin arbeiten.";
+                notice = Some(match notice {
+                    Some(n) => format!("{n} {warn}"),
+                    None => warn.into(),
+                });
+            }
             opened.0
         };
         let mut app = App::blank(lib, data_dir, store, read_only, screenshot);
@@ -2063,6 +2118,10 @@ impl App {
             crate::extras::daily_backup(&self.data_dir, &copy, self.lib.settings.backup_days);
         }
         let saved = self.store.save(&self.data_dir, &self.lib, &self.keys);
+        let conflicts = self.store.take_conflicts();
+        if !conflicts.is_empty() {
+            self.status = format!("{} (Ein Sync-Dienst oder ein zweiter Rechner schreibt in denselben Ordner.)", conflicts.join(" "));
+        }
         self.save_failed = saved.is_err();
         if let Err(e) = saved {
             self.status = format!("Speichern fehlgeschlagen: {e}");
