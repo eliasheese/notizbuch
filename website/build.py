@@ -51,7 +51,7 @@ def head(title, desc, page):
 <link rel="apple-touch-icon" href="assets/icon.png">
 <link rel="stylesheet" href="assets/style.css">
 </head>
-<body>
+<body id="top">
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
 <header class="nav"><div class="wrap">
 <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
@@ -72,6 +72,7 @@ def foot():
 <div><h4>Projekt</h4><a href="{REPO}">GitHub</a><a href="{REPO}/issues/new/choose">Fehler melden</a><a href="{REPO}/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="impressum.html">Impressum</a></div>
 </div>
 <div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später.</span><span>Version {VERSION}</span></div>
+<a class="to-top" href="#top" aria-label="Nach oben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Nach oben</a>
 </div></footer>
 <script src="assets/site.js"></script>
 </body></html>'''
