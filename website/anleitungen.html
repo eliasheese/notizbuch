@@ -115,7 +115,7 @@
 <h3>Bauen</h3>
 <p>Voraussetzung ist <a href="https://rustup.rs">Rust</a> samt den üblichen Entwicklungspaketen für Fenster und Grafik (X11 oder Wayland, OpenGL).</p>
 <pre><code>sh scripts/build-linux.sh</code></pre>
-<p>Ergebnis: <code>dist/notizbuch-linux.tar.gz</code> mit dem Programm und einer <code>.desktop</code>-Datei. Entpacken, <code>notizbuch</code> starten, die <code>.desktop</code>-Datei nach <code>~/.local/share/applications/</code> kopieren, damit die App im Anwendungsmenü erscheint.</p>
+<p>Ergebnis: <code>dist/Notizbuch-vX.Y.Z-linux-x64.tar.gz</code> mit Programm, Symbol und <code>installieren.sh</code>. Entpacken und <code>sh installieren.sh</code> ausführen, dann erscheint die App im Anwendungsmenü. Die Notizen liegen in <code>~/.local/share/Notizbuch</code>.</p>
 <h3>Optionale Systemprogramme</h3>
 <table><tr><th>Funktion</th><th>Programm</th></tr><tr><td>Rechtschreibprüfung</td><td><code>hunspell</code> mit Wörterbuch <code>de_DE</code> (und <code>en_US</code>)</td></tr><tr><td>Texterkennung in Bildern</td><td><code>tesseract</code> (deu, eng)</td></tr><tr><td>PDF-Seiten als Bilder, PDF-Suche</td><td><code>pdftoppm</code>, <code>pdftotext</code> (poppler-utils)</td></tr><tr><td>Drucken</td><td><code>lp</code> (CUPS), sonst <code>xdg-open</code></td></tr><tr><td>Tonaufnahme</td><td><code>arecord</code> (alsa-utils)</td></tr><tr><td>Wiedergabe mit Springen und Tempo</td><td><code>ffplay</code> (ffmpeg)</td></tr></table>
 <pre><code>sudo apt install hunspell hunspell-de-de tesseract-ocr tesseract-ocr-deu poppler-utils cups-client alsa-utils ffmpeg</code></pre>
