@@ -1,4 +1,4 @@
-# Baut Notizbuch unter Windows, testet, packt und haengt das Paket an den Release der Version aus Cargo.toml.
+﻿# Baut Notizbuch unter Windows, testet, packt und haengt das Paket an den Release der Version aus Cargo.toml.
 # Aufruf im Repo-Ordner (einmal vorher: gh auth login; Git, Rust und die C++-Build-Tools muessen installiert sein):
 #   powershell -ExecutionPolicy Bypass -File scripts\release-windows.ps1
 # Was passiert:
@@ -41,8 +41,12 @@ $hash = (Get-FileHash "dist\$name.zip" -Algorithm SHA256).Hash.ToLower()
 Write-Host "Fertig: dist\$name.zip"; Get-Content "dist\$name.zip.sha256"
 
 if (-not $publish) { Write-Host "Gebaut, nicht veroeffentlicht."; exit 0 }
+# gh meldet "release not found" auf stderr: unter Stop wuerde das abbrechen, darum kurz auf Continue.
+$ErrorActionPreference = "Continue"
 gh release view $tag --json tagName *> $null
-if ($LASTEXITCODE -ne 0) {
+$gibtEs = $LASTEXITCODE -eq 0
+$ErrorActionPreference = "Stop"
+if (-not $gibtEs) {
     # Noch kein Release: anlegen (Text aus dem CHANGELOG-Abschnitt der Version), "Latest" setzt das Mac-Skript.
     $notes = Join-Path $env:TEMP "notizbuch-notes.md"
     $on = $false; $lines = @()
