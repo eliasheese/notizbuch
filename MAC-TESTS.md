@@ -62,3 +62,4 @@ Was nicht stimmt, bitte kurz mit der Nummer melden (z. B. „2b“).
 
 ## Performance-Durchgang (Dezember 2026)
 - [ ] P1: Seite mit viel Handschrift/Bildern öffnen und tippen: Eingabe bleibt flüssig; Rückgängig (⌘Z) macht weiterhin einen Schritt je Tippabschnitt (Pause 1 s), Seitenverlauf legt weiterhin Versionen an.
+- [ ] P2: Seitenleiste „Suche“, „Tags“, „Aufgaben“ bei großer Bibliothek: Tippen im Suchfeld und Scrollen ruckeln nicht mehr. Prüfen, dass Treffer, Tag-Listen und Aufgaben nach einer Änderung (Tag abhaken, Datum setzen, Text auf der Seite ändern, Ersetzen) sofort bzw. spätestens nach 1 s stimmen.

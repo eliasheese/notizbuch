@@ -200,7 +200,10 @@ impl App {
 pub fn tasks_pane(app: &mut App, ui: &mut egui::Ui) {
     let p = mac::pal();
     let now = today();
-    let tasks = app.open_tasks();
+    let (key, now_t) = (app.scan_key("", crate::app::Scope::All), ui.input(|i| i.time));
+    let mut cache = std::mem::take(&mut app.task_cache);
+    let tasks = cache.get(key, now_t, app.scan_quiet(), || app.open_tasks());
+    app.task_cache = cache;
     ui.label(RichText::new("In einer Aufgabe „@morgen“, „@freitag“ oder „@24.12.“ tippen setzt das Datum.").font(mac::font(12.0)).color(p.secondary));
     ui.add_space(4.0);
     if mac::push_button(ui, "Als Kalenderdatei …", ButtonKind::Normal).clicked() {
@@ -214,7 +217,7 @@ pub fn tasks_pane(app: &mut App, ui: &mut egui::Ui) {
     let (mut done, mut go, mut set) = (None, None, None);
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         let mut last = usize::MAX;
-        for (h, due) in &tasks {
+        for (h, due) in tasks.iter() {
             let g = group(*due, now);
             if g != last {
                 ui.add_space(4.0);

@@ -333,6 +333,12 @@ pub struct App {
     /// Pages that link to the shown page, kept for a moment: (page, last change, number of pages, time, links, mentions).
     /// Stand der Seite am Ende des letzten Bildes: so muss nicht jedes Bild die ganze Seite kopieren.
     pub page_base: Option<Page>,
+    /// Bis zu diesem Bild werden Seitenleisten-Auswertungen neu berechnet (nach Klicks und Tasten).
+    pub scan_busy_until: u64,
+    pub search_cache: ScanCache<Vec<(u64, String, String, String)>>,
+    pub tag_cache: ScanCache<Vec<TagHit>>,
+    pub task_cache: ScanCache<Vec<(TagHit, Option<chrono::NaiveDate>)>>,
+    pub hashtag_cache: ScanCache<Vec<(String, usize)>>,
     pub backlink_cache: Option<(u64, u64, usize, f64, Vec<(u64, String)>, Vec<(u64, String)>)>,
     /// The whole library is locked: only the password screen is shown.
     pub lib_gate: bool,
@@ -679,6 +685,11 @@ impl App {
             press_para: None,
             press_char: 0,
             page_base: None,
+            scan_busy_until: 0,
+            search_cache: Default::default(),
+            tag_cache: Default::default(),
+            task_cache: Default::default(),
+            hashtag_cache: Default::default(),
             backlink_cache: None,
             lib_gate: false,
             lib_pw: None,
@@ -2665,6 +2676,10 @@ impl App {
         if self.textures.len() > 80 {
             self.textures.clear();
         }
+        let busy = ctx.input(|i| i.events.iter().any(|e| !matches!(e, egui::Event::PointerMoved(_) | egui::Event::MouseWheel { .. } | egui::Event::PointerGone | egui::Event::WindowFocused(_))));
+        if busy || self.pending_cmd.is_some() {
+            self.scan_busy_until = self.frame + 3;
+        }
         self.auto_lock(ctx);
         self.clamp_nav();
         richtext::set_search_mode(self.search_case, self.search_regex);
@@ -3075,6 +3090,54 @@ impl App {
     }
 }
 
+/// Ergebnis einer Auswertung über die ganze Bibliothek, das nur bei Änderungen neu berechnet wird.
+pub struct ScanCache<T> {
+    key: u64,
+    at: f64,
+    val: Option<std::rc::Rc<T>>,
+}
+
+impl<T> Default for ScanCache<T> {
+    fn default() -> Self {
+        ScanCache { key: 0, at: 0.0, val: None }
+    }
+}
+
+impl<T> ScanCache<T> {
+    /// Liefert den gemerkten Wert, solange Schlüssel gleich, die Ruhe gegeben und er höchstens eine Sekunde alt ist.
+    pub fn get(&mut self, key: u64, now: f64, quiet: bool, f: impl FnOnce() -> T) -> std::rc::Rc<T> {
+        if let Some(v) = self.val.as_ref().filter(|_| quiet && self.key == key && (0.0..1.0).contains(&(now - self.at))) {
+            return v.clone();
+        }
+        let v = std::rc::Rc::new(f());
+        self.val = Some(v.clone());
+        self.key = key;
+        self.at = now;
+        v
+    }
+}
+
+impl App {
+    /// Kennzahl der Bibliothek für Zwischenspeicher: ändert sich bei Bearbeitung, Seitenwechsel, Entsperren und Suchoptionen.
+    pub fn scan_key(&self, extra: &str, scope: Scope) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        let (mut pages, mut modified) = (0usize, 0i64);
+        for p in self.lib.notebooks.iter().flat_map(|n| &n.sections).flat_map(|s| &s.pages) {
+            pages += 1;
+            modified = modified.wrapping_add(p.modified as i64);
+        }
+        (pages, modified, self.last_change.to_bits(), self.edits, self.unlocked.len(), self.nb, self.sec, self.page).hash(&mut h);
+        (self.search_case, self.search_regex, scope as u8, extra).hash(&mut h);
+        h.finish()
+    }
+
+    /// Wahr, wenn seit zwei Bildern keine Eingabe kam, die etwas geändert haben könnte.
+    pub fn scan_quiet(&self) -> bool {
+        self.frame >= self.scan_busy_until
+    }
+}
+
 /// Searches the scope for pages whose text contains `query`.
 pub fn search_hits(app: &App, query: &str, scope: Scope) -> Vec<(u64, String, String, String)> {
     let mut out = vec![];
@@ -3140,6 +3203,7 @@ pub fn page_title(p: &Page) -> String {
 }
 
 /// Every tagged paragraph in the scope: (page id, container id, paragraph, tag index in paragraph).
+#[derive(Clone)]
 pub struct TagHit {
     pub page: u64,
     pub cid: u64,

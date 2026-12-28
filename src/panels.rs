@@ -1184,7 +1184,10 @@ fn search_pane(app: &mut App, ui: &mut egui::Ui) {
                 }
             });
         }
-        let tags = app.all_hashtags();
+        let (key, now) = (app.scan_key("", app.search_scope), ui.input(|i| i.time));
+        let mut cache = std::mem::take(&mut app.hashtag_cache);
+        let tags = (*cache.get(key, now, app.scan_quiet(), || app.all_hashtags())).clone();
+        app.hashtag_cache = cache;
         if !tags.is_empty() {
             ui.add_space(16.0);
             ui.label(RichText::new("Schlagwörter").font(mac::font(11.0)).color(p.secondary));
@@ -1198,13 +1201,16 @@ fn search_pane(app: &mut App, ui: &mut egui::Ui) {
         }
         return;
     }
-    let hits = search_hits(app, &app.search, app.search_scope);
+    let (key, now) = (app.scan_key(&app.search, app.search_scope), ui.input(|i| i.time));
+    let mut cache = std::mem::take(&mut app.search_cache);
+    let hits = cache.get(key, now, app.scan_quiet(), || search_hits(app, &app.search, app.search_scope));
+    app.search_cache = cache;
     ui.label(RichText::new(if hits.len() == 1 { "1 Treffer".to_string() } else { format!("{} Treffer", hits.len()) }).font(mac::font(11.0)).color(p.secondary));
     ui.add_space(2.0);
     let mut go = None;
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
-        for (id, title, path, snippet) in &hits {
+        for (id, title, path, snippet) in hits.iter() {
             let r = card(ui, Id::new(("hit", *id)), |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.label(RichText::new(title).font(mac::semibold(13.0)).color(p.label));
@@ -1229,7 +1235,10 @@ fn tags_pane(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(2.0);
     mac::switch(ui, &mut app.hide_done, "Erledigte Aufgaben ausblenden");
     ui.add_space(6.0);
-    let hits = tag_hits(app, app.tag_scope);
+    let (key, now) = (app.scan_key("", app.tag_scope), ui.input(|i| i.time));
+    let mut cache = std::mem::take(&mut app.tag_cache);
+    let hits = cache.get(key, now, app.scan_quiet(), || tag_hits(app, app.tag_scope));
+    app.tag_cache = cache;
     if hits.is_empty() {
         ui.add_space(30.0);
         ui.vertical_centered(|ui| {
