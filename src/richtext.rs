@@ -94,9 +94,12 @@ pub fn find_ranges(text: &str, needle: &str) -> Vec<(usize, usize)> {
     }
     if regex_mode() {
         with_regex(needle, |r| {
+            // Zeichen werden fortlaufend gezählt, nicht für jeden Treffer ab Textanfang.
+            let (mut at_byte, mut at_char) = (0usize, 0usize);
             for m in r.find_iter(text).filter(|m| !m.as_str().is_empty()) {
-                let a = text[..m.start()].chars().count();
-                out.push((a, a + m.as_str().chars().count()));
+                at_char += text[at_byte..m.start()].chars().count();
+                at_byte = m.start();
+                out.push((at_char, at_char + m.as_str().chars().count()));
             }
         });
         return out;
@@ -396,6 +399,14 @@ pub fn fuzzy_at(text: &str, query: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn regex_matches_are_counted_in_characters() {
+        set_search_mode(false, true);
+        let r = find_ranges("äö ab ü ab ab", "ab");
+        set_search_mode(false, false);
+        assert_eq!(r, vec![(3, 5), (8, 10), (11, 13)]);
+    }
 
     #[test]
     fn typos_are_forgiven_in_long_words() {

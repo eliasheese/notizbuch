@@ -66,3 +66,4 @@ Was nicht stimmt, bitte kurz mit der Nummer melden (z. B. „2b“).
 - [ ] P3: Seitenleiste „Verknüpfungen“ (Seitenlinks): zeigt Verweise und Rückverweise wie vorher; nach dem Tippen eines `[[Seitenlinks]]` erscheint er spätestens nach 1 s.
 - [ ] P4: Seite mit einem fehlenden Bild („Bild nicht gefunden“) oder kaputter Datei: die App bleibt flüssig (die Datei wird nicht mehr in jedem Bild neu gelesen). Bild in geschütztem Abschnitt: nach dem Entsperren erscheint es.
 - [ ] P5: Große Word-Datei (.docx mit vielen Absätzen) importieren: geht deutlich schneller als vorher; Text, Fett/Kursiv und Überschriften wie gewohnt.
+- [ ] P6: Suche mit „.*“ (regulärer Ausdruck) in einer langen Seite mit vielen Treffern und Umlauten: Treffer werden an der richtigen Stelle markiert, kein Ruckeln.
