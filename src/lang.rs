@@ -16,8 +16,25 @@ pub fn english() -> bool {
     ENGLISH.load(Ordering::Relaxed)
 }
 
+/// Schreibt Mac-Tastensymbole für Windows und Linux in Worte um (⌘ ist dort Strg).
+/// Auf dem Mac bleibt der Text unverändert.
+pub fn keys(text: &str) -> String {
+    if cfg!(target_os = "macos") || !text.chars().any(|c| "⌘⌥⇧⌃".contains(c)) {
+        return text.to_string();
+    }
+    let en = english();
+    let (ctrl, alt, shift) = if en { ("Ctrl+", "Alt+", "Shift+") } else { ("Strg+", "Alt+", "Umschalt+") };
+    let mut s = text.replace("⌃⌘", &format!("{ctrl}{shift}")).replace("⇧⌘", &format!("{ctrl}{shift}")).replace("⌥⌘", &format!("{ctrl}{alt}"));
+    s = s.replace("⌘⇧", &format!("{ctrl}{shift}")).replace("⌘⌥", &format!("{ctrl}{alt}"));
+    s.replace('⌘', ctrl).replace('⌃', ctrl).replace('⌥', alt).replace('⇧', shift)
+}
+
 /// The text in the chosen language.
 pub fn tr(de: &str) -> String {
+    keys(&tr_text(de))
+}
+
+fn tr_text(de: &str) -> String {
     if !english() {
         return de.to_string();
     }
@@ -428,3 +445,21 @@ const TABLE: &[(&str, &str)] = &[
     ("Mit zwei Fingern wischen: Zurück / Vor", "Swipe with two fingers: Back / Forward"),
     ("Aufnahme ab hier abspielen", "Play Recording from Here"),
 ];
+
+#[cfg(all(test, not(target_os = "macos")))]
+mod key_tests {
+    use super::keys;
+
+    #[test]
+    fn mac_symbols_become_words() {
+        set_de();
+        assert_eq!(keys("Suchen (⌘F)"), "Suchen (Strg+F)");
+        assert_eq!(keys("Ganzseitenansicht (⌃⌘F)"), "Ganzseitenansicht (Strg+Umschalt+F)");
+        assert_eq!(keys("Formel (⌥=)"), "Formel (Alt+=)");
+        assert_eq!(keys("Ohne Symbole"), "Ohne Symbole");
+    }
+
+    fn set_de() {
+        super::set_english(false);
+    }
+}
