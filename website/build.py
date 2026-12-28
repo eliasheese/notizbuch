@@ -2,10 +2,15 @@
 """Erzeugt die statischen HTML-Seiten der Notizbuch-Website.
 Aufruf im Ordner website/:  python3 build.py
 Die fertigen .html-Dateien liegen im Repo; zum Hosten reicht der Ordner. build.py ist nur zum Bearbeiten."""
-import html, os
+import html, os, hashlib
 REPO = "https://github.com/eliasheese/notizbuch"
 VERSION = "1.0.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+def asset(name):
+    """assets/<name> mit Inhalts-Hash: so darf der Browser CSS und JS lange zwischenspeichern (siehe _headers)."""
+    with open(os.path.join(HERE,"assets",name),"rb") as f:
+        return f"assets/{name}?v={hashlib.sha1(f.read()).hexdigest()[:8]}"
 
 NAV = [("index.html","Start"),("funktionen.html","Funktionen"),("formeln.html","Formeln"),
        ("sicherheit.html","Privatsphäre"),("anleitungen.html","Anleitungen"),("faq.html","FAQ")]
@@ -47,14 +52,15 @@ def head(title, desc, page):
 <meta property="og:title" content="{html.escape(title)}">
 <meta property="og:description" content="{html.escape(desc)}">
 <meta property="og:image" content="assets/icon.png">
-<link rel="icon" type="image/png" href="assets/icon.png">
-<link rel="apple-touch-icon" href="assets/icon.png">
-<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" type="image/png" href="assets/icon-208.png">
+<link rel="apple-touch-icon" href="assets/icon-208.png">
+<link rel="stylesheet" href="{asset("style.css")}">
+<script>try{{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}}catch(e){{}}</script>
 </head>
 <body id="top">
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
 <header class="nav"><div class="wrap">
-<a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
+<a class="brand" href="index.html"><img src="assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
 <button class="burger" aria-label="Menü" aria-expanded="false">☰</button>
 <nav>{nav}<a class="cta" href="download.html">Laden</a><a class="gh-link" href="{REPO}" aria-label="Quellcode auf GitHub" title="Quellcode auf GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button></nav>
 </div></header>
@@ -65,7 +71,7 @@ def foot():
     return f'''</main>
 <footer><div class="wrap">
 <div class="cols">
-<div><a class="brand" href="index.html" style="opacity:1"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
+<div><a class="brand" href="index.html" style="opacity:1"><img src="assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
 <p class="muted" style="margin-top:12px;max-width:290px">Deine Notizen auf dem Mac. Ohne Konto, ohne Cloud, ohne Werbung.</p></div>
 <div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a><a href="installation.html">Installieren</a></div>
 <div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="plugins.html">Plugins (für Entwickler)</a><a href="faq.html">Häufige Fragen</a><a href="changelog.html">Änderungen</a></div>
@@ -74,7 +80,7 @@ def foot():
 <div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später.</span><span>Version {VERSION}</span></div>
 <a class="to-top" href="#top" aria-label="Nach oben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Nach oben</a>
 </div></footer>
-<script src="assets/site.js"></script>
+<script src="{asset("site.js")}" defer></script>
 </body></html>'''
 
 def rv(i=0): return f'class="rv" style="--d:{i*0.07:.2f}s"'
@@ -108,13 +114,13 @@ def index():
     ]
     body = f'''
 <section class="hero"><div class="wrap">
-<img class="icon-big" src="assets/icon.png" alt="Notizbuch-Symbol" width="104" height="104">
+<img class="icon-big" src="assets/icon-208.png" alt="Notizbuch-Symbol" width="104" height="104">
 <span class="eyebrow">Notizen für den Mac · Version {VERSION}</span>
 <h1>Schreiben, rechnen, <span class="grad">zeichnen.</span><br>Alles bleibt bei dir.</h1>
 <p class="lead">Notizbuch ist eine native Mac-App mit dem Aufbau von OneNote. Ohne Konto, ohne Cloud, ohne Werbung. Deine Notizen liegen als Dateien auf deinem Rechner.</p>
 <div class="actions"><div class="dlwrap"><a class="btn primary" id="dl-main" href="download.html">Für macOS laden</a><span class="ver" id="dl-ver">v{VERSION}</span></div><a class="btn ghost" href="funktionen.html">Funktionen ansehen</a></div>
 <small id="dl-note">Kostenlos und quelloffen (GPL 3) · Apple Silicon (M1 oder neuer)</small>
-<div class="shot"><div class="dots"><b></b><b></b><b></b></div><div class="frame"><img src="assets/screenshot.png" alt="Notizbuch mit Notizbüchern, Abschnitten, Seitenliste und einer Seite mit Text, Tabelle, Zeichnung und Formel" width="2880" height="1800"></div></div>
+<div class="shot"><div class="dots"><b></b><b></b><b></b></div><div class="frame"><picture><source type="image/webp" srcset="assets/screenshot-1060.webp 1060w, assets/screenshot.webp 2120w" sizes="(max-width:1128px) 94vw, 1060px"><img src="assets/screenshot.png" decoding="async" alt="Notizbuch mit Notizbüchern, Abschnitten, Seitenliste und einer Seite mit Text, Tabelle, Zeichnung und Formel" width="2880" height="1800"></picture></div></div>
 </div></section>
 
 <section><div class="wrap"><div class="grid g4 stats">
