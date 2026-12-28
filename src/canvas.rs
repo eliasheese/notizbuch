@@ -495,6 +495,7 @@ fn draw_title(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mut
     }
     ui.allocate_new_ui(UiBuilder::new().max_rect(r), |ui| {
         let out = TextEdit::singleline(&mut page.title)
+            .interactive(app.tool == Tool::Type)
             .id(id)
             .frame(false)
             .font(font)
@@ -1608,6 +1609,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             }
             let out = TextEdit::multiline(&mut para.text)
                 .id(id)
+                .interactive(app.tool == Tool::Type)
                 .frame(false)
                 .margin(Margin::ZERO)
                 .desired_width(w)
@@ -2461,6 +2463,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                         ui.set_width(w);
                         TextEdit::multiline(cell)
                             .id(id)
+                            .interactive(app.tool == Tool::Type)
                             .frame(false)
                             .font(font.clone())
                             .desired_width(w - 10.0 * z)
