@@ -18,8 +18,8 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 | 5 | 5.3 Fehlerverlauf | gemergt (#382) |
 | 6 | 5.2 Zufallsfolgen | gemergt (#383) |
 | 7 | Reste: ZIP-Vollsicherung, zweite Tagessicherung, Zeichen-/Byte-Audit | gemergt (#384) |
-| 8a | `seal_page` ohne Panic (2.4) | umgesetzt, PR offen |
-| 8b | Rechnername in `sperre`, Warnung bei Sync-Ordnern (1.8) | offen |
+| 8a | `seal_page` ohne Panic (2.4) | gemergt (#387) |
+| 8b | Rechnername in `sperre`, Warnung bei Sync-Ordnern (1.8) | umgesetzt, PR offen |
 | 8c | Konflikt als Seite „(Konflikt)“ (1.8) | offen |
 | 8d | echter HTML/XML-Parser im Importer (4.1) | offen |
 
@@ -71,6 +71,9 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 
 ## Paket 8a: Was geändert wurde
 - 2.4 (Rest): `store::try_seal_page`. Vor dem Löschen einer Seite, eines Abschnitts oder Notizbuchs und vor dem Sperren prüft `App::crypto_ok`, ob die offenen Schlüssel verschlüsseln können; sonst Meldung und nichts wird geändert. `sealed_copy` (Sicherung, Rettungskopie) lässt eine nicht verschlüsselbare Seite weg statt zu paniken oder sie lesbar zu schreiben; die Git-Sicherung behält die letzte gute Datei. `seal_page` selbst behält ein `expect` für den (nach der Prüfung praktisch ausgeschlossenen) Fehler mitten in einer Folge.
+
+## Paket 8b: Was geändert wurde
+- 1.8 (Rest): `sperre` enthält jetzt Rechnername und Startzeit. Stand beim Start ein anderer Rechner darin, meldet die App es; liegt der Datenordner in einem erkennbaren Sync-Ordner (iCloud Drive, Dropbox, OneDrive, Google Drive, Syncthing, Nextcloud, Cloud-Ordner), gibt es eine Warnung.
 
 ## Was noch offen ist
 - 2.2 Kennwortwechsel (siehe unten, braucht eigenen Auftrag).
