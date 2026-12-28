@@ -338,7 +338,7 @@ Das Skript braucht kein <code>root</code>: Das Programm kommt nach <code>~/.loca
 <pre class="rv"><code>sha256sum Notizbuch-vX.Y.Z-linux-x64.tar.gz</code></pre>
 <p class="rv">Den Wert mit dem Inhalt der <code>.sha256</code>-Datei aus dem Release vergleichen.</p>
 <h3 class="rv">Aktualisieren und Deinstallieren</h3>
-<p class="rv">Neue Versionen lädst du von der Release-Seite: Paket entpacken und <code>installieren.sh</code> erneut ausführen. Zum Deinstallieren:</p>
+<p class="rv">Notizbuch meldet neue Versionen in der Statusleiste und ersetzt sich auf Wunsch selbst (abschaltbar unter <b>Einstellungen › Allgemein › Updates</b>). Von Hand: Paket von der Release-Seite entpacken und <code>installieren.sh</code> erneut ausführen. Zum Deinstallieren:</p>
 <pre class="rv"><code>rm ~/.local/bin/notizbuch ~/.local/share/applications/notizbuch.desktop \\
    ~/.local/share/icons/hicolor/512x512/apps/notizbuch.png</code></pre>
 <p class="rv">Die Notizen in <code>~/.local/share/Notizbuch</code> bleiben, bis du sie selbst löschst.</p>
@@ -457,7 +457,7 @@ FAQ = [
   ("macOS sagt, die App stamme von einem nicht verifizierten Entwickler.","Notizbuch ist nicht bei Apple notarisiert, dafür wäre ein kostenpflichtiges Entwicklerkonto nötig. Einmalig mit <b>Rechtsklick › Öffnen</b> starten und bestätigen. Danach startet die App normal."),
   ("Läuft Notizbuch auf einem Intel-Mac?","Die fertigen Apps sind für Apple Silicon (M1 und neuer). Auf einem Intel-Mac lässt sich die App mit etwas Rust-Erfahrung selbst bauen, getestet ist das nicht."),
   ("Gibt es Notizbuch für Windows, Linux, iPhone oder iPad?","Für Linux (Entwicklungsstand) und Windows (Vorabversion, unter Windows 11 getestet) gibt es Pakete mit Lücken, siehe <a href=\"installation.html\">Installieren</a>. Eine App für iPhone oder iPad gibt es nicht."),
-  ("Wie aktualisiere ich?","Am Mac und unter Windows meldet Notizbuch eine neuere Version als „Update X.Y.Z“ in der Statusleiste und tauscht sich selbst aus (abschaltbar unter Einstellungen › Allgemein › Updates). Sonst die neue Version von der Releases-Seite laden oder <code>sh scripts/lokal-aktualisieren.sh</code> ausführen. Unter Linux lädst du das neue Paket. Deine Notizen bleiben dabei unberührt."),
+  ("Wie aktualisiere ich?","Auf Mac, Windows und Linux meldet Notizbuch eine neuere Version als „Update X.Y.Z“ in der Statusleiste und tauscht sich selbst aus (abschaltbar unter Einstellungen › Allgemein › Updates; unter Linux, wenn das Programm in einem beschreibbaren Ordner wie <code>~/.local/bin</code> liegt). Sonst die neue Version von der Releases-Seite laden oder am Mac <code>sh scripts/lokal-aktualisieren.sh</code> ausführen. Deine Notizen bleiben dabei unberührt."),
   ("Wie installiere ich Notizbuch?","Für macOS, Windows und Linux steht jeweils eine Schritt-für-Schritt-Anleitung auf der Seite <a href=\"installation.html\">Installieren</a>.")]),
  ("Daten",[
   ("Wo liegen meine Notizen?","In <code>~/Library/Application Support/Notizbuch/</code>. Im Finder: <b>Gehe zu › Gehe zum Ordner…</b> und den Pfad einfügen."),

@@ -11,7 +11,7 @@ Die fertigen Apps sind für Apple Silicon (M1 und neuer). Auf einem Intel-Mac l�
 Linux läuft als Entwicklungsstand mit Lücken ([LINUX.md](LINUX.md)). Für Windows gibt es ein Paket (`Notizbuch-vX.Y.Z-windows-x64.zip` in den Releases; Exe entpacken und starten, Daten in `%APPDATA%\Notizbuch`), mit denselben Lücken wie unter Linux. Eine App für iPhone oder iPad gibt es nicht.
 
 **Wie aktualisiere ich?**
-Notizbuch zeigt beim Start in der Statusleiste „Update X.Y.Z“, sobald auf GitHub eine neuere Version liegt; ein Klick darauf und „Aktualisieren“ ersetzt die App und startet sie neu (abschaltbar unter Einstellungen › Allgemein › Updates; am Mac nur, wenn die App in „Programme“ liegt). Von Hand: Notizbuch beenden (⌘Q) und `sh scripts/lokal-aktualisieren.sh` ausführen, oder die neue Version von der Releases-Seite des Repos laden. Deine Notizen bleiben dabei unberührt.
+Notizbuch zeigt beim Start in der Statusleiste „Update X.Y.Z“, sobald auf GitHub eine neuere Version liegt; ein Klick darauf und „Aktualisieren“ ersetzt die App und startet sie neu (abschaltbar unter Einstellungen › Allgemein › Updates; am Mac nur, wenn die App in „Programme“ liegt, unter Linux nur in einem beschreibbaren Ordner wie `~/.local/bin`). Von Hand: Notizbuch beenden (⌘Q) und `sh scripts/lokal-aktualisieren.sh` ausführen, oder die neue Version von der Releases-Seite des Repos laden. Deine Notizen bleiben dabei unberührt.
 
 ## Daten
 **Wo liegen meine Notizen?**

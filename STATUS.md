@@ -2,7 +2,9 @@
 
 Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfälle“ (Projektdatei `Stabilitaetsplan.md`, Stand 22.12.2026). Wird in jedem Paket-PR fortgeschrieben.
 
-## Vorprüfung (27.12.2026)
+> **Hinweis (28.12.2026):** Dieser Abschnitt ist ein Zwischenstand vom 27.12. Seither sind #377 (In-App-Updates, jetzt auch unter Linux und Windows), die Windows-Pakete und alle Issues geklärt; die Version ist 1.0.1 oder neuer (siehe CHANGELOG.md).
+
+## Vorprüfung (27.12.2026, historisch)
 - Zurückgestellte Issues #198, #21, #177, #12: bereits geschlossen und gemergt.
 - Offener PR: **#377 In-App-Updates** (mergebar, nicht gemergt). Wartet auf Mac-Test des Nutzers; das Repo müsste dafür kurz öffentlich sein. Berührt `Cargo.toml`, `main.rs`, `app.rs`, `prefs.rs`, `macos.rs` (Überschneidung mit späteren Paketen, siehe Plan).
 - Windows-Paket (eigener Thread, „review-bereit“, Sitzung offline): Exe startet auf PCs ohne OpenGL 2.0 nicht (`egui_glow requires opengl 2.0+`). Entscheidung offen: Grafiktreiber oder Mesa-Software-OpenGL als zweites Paket (wartet auf Ja des Nutzers).

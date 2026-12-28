@@ -65,7 +65,14 @@ Bilder und Screenshots fügst du mit ⌘V ein, Dateien als Anhang über das Men�
 - **Gleichungen:** `2x+3=7 =>` löst sie.
 
 ## Tabellen
+- **Einfügen › Tabelle ▾** zeigt ein Raster; beim Überfahren steht „Zeilen × Spalten: 2×3“, ein Klick fügt die Tabelle ein. Neue Tabellen haben keine Kopfzeile; im Menüband **Tabelle** schaltest du sie ein.
+- Mit den Pfeiltasten wechselst du zwischen den Zellen, sobald der Cursor am Rand des Zelltextes steht. Tab und ⇧Tab gehen wie bisher vor und zurück.
 Zellen, die mit `=` beginnen, rechnen wie in einer Tabellenkalkulation, zum Beispiel `=SUMME(A1:A3)`. Alle Funktionen stehen in [TABELLENFORMELN.md](TABELLENFORMELN.md).
+
+## Schrift und Cursor
+- Die Standardschrift ist Inter. Unter **Einstellungen** (Standardschrift) und im Menüband (Schriftart) wählst du auch jede andere installierte Schrift; die Suche im Menü hilft bei langen Listen. Text ohne eigene Schrift folgt der Standardschrift.
+- Der Cursor gleitet beim Tippen (abschaltbar unter Einstellungen › Textcursor). Er und die Markierung bleiben stehen, wenn du im Menüband klickst; nur ein Klick auf die Seite oder ins Leere der Listen löst sie.
+- Rechtsklick auf ein Notizfeld › **Exportieren**: als PNG sichern, als Bild, als Text oder als formatierten Text kopieren.
 
 ## Zeichnen
 Im Reiter **Zeichnen** wählst du Stift, Bleistift, Marker, Radierer oder eine Form. Mit dem **Lasso** umkreist du Striche und kannst sie färben, vergrößern, drehen oder duplizieren. Stifte, die du oft brauchst, merkst du dir unter „Meine Stifte“.

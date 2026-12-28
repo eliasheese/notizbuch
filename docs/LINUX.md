@@ -7,7 +7,7 @@ Voraussetzung ist [Rust](https://rustup.rs) samt den üblichen Entwicklungspaket
 ```sh
 sh scripts/build-linux.sh
 ```
-Ergebnis: `dist/Notizbuch-vX.Y.Z-linux-x64.tar.gz` (plus `.sha256`) mit Programm, Symbol, `.desktop`-Datei und `installieren.sh`. Bei jedem Release-Tag baut GitHub dieses Paket automatisch und hängt es an die Veröffentlichung. Entpacken und `sh installieren.sh` ausführen: das Programm kommt nach `~/.local/bin`, die App erscheint im Anwendungsmenü. Die Notizen liegen in `~/.local/share/Notizbuch`. Tastenkürzel nutzen Strg statt ⌘. Automatische Updates gibt es unter Linux noch nicht, neue Versionen lädst du von der Release-Seite.
+Ergebnis: `dist/Notizbuch-vX.Y.Z-linux-x64.tar.gz` (plus `.sha256`) mit Programm, Symbol, `.desktop`-Datei und `installieren.sh`. Das Paket wird lokal gebaut und an die Veröffentlichung gehängt (`gh release upload`). Entpacken und `sh installieren.sh` ausführen: das Programm kommt nach `~/.local/bin`, die App erscheint im Anwendungsmenü. Die Notizen liegen in `~/.local/share/Notizbuch`. Tastenkürzel nutzen Strg statt ⌘. Notizbuch meldet neue Versionen in der Statusleiste und ersetzt sich auf Wunsch selbst (Einstellungen › Allgemein › Updates); notfalls lädst du das Paket von der Release-Seite.
 
 ## Verschlüsselung
 Geschützte Abschnitte nutzen unter Linux dieselben Verfahren wie am Mac (PBKDF2-SHA256, AES-256-CBC, HMAC-SHA256). Die Dateien sind zwischen beiden Systemen austauschbar.
