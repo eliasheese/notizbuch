@@ -69,6 +69,25 @@ pub fn anim(ctx: &egui::Context, id: Id, on: bool, seconds: f32) -> f32 {
     ctx.animate_bool_with_time_and_easing(id, on, dur(seconds), egui::emath::easing::cubic_out)
 }
 
+/// A number that snaps to its target: very fast start, short settle (ease-out quint), no overshoot.
+/// A new target during the move continues from where the value is.
+pub fn anim_snap(ctx: &egui::Context, id: Id, target: f32, seconds: f32) -> f32 {
+    let now = ctx.input(|i| i.time);
+    // (from, to, start time)
+    let (from, to, t0) = ctx.data(|d| d.get_temp::<(f32, f32, f64)>(id)).unwrap_or((target, target, now));
+    let secs = dur(seconds) as f64;
+    let at = |from: f32, to: f32, t0: f64| {
+        let t = if secs <= 0.0 { 1.0 } else { ((now - t0) / secs).clamp(0.0, 1.0) as f32 };
+        from + (to - from) * (1.0 - (1.0 - t).powi(5))
+    };
+    let (from, to, t0) = if (to - target).abs() > 0.01 { (at(from, to, t0), target, now) } else { (from, to, t0) };
+    ctx.data_mut(|d| d.insert_temp(id, (from, to, t0)));
+    if secs > 0.0 && now - t0 < secs {
+        ctx.request_repaint();
+    }
+    at(from, to, t0)
+}
+
 /// A smoothly animated number (cubic ease-out towards the target).
 pub fn anim_value(ctx: &egui::Context, id: Id, target: f32, seconds: f32) -> f32 {
     ctx.animate_value_with_time(id, target, dur(seconds))
@@ -811,8 +830,8 @@ pub fn segmented(ui: &mut Ui, id: Id, labels: &[&str], current: usize, height: f
     // `current` past the end means nothing is chosen: the thumb fades out.
     let shown = anim(ui.ctx(), id.with("shown"), current < rects.len(), 0.2);
     let target = rects[current.min(rects.len() - 1)];
-    let l = anim_value(ui.ctx(), id.with("l"), target.left() - rect.left(), 0.28);
-    let rr = anim_value(ui.ctx(), id.with("r"), target.right() - rect.left(), 0.28);
+    let l = anim_snap(ui.ctx(), id.with("l"), target.left() - rect.left(), 0.2);
+    let rr = anim_snap(ui.ctx(), id.with("r"), target.right() - rect.left(), 0.2);
     let thumb = Rect::from_min_max(pos2(rect.left() + l, target.top()), pos2(rect.left() + rr, target.bottom()));
     painter.add(Shadow { offset: vec2(0.0, 1.0), blur: 4.0, spread: 0.0, color: p.shadow.gamma_multiply(0.6 * shown) }.as_shape(thumb, thumb.height() / 2.0));
     painter.rect_filled(thumb, thumb.height() / 2.0, p.thumb.gamma_multiply(shown));
@@ -900,9 +919,9 @@ pub fn sliding_pill(ui: &Ui, slot: egui::layers::ShapeIdx, id: Id, origin: egui:
             None => return,
         },
     };
-    let top = anim_value(ctx, id.with("top"), target.top(), 0.26);
-    let bottom = anim_value(ctx, id.with("bot"), target.bottom(), 0.26);
-    let left = anim_value(ctx, id.with("left"), target.left(), 0.26);
+    let top = anim_snap(ctx, id.with("top"), target.top(), 0.2);
+    let bottom = anim_snap(ctx, id.with("bot"), target.bottom(), 0.2);
+    let left = anim_snap(ctx, id.with("left"), target.left(), 0.2);
     let rect = Rect::from_min_max(pos2(left, top), pos2(target.right(), bottom)).translate(origin.to_vec2());
     if vis > 0.0 {
         ui.painter().set(slot, Shape::rect_filled(rect, 7.0, fill.gamma_multiply(vis)));
