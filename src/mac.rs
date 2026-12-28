@@ -993,7 +993,78 @@ fn symbol_texture(ctx: &egui::Context, name: &str, pt: f32) -> Option<egui::Text
     tex
 }
 
+/// Ersatz für SF Symbols auf Windows und Linux: ein kurzes Zeichen, das die Standardschrift kann.
+fn fallback_glyph(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "bold" => "B",
+        "italic" => "I",
+        "underline" => "U",
+        "strikethrough" => "S",
+        "textformat" => "Aa",
+        "textformat.size.larger" => "A+",
+        "textformat.size.smaller" => "A-",
+        "textformat.subscript" => "x₂",
+        "textformat.superscript" => "x²",
+        "character" => "A",
+        "character.textbox" => "T",
+        "text.alignleft" => "☰",
+        "text.aligncenter" => "≡",
+        "text.alignright" => "☰",
+        "list.bullet" => "• ≡",
+        "list.number" => "1.",
+        "increase.indent" => "⇥",
+        "decrease.indent" => "⇤",
+        "link" => "🔗",
+        "tag" => "🏷",
+        "checkmark.square" => "☑",
+        "tablecells" => "▦",
+        "photo" => "🖼",
+        "paperclip" => "📎",
+        "doc.on.doc" => "⧉",
+        "doc.richtext" => "📄",
+        "square.and.arrow.down" => "⤓",
+        "calendar" => "📅",
+        "calendar.badge.clock" | "clock" => "🕒",
+        "chart.xyaxis.line" => "📈",
+        "function" => "ƒ",
+        "x.squareroot" => "√",
+        "angle" => "∠",
+        "ruler" => "📏",
+        "pencil" | "pencil.tip" => "✏",
+        "paintbrush" => "🖌",
+        "highlighter" => "🖍",
+        "eraser" => "⌫",
+        "lasso" => "◌",
+        "cursorarrow" => "↖",
+        "play.circle" => "▶",
+        "rotate.right" => "↻",
+        "arrow.up.and.down" => "↕",
+        "smallcircle.filled.circle" => "◉",
+        "minus" => "−",
+        "trash" => "🗑",
+        "text.viewfinder" => "⌗",
+        _ => return None,
+    })
+}
+
 fn paint_symbol(ui: &Ui, center: egui::Pos2, name: &str, pt: f32, color: Color32) {
+    if symbol_texture(ui.ctx(), name, pt).is_none() {
+        if let Some(g) = fallback_glyph(name) {
+            let size = (pt * 0.95).clamp(11.0, 17.0);
+            let galley = ui.painter().layout_no_wrap(g.to_string(), egui::FontId::proportional(size), color);
+            let pos = center - galley.size() / 2.0;
+            let w = galley.size().x;
+            ui.painter().galley(pos, galley, color);
+            let y = center.y + size * 0.5;
+            if name == "underline" {
+                ui.painter().line_segment([pos2(center.x - w / 2.0, y), pos2(center.x + w / 2.0, y)], egui::Stroke::new(1.2, color));
+            }
+            if name == "strikethrough" {
+                ui.painter().line_segment([pos2(center.x - w / 2.0, center.y), pos2(center.x + w / 2.0, center.y)], egui::Stroke::new(1.2, color));
+            }
+        }
+        return;
+    }
     if let Some(t) = symbol_texture(ui.ctx(), name, pt) {
         let size = t.size_vec2() / 2.0;
         let min = center - size / 2.0;

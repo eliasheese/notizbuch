@@ -2171,10 +2171,13 @@ impl App {
         let cmd_alt = Modifiers::COMMAND | Modifiers::ALT;
         let alt_shift = Modifiers::ALT | Modifiers::SHIFT;
         // macOS standard shortcuts: ⌃⌘S toggles the sidebar, ⇧⌘Z redoes, ⌃⌘F full page.
-        if k(Modifiers::COMMAND | Modifiers::CTRL, Key::S) {
+        // Auf Windows und Linux ist COMMAND dieselbe Taste wie Strg. ⌃⌘ wäre dort nur Strg und würde
+        // Strg+S, Strg+F und Strg+1–9 schlucken; deshalb nehmen dort Strg+Umschalt.
+        let ctrl_cmd = if cfg!(target_os = "macos") { Modifiers::COMMAND | Modifiers::CTRL } else { Modifiers::COMMAND | Modifiers::SHIFT };
+        if k(ctrl_cmd, Key::S) {
             self.nav_hidden = !self.nav_hidden;
         }
-        if k(Modifiers::COMMAND | Modifiers::CTRL, Key::F) {
+        if k(ctrl_cmd, Key::F) {
             self.full_page = !self.full_page;
         }
         if k(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z) {
@@ -2184,7 +2187,7 @@ impl App {
         // ⌃⌘1–9: eigene Formatvorlagen.
         let digits = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9];
         for (i, key) in digits.into_iter().enumerate().take(self.lib.settings.styles.len()) {
-            if k(Modifiers::COMMAND | Modifiers::CTRL, key) {
+            if k(ctrl_cmd, key) {
                 self.apply_style(ctx, i);
             }
         }
