@@ -279,6 +279,8 @@ pub struct App {
     pub show_prefs: bool,
     pub prefs_tab: usize,
     pub show_help: bool,
+    pub show_about: bool,
+    pub show_licenses: bool,
     /// The menu bar shows check marks that need updating.
     pub menu_dirty: bool,
     /// Zoom step of this frame (factor, pointer position) so the page can keep the spot under the pointer.
@@ -737,6 +739,8 @@ impl App {
             show_prefs: false,
             prefs_tab: 0,
             show_help: false,
+            show_about: false,
+            show_licenses: false,
             menu_dirty: true,
             zoom_anchor: None,
             swipe: (0.0, 0.0, false),

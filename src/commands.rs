@@ -604,7 +604,13 @@ impl App {
         }
         match cmd {
             Cmd::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-            Cmd::About => macos::about_panel(),
+            Cmd::About => {
+                if cfg!(target_os = "macos") {
+                    macos::about_panel()
+                } else {
+                    self.show_about = true;
+                }
+            }
             // Wie „Jetzt suchen“ in den Einstellungen: das Ergebnis erscheint als Dialog oder in der Statusleiste.
             Cmd::CheckUpdates => self.updater.check(ctx, true),
             Cmd::Prefs => self.show_prefs = true,

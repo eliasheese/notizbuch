@@ -11,7 +11,7 @@ APP="Notizbuch.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp target/aarch64-apple-darwin/release/notizbuch "$APP/Contents/MacOS/Notizbuch"
-cp LIZENZEN.txt NOTICE assets/AppIcon.icns assets/Credits.rtf "$APP/Contents/Resources/"
+cp LIZENZEN.txt NOTICE THIRD-PARTY-LICENSES.md assets/AppIcon.icns assets/Credits.rtf "$APP/Contents/Resources/"
 cp assets/fonts/OFL-Inter.txt "$APP/Contents/Resources/OFL-Inter.txt"
 chmod +x "$APP/Contents/MacOS/Notizbuch"
 cat > "$APP/Contents/Info.plist" <<EOF

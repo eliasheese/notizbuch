@@ -11,7 +11,7 @@ rm -rf "dist/$NAME" "dist/$NAME.tar.gz" "dist/$NAME.tar.gz.sha256"
 mkdir -p "dist/$NAME"
 cp target/release/notizbuch "dist/$NAME/"
 cp assets/icon.png "dist/$NAME/notizbuch.png"
-cp LICENSE LIZENZEN.txt NOTICE README.md "dist/$NAME/"
+cp LICENSE LIZENZEN.txt NOTICE THIRD-PARTY-LICENSES.md README.md "dist/$NAME/"
 cp assets/fonts/OFL-Inter.txt "dist/$NAME/"
 cat > "dist/$NAME/notizbuch.desktop" <<'D'
 [Desktop Entry]

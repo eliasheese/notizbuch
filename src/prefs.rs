@@ -370,6 +370,11 @@ fn contents(app: &mut App, ui: &mut Ui) {
             ui.label("");
             note(ui, s.backup_dir.as_deref().unwrap_or("Die Tagessicherung kann zusätzlich woanders liegen."));
             ui.end_row();
+            row(ui, "Über Notizbuch", |ui| {
+                if mac::push_button(ui, "Lizenzen und Danksagungen …", mac::ButtonKind::Normal).clicked() {
+                    app.show_licenses = true;
+                }
+            });
         }
     });
     if app.prefs_tab == 0 {
@@ -484,6 +489,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
         });
     }
     crate::guide::window(app, ctx);
+    about_windows(app, ctx);
     if app.show_help {
         let mut open = true;
         let mut query = std::mem::take(&mut app.help_search);
@@ -627,5 +633,41 @@ fn move_data(app: &mut App) {
             }
         }
         Err(e) => app.status = format!("Kopieren fehlgeschlagen: {e}"),
+    }
+}
+
+/// „Über Notizbuch“ (Windows und Linux; am Mac zeigt das System sein Fenster) und die Lizenzliste.
+fn about_windows(app: &mut App, ctx: &egui::Context) {
+    if app.show_about {
+        let mut open = true;
+        egui::Window::new(crate::lang::tr("Über Notizbuch")).open(&mut open).collapsible(false).resizable(false).default_width(380.0).show(ctx, |ui| {
+            ui.vertical_centered(|ui| {
+                ui.label(RichText::new("Notizbuch").font(mac::semibold(22.0)));
+                ui.label(format!("{} {}", crate::lang::tr("Version"), env!("CARGO_PKG_VERSION")));
+            });
+            ui.add_space(8.0);
+            ui.label(crate::lang::tr("Freie Software unter der GNU General Public License 3 oder später."));
+            ui.add_space(4.0);
+            ui.label(RichText::new(crate::lang::tr("Schrift Inter (SIL Open Font License 1.1, © The Inter Project Authors), Formelschriften KaTeX, Bibliotheken unter MIT, Apache-2.0 und weiteren freien Lizenzen. Alle genannten Marken gehören ihren Inhabern; keine Verbindung zu oder Billigung durch diese.")).font(mac::font(11.5)).color(mac::pal().secondary));
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                if mac::push_button(ui, "Lizenzen und Danksagungen …", mac::ButtonKind::Normal).clicked() {
+                    app.show_licenses = true;
+                }
+                if mac::push_button(ui, "Quellcode auf GitHub", mac::ButtonKind::Normal).clicked() {
+                    ctx.open_url(egui::OpenUrl::new_tab(format!("https://github.com/{}", crate::updater::REPO)));
+                }
+            });
+        });
+        app.show_about = open;
+    }
+    if app.show_licenses {
+        let mut open = true;
+        egui::Window::new(crate::lang::tr("Lizenzen und Danksagungen")).open(&mut open).collapsible(false).default_width(560.0).show(ctx, |ui| {
+            egui::ScrollArea::vertical().max_height(460.0).auto_shrink([false, true]).show(ui, |ui| {
+                ui.label(RichText::new(include_str!("../THIRD-PARTY-LICENSES.md")).font(egui::FontId::monospace(11.0)));
+            });
+        });
+        app.show_licenses = open;
     }
 }

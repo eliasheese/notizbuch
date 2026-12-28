@@ -24,3 +24,5 @@
 - [ ] **Systemschriften**: Ribbon Start und Einstellungen → Standardschrift: unter den eingebauten Schriften „Alle Schriften durchsuchen …“ listet alle installierten Familien (kurz „Lade Schriften …“ nach dem Start). Eine wählen: Text wechselt (Fett/Kursiv nutzen die passenden Schnitte), nach Neustart bleibt die Wahl; Export als HTML nennt den Schriftnamen. Wählbare Schrift danach deinstalliert: Text fällt auf Inter zurück, kein Absturz.
 
 - [ ] **MHT-Import**: Eine in OneNote als „Webseite (.mht)“ exportierte Seite per Import öffnen: Titel, Überschriften, Absätze, Listen und Tabellen kommen an (Bilder nicht).
+
+- [ ] **Lizenzen und Über-Fenster**: Notizbuch → „Über Notizbuch“ zeigt die Credits (Inter, KaTeX, GPL, Marken-Hinweis). Einstellungen → letzter Reiter → „Lizenzen und Danksagungen …“ öffnet die Liste. Das Paket enthält THIRD-PARTY-LICENSES.md, NOTICE, OFL-Inter.txt in Contents/Resources.

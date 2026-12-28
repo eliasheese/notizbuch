@@ -33,7 +33,7 @@ $pack = Join-Path "dist" $name
 Remove-Item -Recurse -Force $pack, "dist\$name.zip", "dist\$name.zip.sha256" -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $pack -Force | Out-Null
 Copy-Item target\release\notizbuch.exe "$pack\Notizbuch.exe"
-Copy-Item LICENSE, LIZENZEN.txt, NOTICE, README.md $pack
+Copy-Item LICENSE, LIZENZEN.txt, NOTICE, THIRD-PARTY-LICENSES.md, README.md $pack
 Copy-Item assets\fonts\OFL-Inter.txt $pack
 Compress-Archive -Path "$pack\*" -DestinationPath "dist\$name.zip"
 $hash = (Get-FileHash "dist\$name.zip" -Algorithm SHA256).Hash.ToLower()
