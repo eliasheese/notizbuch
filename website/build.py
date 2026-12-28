@@ -2,10 +2,19 @@
 """Erzeugt die statischen HTML-Seiten der Notizbuch-Website.
 Aufruf im Ordner website/:  python3 build.py
 Die fertigen .html-Dateien liegen im Repo; zum Hosten reicht der Ordner. build.py ist nur zum Bearbeiten."""
-import html, os, hashlib
+import html, os, hashlib, json, re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import i18n
 REPO = "https://github.com/eliasheese/notizbuch"
 VERSION = "1.0.2"
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Englische Fassung: Dateiname der deutschen Seite -> Dateiname unter en/ (die deutschen Seiten sind die Quelle)
+PAGES = {"index.html":"index.html","funktionen.html":"features.html","formeln.html":"formulas.html","sicherheit.html":"privacy.html",
+         "download.html":"download.html","installation.html":"installation.html","plugins.html":"plugins.html","faq.html":"faq.html",
+         "neues.html":"news.html","impressum.html":"imprint.html","anleitungen.html":"guides.html","lizenzen.html":"licenses.html"}
+SITE = os.environ.get("SITE_URL","").rstrip("/")   # z. B. https://notizbuch.pages.dev: dann absolute hreflang- und canonical-Adressen
+EN_TABLE = json.load(open(os.path.join(HERE,"i18n","en.json"),encoding="utf-8"))
+MISSING = set()
 
 def asset(name):
     """assets/<name> mit Inhalts-Hash: so darf der Browser CSS und JS lange zwischenspeichern (siehe _headers)."""
@@ -49,6 +58,7 @@ def head(title, desc, page):
 <title>{html.escape(title)}</title>
 <meta name="description" content="{html.escape(desc)}">
 <meta name="theme-color" content="#7c4ddb">
+<!--ALT-->
 <meta property="og:title" content="{html.escape(title)}">
 <meta property="og:description" content="{html.escape(desc)}">
 <meta property="og:image" content="assets/icon.png">
@@ -56,13 +66,14 @@ def head(title, desc, page):
 <link rel="apple-touch-icon" href="assets/icon-208.png">
 <link rel="stylesheet" href="{asset("style.css")}">
 <script>try{{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}}catch(e){{}}</script>
+<!--REDIR-->
 </head>
 <body id="top">
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
 <header class="nav"><div class="wrap">
 <a class="brand" href="index.html"><img src="assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
 <button class="burger" aria-label="Menü" aria-expanded="false">☰</button>
-<nav>{nav}<a class="cta" href="download.html">Laden</a><a class="gh-link" href="{REPO}" aria-label="Quellcode auf GitHub" title="Quellcode auf GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button></nav>
+<nav>{nav}<a class="cta" href="download.html">Laden</a><a class="gh-link" href="{REPO}" aria-label="Quellcode auf GitHub" title="Quellcode auf GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button><!--LANG--></nav>
 </div></header>
 <main class="page-in">
 '''
@@ -85,9 +96,36 @@ def foot():
 
 def rv(i=0): return f'class="rv" style="--d:{i*0.07:.2f}s"'
 
+def lang_switch(name, lang):
+    glob = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>'
+    if lang == "de":
+        href, code, title = f"en/{PAGES[name]}", "EN", "Switch to English"
+    else:
+        href, code, title = f"../{name}", "DE", "Auf Deutsch lesen"
+    l = code.lower()
+    return f'<a class="lang-sw" href="{href}" hreflang="{l}" lang="{l}" data-lang="{l}" title="{title}" aria-label="{title}">{glob}{code}</a>'
+
+def alt_links(name, lang):
+    en = f"en/{PAGES[name]}"
+    def url(p): return f"{SITE}/{p}" if SITE else (p if lang == "de" else (p[3:] if p.startswith("en/") else "../" + p))
+    me = name if lang == "de" else en
+    out = f'<link rel="alternate" hreflang="de" href="{url(name)}">\n<link rel="alternate" hreflang="en" href="{url(en)}">\n<link rel="alternate" hreflang="x-default" href="{url(name)}">'
+    if SITE: out += f'\n<link rel="canonical" href="{SITE}/{me}">'
+    return out
+
+def redirect_script(name):
+    # Deutsch ist Standard. Nur wer den Umschalter selbst auf EN gestellt hat, landet auf der englischen Seite;
+    # die Browsersprache wird bewusst nicht ausgewertet.
+    return f'<script>try{{if(localStorage.getItem("nb-lang")==="en")location.replace("en/{PAGES[name]}"+location.search+location.hash)}}catch(e){{}}</script>'
+
 def write(name, title, desc, body):
-    with open(os.path.join(HERE,name),"w",encoding="utf-8") as f:
-        f.write(head(title,desc,name)+body+foot())
+    page = head(title,desc,name)+body+foot()
+    de = page.replace("<!--ALT-->",alt_links(name,"de")).replace("<!--REDIR-->",redirect_script(name)).replace("<!--LANG-->",lang_switch(name,"de"))
+    with open(os.path.join(HERE,name),"w",encoding="utf-8") as f: f.write(de)
+    en = i18n.translate(page, EN_TABLE, VERSION, MISSING, PAGES)
+    en = en.replace("<!--ALT-->",alt_links(name,"en")).replace("<!--REDIR-->","").replace("<!--LANG-->",lang_switch(name,"en"))
+    os.makedirs(os.path.join(HERE,"en"),exist_ok=True)
+    with open(os.path.join(HERE,"en",PAGES[name]),"w",encoding="utf-8") as f: f.write(en)
 
 def card(ic, t, p, chips=None, extra=""):
     c = "".join(f'<span class="chip">{x}</span>' for x in (chips or []))
@@ -753,3 +791,7 @@ def lizenzen():
 
 for f in (index,funktionen,formeln,sicherheit,download,installation,plugins,faq,neues,impressum,anleitungen,lizenzen): f()
 print("fertig")
+if MISSING:
+    print("Fehlende englische Übersetzungen (i18n/en.json, Schlüssel = deutscher Text):", file=sys.stderr)
+    for m in sorted(MISSING): print("  -", m.replace(VERSION,"{V}")[:160], file=sys.stderr)
+    sys.exit(1)

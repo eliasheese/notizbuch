@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install – Notizbuch</title>
+<meta name="description" content="Installation guide for Notizbuch on macOS, Windows and Linux: download, set up, update, uninstall.">
+<meta name="theme-color" content="#7c4ddb">
+<link rel="alternate" hreflang="de" href="../installation.html">
+<link rel="alternate" hreflang="en" href="installation.html">
+<link rel="alternate" hreflang="x-default" href="../installation.html">
+<meta property="og:title" content="Install – Notizbuch">
+<meta property="og:description" content="Installation guide for Notizbuch on macOS, Windows and Linux: download, set up, update, uninstall.">
+<meta property="og:image" content="../assets/icon.png">
+<link rel="icon" type="image/png" href="../assets/icon-208.png">
+<link rel="apple-touch-icon" href="../assets/icon-208.png">
+<link rel="stylesheet" href="../assets/style.css?v=738215f1">
+<script>try{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+
+</head>
+<body id="top">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menu" aria-expanded="false">☰</button>
+<nav><a href="index.html">Home</a><a href="features.html">Features</a><a href="formulas.html">Formulas</a><a href="privacy.html">Privacy</a><a href="guides.html">Guides</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a><a class="cta" href="download.html">Download</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Toggle light/dark">◐</button><a class="lang-sw" href="../installation.html" hreflang="de" lang="de" data-lang="de" title="Auf Deutsch lesen" aria-label="Auf Deutsch lesen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>DE</a></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">Install</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Set up Notizbuch.</h1><p class="lead rv" style="--d:.14s">Step by step for macOS, Windows and Linux. Your notes stay untouched through every update and uninstall.</p></div></section>
+<section style="padding-top:0"><div class="wrap narrow"><div class="tabs ostabs rv"><a href="#mac">macOS</a><a href="#windows">Windows</a><a href="#linux">Linux</a></div></div></section>
+
+<section style="padding-top:0"><div class="wrap narrow prose">
+<div class="osblock" id="mac" data-os="mac"><span class="badge ok">Ready</span>
+<h2 class="rv">macOS</h2>
+<p class="rv">Requirements: a Mac with Apple Silicon (M1 or newer), macOS 11 or later.</p>
+<ol class="steps rv">
+<li><b>Download.</b> On the <a href="download.html">download page</a>, get the file <code>Notizbuch-vX.Y.Z-arm64.zip</code>. Double-click to unpack it.</li>
+<li><b>Move.</b> Drag <code>Notizbuch.app</code> into the “Applications” folder.</li>
+<li><b>First launch.</b> The app is not notarized by Apple, because that would need a paid developer account. macOS therefore asks once. Up to macOS 14: <b>right-click › Open</b> and confirm the prompt. From macOS 15: open it normally once, then in <b>System Settings › Privacy &amp; Security</b> scroll to the bottom and choose <b>Open Anyway</b>.</li>
+<li><b>Get going.</b> <kbd>⌘N</kbd> creates the first page. Saving is automatic.</li></ol>
+<h3 class="rv">Verify the file is genuine (optional)</h3>
+<p class="rv">Next to the ZIP file there is a <code>.sha256</code> file in the release. In the Terminal, compute the value and compare it with the file’s content:</p>
+<pre class="rv"><code>shasum -a 256 Notizbuch-vX.Y.Z-arm64.zip</code></pre>
+<h3 class="rv">Updating</h3>
+<p class="rv">On startup, Notizbuch checks the GitHub releases in the background (can be turned off under <b>Settings › General › Updates</b>). If a newer version exists, “Update X.Y.Z” appears in the status bar and the app replaces itself. Alternatively, download the new ZIP file and replace the old app.</p>
+<h3 class="rv">Uninstalling</h3>
+<p class="rv">Drag <code>Notizbuch.app</code> to the Trash. Your notes stay in <code>~/Library/Application Support/Notizbuch/</code> until you delete that folder yourself.</p>
+<h3 class="rv">Build it yourself (always the latest state)</h3>
+<p class="rv">Install <a href="https://rustup.rs">Rust</a>, clone the <a href="https://github.com/eliasheese/notizbuch">repo</a> and run this in the folder. The script fetches the latest state, runs the tests, builds, puts the app in “Applications” and launches it (quit Notizbuch first with <kbd>⌘Q</kbd>):</p>
+<pre class="rv"><code>sh scripts/lokal-aktualisieren.sh</code></pre>
+</div>
+
+<div class="osblock" id="windows" data-os="win"><span class="badge soon">Preview</span>
+<h2 class="rv">Windows</h2>
+<p class="rv">Requirements: Windows 10 or 11, 64-bit. The Windows package is built from the same source as the Mac app, and the tests run on Windows 11. In everyday use it is still little tested and has the same gaps as on Linux (see the <a href="guides.html#linux">guide</a>). Feel free to <a href="https://github.com/eliasheese/notizbuch/issues/new/choose">report</a> bugs.</p>
+<ol class="steps rv">
+<li><b>Download.</b> On the <a href="download.html">download page</a>, get the file <code>Notizbuch-vX.Y.Z-windows-x64.zip</code>.</li>
+<li><b>Unpack.</b> Right-click the ZIP file › <b>Extract All …</b> and put the folder in a permanent place, for example in your user folder.</li>
+<li><b>First launch.</b> Double-click <code>Notizbuch.exe</code>. Because the program is not signed, Windows may show “Windows protected your PC”. Then choose <b>More info › Run anyway</b>.</li>
+<li><b>Shortcut (optional).</b> Right-click <code>Notizbuch.exe</code> › <b>Create shortcut</b> and put it on the desktop or in the Start menu folder.</li></ol>
+<p class="rv">Shortcuts use <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd>. Your notes are in <code>%APPDATA%\Notizbuch</code>.</p>
+<h3 class="rv">Verify the file is genuine (optional)</h3>
+<pre class="rv"><code>Get-FileHash .\Notizbuch-vX.Y.Z-windows-x64.zip -Algorithm SHA256</code></pre>
+<p class="rv">Compare the value with the content of the <code>.sha256</code> file from the release (PowerShell).</p>
+<h3 class="rv">Updating and uninstalling</h3>
+<p class="rv">On startup, Notizbuch checks the GitHub releases in the background (can be turned off under <b>Settings › General › Updates</b>). If a newer version exists, “Update X.Y.Z” appears in the status bar and the app replaces itself (the checksum is verified) and restarts. Alternatively, download the new ZIP file and replace the program folder. To uninstall, delete the program folder; your notes in <code>%APPDATA%\Notizbuch</code> stay until you delete them yourself.</p>
+<h3 class="rv">Build it yourself</h3>
+<p class="rv">Install <a href="https://rustup.rs">Rust</a>, clone the repo, then in a command prompt in the repo folder run <code>cargo build --release</code>. The program is then in <code>target\release
+otizbuch.exe</code>.</p>
+</div>
+
+<div class="osblock" id="linux" data-os="linux"><span class="badge dev">Work in progress</span>
+<h2 class="rv">Linux</h2>
+<p class="rv">Requirements: 64-bit Linux (x86-64) with a graphical desktop (X11 or Wayland, OpenGL). Writing, organizing and encrypting notes works, some things are still missing (see the <a href="guides.html#linux">guide</a>).</p>
+<ol class="steps rv">
+<li><b>Download.</b> On the <a href="download.html">download page</a>, get the file <code>Notizbuch-vX.Y.Z-linux-x64.tar.gz</code>.</li>
+<li><b>Unpack and set up.</b> In the terminal, in the download folder:
+<pre><code>tar xzf Notizbuch-vX.Y.Z-linux-x64.tar.gz
+cd Notizbuch-vX.Y.Z-linux-x64
+sh installieren.sh</code></pre>
+The script doesn’t need <code>root</code>: the program goes to <code>~/.local/bin</code>, the icon and menu entry to <code>~/.local/share</code>.</li>
+<li><b>Launch.</b> From the application menu (“Notizbuch”) or in the terminal with <code>notizbuch</code> (if <code>~/.local/bin</code> isn’t in your <code>PATH</code>, use the full path).</li>
+<li><b>Optional: extra programs.</b> Spell checking, text recognition, PDF, printing and sound use small system programs, if present. Debian/Ubuntu:
+<pre><code>sudo apt install hunspell hunspell-de-de tesseract-ocr tesseract-ocr-deu poppler-utils cups-client alsa-utils ffmpeg</code></pre></li></ol>
+<p class="rv">Shortcuts use <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd>. Your notes are in <code>~/.local/share/Notizbuch</code>.</p>
+<h3 class="rv">Verify the file is genuine (optional)</h3>
+<pre class="rv"><code>sha256sum Notizbuch-vX.Y.Z-linux-x64.tar.gz</code></pre>
+<p class="rv">Compare the value with the content of the <code>.sha256</code> file from the release.</p>
+<h3 class="rv">Updating and uninstalling</h3>
+<p class="rv">Notizbuch reports new versions in the status bar and replaces itself on request (can be turned off under <b>Settings › General › Updates</b>). By hand: unpack the package from the release page and run <code>installieren.sh</code> again. To uninstall:</p>
+<pre class="rv"><code>rm ~/.local/bin/notizbuch ~/.local/share/applications/notizbuch.desktop \
+   ~/.local/share/icons/hicolor/512x512/apps/notizbuch.png</code></pre>
+<p class="rv">Your notes in <code>~/.local/share/Notizbuch</code> stay until you delete them yourself.</p>
+<h3 class="rv">Build it yourself</h3>
+<p class="rv">Install <a href="https://rustup.rs">Rust</a> and the development packages for windowing and graphics, then run <code>sh scripts/build-linux.sh</code>. The result is in <code>dist/</code>.</p>
+</div>
+<div class="note rv"><b>Problems?</b> Check the <a href="faq.html">frequently asked questions</a> or open an <a href="https://github.com/eliasheese/notizbuch/issues/new/choose">issue</a> on the project.</div>
+</div></section><section style="padding-top:0"><div class="wrap"><div class="cta-band rv">
+<h2>Start writing, wherever you are.</h2><p>Notizbuch is free, open source and lives as a single app on your Mac. No sign-up, no subscription.</p>
+<a class="btn primary" href="download.html">Download Notizbuch</a> <a class="btn ghost" href="guides.html">Read the guides</a> <a class="btn ghost gh-btn" href="https://github.com/eliasheese/notizbuch"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> Source code on GitHub</a>
+</div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Your notes on your Mac. No account, no cloud, no ads.</p></div>
+<div><h4>Product</h4><a href="features.html">Features</a><a href="formulas.html">Formula editor</a><a href="privacy.html">Privacy</a><a href="download.html">Download</a><a href="installation.html">Install</a></div>
+<div><h4>Learn</h4><a href="guides.html">Guides</a><a href="plugins.html">Plugins (for developers)</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a></div>
+<div><h4>Project</h4><a href="https://github.com/eliasheese/notizbuch">Source code on GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Report a bug</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">License (GPL 3)</a><a href="licenses.html">Licenses &amp; credits</a><a href="imprint.html">Imprint</a></div>
+</div>
+<div class="fine"><span>Notizbuch is free software under the GNU GPL 3 or later. All trademarks mentioned belong to their owners; no affiliation with or endorsement by them.</span><span>Version 1.0.2</span></div>
+<a class="to-top" href="#top" aria-label="Back to top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Back to top</a>
+</div></footer>
+<script src="../assets/site.js?v=301a98c8" defer></script>
+</body></html>
