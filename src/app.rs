@@ -144,6 +144,8 @@ pub struct App {
     pub prev_focus: Option<(u64, usize)>,
     pub last_focus: Option<(u64, usize)>,
     pub want_focus: Option<FocusReq>,
+    /// Obere Leiste (Menü, Ribbon): Klicks dort lassen Caret und Auswahl der Seite stehen.
+    pub keep_focus_click: bool,
     pub focused_cell: Option<(u64, usize, usize)>,
     pub last_cell: Option<(u64, usize, usize)>,
     pub selected: Option<u64>,
@@ -593,6 +595,7 @@ impl App {
             prev_focus: None,
             last_focus: None,
             want_focus: None,
+            keep_focus_click: false,
             focused_cell: None,
             last_cell: None,
             selected: None,
@@ -2704,6 +2707,10 @@ impl App {
         richtext::set_search_mode(self.search_case, self.search_regex);
         richtext::set_line_spacing(self.lib.settings.line_spacing);
         self.prev_focus = self.focus.take();
+        // Ein Klick ins Ribbon, in ein Menü oder einen Dialog darüber verwirft Caret und Markierung nicht.
+        self.keep_focus_click = ctx.input(|i| i.pointer.any_pressed()) && ctx.input(|i| i.pointer.interact_pos()).is_some_and(|p| {
+            p.y < self.ribbon_rect.max.y || ctx.layer_id_at(p).is_some_and(|l| l.order != egui::Order::Background)
+        });
         // The page and section lists claim ⌘C/⌘X/⌘V again when they are clicked.
         if ctx.input(|i| i.pointer.any_pressed()) {
             self.list_focus = Default::default();

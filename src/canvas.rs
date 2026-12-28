@@ -1621,6 +1621,10 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 .layouter(&mut layouter)
                 .show(ui);
 
+            // Ein Klick ins Ribbon oder in ein Menü lässt den Cursor (und die Markierung) stehen.
+            if app.keep_focus_click && out.response.lost_focus() && app.last_focus == Some((cid, i)) {
+                out.response.request_focus();
+            }
             if smooth {
                 ui.visuals_mut().text_cursor.stroke = native_caret;
                 crate::mac::smooth_caret(ui, id, &out, native_caret);
