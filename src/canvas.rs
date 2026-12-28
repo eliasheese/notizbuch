@@ -3191,9 +3191,20 @@ fn draw_ink(app: &mut App, painter: &egui::Painter, origin: egui::Pos2, z: f32, 
         painter.ctx().request_repaint();
     }
     let mut shown = vec![];
+    // Was außerhalb des sichtbaren Bereichs liegt, wird nicht in Formen umgerechnet (lange Handschriftseiten).
+    let view = painter.clip_rect().expand(40.0);
     for s in &page.strokes {
         if left == 0 {
             break;
+        }
+        let pad = s.mm * MM_TO_PX * z;
+        let seen = s.pts.iter().fold(None::<Rect>, |r, p| {
+            let q = origin + vec2(p[0], p[1]) * z;
+            Some(r.map_or(Rect::from_min_max(q, q), |r| r.union(Rect::from_min_max(q, q))))
+        });
+        if seen.is_some_and(|r| !r.expand(pad).intersects(view)) {
+            left = left.saturating_sub(s.pts.len() + 6);
+            continue;
         }
         if s.pts.len() <= left {
             shown.push((s.kind, stroke_shape(s, origin, z, inv)));
