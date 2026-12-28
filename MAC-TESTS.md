@@ -26,3 +26,5 @@
 - [ ] **MHT-Import**: Eine in OneNote als „Webseite (.mht)“ exportierte Seite per Import öffnen: Titel, Überschriften, Absätze, Listen und Tabellen kommen an (Bilder nicht).
 
 - [ ] **Lizenzen und Über-Fenster**: Notizbuch → „Über Notizbuch“ zeigt die Credits (Inter, KaTeX, GPL, Marken-Hinweis). Einstellungen → letzter Reiter → „Lizenzen und Danksagungen …“ öffnet die Liste. Das Paket enthält THIRD-PARTY-LICENSES.md, NOTICE, OFL-Inter.txt in Contents/Resources.
+
+- [ ] **Release-Skripte**: `sh scripts/release-mac.sh` legt den Release an oder hängt das Paket an einen vorhandenen (auch wenn Linux oder Windows ihn zuerst angelegt haben) und setzt „Latest“. Windows: `scripts\release-windows.ps1` legt bei Bedarf den Release an.

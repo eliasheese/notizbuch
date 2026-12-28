@@ -20,7 +20,8 @@ Schriften, Tabellen, Texteingabe und Lizenzen.
 - Cursor und Markierung bleiben bei Klicks ins Menüband und in Menüs erhalten; ein leeres neues Notizfeld verschwindet dabei nicht mehr
 - „Tags“ im Menüband hat ein Symbol
 - Werbetexte und Skripte ohne Vergleiche mit fremden Marken; Markenhinweis in README, Website, Lizenzliste und Über-Fenster
-- Dokumentation auf den aktuellen Stand gebracht (Updates unter Linux, Paketbau, Bedienung)
+- Dokumentation auf den aktuellen Stand gebracht (Updates unter Linux, Paketbau, Bedienung); Herkunftsangaben zu fremden Programmdateien aus den Gestaltungswerten entfernt
+- Release-Skripte für Mac, Linux (neu: `scripts/release-linux.sh`) und Windows legen den Release selbst an, falls er fehlt; die Reihenfolge ist egal
 
 ## [1.0.1] – 28.12.2026
 Aufräum- und Tempo-Release nach dem Stabilitäts- und Performance-Durchgang.

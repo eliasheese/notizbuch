@@ -31,7 +31,9 @@ if gh release view "$TAG" >/dev/null 2>&1; then
   gh release upload "$TAG" "$ZIP" "$ZIP.sha256" --clobber
   gh release edit "$TAG" --notes-file "$NOTES" --latest
 else
-  gh release create "$TAG" "$ZIP" "$ZIP.sha256" --target main --title "Notizbuch $VERSION" --notes-file "$NOTES" --latest
+  # Legt ein anderes Skript (Linux, Windows) den Release gleichzeitig an, wird nur angehängt.
+  gh release create "$TAG" "$ZIP" "$ZIP.sha256" --target main --title "Notizbuch $VERSION" --notes-file "$NOTES" --latest \
+    || { gh release upload "$TAG" "$ZIP" "$ZIP.sha256" --clobber && gh release edit "$TAG" --notes-file "$NOTES" --latest; }
 fi
 rm -f "$NOTES"
 echo "Fertig: $(gh release view "$TAG" --json url -q .url)"

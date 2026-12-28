@@ -62,6 +62,15 @@ sh scripts/release-mac.sh      # einmal vorher: brew install gh && gh auth login
 
 Vorher die Version in `Cargo.toml` erhöhen und in `CHANGELOG.md` einen Abschnitt dafür anlegen (die Version muss höher sein als die zuletzt veröffentlichte). Das Skript legt den Release `vX.Y.Z` an, falls es ihn noch nicht gibt, lädt `Notizbuch-vX.Y.Z-arm64.zip` samt `.sha256` hoch (`--clobber`, also beliebig oft wiederholbar) und markiert ihn als „Latest“. `NUR_BAUEN=1` baut und packt nur.
 
+Die Pakete für Linux und Windows entstehen auf den jeweiligen Systemen und hängen am selben Release; es ist egal, welches Skript zuerst läuft (das erste legt den Release an, das Mac-Skript setzt „Latest“):
+
+```sh
+sh scripts/release-linux.sh                                          # auf Linux, einmal vorher: gh auth login
+powershell -ExecutionPolicy Bypass -File scripts\release-windows.ps1 # auf Windows
+```
+
+`NUR_BAUEN=1` baut und packt nur; unter Linux überspringt `TESTS=0` die Tests.
+
 ### Linux und Windows
 Linux läuft als Entwicklungsstand mit Einschränkungen ([docs/LINUX.md](docs/LINUX.md)). Für Windows gibt es ein Paket (`Notizbuch-vX.Y.Z-windows-x64.zip` in den Releases; Exe entpacken und starten, Daten in `%APPDATA%\Notizbuch`), mit denselben Lücken wie unter Linux.
 
