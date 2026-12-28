@@ -150,6 +150,66 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
     Ok(())
 }
 
+fn tmp_of(path: &Path) -> PathBuf {
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    PathBuf::from(tmp)
+}
+
+/// Hands a written file to the disk. On the Mac `sync_all` empties the whole cache of the drive and
+/// takes milliseconds each time; a batch needs that only once (`Batch::commit`), so plain `fsync` is
+/// enough per file. Elsewhere `sync_all` is already the plain `fsync`.
+fn flush_for_batch(f: &std::fs::File) -> std::io::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::fd::AsRawFd;
+        extern "C" {
+            fn fsync(fd: i32) -> i32;
+        }
+        if unsafe { fsync(f.as_raw_fd()) } != 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(())
+    }
+    #[cfg(not(target_os = "macos"))]
+    f.sync_all()
+}
+
+/// A page file that waits under its `.tmp` name, and what is remembered once it is in place.
+struct Staged {
+    id: u64,
+    target: PathBuf,
+    saved: Saved,
+}
+
+/// Many page files written at once, as safe as `write_atomic` for each: first all contents, then one
+/// flush of the drive, only then the renames, then one flush of the folder. No old file is replaced
+/// before its successor is on the disk.
+#[derive(Default)]
+struct Batch(Vec<Staged>);
+
+impl Batch {
+    fn stage(&mut self, id: u64, target: PathBuf, data: &[u8], saved: Saved) -> std::io::Result<()> {
+        use std::io::Write;
+        // The same file twice: the later content is the one that counts.
+        self.0.retain(|s| s.target != target);
+        let mut f = std::fs::File::create(tmp_of(&target))?;
+        f.write_all(data)?;
+        flush_for_batch(&f)?;
+        self.0.push(Staged { id, target, saved });
+        Ok(())
+    }
+
+    /// The flush that everything staged needs before it may be renamed.
+    fn flush(&self) -> std::io::Result<()> {
+        #[cfg(target_os = "macos")]
+        if let Some(last) = self.0.last() {
+            std::fs::File::open(tmp_of(&last.target))?.sync_all()?;
+        }
+        Ok(())
+    }
+}
+
 /// Deletes `*.tmp` files that a crash left behind in the data folder and the page folder
 /// (only the names `write_atomic` makes: `<file>.tmp`).
 pub fn clean_tmp(dir: &Path) -> usize {
@@ -343,6 +403,31 @@ impl Store {
         }
     }
 
+    /// Puts the staged page files in place. Only what was renamed counts as saved; the rest is written
+    /// again next time.
+    fn commit(&mut self, dir: &Path, batch: Batch, errs: &mut Vec<std::io::Error>) {
+        if batch.0.is_empty() {
+            return;
+        }
+        if let Err(e) = batch.flush() {
+            errs.extend(batch.0.iter().map(|_| std::io::Error::new(e.kind(), e.to_string())));
+            return;
+        }
+        for s in batch.0 {
+            self.guard_write(dir, &s.target);
+            match std::fs::rename(tmp_of(&s.target), &s.target) {
+                Ok(()) => {
+                    self.written(&s.target);
+                    self.saved.insert(s.id, s.saved);
+                }
+                Err(e) => errs.push(e),
+            }
+        }
+        if let Ok(d) = std::fs::File::open(root(dir).join("seiten")) {
+            let _ = d.sync_all();
+        }
+    }
+
     fn written(&mut self, path: &Path) {
         if let Some(s) = stamp_of(path) {
             self.stamps.insert(path.to_path_buf(), s);
@@ -389,6 +474,7 @@ impl Store {
         let mut refs = std::collections::BTreeMap::new();
         let mut live: HashMap<u64, bool> = HashMap::new();
         let mut errs: Vec<std::io::Error> = vec![];
+        let mut batch = Batch::default();
         // Writes one page's files; on a failure the page is noted and the next one is tried.
         macro_rules! tryp {
             ($e:expr, $id:expr, $sealed:expr, $list:expr, $live:expr) => {
@@ -426,11 +512,8 @@ impl Store {
                                 tryp!(moved, page.id, true, list, live);
                                 let json = tryp!(serde_json::to_vec(page), page.id, true, list, live);
                                 let data = tryp!(key.try_seal(&json).ok_or_else(|| std::io::Error::other("Verschlüsselung fehlgeschlagen")), page.id, true, list, live);
-                                let target = page_file(dir, page.id, true);
-                                self.guard_write(dir, &target);
-                                tryp!(write_atomic(&target, &data), page.id, true, list, live);
-                                self.written(&target);
-                                self.saved.insert(page.id, Saved::Sealed(data, Some((key.salt, page.clone()))));
+                                let saved = Saved::Sealed(data.clone(), Some((key.salt, page.clone())));
+                                tryp!(batch.stage(page.id, page_file(dir, page.id, true), &data, saved), page.id, true, list, live);
                             }
                             list.push(PageRef { id: page.id, sealed: true });
                             live.insert(page.id, true);
@@ -444,11 +527,7 @@ impl Store {
                                 }
                                 tryp!(moved, page.id, false, list, live);
                                 let json = tryp!(serde_json::to_vec(page), page.id, false, list, live);
-                                let target = page_file(dir, page.id, false);
-                                self.guard_write(dir, &target);
-                                tryp!(write_atomic(&target, &json), page.id, false, list, live);
-                                self.written(&target);
-                                self.saved.insert(page.id, Saved::Plain(page.clone()));
+                                tryp!(batch.stage(page.id, page_file(dir, page.id, false), &json, Saved::Plain(page.clone())), page.id, false, list, live);
                             }
                             list.push(PageRef { id: page.id, sealed: false });
                             live.insert(page.id, false);
@@ -459,11 +538,8 @@ impl Store {
                     if !s.data.is_empty() {
                         let data = crypto::from_b64(&s.data);
                         if !matches!(self.saved.get(&s.id), Some(Saved::Sealed(d, _)) if *d == data) {
-                            let target = page_file(dir, s.id, true);
-                            self.guard_write(dir, &target);
-                            tryp!(write_atomic(&target, &data), s.id, true, list, live);
-                            self.written(&target);
-                            self.saved.insert(s.id, Saved::Sealed(data, None));
+                            let saved = Saved::Sealed(data.clone(), None);
+                            tryp!(batch.stage(s.id, page_file(dir, s.id, true), &data, saved), s.id, true, list, live);
                         }
                     }
                     list.push(PageRef { id: s.id, sealed: true });
@@ -473,6 +549,8 @@ impl Store {
             }
         }
 
+        // All page files are in place before the index points to them or anything is deleted.
+        self.commit(dir, batch, &mut errs);
         if !errs.is_empty() {
             // Nothing is deleted and the old index stays: it only points to files that exist.
             let first = errs.remove(0);
@@ -757,7 +835,35 @@ mod tests {
         let words: usize = back.notebooks.iter().flat_map(|n| &n.sections).flat_map(|s| &s.pages).map(|p| p.all_text().len()).sum();
         let texts = t.elapsed();
         assert!(words > 0);
-        assert!(first.as_secs() < 20 && again.as_millis() < 500 && load.as_secs() < 5 && texts.as_millis() < 1000);
+        assert!(first.as_secs() < 10 && again.as_millis() < 500 && load.as_secs() < 5 && texts.as_millis() < 1000);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// One page of a batch cannot be renamed: the others are written, the index stays, and the page
+    /// is written by the next save.
+    #[test]
+    fn a_page_that_cannot_be_put_in_place_is_written_later() {
+        let dir = temp("stapel");
+        let mut lib = Library::sample();
+        let mut store = Store::default();
+        store.save(&dir, &lib, &Keys::new()).unwrap();
+        let index = std::fs::read(root(&dir).join("index.json")).unwrap();
+        let sec = &mut lib.notebooks[0].sections[0];
+        let first = sec.pages[0].id;
+        sec.pages[0].title = "Geändert".into();
+        let added = lib.new_id();
+        lib.notebooks[0].sections[0].pages.push(Page::new(added, "Neu"));
+        // A folder with something in it where the file belongs: the rename fails.
+        let blocked = page_file(&dir, added, false);
+        std::fs::create_dir_all(blocked.join("x")).unwrap();
+        assert!(store.save(&dir, &lib, &Keys::new()).is_err());
+        assert_eq!(std::fs::read(root(&dir).join("index.json")).unwrap(), index);
+        assert!(std::fs::read_to_string(page_file(&dir, first, false)).unwrap().contains("Geändert"));
+        std::fs::remove_dir_all(&blocked).unwrap();
+        store.save(&dir, &lib, &Keys::new()).unwrap();
+        let (back, _, broken) = Store::load(&dir).unwrap().unwrap();
+        assert!(back == lib && broken == 0);
+        assert_eq!(clean_tmp(&dir), 0);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
