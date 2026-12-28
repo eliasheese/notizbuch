@@ -227,6 +227,33 @@ pub fn read_file<'a>(path: &Path, keys: impl IntoIterator<Item = &'a Key>) -> Op
     keys.into_iter().find_map(|k| k.open(&data))
 }
 
+/// Reads and parses page files on several threads: id → page (`None` if unreadable).
+fn read_pages_parallel(work: Vec<(u64, PathBuf)>) -> HashMap<u64, Option<Page>> {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
+    if threads < 2 || work.len() < 64 {
+        return HashMap::new();
+    }
+    let chunk = work.len().div_ceil(threads);
+    let mut out = HashMap::with_capacity(work.len());
+    std::thread::scope(|sc| {
+        let jobs: Vec<_> = work
+            .chunks(chunk)
+            .map(|part| {
+                sc.spawn(move || {
+                    part.iter().map(|(id, file)| (*id, std::fs::read(file).ok().and_then(|d| serde_json::from_slice::<Page>(&d).ok()))).collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        for j in jobs {
+            // A thread that panicked leaves its pages to the sequential path.
+            if let Ok(done) = j.join() {
+                out.extend(done);
+            }
+        }
+    });
+    out
+}
+
 impl Store {
     /// Reads the per-page library. `Ok(None)` if there is none yet.
     pub fn load(dir: &Path) -> Result<Option<(Library, Store, usize)>, String> {
@@ -237,6 +264,8 @@ impl Store {
         let mut lib = index.library;
         let mut store = Store { index: text, notice, ..Default::default() };
         let mut broken = 0;
+        // Die Seitendateien werden auf mehreren Kernen gelesen und gedeutet; der Rest läuft der Reihe nach.
+        let mut parsed = read_pages_parallel(lib.notebooks.iter().flat_map(|n| &n.sections).flat_map(|s| index.pages.get(&s.id).into_iter().flatten()).filter(|r| !r.sealed).map(|r| (r.id, page_file(dir, r.id, false))).collect());
         for nb in lib.notebooks.iter_mut() {
             for sec in nb.sections.iter_mut() {
                 for r in index.pages.get(&sec.id).into_iter().flatten() {
@@ -256,7 +285,7 @@ impl Store {
                         }
                     } else {
                         store.written(&file);
-                        match std::fs::read(&file).ok().and_then(|d| serde_json::from_slice::<Page>(&d).ok()) {
+                        match parsed.remove(&r.id).unwrap_or_else(|| std::fs::read(&file).ok().and_then(|d| serde_json::from_slice::<Page>(&d).ok())) {
                             Some(mut page) => {
                                 page.sanitize();
                                 // Saved as read (before sanitizing) would rewrite every damaged page at once;
@@ -729,6 +758,32 @@ mod tests {
         let texts = t.elapsed();
         assert!(words > 0);
         assert!(first.as_secs() < 10 && again.as_millis() < 500 && load.as_secs() < 5 && texts.as_millis() < 1000);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Many pages are read on several threads; the result is the same as the saved library, and a broken file stays a stand-in.
+    #[test]
+    fn parallel_load_matches_and_keeps_broken_pages() {
+        let dir = temp("parallel");
+        let mut lib = Library::sample();
+        let sid = lib.new_id();
+        let mut sec = Section { id: sid, name: "Viele".into(), color: 0, pages: vec![], sealed: vec![] };
+        for p in 0..200 {
+            let id = lib.new_id();
+            sec.pages.push(Page::new(id, &format!("Seite {p}")));
+        }
+        let bad = sec.pages[77].id;
+        lib.notebooks[0].sections.push(sec);
+        Store::default().save(&dir, &lib, &Keys::new()).unwrap();
+        std::fs::write(page_file(&dir, bad, false), b"{ kaputt").unwrap();
+        let (back, store, broken) = Store::load(&dir).unwrap().unwrap();
+        assert_eq!(broken, 1);
+        assert!(store.is_broken(bad));
+        let (a, b) = (lib.notebooks[0].sections.last().unwrap(), back.notebooks[0].sections.last().unwrap());
+        assert_eq!(a.pages.len(), b.pages.len());
+        for (x, y) in a.pages.iter().zip(&b.pages).filter(|(x, _)| x.id != bad) {
+            assert!(x == y);
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 
