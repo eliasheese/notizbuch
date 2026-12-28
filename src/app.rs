@@ -773,6 +773,15 @@ impl App {
             store = opened.1;
             read_only = opened.2 || std::env::args().any(|x| x == "--window");
             notice = opened.3;
+            for (var, text) in [("NOTIZBUCH_SPERRE_HINWEIS", None), ("NOTIZBUCH_SYNC_HINWEIS", Some("Der Datenordner liegt in {}. Ein Sync-Dienst kann Dateien verändern, während Notizbuch läuft; Änderungen von außen werden gesichert (seiten/.konflikt).".to_string()))] {
+                if let Ok(v) = std::env::var(var) {
+                    let msg = text.map(|t| t.replace("{}", &v)).unwrap_or(v);
+                    notice = Some(match notice {
+                        Some(n) => format!("{n} {msg}"),
+                        None => msg,
+                    });
+                }
+            }
             if std::env::var("NOTIZBUCH_OHNE_SPERRE").is_ok() {
                 let warn = "Der Datenordner lässt sich nicht sperren. Starte Notizbuch nicht ein zweites Mal und lass keinen zweiten Rechner gleichzeitig darin arbeiten.";
                 notice = Some(match notice {

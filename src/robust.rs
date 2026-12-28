@@ -574,3 +574,21 @@ fn sealed_copy_never_writes_readable_pages() {
     assert_eq!(copy.notebooks[0].sections[0].sealed.len(), lib.notebooks[0].sections[0].pages.len());
     assert!(store::try_seal_page(&key, &lib.notebooks[0].sections[0].pages[0]).is_some());
 }
+
+#[test]
+fn lock_file_names_other_computers_and_sync_folders() {
+    assert!(store::other_host_hint("rechner-a\n01.01.2027 10:00\n", "rechner-b").unwrap().contains("rechner-a"));
+    assert!(store::other_host_hint("rechner-a\n01.01.2027 10:00\n", "rechner-a").is_none());
+    assert!(store::other_host_hint("", "x").is_none());
+    assert_eq!(store::sync_service(Path::new("/Users/x/Library/Mobile Documents/com~apple~CloudDocs/Notizbuch")), Some("iCloud Drive"));
+    assert_eq!(store::sync_service(Path::new("/home/x/Dropbox/Notizbuch")), Some("Dropbox"));
+    assert_eq!(store::sync_service(Path::new("/Users/x/Library/Application Support/Notizbuch")), None);
+    // claim writes the name and time.
+    let dir = tmp("sperre");
+    let held = store::claim(&dir).unwrap();
+    assert!(held.is_some());
+    let text = std::fs::read_to_string(dir.join("sperre")).unwrap();
+    assert_eq!(text.lines().count(), 2);
+    drop(held);
+    let _ = std::fs::remove_dir_all(&dir);
+}

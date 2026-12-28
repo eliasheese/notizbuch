@@ -599,13 +599,49 @@ pub fn migrate(dir: &Path, lib: &Library) -> Result<Store, String> {
     Ok(store)
 }
 
+fn host_name() -> String {
+    std::process::Command::new("hostname").output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|h| !h.is_empty()).unwrap_or_else(|| "unbekannt".into())
+}
+
+/// The `sperre` file names the computer and the time of the last start. Another computer: say so.
+pub fn other_host_hint(previous: &str, me: &str) -> Option<String> {
+    let mut lines = previous.lines();
+    let (host, when) = (lines.next()?.trim(), lines.next().unwrap_or("").trim());
+    (!host.is_empty() && host != me).then(|| format!("Zuletzt war „{host}“ ({when}) in diesem Ordner. Arbeiten zwei Rechner gleichzeitig darin, kann einer die Änderungen des anderen überschreiben."))
+}
+
+/// The name of a sync service if the folder lies in its folder (their apps change files unseen).
+pub fn sync_service(dir: &Path) -> Option<&'static str> {
+    let path = dir.to_string_lossy().to_lowercase();
+    [("mobile documents", "iCloud Drive"), ("icloud", "iCloud Drive"), ("dropbox", "Dropbox"), ("onedrive", "OneDrive"), ("google drive", "Google Drive"), ("googledrive", "Google Drive"), ("syncthing", "Syncthing"), ("nextcloud", "Nextcloud"), ("cloudstorage", "einem Cloud-Ordner")]
+        .iter()
+        .find(|(k, _)| path.contains(k))
+        .map(|(_, name)| *name)
+}
+
 /// Belegt den Datenordner, solange die zurückgegebene Datei offen ist. `Err`, wenn er schon belegt ist.
 /// Lässt sich gar nicht sperren (etwa weil der Ordner fehlt und nicht angelegt werden kann), geht es ohne.
 pub fn claim(dir: &Path) -> Result<Option<std::fs::File>, ()> {
     let _ = std::fs::create_dir_all(dir);
+    let previous = std::fs::read_to_string(dir.join("sperre")).unwrap_or_default();
     let Ok(file) = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join("sperre")) else { return Ok(None) };
     match file.try_lock() {
-        Ok(()) => Ok(Some(file)),
+        Ok(()) => {
+            // Who had the folder last, and who has it now: a lock cannot reach across computers, but the
+            // name shows that another one worked here (a sync service, a shared drive).
+            let me = host_name();
+            if let Some(hint) = other_host_hint(&previous, &me) {
+                std::env::set_var("NOTIZBUCH_SPERRE_HINWEIS", hint);
+            }
+            if let Some(service) = sync_service(dir) {
+                std::env::set_var("NOTIZBUCH_SYNC_HINWEIS", service);
+            }
+            use std::io::Write;
+            let mut f = &file;
+            let _ = file.set_len(0);
+            let _ = write!(f, "{me}\n{}\n", chrono::Local::now().format("%d.%m.%Y %H:%M"));
+            Ok(Some(file))
+        }
         Err(std::fs::TryLockError::WouldBlock) => Err(()),
         Err(_) => Ok(None),
     }
