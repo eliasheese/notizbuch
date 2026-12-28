@@ -810,6 +810,10 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
                 if on {
                     sel_rect = Some(r);
                 }
+                // Zeilen außerhalb des sichtbaren Bereichs behalten nur ihre Fläche (für Tab und Ziehen), gemalt werden sie nicht.
+                if !on && !ui.is_rect_visible(r) {
+                    continue;
+                }
                 mac::row_hover(ui, &resp, r, on);
                 if app.page_sel.contains(&pg.id) {
                     ui.painter().rect_filled(r, 8.0, p.accent.gamma_multiply(0.22));
