@@ -118,19 +118,23 @@ Was früher automatisch lief, läuft jetzt lokal:
 Pull Requests werden ohne CI gemergt, nachdem die Tests lokal grün waren.
 
 ## Changelog und Release-Notes
-Jeder Abschnitt in `CHANGELOG.md` und jeder GitHub-Release hat genau diese Gliederung, in dieser Reihenfolge, leere Abschnitte entfallen: `### Neu`, `### Geändert`, `### Behoben` (nach Keep a Changelog). Keine weiteren Zwischenüberschriften (kein „Veröffentlichen“ o. Ä.; Anleitungen dazu gehören ins README). Eine kurze Einleitungszeile unter der Versionsüberschrift ist erlaubt.
+Jede Version hat in `CHANGELOG.md` einen Abschnitt und auf GitHub einen Release-Text mit **gleichem Inhalt und gleicher Gliederung**. Aufbau, in dieser Reihenfolge:
+1. **Zusammenfassung** (2 bis 4 Sätze, ein normaler Absatz ohne Überschrift, für Nutzer ohne Fachjargon): worum es im Update geht und was die Hauptfeatures und Hauptänderungen sind, für alle, die nicht die ganze Liste lesen wollen. Bei 2.0.0 beginnt sie mit „Erste vollständige Version“.
+2. **Neu**, 3. **Geändert**, 4. **Behoben** (leere Abschnitte entfallen, keine weiteren Zwischenüberschriften; Anleitungen zum Veröffentlichen gehören ins README).
+3. **Jeder Eintrag endet mit Verweisen** auf alle zugehörigen Pull Requests, Issues und Commits, in Klammern und mit Komma getrennt: `(#392, #393, abc1234)`. GitHub verlinkt `#Nummer` und Kurz-Hashes im Release-Text selbst. Verweise ermittelst du mit `git log` und `gh pr list --state merged`.
+
+Im CHANGELOG stehen die Abschnitte als `### Neu`, `### Geändert`, `### Behoben` unter der Versionsüberschrift `## [X.Y.Z] – Datum`; die Release-Skripte (`release-mac.sh`, `release-linux.sh`, `release-windows.ps1`) ziehen den Abschnitt der Version heraus und machen daraus `## Neu` usw. Der Release-Text ist also: Zusammenfassung, dann `## Neu`, `## Geändert`, `## Behoben`, Einträge als `- Text (#12, abc1234)`. Die Website liest genau dieses Format (Reiter „Neues“, siehe `docs/RELEASE-NOTES.md`). Bei einem nachträglichen Fix den Abschnitt ändern und `gh release edit vX.Y.Z --notes-file …` ausführen.
 ```
-## [1.2.3] – 31.12.2026
-Eine Zeile, worum es geht.
+## [2.3.4] – 31.12.2026
+Eine kurze Zusammenfassung in zwei bis vier Sätzen: Worum geht es, was sind die Hauptfeatures?
 
 ### Neu
-- …
+- Eintrag, der sagt, was der Nutzer davon hat (#12, abc1234)
 ### Geändert
-- …
+- … (#13, def5678)
 ### Behoben
-- …
+- … (#14, 0a1b2c3)
 ```
-`scripts/release-mac.sh` übernimmt den Abschnitt der Version aus `CHANGELOG.md` als Text des Releases; Windows- und Linux-Pakete hängen am selben Release. Bei einem nachträglichen Fix den Abschnitt ändern und `gh release edit vX.Y.Z --notes-file …` ausführen, damit beide gleich bleiben.
 
 ## Fertig heißt
 `cargo test` grün, `sh scripts/build-mac.sh` baut, Änderung an der Oberfläche per Bildschirmfoto

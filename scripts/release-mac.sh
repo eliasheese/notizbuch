@@ -25,7 +25,7 @@ ZIP="dist/Notizbuch-$TAG-arm64.zip"
 if [ "${NUR_BAUEN:-0}" = "1" ]; then echo "Gebaut, nicht veröffentlicht: $ZIP"; exit 0; fi
 # Text des Release: der Abschnitt dieser Version aus CHANGELOG.md
 NOTES=$(mktemp)
-awk -v v="## [$VERSION]" 'index($0,v)==1{on=1;next} on&&/^## \[/{exit} on' CHANGELOG.md > "$NOTES"
+awk -v v="## [$VERSION]" 'index($0,v)==1{on=1;next} on&&/^## \[/{exit} on' CHANGELOG.md | sed 's/^### /## /' > "$NOTES"
 [ -s "$NOTES" ] || echo "Siehe CHANGELOG.md" > "$NOTES"
 if gh release view "$TAG" >/dev/null 2>&1; then
   gh release upload "$TAG" "$ZIP" "$ZIP.sha256" --clobber

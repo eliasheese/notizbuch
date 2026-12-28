@@ -3,44 +3,44 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
 ## [1.0.2] – 28.12.2026
-Schriften, Tabellen, Texteingabe und Lizenzen.
+Dieses Update bringt eine moderne Standardschrift (Inter), alle installierten Schriften zur Auswahl und einen gleitenden Cursor. Tabellen lassen sich mit den Pfeiltasten durchwandern und haben keine Kopfzeile mehr, solange du sie nicht einschaltest. Dazu kommen der Export einzelner Notizfelder, der Import von Webseiten aus OneNote-Exporten und eine vollständige Lizenzliste.
 
 ### Neu
-- Alle installierten Systemschriften sind wählbar (Menüband „Schriftart“ und Einstellungen › Standardschrift, mit Suche); die Liste wird beim Start im Hintergrund eingelesen
-- Neue Standardschrift Inter (SIL Open Font License, Lizenztext und Quelle liegen jedem Paket bei); Text ohne eigene Schrift folgt der Standardschrift
-- Gleitender Cursor beim Tippen und Löschen (Einstellungen › Textcursor, standardmäßig an)
-- Rechtsklick auf ein Notizfeld › Exportieren: als PNG sichern, als Bild, als Text oder als formatierten Text in die Zwischenablage
-- Pfeiltasten wechseln zwischen Tabellenzellen
-- Tabelle einfügen: lückenloses, eckiges Raster mit Live-Anzeige „Zeilen × Spalten: 2×3“
-- Import von `.mht`/`.mhtml` (Webseite in einer Datei, z. B. aus einem OneNote-Export); Anleitung „Von OneNote wechseln“ auf der Website
-- Fenster „Über Notizbuch“ unter Windows und Linux, Lizenzliste in der App (Einstellungen › Sicherung), `THIRD-PARTY-LICENSES.md` in allen Paketen (erzeugt mit `sh scripts/third-party.sh`), Seite „Lizenzen & Danksagungen“ auf der Website
+- Alle installierten Systemschriften sind wählbar, mit Suche im Menü; die Liste wird im Hintergrund eingelesen (4fe01e9)
+- Neue Standardschrift Inter; Text ohne eigene Schrift folgt der Standardschrift (0913f99, 80e0145)
+- Gleitender Cursor beim Tippen und Löschen, abschaltbar unter Einstellungen › Textcursor (42479d0)
+- Rechtsklick auf ein Notizfeld › Exportieren: als PNG sichern, als Bild, als Text oder als formatierten Text kopieren (912579c)
+- Pfeiltasten wechseln zwischen Tabellenzellen (4fbb2d7)
+- Tabelle einfügen mit lückenlosem Raster und Live-Anzeige „Zeilen × Spalten: 2×3“ (ef5d9f0)
+- Import von `.mht`/`.mhtml` (Webseite in einer Datei, z. B. aus einem OneNote-Export) und Anleitung „Von OneNote wechseln“ (38295fc, e39ec70)
+- Fenster „Über Notizbuch“ unter Windows und Linux, Lizenzliste in der App, `THIRD-PARTY-LICENSES.md` in allen Paketen, Website-Seite „Lizenzen & Danksagungen“ (d2d7fe0, e39ec70)
 
 ### Geändert
-- Neue Tabellen haben keine hinterlegte Kopfzeile mehr; sie lässt sich im Menüband „Tabelle“ einschalten, ältere Tabellen behalten ihre
-- Cursor und Markierung bleiben bei Klicks ins Menüband und in Menüs erhalten; ein leeres neues Notizfeld verschwindet dabei nicht mehr
-- „Tags“ im Menüband hat ein Symbol
-- Werbetexte und Skripte ohne Vergleiche mit fremden Marken; Markenhinweis in README, Website, Lizenzliste und Über-Fenster
-- Dokumentation auf den aktuellen Stand gebracht (Updates unter Linux, Paketbau, Bedienung); Herkunftsangaben zu fremden Programmdateien aus den Gestaltungswerten entfernt
-- Release-Skripte für Mac, Linux (neu: `scripts/release-linux.sh`) und Windows legen den Release selbst an, falls er fehlt; die Reihenfolge ist egal
+- Neue Tabellen haben keine hinterlegte Kopfzeile mehr; sie lässt sich im Menüband „Tabelle“ einschalten, ältere Tabellen behalten ihre (715e303)
+- Cursor und Markierung bleiben bei Klicks ins Menüband und in Menüs erhalten; ein leeres neues Notizfeld verschwindet dabei nicht mehr (5f8c061)
+- „Tags“ im Menüband hat ein Symbol (f8aab52)
+- Werbetexte und Skripte ohne Vergleiche mit fremden Marken, Markenhinweis in README, Website, Lizenzliste und Über-Fenster (4c44295)
+- Dokumentation auf den aktuellen Stand gebracht; Herkunftsangaben zu fremden Programmdateien aus den Gestaltungswerten entfernt (9b80e08, c8b3290)
+- Release-Skripte für Mac, Linux (neu: `scripts/release-linux.sh`) und Windows legen den Release selbst an, falls er fehlt (2052fc4)
 
 ## [1.0.1] – 28.12.2026
-Aufräum- und Tempo-Release nach dem Stabilitäts- und Performance-Durchgang.
+Aufräum- und Tempo-Release: Notizbuch meldet neue Versionen selbst und aktualisiert sich auf Wunsch, startet schneller und arbeitet bei großen Bibliotheken flüssiger.
 
 ### Neu
-- Update-Hinweis: Beim Start fragt Notizbuch im Hintergrund die GitHub-Releases ab (abschaltbar unter Einstellungen › Allgemein › Updates). Gibt es eine neuere Version, erscheint „Update X.Y.Z“ in der Statusleiste. Am Mac und unter Windows ersetzt „Aktualisieren“ die App an Ort und Stelle (Prüfsumme wird geprüft) und startet neu; sonst führt der Hinweis zur Release-Seite
+- Update-Hinweis: Beim Start fragt Notizbuch im Hintergrund die GitHub-Releases ab (abschaltbar unter Einstellungen › Allgemein › Updates). Gibt es eine neuere Version, erscheint „Update X.Y.Z“ in der Statusleiste. Am Mac und unter Windows ersetzt „Aktualisieren“ die App an Ort und Stelle (Prüfsumme wird geprüft) und startet neu; sonst führt der Hinweis zur Release-Seite (#377, #398, a662524, 4a3ba29)
 
 ### Geändert
-- Menü „Notizbuch“ › „Auf Updates prüfen …“ (direkt unter „Über Notizbuch“); unter Linux ersetzt sich die App beim Update wie am Mac selbst, wenn sie im Benutzerordner liegt
-- Der Auswahlbalken (Menüband-Register, Seiten- und Notizbuchliste) schnappt schnell zum neuen Element, statt gleichmäßig zu gleiten
-- Weniger Arbeit je Bild: Seite wird nur bei Änderung kopiert; Suche, Tags, Aufgaben, Schlagwörter, Verknüpfungen und Seitenliste werden zwischengespeichert; Handschrift außerhalb des Sichtbaren und Zeilen außerhalb der Liste werden nicht gemalt
-- Schnellerer Start: Seitendateien werden auf mehreren Kernen gelesen, Tages- und Wochensicherung laufen im Hintergrund
-- Schnellerer Word-Import und Regex-Suche mit vielen Treffern
-- Speichern bündelt die Seitendateien
+- Menü „Notizbuch“ › „Auf Updates prüfen …“ (direkt unter „Über Notizbuch“); unter Linux ersetzt sich die App beim Update wie am Mac selbst, wenn sie im Benutzerordner liegt (454e378, 3ad7b4f)
+- Der Auswahlbalken (Menüband-Register, Seiten- und Notizbuchliste) schnappt schnell zum neuen Element, statt gleichmäßig zu gleiten (9e6c5d9)
+- Weniger Arbeit je Bild: Seite wird nur bei Änderung kopiert; Suche, Tags, Aufgaben, Schlagwörter, Verknüpfungen und Seitenliste werden zwischengespeichert; Handschrift außerhalb des Sichtbaren und Zeilen außerhalb der Liste werden nicht gemalt (#392, #393, #394, 042469b, 8db350c)
+- Schnellerer Start: Seitendateien werden auf mehreren Kernen gelesen, Tages- und Wochensicherung laufen im Hintergrund (#394, 9398f62, bd32611)
+- Schnellerer Word-Import und Regex-Suche mit vielen Treffern (#393, 1aaefd1, f237f1f)
+- Speichern bündelt die Seitendateien (#396, 2cbbc6d)
 
 ### Behoben
-- Tabellenformeln, die sich in langen Ketten aufeinander beziehen (z. B. `=A1+A1` über viele Zeilen), ließen die Anzeige einfrieren
-- Nicht lesbare Bilder wurden in jedem Bild neu von der Platte gelesen
-- Stabilität: Verschlüsselungsfehler führen nicht mehr zum Absturz, von außen geänderte Seiten kommen als Konfliktseite zurück, HTML-Import mit echtem Leser, Hinweis bei Sync-Ordnern
+- Tabellenformeln, die sich in langen Ketten aufeinander beziehen (z. B. `=A1+A1` über viele Zeilen), ließen die Anzeige einfrieren (#393, 99c923b)
+- Nicht lesbare Bilder wurden in jedem Bild neu von der Platte gelesen (#392, 53b01b5)
+- Stabilität: Verschlüsselungsfehler führen nicht mehr zum Absturz, von außen geänderte Seiten kommen als Konfliktseite zurück, HTML-Import mit echtem Leser, Hinweis bei Sync-Ordnern (#387, #388, #389, #390)
 
 ## [1.0.0] – 19.12.2026
 Seit 0.1.0 (17.12.2026) sind rund 250 Änderungen hinzugekommen. Alle Aufgaben stehen in den geschlossenen [Issues](../../issues?q=is%3Aissue+is%3Aclosed) und in [AUFGABEN.md](AUFGABEN.md).

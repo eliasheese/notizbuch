@@ -49,7 +49,7 @@ if ($LASTEXITCODE -ne 0) {
     foreach ($l in (Get-Content CHANGELOG.md -Encoding UTF8)) {
         if ($l.StartsWith("## [$version]")) { $on = $true; continue }
         if ($on -and $l.StartsWith("## [")) { break }
-        if ($on) { $lines += $l }
+        if ($on) { $lines += ($l -replace '^### ', '## ') }
     }
     if (-not $lines) { $lines = @("Siehe CHANGELOG.md") }
     [IO.File]::WriteAllText($notes, ($lines -join "`n"), (New-Object Text.UTF8Encoding($false)))

@@ -24,7 +24,7 @@ PKG="dist/Notizbuch-$TAG-linux-x64.tar.gz"
 [ -f "$PKG" ] && [ -f "$PKG.sha256" ] || { echo "Paket fehlt: $PKG"; exit 1; }
 if [ "${NUR_BAUEN:-0}" = "1" ]; then echo "Gebaut, nicht veröffentlicht: $PKG"; exit 0; fi
 NOTES=$(mktemp)
-awk -v v="## [$VERSION]" 'index($0,v)==1{on=1;next} on&&/^## \[/{exit} on' CHANGELOG.md > "$NOTES"
+awk -v v="## [$VERSION]" 'index($0,v)==1{on=1;next} on&&/^## \[/{exit} on' CHANGELOG.md | sed 's/^### /## /' > "$NOTES"
 [ -s "$NOTES" ] || echo "Siehe CHANGELOG.md" > "$NOTES"
 if gh release view "$TAG" >/dev/null 2>&1; then
   gh release upload "$TAG" "$PKG" "$PKG.sha256" --clobber
