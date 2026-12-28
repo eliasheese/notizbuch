@@ -15,7 +15,7 @@ Alle genannten Produkt- und Firmennamen (zum Beispiel OneNote, Microsoft, Word, 
 | Was | Lizenz | Quelle |
 |---|---|---|
 | Inter (Regular, Bold, Italic, Bold Italic), Copyright (c) 2016 The Inter Project Authors, unverändert | SIL Open Font License 1.1, kein Reserved Font Name | https://github.com/rsms/inter (Release 4.0), Text: `assets/fonts/OFL-Inter.txt` |
-| Carlito (Regular, Bold, Italic, Bold Italic), Copyright (c) 2013 Łukasz Dziedzic (tyPoland), Lizenz: SIL OFL 1.1; nur für den Skin „Klassisch“ | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/carlito, Text: `assets/fonts/OFL-Carlito.txt` |
+| Carlito (Regular, Bold, Italic, Bold Italic), Copyright 2013 The Carlito Project Authors (Reserved Font Name "Carlito"), unverändert; nur für den Skin „Klassisch“ | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/carlito, Text: `assets/fonts/OFL-Carlito.txt` |
 | KaTeX-Schriften (Formelsatz), unverändert | SIL Open Font License 1.1 | https://github.com/KaTeX/KaTeX, Text: `assets/fonts/OFL-KaTeX.txt` |
 | Standardschriften der Oberfläche (Paket `epaint_default_fonts`: Ubuntu-Light, Hack, Noto Emoji, Emoji Icon Font) | OFL 1.1, Ubuntu Font Licence 1.0, MIT | https://github.com/emilk/egui |
 | Formel-Befehle, Seitenvorlagen, Farben und Formenerkennung (angepasst aus NoteCraft, AlienTech Software) | MIT | siehe `NOTICE` und `LIZENZEN.txt` |
