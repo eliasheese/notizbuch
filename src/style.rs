@@ -27,7 +27,7 @@ pub fn c(rgb: Rgb) -> Color32 {
     Color32::from_rgb(rgb[0], rgb[1], rgb[2])
 }
 
-/// Notebook / section colours (onmain.dll 0x181193970, read by ThemeColors::GetColor 0x1803c66c0).
+/// Notebook / section colours (design values of Notizbuch).
 pub const BASE_COLORS: [Rgb; 16] = [
     [0x8A, 0xA8, 0xE4],
     [0xFF, 0xD8, 0x69],
@@ -47,7 +47,7 @@ pub const BASE_COLORS: [Rgb; 16] = [
     [0x95, 0x95, 0xAA],
 ];
 
-/// Stronger navigation colours of the same 16 slots (onmain.dll 0x181193930).
+/// Stronger navigation colours of the same 16 slots.
 pub const NAV_COLORS: [Rgb; 16] = [
     [0x00, 0x4F, 0x8B],
     [0xFF, 0xC1, 0x14],
@@ -199,7 +199,7 @@ impl ParaStyle {
             ParaStyle::H1 | ParaStyle::H2 | ParaStyle::H3 | ParaStyle::H4 | ParaStyle::H5 | ParaStyle::H6 | ParaStyle::PageTitle
         )
     }
-    /// Normal = Calibri 11 (0x180b23468); Citation = #595959 Calibri 9 (0x180b2355c);
+    /// Normal = Calibri 11; Citation = #595959 Calibri 9;
     /// heading sizes and colours are estimated.
     pub fn props(self) -> StyleProps {
         let p = |size_pt, color: Option<Rgb>, fam, bold, italic, space_before| StyleProps {
@@ -289,19 +289,19 @@ pub const TAGS: &[TagDef] = &[
 
 // ---------------------------------------------------------------- ink
 
-/// Pen widths in mm (onmain.dll c_penThicknesses 0x1812187e8).
+/// Pen widths in mm.
 pub const PEN_MM: [f32; 6] = [0.25, 0.35, 0.5, 1.0, 2.0, 3.5];
-/// Highlighter widths in mm (c_highlighterThicknesses 0x1812188a8).
+/// Highlighter widths in mm.
 pub const HIGHLIGHTER_MM: [f32; 5] = [2.0, 4.0, 6.0, 8.0, 10.0];
-/// Eraser sizes in mm (c_eraserThicknesses 0x1812184c0).
+/// Eraser sizes in mm.
 pub const ERASER_MM: [f32; 5] = [2.0, 2.5, 6.5, 7.5, 9.0];
-/// Highlighter alpha 127/255 (c_HighlighterStyleTransparency 0x18127c068).
+/// Highlighter alpha 127/255.
 pub const HIGHLIGHTER_ALPHA: u8 = 127;
-/// Default pen: black, 2.8346 pt = 1 mm (c_DefaultPen 0x1816853e0).
+/// Default pen: black, 2.8346 pt = 1 mm.
 pub const DEFAULT_PEN: (Rgb, f32) = ([0, 0, 0], 1.0);
-/// Default highlighter: #FFFC00, nib 5 mm tall (c_DefaultHighlighter 0x181685408).
+/// Default highlighter: #FFFC00, nib 5 mm tall.
 pub const DEFAULT_HIGHLIGHTER: (Rgb, f32) = ([0xFF, 0xFC, 0x00], 5.0);
-/// Default pencil: #849398, 1 mm (c_DefaultPencil 0x181685430).
+/// Default pencil: #849398, 1 mm.
 pub const DEFAULT_PENCIL: (Rgb, f32) = ([0x84, 0x93, 0x98], 1.0);
 
 pub fn ink_color(kind: InkKind, rgb: Rgb) -> Color32 {
@@ -597,7 +597,7 @@ pub fn setup_fonts(ctx: &egui::Context) {
     fonts.families.insert(FontFamily::Name("mono".into()), mono);
     fonts.families.insert(FontFamily::Name("mono_b".into()), mono_b);
 
-    // UI font: Segoe UI (ONENOTE.EXE 0x140086908).
+    // UI font: Segoe UI.
     if let Some(p) = fonts.families.get_mut(&FontFamily::Proportional) {
         if have_sym {
             p.insert(0, "seguisym".into());
