@@ -17,7 +17,11 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 | 4 | 2.2, 2.4, 1.8, 4.3 | 2.4, 1.8, 4.3 gemergt (#381); 2.2 bewusst offen (siehe unten) |
 | 5 | 5.3 Fehlerverlauf | gemergt (#382) |
 | 6 | 5.2 Zufallsfolgen | gemergt (#383) |
-| 7 | Reste: ZIP-Vollsicherung, zweite Tagessicherung, Zeichen-/Byte-Audit | umgesetzt, PR offen |
+| 7 | Reste: ZIP-Vollsicherung, zweite Tagessicherung, Zeichen-/Byte-Audit | gemergt (#384) |
+| 8a | `seal_page` ohne Panic (2.4) | umgesetzt, PR offen |
+| 8b | Rechnername in `sperre`, Warnung bei Sync-Ordnern (1.8) | offen |
+| 8c | Konflikt als Seite „(Konflikt)“ (1.8) | offen |
+| 8d | echter HTML/XML-Parser im Importer (4.1) | offen |
 
 ## Paket 1: Was geändert wurde
 - 5.1 `src/robust.rs`: Testkorpus mit beschädigten Varianten von `index.json`, Seitendateien, HTML/Markdown/CSV, DOCX/XLSX/ZIP, ZIP-Sicherung, `fenster.json`, Plugin-Manifest, Bildern. Prüft: kein Panic, Datei bleibt unverändert.
@@ -64,6 +68,9 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 - ZIP-Vollsicherung (aus 1.9): `bulk::weekly_zip` legt je Kalenderwoche `sicherungen/voll-JJJJ-Www.zip` an (mit Bildern und Anhängen, geschützte Abschnitte bleiben verschlüsselt), liest sie vor dem Ablegen zurück, behält die letzten vier, läuft im Hintergrund beim Start und beim Datumswechsel. Über 1 GB Bilder und Anhänge unterbleibt sie (steht im Fehlerverlauf).
 - Zweite Tagessicherung (aus 4.5): Wurde die Bibliothek mehr als 6 Stunden nach der heutigen Sicherung noch geändert, entsteht beim nächsten Start bzw. Datumswechsel `<Tag>-spaeter.json` (wird ersetzt, nicht gehäuft; fällt mit der Tagessicherung aus der Aufbewahrung).
 - Zeichen-/Byte-Audit (aus 3.4): Test über Eingabe-, Such-, Link-, Import- und Formatfunktionen mit Umlauten, kombinierenden Zeichen, Emoji, RTL, Nullbreit-Zeichen und 100 000 Zeichen, mit allen Cursorpositionen. Keine Panics gefunden, daher keine Änderung am Code.
+
+## Paket 8a: Was geändert wurde
+- 2.4 (Rest): `store::try_seal_page`. Vor dem Löschen einer Seite, eines Abschnitts oder Notizbuchs und vor dem Sperren prüft `App::crypto_ok`, ob die offenen Schlüssel verschlüsseln können; sonst Meldung und nichts wird geändert. `sealed_copy` (Sicherung, Rettungskopie) lässt eine nicht verschlüsselbare Seite weg statt zu paniken oder sie lesbar zu schreiben; die Git-Sicherung behält die letzte gute Datei. `seal_page` selbst behält ein `expect` für den (nach der Prüfung praktisch ausgeschlossenen) Fehler mitten in einer Folge.
 
 ## Was noch offen ist
 - 2.2 Kennwortwechsel (siehe unten, braucht eigenen Auftrag).

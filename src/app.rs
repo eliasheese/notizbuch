@@ -1158,6 +1158,9 @@ impl App {
     }
 
     pub fn delete_page(&mut self, n: usize, s: usize, p: usize) {
+        if !self.crypto_ok() {
+            return;
+        }
         let nb_id = self.lib.notebooks[n].id;
         let sec = &mut self.lib.notebooks[n].sections[s];
         if p >= sec.pages.len() {
@@ -1187,6 +1190,9 @@ impl App {
     }
 
     pub fn delete_section(&mut self, n: usize, s: usize) {
+        if !self.crypto_ok() {
+            return;
+        }
         self.remember("Abschnitt gelöscht");
         let nb_id = self.lib.notebooks[n].id;
         let mut section = self.lib.notebooks[n].sections.remove(s);

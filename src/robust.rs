@@ -559,3 +559,18 @@ fn a_later_backup_is_made_when_the_library_changed_long_after_the_first() {
     assert!(later.exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn sealed_copy_never_writes_readable_pages() {
+    // With working encryption every page of a protected section is sealed in the copy.
+    let mut lib = Library::sample();
+    let sid = lib.notebooks[0].sections[0].id;
+    let key = crate::crypto::Key::derive("pw", [9; 16]);
+    lib.secmeta.entry(sid).or_default().lock = Lock::try_new(&key);
+    let mut keys = Keys::new();
+    keys.insert(sid, key.clone());
+    let copy = store::sealed_copy(&lib, &keys);
+    assert!(copy.notebooks[0].sections[0].pages.is_empty());
+    assert_eq!(copy.notebooks[0].sections[0].sealed.len(), lib.notebooks[0].sections[0].pages.len());
+    assert!(store::try_seal_page(&key, &lib.notebooks[0].sections[0].pages[0]).is_some());
+}

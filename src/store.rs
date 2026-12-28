@@ -189,8 +189,13 @@ pub fn exists(dir: &Path) -> bool {
 
 /// Encrypts one page. The page number is taken from the list when it is opened again.
 pub fn seal_page(key: &Key, page: &Page) -> Sealed {
-    let json = serde_json::to_vec(page).unwrap_or_default();
-    Sealed { id: page.id, data: crypto::to_b64(&key.seal(&json)) }
+    try_seal_page(key, page).expect("encryption failed")
+}
+
+/// `None` if the page cannot be serialized or the system fails to encrypt: nothing is then written or dropped.
+pub fn try_seal_page(key: &Key, page: &Page) -> Option<Sealed> {
+    let json = serde_json::to_vec(page).ok()?;
+    Some(Sealed { id: page.id, data: crypto::to_b64(&key.try_seal(&json)?) })
 }
 
 pub fn open_page(key: &Key, sealed: &Sealed) -> Option<Page> {
@@ -567,7 +572,8 @@ pub fn sealed_copy(lib: &Library, keys: &Keys) -> Library {
     for nb in copy.notebooks.iter_mut() {
         for s in nb.sections.iter_mut() {
             if let (Some(_), Some(key)) = (copy.secmeta.get(&s.id).and_then(|m| m.lock.as_ref()), keys.get(&s.id)) {
-                let mut sealed: Vec<Sealed> = s.pages.drain(..).map(|p| seal_page(key, &p)).collect();
+                // A page that cannot be sealed is left out of the copy: never written readable, never a panic.
+                let mut sealed: Vec<Sealed> = s.pages.drain(..).filter_map(|p| crate::safety::note_err(try_seal_page(key, &p).ok_or("Verschlüsselung fehlgeschlagen"), "Sicherungskopie")).collect();
                 sealed.append(&mut s.sealed);
                 s.sealed = sealed;
             }
