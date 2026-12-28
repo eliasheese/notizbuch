@@ -95,6 +95,82 @@
     d.querySelectorAll('[data-asset]').forEach(function(el){var u=asset(o,el.dataset.asset);if(u)el.href=u});
     if(dmain){var u=asset(o,cur.a);if(u)dmain.href=u}
   });
+    // Neues: Release-Notes von GitHub holen und anstelle des beim Bau erzeugten Stands zeigen
+    var rl=d.getElementById('rel-list');
+    if(rl)loadReleases(rl);
+  }
+
+  // ---- Release-Notes: sicheres Markdown (nur DOM-Knoten und textContent, kein innerHTML)
+  var REPO='https://github.com/eliasheese/notizbuch';
+  function safeHref(u){return /^https?:\/\//i.test(u)?u:''}
+  function el(tag,cls,txt){var e=d.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+  function link(href,txt,cls){var a=el('a',cls,txt);a.href=href;a.rel='noopener noreferrer';return a}
+  var INL=/(`[^`\n]+`)|\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|(?<![\w*])\*([^*\s][^*\n]*?)\*(?![\w*])|(https?:\/\/[^\s)<]+)|(?<![\w\/&])#(\d+)\b|\b((?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40})\b/g;
+  function inline(parent,t){
+    var pos=0,m;INL.lastIndex=0;
+    while((m=INL.exec(t))){
+      if(m.index>pos)parent.appendChild(d.createTextNode(t.slice(pos,m.index)));
+      if(m[1])parent.appendChild(el('code',null,m[1].slice(1,-1)));
+      else if(m[2]!=null){var h=safeHref(m[3]);if(h)parent.appendChild(link(h,m[2]));else parent.appendChild(d.createTextNode(m[2]))}
+      else if(m[4])parent.appendChild(el('b',null,m[4]));
+      else if(m[5])parent.appendChild(el('i',null,m[5]));
+      else if(m[6])parent.appendChild(link(m[6],m[6]));
+      else if(m[7])parent.appendChild(link(REPO+'/issues/'+m[7],'#'+m[7],'ref'));
+      else if(m[8]){var a=link(REPO+'/commit/'+m[8],'','ref');a.appendChild(el('code',null,m[8].slice(0,7)));parent.appendChild(a)}
+      pos=m.index+m[0].length;
+    }
+    if(pos<t.length)parent.appendChild(d.createTextNode(t.slice(pos)));
+  }
+  function markdown(md){
+    var root=d.createDocumentFragment(),L=md.replace(/\r/g,'').split('\n'),i=0,first=true,m;
+    var LI=/^\s*([-*+]|\d+\.)\s+/;
+    while(i<L.length){
+      var s=L[i].trim();
+      if(!s){i++;continue}
+      if((m=/^(#{1,6})\s+(.*)/.exec(s))){
+        if(first&&m[1].length===1){i++;first=false;continue}
+        var h=el(m[1].length<=2?'h3':'h4');inline(h,m[2]);root.appendChild(h);i++;first=false;continue}
+      first=false;
+      if(s.indexOf('```')===0){var buf=[];i++;while(i<L.length&&L[i].trim().indexOf('```')!==0)buf.push(L[i++]);i++;var pre=el('pre');pre.appendChild(el('code',null,buf.join('\n')));root.appendChild(pre);continue}
+      if(LI.test(L[i])){
+        var ord=/^\d+\./.test(s),items=[];
+        while(i<L.length&&(LI.test(L[i])&&!(/^ {2}/.test(L[i])&&items.length)||(/^ {2}/.test(L[i])&&L[i].trim()&&items.length))){
+          if(LI.test(L[i])&&!(/^ {2}/.test(L[i])&&items.length))items.push(L[i].replace(LI,''));else items[items.length-1]+=' '+L[i].trim();i++}
+        var ul=el(ord?'ol':'ul');items.forEach(function(x){var li=el('li');inline(li,x);ul.appendChild(li)});root.appendChild(ul);continue}
+      if(s[0]==='>'){var q=[];while(i<L.length&&L[i].trim()[0]==='>')q.push(L[i++].trim().replace(/^>\s?/,''));var bq=el('blockquote');inline(bq,q.join(' '));root.appendChild(bq);continue}
+      if(/^-{3,}$/.test(s)){i++;continue}
+      var pb=[];while(i<L.length&&L[i].trim()&&!/^(#{1,6}\s|```|([-*+]|\d+\.)\s|>)/.test(L[i].trim()))pb.push(L[i++].trim());
+      var p=el('p');inline(p,pb.join(' '));root.appendChild(p);
+    }
+    return root;
+  }
+  function verKey(t){return (t.replace(/^v/,'').match(/\d+/g)||[]).map(Number)}
+  function cmpVer(a,b){var x=verKey(a.tag_name),y=verKey(b.tag_name);for(var i=0;i<Math.max(x.length,y.length);i++){var d1=(y[i]||0)-(x[i]||0);if(d1)return d1}return 0}
+  function fmtDate(iso){var t=new Date(iso);return isNaN(t)?'':t.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})}
+  function loadReleases(list){
+    function get(cb){
+      try{var c=sessionStorage.getItem('nb-rels');if(c)return cb(JSON.parse(c))}catch(e){}
+      fetch('https://api.github.com/repos/eliasheese/notizbuch/releases?per_page=100',{headers:{Accept:'application/vnd.github+json'}})
+        .then(function(r){return r.ok?r.json():null}).then(function(r){
+          if(!r)return;
+          var o=r.filter(function(x){return !x.draft&&!x.prerelease&&/^v?\d+\.\d+/.test(x.tag_name)&&x.body})
+                 .map(function(x){return{tag_name:x.tag_name,published_at:x.published_at,body:x.body}});
+          try{sessionStorage.setItem('nb-rels',JSON.stringify(o))}catch(e){}
+          cb(o)}).catch(function(){});
+    }
+    get(function(rels){
+      if(!rels||!rels.length||!list.isConnected)return;
+      rels=rels.slice().sort(cmpVer);
+      var open={},had=list.querySelectorAll('details');
+      Array.prototype.forEach.call(had,function(x){open[x.dataset.tag]=x.open});
+      var anyHad=had.length>0,frag=d.createDocumentFragment();
+      rels.forEach(function(r,idx){
+        var tag=r.tag_name.replace(/^v/,''),det=el('details','rel');det.dataset.tag=tag;
+        det.open=anyHad&&(tag in open)?open[tag]:idx===0;
+        var sm=el('summary');sm.appendChild(el('span','rv-title','Version '+tag));sm.appendChild(el('span','rv-date',fmtDate(r.published_at)));det.appendChild(sm);
+        var body=el('div','rel-body');body.appendChild(markdown(r.body));det.appendChild(body);frag.appendChild(det)});
+      list.replaceChildren(frag);
+    });
   }
 
   // ---- Seitenwechsel ohne Neuladen: Seiten kommen aus dem Speicher (vorgeladen), sonst per fetch

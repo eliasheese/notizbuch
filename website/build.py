@@ -13,7 +13,7 @@ def asset(name):
         return f"assets/{name}?v={hashlib.sha1(f.read()).hexdigest()[:8]}"
 
 NAV = [("index.html","Start"),("funktionen.html","Funktionen"),("formeln.html","Formeln"),
-       ("sicherheit.html","Privatsphäre"),("anleitungen.html","Anleitungen"),("faq.html","FAQ")]
+       ("sicherheit.html","Privatsphäre"),("anleitungen.html","Anleitungen"),("faq.html","FAQ"),("neues.html","Neues")]
 
 def icon(name):
     p = {
@@ -74,7 +74,7 @@ def foot():
 <div><a class="brand" href="index.html" style="opacity:1"><img src="assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
 <p class="muted" style="margin-top:12px;max-width:290px">Deine Notizen auf dem Mac. Ohne Konto, ohne Cloud, ohne Werbung.</p></div>
 <div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a><a href="installation.html">Installieren</a></div>
-<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="plugins.html">Plugins (für Entwickler)</a><a href="faq.html">Häufige Fragen</a><a href="changelog.html">Änderungen</a></div>
+<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="plugins.html">Plugins (für Entwickler)</a><a href="faq.html">Häufige Fragen</a><a href="neues.html">Neues</a></div>
 <div><h4>Projekt</h4><a href="{REPO}">Quellcode auf GitHub</a><a href="{REPO}/issues/new/choose">Fehler melden</a><a href="{REPO}/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="lizenzen.html">Lizenzen &amp; Danksagungen</a><a href="impressum.html">Impressum</a></div>
 </div>
 <div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später. Alle genannten Marken gehören ihren Inhabern; keine Verbindung zu oder Billigung durch diese.</span><span>Version {VERSION}</span></div>
@@ -271,7 +271,7 @@ def download():
 <div class="card rv" id="windows" data-os="win" style="--d:.08s"><span class="badge soon">Vorabversion</span>{icon("globe")}<h3>Windows</h3><p>Windows 10 und 11 (64 Bit). Die Tests laufen unter Windows 11, im Alltag ist das Paket aber noch wenig erprobt. Es hat dieselben Lücken wie Linux.</p><a class="btn ghost" data-asset="-windows-x64.zip" href="{REPO}/releases/latest">Für Windows laden</a><a class="more" href="installation.html#windows">Anleitung für Windows →</a></div>
 <div class="card rv" id="linux" data-os="linux" style="--d:.16s"><span class="badge dev">Entwicklungsstand</span>{icon("keyboard")}<h3>Linux</h3><p>x86-64. Läuft mit Einschränkungen: Notizen schreiben, ordnen und verschlüsseln geht, einiges fehlt noch.</p><a class="btn ghost" data-asset="-linux-x64.tar.gz" href="{REPO}/releases/latest">Für Linux laden</a><a class="more" href="installation.html#linux">Anleitung für Linux →</a></div>
 </div>
-<p class="center muted rv" style="margin-top:22px;font-size:14px">Aktuelle Version: <span data-ver>v{VERSION}</span> · <a href="changelog.html">Was ist neu?</a> · <a href="{REPO}/releases">Alle Versionen</a></p>
+<p class="center muted rv" style="margin-top:22px;font-size:14px">Aktuelle Version: <span data-ver>v{VERSION}</span> · <a href="neues.html">Was ist neu?</a> · <a href="{REPO}/releases">Alle Versionen</a></p>
 <div class="note rv" style="margin-top:34px"><b>Hinweis:</b> iPhone und iPad werden nicht unterstützt. Auf einem Intel-Mac lässt sich die App mit etwas Rust-Erfahrung selbst bauen, getestet ist das nicht. Fehlt für ein System eine Datei im neuesten Release, führt der Knopf zur Releases-Seite.</div></div></section>
 {cta()}'''
     write("download.html","Download – Notizbuch","Notizbuch für macOS, Windows und Linux laden. Kostenlos und quelloffen.",body)
@@ -486,42 +486,95 @@ def faq():
 <section style="padding-top:10px"><div class="wrap narrow"><input class="search" type="search" placeholder="Fragen durchsuchen …" aria-label="Fragen durchsuchen">{out}</div></section>{cta()}'''
     write("faq.html","Häufige Fragen – Notizbuch","Antworten zu Installation, Daten, Kennwörtern und Bedienung von Notizbuch.",body)
 
-# ---------------------------------------------------------------- Changelog
-def changelog():
-    body = pagehead("Änderungen","Was sich getan hat.",f"Von der ersten Version bis {VERSION}. Das vollständige Änderungsprotokoll steht im <a href=\"{REPO}/blob/main/CHANGELOG.md\">Projekt</a>.") + f'''
-<section style="padding-top:10px"><div class="wrap narrow"><div class="timeline prose">
-<div class="it rv"><span class="eyebrow">28.12.2026</span><h2 style="margin-top:0;font-size:32px">Version 1.0.1</h2>
-<p class="muted">Aufräum- und Tempo-Release.</p>
-<h3>Neu</h3><ul>
-<li>Update-Hinweis: Beim Start fragt Notizbuch im Hintergrund die GitHub-Releases ab (abschaltbar unter Einstellungen › Allgemein › Updates); eine neuere Version erscheint als „Update X.Y.Z“ in der Statusleiste</li></ul>
-<h3>Geändert</h3><ul>
-<li>Schnellerer Start, schnellere Suche und Seitenliste, weniger Arbeit je Bild</li>
-<li>Schnellerer Word-Import und schnellere Regex-Suche mit vielen Treffern</li></ul>
-<h3>Behoben</h3><ul>
-<li>Tabellenformeln in langen Ketten ließen die Anzeige einfrieren</li>
-<li>Verschlüsselungsfehler führen nicht mehr zum Absturz; von außen geänderte Seiten kommen als Konfliktseite zurück</li></ul></div>
-<div class="it rv"><span class="eyebrow">19.12.2026</span><h2 style="margin-top:0;font-size:32px">Version 1.0.0</h2>
-<p class="muted">Seit 0.1.0 sind rund 250 Änderungen hinzugekommen.</p>
-<h3>Neu</h3><ul>
-<li>Kennwort für die ganze Bibliothek; geschützte Abschnitte schließen Bilder und Anhänge ein</li>
-<li>Notizbuch als lokales Git-Repository führen, einzelne Abschnitte zum Zurückholen sichern</li>
-<li>Tabellen mit Tabellenformeln, verbundenen Zellen, Farben nach Wert und Diagrammen</li>
-<li>Rechnen im Text mit Variablen und Einheiten, Gleichungen lösen, besondere Punkte im Graphen</li>
-<li>Formeln nummerieren und darauf verweisen, Lieblingsformeln, LaTeX einsetzen</li>
-<li>Zeichnen: Lineal, Geodreieck, Lasso-Werkzeuge, Teilradierer, mehr Formen, eigene Stifte, Handschrift in Text</li>
-<li>Mehrere Notizfelder markieren, Hilfslinien, Einbetten von Seiten, Pfeile, Ablaufdiagramme, Mindmap, Verknüpfungsgraph, Fußnoten, Codeblöcke, Inhaltsverzeichnis</li>
-<li>Videos und Websites auf der Seite, Tonaufnahme mit Spulen und Tempo, Vorschau für Anhänge, QR-Codes</li>
-<li>Seiten in Tabs, geteilte Ansicht, zweites Fenster, Befehlspalette, gemerkte Suchen, Suchfilter, reguläre Ausdrücke</li>
-<li>Menüleisten-Symbol, Dock-Menü, <code>notizbuch://</code>-Links, Präsentationsmodus</li>
-<li>Volle Tastaturbedienung, VoiceOver-Namen, Kontrast und reduzierte Bewegung</li>
-<li>Oberfläche auch auf Englisch</li>
-<li>Import von Word, Excel, HTML, Markdown, Text, Bildern, PDF und Ordnern; Export nach Word, PDF, PNG und ZIP</li>
-<li>Linux-Entwicklungsstand und Plugins aus eigenen Ordnern</li></ul>
-<h3>Geändert</h3><ul><li>Menüs übersichtlicher gruppiert</li><li>Deutlich weniger Arbeit je Bild, schnellere Seitenliste</li><li>Register in den Einstellungen ein- und ausblendbar</li><li>Geschützte Abschnitte sperren sich nach Inaktivität selbst</li></ul>
-<h3>Behoben</h3><ul><li>Tab-Reihenfolge und Fokusring, Video-Versatz und Absturz, Zoom um den Mauszeiger, Seitenversionen und Papierkorb, Tabellenfehler und weitere Kleinigkeiten</li></ul></div>
-<div class="it rv"><span class="eyebrow">17.12.2026</span><h2 style="margin-top:0;font-size:32px">Version 0.1.0</h2><p>Erste Version: Notizbücher, Abschnitte, Seiten, Formeleditor, Zeichnen, Suche, verschlüsselte Abschnitte, Export.</p></div>
-</div></div></section>{cta()}'''
-    write("changelog.html","Änderungen – Notizbuch","Änderungsprotokoll von Notizbuch von Version 0.1.0 bis 1.0.1.",body)
+# ---------------------------------------------------------------- Neues (Release-Notes)
+import re
+_SHA = re.compile(r'\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b')
+_INL = re.compile(r'(`[^`\n]+`)|\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*([^*\n]+)\*\*|(?<![\w*])\*([^*\s][^*\n]*?)\*(?![\w*])|(https?://[^\s)<]+)|(?<![\w/&])#(\d+)\b|\b((?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40})\b')
+
+def _href(u):
+    """Nur http(s) und Pfade im Projekt; alles andere (javascript: usw.) wird kein Link."""
+    if re.match(r'https?://', u): return u
+    if re.match(r'[a-z][a-z0-9+.-]*:', u, re.I) or u.startswith('#') or u.startswith('//'): return None
+    if u.startswith('../../'): return REPO + '/' + u[6:]
+    return REPO + '/blob/main/' + u.lstrip('./')
+
+def md_inline(t):
+    out, pos = [], 0
+    for m in _INL.finditer(t):
+        out.append(html.escape(t[pos:m.start()]))
+        code, txt, url, bold, ital, bare, num, sha = m.groups()
+        if code: out.append('<code>%s</code>' % html.escape(code[1:-1]))
+        elif txt is not None:
+            h = _href(url)
+            out.append('<a href="%s" rel="noopener noreferrer">%s</a>' % (html.escape(h, True), html.escape(txt)) if h else html.escape(txt))
+        elif bold: out.append('<b>%s</b>' % html.escape(bold))
+        elif ital: out.append('<i>%s</i>' % html.escape(ital))
+        elif bare: out.append('<a href="%s" rel="noopener noreferrer">%s</a>' % (html.escape(bare, True), html.escape(bare)))
+        elif num: out.append('<a class="ref" href="%s/issues/%s" rel="noopener noreferrer">#%s</a>' % (REPO, num, num))
+        elif sha: out.append('<a class="ref" href="%s/commit/%s" rel="noopener noreferrer"><code>%s</code></a>' % (REPO, sha, sha[:7]))
+        pos = m.end()
+    out.append(html.escape(t[pos:]))
+    return ''.join(out)
+
+def md_html(md):
+    """Kleine, sichere Markdown-Teilmenge: Überschriften, Absätze, Listen, Zitate, Code. Kein rohes HTML."""
+    lines = md.replace('\r', '').split('\n'); out = []; i = 0; first = True
+    while i < len(lines):
+        ln = lines[i]; s = ln.strip()
+        if not s: i += 1; continue
+        m = re.match(r'(#{1,6})\s+(.*)', s)
+        if m:
+            if first and len(m.group(1)) == 1: i += 1; first = False; continue
+            out.append('<h%d>%s</h%d>' % (3 if len(m.group(1)) <= 2 else 4, md_inline(m.group(2)), 3 if len(m.group(1)) <= 2 else 4)); i += 1; first = False; continue
+        first = False
+        if s.startswith('```'):
+            buf = []; i += 1
+            while i < len(lines) and not lines[i].strip().startswith('```'): buf.append(lines[i]); i += 1
+            i += 1; out.append('<pre><code>%s</code></pre>' % html.escape('\n'.join(buf))); continue
+        if re.match(r'([-*+]|\d+\.)\s+', s):
+            ordered = bool(re.match(r'\d+\.', s)); items = []
+            while i < len(lines) and (re.match(r'\s*([-*+]|\d+\.)\s+', lines[i]) or (lines[i].startswith('  ') and lines[i].strip() and items)):
+                l = lines[i]
+                if re.match(r'\s*([-*+]|\d+\.)\s+', l) and not (l.startswith('  ') and items):
+                    items.append(re.sub(r'^\s*([-*+]|\d+\.)\s+', '', l))
+                else: items[-1] += ' ' + l.strip()
+                i += 1
+            tag = 'ol' if ordered else 'ul'
+            out.append('<%s>%s</%s>' % (tag, ''.join('<li>%s</li>' % md_inline(x) for x in items), tag)); continue
+        if s.startswith('>'):
+            buf = []
+            while i < len(lines) and lines[i].strip().startswith('>'): buf.append(lines[i].strip().lstrip('>').strip()); i += 1
+            out.append('<blockquote>%s</blockquote>' % md_inline(' '.join(buf))); continue
+        if re.match(r'-{3,}$', s): i += 1; continue
+        buf = []
+        while i < len(lines) and lines[i].strip() and not re.match(r'(#{1,6}\s|```|([-*+]|\d+\.)\s|>)', lines[i].strip()): buf.append(lines[i].strip()); i += 1
+        out.append('<p>%s</p>' % md_inline(' '.join(buf)))
+    return '\n'.join(out)
+
+def changelog_entries():
+    """(Version, Datum, Markdown) aus ../CHANGELOG.md; Stand beim Bau der Seite, dient als Rückfall zur Laufzeit-Abfrage."""
+    path = os.path.join(HERE, "..", "CHANGELOG.md")
+    if not os.path.exists(path): return []
+    txt = open(path, encoding="utf-8-sig").read()
+    res = []
+    for m in re.finditer(r'^## \[([0-9][^\]]*)\]\s*[–-]\s*([0-9.]+)\s*\n(.*?)(?=^## \[|\Z)', txt, re.S | re.M):
+        res.append((m.group(1), m.group(2), m.group(3).strip()))
+    key = lambda e: tuple(int(x) for x in re.findall(r'\d+', e[0]))
+    return sorted(res, key=key, reverse=True)
+
+def release_box(ver, date, md, is_open):
+    return (f'<details class="rel" data-tag="{html.escape(ver)}"{" open" if is_open else ""}><summary><span class="rv-title">Version {html.escape(ver)}</span>'
+            f'<span class="rv-date">{html.escape(date)}</span></summary><div class="rel-body">{md_html(md)}</div></details>')
+
+def neues():
+    ents = changelog_entries()
+    boxes = "".join(release_box(v, d, md, i == 0) for i, (v, d, md) in enumerate(ents))
+    body = pagehead("Neues", "Was ist neu in Notizbuch.", "Die Release-Notes aller Versionen, die neueste zuerst. Oben steht jeweils, worum es ging, darunter das Wichtigste als Liste.") + f'''
+<section style="padding-top:10px"><div class="wrap narrow">
+<div id="rel-list" class="rel-list" aria-live="polite">{boxes}</div>
+<p class="muted rel-note" id="rel-note">Die Notizen stammen aus den Releases auf <a href="{REPO}/releases">GitHub</a> und sind auf Deutsch. Hinter den Einträgen stehen Verweise auf die zugehörigen Pull Requests, Issues und Commits.</p>
+</div></section>{cta()}'''
+    write("neues.html", "Neues – Notizbuch", "Die Release-Notes von Notizbuch: Was ist neu, was hat sich geändert, was wurde behoben.", body)
 
 # ---------------------------------------------------------------- Impressum
 def impressum():
@@ -698,5 +751,5 @@ def lizenzen():
 </div></section>'''
     write("lizenzen.html","Lizenzen und Danksagungen – Notizbuch","Lizenzen, Schriften (Inter, KaTeX), Bibliotheken und Marken-Hinweise von Notizbuch.",body)
 
-for f in (index,funktionen,formeln,sicherheit,download,installation,plugins,faq,changelog,impressum,anleitungen,lizenzen): f()
+for f in (index,funktionen,formeln,sicherheit,download,installation,plugins,faq,neues,impressum,anleitungen,lizenzen): f()
 print("fertig")
