@@ -4,8 +4,10 @@
 //! unbrauchbar, passiert nichts. Gibt es eine neuere Version, zeigt die Statusleiste einen Hinweis.
 //! Auf macOS ersetzt „Aktualisieren“ die laufende `Notizbuch.app` (unter Windows die `Notizbuch.exe`) an Ort und Stelle: Zip laden,
 //! SHA-256 gegen die `.sha256`-Datei des Releases prüfen, entpacken, Signatur und Version prüfen,
-//! alte App weglegen, neue hinstellen, neu starten. Auf allen anderen Systemen (und überall dort, wo
-//! das Ersetzen nicht sicher geht) bleibt es beim Hinweis mit Link zur Release-Seite.
+//! alte App weglegen, neue hinstellen, neu starten. Unter Linux ersetzt es genauso das laufende
+//! Programm (Tar-Archiv statt Zip, Rechte setzen, kein Signaturtest), wenn es im Benutzerordner liegt
+//! (z. B. `~/.local/bin` nach `installieren.sh`). Überall dort, wo das Ersetzen nicht sicher geht
+//! (Windows, Systemordner, `cargo run`), bleibt es beim Hinweis mit Link zur Release-Seite.
 //!
 //! Namen der Release-Dateien (jeweils mit `.sha256` daneben):
 //!   `Notizbuch-vX.Y.Z-arm64.zip`, `Notizbuch-vX.Y.Z-windows-x64.zip`, `Notizbuch-vX.Y.Z-linux-x64.tar.gz`
@@ -124,7 +126,7 @@ pub fn swap_bundle(new: &Path, target: &Path, backup: &Path) -> std::io::Result<
 
 /// Kann „Aktualisieren“ die App auf diesem System selbst ersetzen?
 pub const fn can_replace_os() -> bool {
-    cfg!(any(target_os = "macos", target_os = "windows"))
+    cfg!(any(target_os = "macos", target_os = "windows", target_os = "linux"))
 }
 
 /// Befehl, der wartet, bis die laufende App beendet ist, die alte löscht und die neue startet.
@@ -148,8 +150,9 @@ pub fn restart_command(pid: u32, app: &Path, backup: &Path) -> Command {
 #[cfg(not(windows))]
 pub fn restart_command(pid: u32, app: &Path, backup: &Path) -> Command {
     let mut c = Command::new("/bin/sh");
+    let start = if cfg!(target_os = "macos") { "open -n \"$2\"" } else { "nohup \"$2\" >/dev/null 2>&1 &" };
     c.arg("-c")
-        .arg("while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; rm -rf \"$3\"; open -n \"$2\"")
+        .arg(format!("while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; rm -rf \"$3\"; {start}"))
         .arg("sh")
         .arg(pid.to_string())
         .arg(app)
@@ -160,6 +163,19 @@ pub fn restart_command(pid: u32, app: &Path, backup: &Path) -> Command {
     c
 }
 
+/// Das laufende Linux-Programm, wenn es sich ersetzen lässt: heißt `notizbuch`, liegt nicht in einem
+/// Systemordner (Paketverwaltung) und nicht im Bauordner (`cargo run`).
+pub fn linux_target(exe: &Path) -> Result<PathBuf, &'static str> {
+    let p = exe.to_string_lossy();
+    if exe.file_name().is_none_or(|n| n != "notizbuch") {
+        return Err("Das Programm heißt nicht „notizbuch“.");
+    }
+    if ["/usr/", "/opt/", "/snap/", "/nix/", "/proc/"].iter().any(|d| p.starts_with(d)) || p.contains("/target/") {
+        return Err("Notizbuch läuft aus einem Systemordner oder Bauordner und wird nicht selbst ersetzt.");
+    }
+    Ok(exe.to_path_buf())
+}
+
 /// Die laufende `.app`, wenn sie sich ersetzen lässt: eine echte Bundle-Datei (kein `cargo run`) und
 /// nicht von Gatekeeper „verschoben“ (App Translocation, dann liegt sie schreibgeschützt an einem
 /// Zufallsort und die Änderung käme nie beim Nutzer an).
@@ -167,6 +183,9 @@ pub fn running_bundle() -> Result<PathBuf, &'static str> {
     let exe = std::env::current_exe().map_err(|_| "Der Ort der App ist unbekannt.")?;
     if cfg!(target_os = "windows") {
         return exe_of(&exe);
+    }
+    if cfg!(target_os = "linux") {
+        return linux_target(&exe);
     }
     bundle_of(&exe)
 }
@@ -232,7 +251,7 @@ pub fn fetch_latest() -> Option<Release> {
 /// `step` meldet Zwischenschritte für die Anzeige.
 pub fn install(rel: &Release, step: &dyn Fn(&str)) -> Result<(PathBuf, PathBuf), String> {
     if !can_replace_os() {
-        return Err("Das Ersetzen der App geht nur auf dem Mac und unter Windows.".into());
+        return Err("Das Ersetzen der App geht nur auf dem Mac, unter Windows und unter Linux.".into());
     }
     let (asset, sum) = rel.asset.as_ref().zip(rel.sum.as_ref()).ok_or("Das Release hat keine Datei mit Prüfsumme für dieses System.")?;
     let app = running_bundle().map_err(|e| e.to_string())?;
@@ -243,7 +262,7 @@ pub fn install(rel: &Release, step: &dyn Fn(&str)) -> Result<(PathBuf, PathBuf),
     std::fs::create_dir(&work).map_err(|_| "In den Ordner der App darf nicht geschrieben werden. Lade das Update von der Release-Seite.".to_string())?;
     let result = (|| {
         step("Lade Update …");
-        let zip = work.join("update.zip");
+        let zip = work.join(if cfg!(target_os = "linux") { "update.tar.gz" } else { "update.zip" });
         let zip_s = zip.to_string_lossy().to_string();
         curl(&["--max-time", "900", "--max-filesize", "500000000", "-o", &zip_s, &asset.url]).ok_or("Der Download ist fehlgeschlagen.")?;
         let want = curl(&["--max-time", "30", &sum.url]).and_then(|b| parse_checksum(&String::from_utf8_lossy(&b))).ok_or("Die Prüfsumme des Releases ist unlesbar.")?;
@@ -258,6 +277,25 @@ pub fn install(rel: &Release, step: &dyn Fn(&str)) -> Result<(PathBuf, PathBuf),
         drop(bytes);
         step("Entpacke …");
         let out = work.join("neu");
+        if cfg!(target_os = "linux") {
+            // Archiv: ein Ordner „Notizbuch-vX.Y.Z-linux-x64“ mit dem Programm; der Name trägt die Version.
+            let _ = std::fs::create_dir_all(&out);
+            let ok = Command::new("tar").arg("-xzf").arg(&zip).arg("-C").arg(&out).stdin(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false);
+            let new_bin = out.join(format!("Notizbuch-v{}-linux-x64", rel.version)).join("notizbuch");
+            if !ok || !new_bin.is_file() {
+                return Err("Das Archiv enthält kein passendes Programm.".to_string());
+            }
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&new_bin, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+            }
+            step("Ersetze Programm …");
+            // Ein laufendes Programm lässt sich unter Linux umbenennen und ersetzen.
+            let backup = work.join("alt");
+            swap_bundle(&new_bin, &app, &backup).map_err(|e| format!("Das Programm ließ sich nicht ersetzen: {e}"))?;
+            return Ok(backup);
+        }
         let ok = unzip(&zip, &out);
         if cfg!(target_os = "windows") {
             let new_exe = out.join("Notizbuch.exe");
@@ -417,6 +455,28 @@ pub fn open_page(url: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn linux_replaces_only_user_installed_programs() {
+        assert!(linux_target(Path::new("/home/a/.local/bin/notizbuch")).is_ok());
+        assert!(linux_target(Path::new("/usr/bin/notizbuch")).is_err());
+        assert!(linux_target(Path::new("/home/a/src/notizbuch/target/release/notizbuch")).is_err());
+        assert!(linux_target(Path::new("/home/a/.local/bin/other")).is_err());
+    }
+
+    #[test]
+    fn swap_works_for_a_single_binary() {
+        let d = std::env::temp_dir().join(format!("nb-upd-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let (old, new, back) = (d.join("notizbuch"), d.join("neu"), d.join("alt"));
+        std::fs::write(&old, "alt").unwrap();
+        std::fs::write(&new, "neu").unwrap();
+        swap_bundle(&new, &old, &back).unwrap();
+        assert_eq!(std::fs::read_to_string(&old).unwrap(), "neu");
+        assert_eq!(std::fs::read_to_string(&back).unwrap(), "alt");
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
     use super::*;
 
     const JSON: &str = r#"{"tag_name":"v1.2.0","html_url":"https://github.com/eliasheese/notizbuch/releases/tag/v1.2.0","draft":false,"prerelease":false,
