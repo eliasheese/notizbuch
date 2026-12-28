@@ -449,6 +449,7 @@ pub fn set_extra_fonts(ctx: &egui::Context, list: &[ExtraFont]) {
     let base = BASE.lock().ok().and_then(|b| b.clone());
     if let Some(mut fonts) = base {
         add_user_fonts(&mut fonts);
+        apply_skin_font(&mut fonts);
         PENDING.store(list.len().min(255 - FONTS.len()), Ordering::Relaxed);
         SET_PASS.store(ctx.cumulative_pass_nr(), Ordering::Relaxed);
         ctx.set_fonts(fonts);
@@ -460,9 +461,36 @@ fn finish_fonts(ctx: &egui::Context, mut fonts: FontDefinitions) {
         *b = Some(fonts.clone());
     }
     add_user_fonts(&mut fonts);
+    apply_skin_font(&mut fonts);
     // A new context (the page renderer) has the chosen fonts from its first frame.
     LIVE.store(EXTRA.lock().map_or(0, |e| e.len().min(255 - FONTS.len())), Ordering::Relaxed);
     ctx.set_fonts(fonts);
+}
+
+/// Schrift für Notiztext aus dem aktiven Skin (Carlito, OFL 1.1, siehe LIZENZEN.txt).
+fn apply_skin_font(fonts: &mut FontDefinitions) {
+    if crate::skin::body_font() != "carlito" {
+        return;
+    }
+    for (key, bytes) in [
+        ("carlito", &include_bytes!("../assets/fonts/Carlito-Regular.ttf")[..]),
+        ("carlito_b", &include_bytes!("../assets/fonts/Carlito-Bold.ttf")[..]),
+        ("carlito_i", &include_bytes!("../assets/fonts/Carlito-Italic.ttf")[..]),
+        ("carlito_bi", &include_bytes!("../assets/fonts/Carlito-BoldItalic.ttf")[..]),
+    ] {
+        fonts.font_data.insert(key.into(), FontData::from_static(bytes));
+    }
+    for (fam, key) in [("body", "carlito"), ("body_b", "carlito_b"), ("body_i", "carlito_i"), ("body_bi", "carlito_bi"), ("light", "carlito")] {
+        if let Some(v) = fonts.families.get_mut(&FontFamily::Name(fam.into())) {
+            v.insert(0, key.into());
+        }
+    }
+}
+
+/// Nach einem Skin-Wechsel: Schriften neu setzen.
+pub fn refresh_fonts(ctx: &egui::Context) {
+    let list = EXTRA.lock().map(|e| e.clone()).unwrap_or_default();
+    set_extra_fonts(ctx, &list);
 }
 
 /// Inter (SIL OFL 1.1, siehe LIZENZEN.txt): die Standardschrift für Notiztext auf allen Systemen.

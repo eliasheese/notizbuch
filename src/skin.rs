@@ -54,6 +54,8 @@ pub struct Skin {
     pub id: String,
     pub name: String,
     pub layout: Layout,
+    /// Schrift für Notiztext: leer = Inter (Standard), `carlito` = Carlito (Calibri-ähnlich, OFL).
+    pub body_font: String,
     pub metrics: Metrics,
     /// Farben im hellen Modus: Name → `#rrggbb` oder `#rrggbbaa`.
     pub light: BTreeMap<String, String>,
@@ -117,6 +119,9 @@ impl Skin {
             map.retain(|k, v| COLOR_NAMES.contains(&k.as_str()) && parse_hex(v).is_some());
         }
         s.metrics = s.metrics.clamped();
+        if !matches!(s.body_font.as_str(), "" | "carlito") {
+            s.body_font.clear();
+        }
         if s.id.trim().is_empty() || !s.id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
             s.id = slug(&s.name);
         }
@@ -159,12 +164,19 @@ pub fn slug(name: &str) -> String {
 struct Active {
     id: String,
     layout: Layout,
+    body_font: String,
     metrics: Metrics,
     light: Vec<(&'static str, Color32)>,
     dark: Vec<(&'static str, Color32)>,
 }
 
 static ACTIVE: RwLock<Option<Active>> = RwLock::new(None);
+static FONT_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f800000); // 1.0
+
+/// Schriftfaktor des aktiven Skins (schnell, ohne Sperre).
+pub fn font_scale() -> f32 {
+    f32::from_bits(FONT_SCALE.load(std::sync::atomic::Ordering::Relaxed))
+}
 
 fn resolve(map: &BTreeMap<String, String>) -> Vec<(&'static str, Color32)> {
     COLOR_NAMES.iter().filter_map(|n| map.get(*n).and_then(|v| parse_hex(v)).map(|c| (*n, c))).collect()
@@ -172,7 +184,8 @@ fn resolve(map: &BTreeMap<String, String>) -> Vec<(&'static str, Color32)> {
 
 /// Macht den Skin zum aktiven. Der Standard-Skin hebt alle Überschreibungen auf.
 pub fn activate(skin: &Skin) {
-    let a = Active { id: skin.id.clone(), layout: skin.layout, metrics: skin.metrics.clamped(), light: resolve(&skin.light), dark: resolve(&skin.dark) };
+    let a = Active { id: skin.id.clone(), layout: skin.layout, body_font: skin.body_font.clone(), metrics: skin.metrics.clamped(), light: resolve(&skin.light), dark: resolve(&skin.dark) };
+    FONT_SCALE.store(a.metrics.font_scale.to_bits(), std::sync::atomic::Ordering::Relaxed);
     *ACTIVE.write().unwrap() = Some(a);
 }
 
@@ -181,7 +194,7 @@ pub fn needs_update(want: &Skin) -> bool {
     let g = ACTIVE.read().unwrap();
     match g.as_ref() {
         None => true,
-        Some(a) => a.id != want.id || a.layout != want.layout || a.metrics != want.metrics.clamped() || a.light != resolve(&want.light) || a.dark != resolve(&want.dark),
+        Some(a) => a.id != want.id || a.layout != want.layout || a.body_font != want.body_font || a.metrics != want.metrics.clamped() || a.light != resolve(&want.light) || a.dark != resolve(&want.dark),
     }
 }
 
@@ -191,6 +204,10 @@ pub fn active_id() -> String {
 
 pub fn layout() -> Layout {
     ACTIVE.read().unwrap().as_ref().map(|a| a.layout).unwrap_or_default()
+}
+
+pub fn body_font() -> String {
+    ACTIVE.read().unwrap().as_ref().map(|a| a.body_font.clone()).unwrap_or_default()
 }
 
 pub fn classic() -> bool {
@@ -225,6 +242,7 @@ fn papier() -> Skin {
         id: "papier".into(),
         name: "Papier".into(),
         layout: Layout::Standard,
+        body_font: String::new(),
         metrics: Metrics { radius_control: 5.0, radius_panel: 10.0, ..Default::default() },
         light: map(&[
             ("window", "#f6f1e7"),
@@ -246,6 +264,7 @@ fn mitternacht() -> Skin {
         id: "mitternacht".into(),
         name: "Mitternacht".into(),
         layout: Layout::Standard,
+        body_font: String::new(),
         metrics: Metrics { radius_control: 9.0, ..Default::default() },
         light: map(&[("accent", "#0f766e"), ("sidebar", "#e9f1f4"), ("window", "#f7fafb")]),
         dark: map(&[
@@ -268,6 +287,7 @@ fn kontrast() -> Skin {
         id: "kontrast".into(),
         name: "Hoher Kontrast".into(),
         layout: Layout::Standard,
+        body_font: String::new(),
         metrics: Metrics { radius_control: 4.0, hairline: 2.0, font_scale: 1.1, ..Default::default() },
         light: map(&[("separator", "#000000"), ("secondary", "#333333"), ("tertiary", "#555555"), ("control_border", "#000000"), ("accent", "#0040dd")]),
         dark: map(&[("separator", "#ffffff"), ("secondary", "#dddddd"), ("tertiary", "#bbbbbb"), ("control_border", "#ffffff"), ("accent", "#5cb0ff")]),

@@ -106,6 +106,20 @@ fn swatch(ui: &mut Ui, rgb: Rgb, selected: bool, tip: &str) -> bool {
     resp.on_hover_text(crate::lang::tr(tip)).clicked()
 }
 
+/// Der Inhalt des gewählten Reiters (auch im klassischen Aufbau).
+pub fn content(app: &mut App, ui: &mut Ui) {
+    match app.tab {
+        RibbonTab::File => file_tab(app, ui),
+        RibbonTab::Home => home_tab(app, ui),
+        RibbonTab::Insert => insert_tab(app, ui),
+        RibbonTab::Draw => draw_tab(app, ui),
+        RibbonTab::View => view_tab(app, ui),
+        RibbonTab::Math => math_tab(app, ui),
+        RibbonTab::Table => table_tab(app, ui),
+        RibbonTab::Picture => picture_tab(app, ui),
+    }
+}
+
 pub fn ribbon(app: &mut App, ctx: &egui::Context) {
     let p = mac::pal();
     let show = !app.full_page && !app.lib.settings.ribbon_folded;

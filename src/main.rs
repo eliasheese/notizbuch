@@ -5,6 +5,7 @@ mod sysfonts;
 mod skin;
 mod classic;
 mod skinui;
+mod skindemo;
 mod lang;
 mod bulk;
 mod crypto;

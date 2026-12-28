@@ -396,11 +396,11 @@ pub fn ui_semibold() -> FontFamily {
 }
 
 pub fn semibold(size: f32) -> FontId {
-    FontId::new(size, ui_semibold())
+    FontId::new(size * crate::skin::font_scale(), ui_semibold())
 }
 
 pub fn font(size: f32) -> FontId {
-    FontId::proportional(size)
+    FontId::proportional(size * crate::skin::font_scale())
 }
 
 /// egui style for the current palette: macOS metrics, overlay scroll bars, soft shadows.
@@ -487,12 +487,12 @@ pub fn apply_style(ctx: &egui::Context) {
         st.interaction.tooltip_delay = 0.6;
         st.interaction.show_tooltips_only_when_still = true;
         use egui::TextStyle as T;
-        let f = sk.font_scale;
-        st.text_styles.insert(T::Small, font(11.0 * f));
-        st.text_styles.insert(T::Body, font(13.0 * f));
-        st.text_styles.insert(T::Button, font(13.0 * f));
-        st.text_styles.insert(T::Heading, semibold(17.0 * f));
-        st.text_styles.insert(T::Monospace, FontId::monospace(12.0 * f));
+        // font() und semibold() tragen den Schriftfaktor des Skins schon in sich.
+        st.text_styles.insert(T::Small, font(11.0));
+        st.text_styles.insert(T::Body, font(13.0));
+        st.text_styles.insert(T::Button, font(13.0));
+        st.text_styles.insert(T::Heading, semibold(17.0));
+        st.text_styles.insert(T::Monospace, FontId::monospace(12.0 * sk.font_scale));
     });
 }
 

@@ -161,6 +161,8 @@ pub enum Cmd {
     /// Look the word up in the system dictionary (definition and synonyms).
     LookUp(String),
     RenameNotebook(u64),
+    /// Zu einem Notizbuch wechseln (Auswahl im klassischen Aufbau).
+    OpenNotebook(u64),
     DeleteNotebook(u64),
     NotebookColor(u64, usize),
     NewSectionIn(u64),
@@ -1155,6 +1157,11 @@ impl App {
                 if let Some(nb) = self.lib.notebooks.iter().find(|n| n.id == id) {
                     self.rename_buf = nb.name.clone();
                     self.renaming = Some(crate::app::RenameTarget::Notebook(id));
+                }
+            }
+            Cmd::OpenNotebook(id) => {
+                if let Some(i) = self.lib.notebooks.iter().position(|n| n.id == id) {
+                    self.go(i, 0, 0);
                 }
             }
             Cmd::DeleteNotebook(id) => self.confirm_delete_nb = Some(id),
