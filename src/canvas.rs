@@ -3019,17 +3019,23 @@ fn file_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, name: &str, size:
     }
     if open && previewable {
         let key = format!("preview:{file}");
-        if !app.textures.contains_key(&key) {
+        let miss = format!("{key}#{}", app.unlocked.len());
+        if !app.textures.contains_key(&key) && !app.failed_posters.contains(&miss) {
             let loaded: Option<image::RgbaImage> = if ext_low == "pdf" {
                 let plain = app.plain_path("dateien", file);
                 crate::macos::pdf_pages(&plain, 1.5, 1).into_iter().next().map(|x| x.0)
             } else {
                 crate::store::read_file(&app.data_dir.join("dateien").join(file), app.keys.values()).and_then(|d| crate::io::decode_image(&d).ok()).map(|i| i.to_rgba8())
             };
-            if let Some(img) = loaded {
-                let ci = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
-                let tex = ui.ctx().load_texture(&key, ci, egui::TextureOptions::LINEAR);
-                app.textures.insert(key.clone(), tex);
+            match loaded {
+                Some(img) => {
+                    let ci = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
+                    let tex = ui.ctx().load_texture(&key, ci, egui::TextureOptions::LINEAR);
+                    app.textures.insert(key.clone(), tex);
+                }
+                None => {
+                    app.failed_posters.insert(miss);
+                }
             }
         }
         if let Some(tex) = app.textures.get(&key) {
@@ -3069,10 +3075,16 @@ fn image_body(app: &mut App, ui: &mut Ui, cid: u64, file: &str, w: f32, h: f32, 
     }
     // A corrected picture has a texture of its own, so the original stays untouched.
     let key = if look.corrected() { format!("{file}|{}|{}|{}", look.gray, look.bright, look.contrast) } else { file.to_string() };
-    if !app.textures.contains_key(&key) {
+    // Ein Bild, das sich nicht lesen ließ, wird nicht in jedem Bild neu von der Platte geholt (nach dem Entsperren erneut versucht).
+    let miss = format!("bild:{key}#{}", app.unlocked.len());
+    if !app.textures.contains_key(&key) && !app.failed_posters.contains(&miss) {
         let path = app.data_dir.join("bilder").join(file);
         let data = crate::store::read_file(&path, app.keys.values());
-        if let Some(Ok(img)) = data.map(|d| crate::io::decode_image(&d)) {
+        let decoded = data.map(|d| crate::io::decode_image(&d));
+        if !matches!(decoded, Some(Ok(_))) {
+            app.failed_posters.insert(miss);
+        }
+        if let Some(Ok(img)) = decoded {
             let mut rgba = img.to_rgba8();
             if look.corrected() {
                 look.correct(&mut rgba);

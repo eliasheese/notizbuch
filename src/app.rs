@@ -2677,6 +2677,7 @@ impl App {
         // Pictures are loaded again when a page needs them; browsing through many pages must not pile them up.
         if self.textures.len() > 80 {
             self.textures.clear();
+            self.failed_posters.clear();
         }
         let busy = ctx.input(|i| i.events.iter().any(|e| !matches!(e, egui::Event::PointerMoved(_) | egui::Event::MouseWheel { .. } | egui::Event::PointerGone | egui::Event::WindowFocused(_))));
         if busy || self.pending_cmd.is_some() {
