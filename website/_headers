@@ -1,0 +1,15 @@
+# Cloudflare Pages: Zwischenspeicher und Sicherheits-Header
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# CSS und JS tragen ihren Inhalts-Hash in der Adresse (?v=...), dürfen also lange liegen bleiben
+/assets/*.css
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*.js
+  Cache-Control: public, max-age=31536000, immutable
+# Bilder: ein Tag, danach im Hintergrund erneuern
+/assets/*.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/assets/*.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
