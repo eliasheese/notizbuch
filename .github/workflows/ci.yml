@@ -47,5 +47,5 @@ jobs:
         if: github.event_name != 'pull_request'
         with:
           name: notizbuch-linux
-          path: dist/notizbuch-linux.tar.gz
+          path: dist/Notizbuch-*-linux-x64.tar.gz
           retention-days: 14

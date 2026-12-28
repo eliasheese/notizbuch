@@ -98,3 +98,8 @@ Nur Linux-VM (`cargo test`, `cargo check --target aarch64-apple-darwin`). Mac-Pu
 - Behoben: Ribbon-Symbole fehlten (SF Symbols gibt es nur am Mac): Ersatzzeichen; Strg+F, Strg+S und Strg+1–9 waren durch ⌃⌘-Kurzbefehle belegt (jetzt Strg+Umschalt); Tastensymbole ⌘⌥⇧⌃ erscheinen als Strg/Alt/Umschalt.
 - Nicht geprüft: Kennwort-Verschlüsselung per Oberfläche (kein Test-Kennwort eingegeben; Krypto-Tests laufen in cargo test), Export/Import, Bildschirmleser (#136/#137).
 - cargo test unter Windows: 171 ok, 2 Fehler in gitsync (Git ist auf dem Test-PC nicht installiert).
+## Linux-Paket im Release-Job
+
+- `scripts/build-linux.sh` baut `dist/Notizbuch-v<Version>-linux-x64.tar.gz` (+ `.sha256`) mit Programm, Symbol, `.desktop`, `installieren.sh`.
+- `release.yml` hat einen `linux`-Job (ubuntu-latest, Tests, Bau, Upload). Er lief noch nie in GitHub; erster Lauf beim nächsten Tag. Lokal auf der stud-VM getestet: Bau, Paketinhalt, Installationsskript, Start unter Xvfb (Daten landen in `~/.local/share/Notizbuch`).
+- Strg-Kürzel, Ersatzsymbole und XDG-Datenordner kamen schon mit #385 und #381. Automatische Updates (#377) gibt es unter Linux noch nicht.
