@@ -20,8 +20,8 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 | 7 | Reste: ZIP-Vollsicherung, zweite Tagessicherung, Zeichen-/Byte-Audit | gemergt (#384) |
 | 8a | `seal_page` ohne Panic (2.4) | gemergt (#387) |
 | 8b | Rechnername in `sperre`, Warnung bei Sync-Ordnern (1.8) | gemergt (#388) |
-| 8c | Konflikt als Seite „(Konflikt)“ (1.8) | umgesetzt, PR offen |
-| 8d | echter HTML/XML-Parser im Importer (4.1) | offen |
+| 8c | Konflikt als Seite „(Konflikt)“ (1.8) | gemergt (#389) |
+| 8d | echter HTML-Leser im Importer (4.1) | umgesetzt, PR offen |
 
 ## Paket 1: Was geändert wurde
 - 5.1 `src/robust.rs`: Testkorpus mit beschädigten Varianten von `index.json`, Seitendateien, HTML/Markdown/CSV, DOCX/XLSX/ZIP, ZIP-Sicherung, `fenster.json`, Plugin-Manifest, Bildern. Prüft: kein Panic, Datei bleibt unverändert.
@@ -78,10 +78,13 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 ## Paket 8c: Was geändert wurde
 - 1.8 (Rest): Wurde eine unverschlüsselte Seitendatei von außen geändert, kommt deren Fassung als eigene Seite „<Titel> (Konflikt hh:mm)“ direkt hinter die Seite (neue Nummer, eigene Notiznummern); die Kopie in `seiten/.konflikt/` bleibt zusätzlich. Verschlüsselte Seiten: nur die Kopie.
 
+## Paket 8d: Was geändert wurde
+- 4.1 (Rest): `src/htmlparse.rs` liest HTML in einen Baum (Anführungszeichen mit `>` in Attributen, Kommentare, Skripte als Rohtext, benannte und numerische Zeichen, nicht geschlossene und überkreuzte Tags, Tiefe begrenzt) statt per Regex; `importer::html_blocks` läuft darauf (verschachtelte Listen und Tabellen, `<pre>`, Überschriften, Titel). Nicht umgestellt: DOCX und XLSX lesen ihr XML weiter per Regex (mit Größen- und Zeilengrenzen und Tests mit beschädigten Dateien).
+
 ## Was noch offen ist
 - 2.2 Kennwortwechsel (siehe unten, braucht eigenen Auftrag).
-- Echter HTML/XML-Parser statt Regex im Importer (4.1), Rechnername in `sperre` und Warnung bei Sync-Ordnern (1.8), eigene Fassung als Seite „(Konflikt)“ (1.8), `seal_page` beim Sperren ohne Panic (2.4).
-- Alles in `MAC-TESTS.md`, PR #377 (In-App-Updates) und das Windows-Paket.
+- DOCX/XLSX mit echtem XML-Leser (4.1), falls je nötig.
+- Alles in `MAC-TESTS.md`, PR #377 (In-App-Updates) und die Windows-Prüfungen.
 
 ## 2.2 Kennwortwechsel: geprüft, nicht umgebaut
 Der Wechsel geht heute über „kein Kennwort“: Seiten und Dateien liegen zwischen zwei Speichervorgängen kurz im Klartext auf der Platte. Daten gehen dabei nicht verloren (nur die Vertraulichkeit leidet bei einem Absturz genau in dieser Lücke). Ein Umbau auf direktes Neuverschlüsseln hätte keine atomare Reihenfolge: Index (Salt) und Seiten sind getrennte Dateien; bei einem Absturz dazwischen wären Seiten mit dem neuen Schlüssel verschlüsselt, während der Index noch das alte Kennwort prüft, oder umgekehrt. Das wäre ein Datenverlust-Risiko und ließe sich ohne Mac-Test nicht absichern. Vorschlag, falls gewünscht: vorübergehend beide Sperren im Index führen (`lock` und `lock_next`) und beim Entsperren je Seite beide Schlüssel versuchen. Das ist ein eigener, größerer Auftrag.

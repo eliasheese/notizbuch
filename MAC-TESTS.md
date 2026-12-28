@@ -2,6 +2,7 @@
 
 (Alles bisher Gemergte ist am Mac bestätigt. Neue Punkte kommen hier mit der Nummer des Pull Requests dazu.)
 
+- [ ] Stabilität 8d: Eine HTML-Datei (z. B. eine gespeicherte Webseite mit Listen, Tabelle und Umlauten wie `&auml;`) importieren: Überschriften, Listen, Tabelle und Umlaute stimmen.
 - [ ] Stabilität 8c (an einer Datenkopie): Eine Seitendatei in `bibliothek/seiten` von Hand ändern (Titel im Texteditor), dann dieselbe Seite in der laufenden App bearbeiten: kurz danach erscheint hinter ihr eine Seite „… (Konflikt hh:mm)“ mit der Fassung aus der Datei.
 - [ ] Stabilität 8b: Datenordner (Kopie!) in einen iCloud-Drive- oder Dropbox-Ordner verlegen, App starten: Hinweis „Der Datenordner liegt in …“ in der Statuszeile. Die Datei `sperre` im Datenordner enthält Rechnername und Zeit.
 - [ ] Stabilität Paket 7: Nach dem Start liegt in `sicherungen/` eine Datei `voll-JJJJ-Www.zip` (mit Bildern); „Aus ZIP-Sicherung wiederherstellen“ liest sie. Läuft die App danach normal weiter (Start nicht merklich langsamer).

@@ -51,55 +51,181 @@ fn strip_tags(s: &str) -> String {
 // ------------------------------------------------------------ HTML
 
 pub fn html_blocks(html: &str) -> (Option<String>, Vec<Block>) {
-    let drop = Regex::new(r"(?is)<(script|style|head)[^>]*>.*?</(script|style|head)>").unwrap();
-    let title = Regex::new(r"(?is)<title[^>]*>(.*?)</title>").unwrap().captures(html).map(|c| strip_tags(&c[1]).trim().to_string()).filter(|t| !t.is_empty());
-    let body = drop.replace_all(html, "");
-    let piece = Regex::new(r"(?is)<h([1-6])[^>]*>(.*?)</h[1-6]>|<li[^>]*>(.*?)</li>|<table[^>]*>(.*?)</table>|<(?:p|div|pre|blockquote)[^>]*>(.*?)</(?:p|div|pre|blockquote)>").unwrap();
-    let row = Regex::new(r"(?is)<tr[^>]*>(.*?)</tr>").unwrap();
-    let cell = Regex::new(r"(?is)<t[dh][^>]*>(.*?)</t[dh]>").unwrap();
+    use crate::htmlparse::{parse, Node};
+    let tree = parse(html);
+    let mut title: Option<String> = None;
     let mut blocks: Vec<Block> = vec![];
     let mut paras: Vec<Paragraph> = vec![];
-    let flush = |paras: &mut Vec<Paragraph>, blocks: &mut Vec<Block>| {
+
+    fn flush(paras: &mut Vec<Paragraph>, blocks: &mut Vec<Block>) {
         if !paras.is_empty() {
             blocks.push(Block::Text(std::mem::take(paras)));
         }
-    };
-    for m in piece.captures_iter(&body) {
-        if let (Some(level), Some(t)) = (m.get(1), m.get(2)) {
-            let text = strip_tags(t.as_str()).trim().to_string();
-            if text.is_empty() {
-                continue;
-            }
-            let mut p = Paragraph::new(&text);
-            p.style = match level.as_str() {
-                "1" => ParaStyle::H1,
-                "2" => ParaStyle::H2,
-                _ => ParaStyle::H3,
-            };
-            paras.push(p);
-        } else if let Some(li) = m.get(3) {
-            let mut p = Paragraph::new(strip_tags(li.as_str()).trim());
-            p.list = ListKind::Bullet;
-            paras.push(p);
-        } else if let Some(t) = m.get(4) {
-            flush(&mut paras, &mut blocks);
-            let rows: Vec<Vec<String>> = row.captures_iter(t.as_str()).map(|r| cell.captures_iter(&r[1]).map(|c| strip_tags(&c[1]).trim().to_string()).collect()).filter(|r: &Vec<String>| !r.is_empty()).collect();
-            if let Some(cols) = rows.iter().map(|r| r.len()).max() {
-                let rows = rows.into_iter().map(|mut r| {
-                    r.resize(cols, String::new());
-                    r
-                });
-                blocks.push(Block::Table(rows.collect()));
-            }
-        } else if let Some(t) = m.get(5) {
-            for line in strip_tags(&Regex::new(r"(?i)<br\s*/?>").unwrap().replace_all(t.as_str(), "\n")).lines().map(str::trim).filter(|l| !l.is_empty()) {
-                paras.push(Paragraph::new(line));
+    }
+    /// Text below a node with spaces collapsed; `<br>` becomes a line break.
+    fn inline(nodes: &[Node], pre: bool, out: &mut String) {
+        for n in nodes {
+            match n {
+                Node::Text(t) => {
+                    if pre {
+                        out.push_str(t);
+                    } else {
+                        let mut last_space = out.ends_with([' ', '\n']);
+                        for c in t.chars() {
+                            if c.is_whitespace() {
+                                if !last_space {
+                                    out.push(' ');
+                                }
+                                last_space = true;
+                            } else {
+                                out.push(c);
+                                last_space = false;
+                            }
+                        }
+                    }
+                }
+                Node::Element { tag, children } => match tag.as_str() {
+                    "br" => out.push('\n'),
+                    "script" | "style" | "head" => {}
+                    _ => inline(children, pre || tag == "pre", out),
+                },
             }
         }
     }
+    fn lines(text: &str, paras: &mut Vec<Paragraph>) {
+        for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            paras.push(Paragraph::new(line));
+        }
+    }
+    fn table(nodes: &[Node], rows: &mut Vec<Vec<String>>) {
+        for n in nodes {
+            if let Node::Element { tag, children } = n {
+                match tag.as_str() {
+                    "tr" => {
+                        let cells: Vec<String> = children
+                            .iter()
+                            .filter_map(|c| match c {
+                                Node::Element { tag, children } if tag == "td" || tag == "th" => {
+                                    let mut s = String::new();
+                                    inline(children, false, &mut s);
+                                    Some(s.trim().to_string())
+                                }
+                                _ => None,
+                            })
+                            .collect();
+                        if !cells.is_empty() {
+                            rows.push(cells);
+                        }
+                    }
+                    "thead" | "tbody" | "tfoot" => table(children, rows),
+                    _ => {}
+                }
+            }
+        }
+    }
+    fn walk(nodes: &[Node], paras: &mut Vec<Paragraph>, blocks: &mut Vec<Block>, title: &mut Option<String>, depth: usize) {
+        // Loose text and inline elements between blocks collect here.
+        let mut loose: Vec<Node> = vec![];
+        let mut take_loose = |loose: &mut Vec<Node>, paras: &mut Vec<Paragraph>| {
+            if !loose.is_empty() {
+                let mut s = String::new();
+                inline(loose, false, &mut s);
+                lines(&s, paras);
+                loose.clear();
+            }
+        };
+        for n in nodes {
+            let Node::Element { tag, children } = n else {
+                loose.push(n.clone());
+                continue;
+            };
+            match tag.as_str() {
+                "script" | "style" => {}
+                "head" => {
+                    if title.is_none() {
+                        *title = children.iter().find_map(|c| match c {
+                            Node::Element { tag, .. } if tag == "title" => Some(c.text().trim().to_string()),
+                            _ => None,
+                        }).filter(|t| !t.is_empty());
+                    }
+                }
+                "title" => {
+                    if title.is_none() {
+                        *title = Some(n.text().trim().to_string()).filter(|t| !t.is_empty());
+                    }
+                }
+                "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
+                    take_loose(&mut loose, paras);
+                    let mut s = String::new();
+                    inline(children, false, &mut s);
+                    let text = s.replace('\n', " ").trim().to_string();
+                    if !text.is_empty() {
+                        let mut p = Paragraph::new(&text);
+                        p.style = match tag.as_str() {
+                            "h1" => ParaStyle::H1,
+                            "h2" => ParaStyle::H2,
+                            _ => ParaStyle::H3,
+                        };
+                        paras.push(p);
+                    }
+                }
+                "li" => {
+                    take_loose(&mut loose, paras);
+                    // The item's own text first, then lists nested inside it.
+                    let (own, nested): (Vec<Node>, Vec<Node>) = children.iter().cloned().partition(|c| !matches!(c, Node::Element { tag, .. } if tag == "ul" || tag == "ol"));
+                    let mut s = String::new();
+                    inline(&own, false, &mut s);
+                    let text = s.replace('\n', " ").trim().to_string();
+                    if !text.is_empty() {
+                        let mut p = Paragraph::new(&text);
+                        p.list = ListKind::Bullet;
+                        paras.push(p);
+                    }
+                    if depth < 60 {
+                        walk(&nested, paras, blocks, title, depth + 1);
+                    }
+                }
+                "table" => {
+                    take_loose(&mut loose, paras);
+                    flush(paras, blocks);
+                    let mut rows = vec![];
+                    table(children, &mut rows);
+                    if let Some(cols) = rows.iter().map(|r| r.len()).max() {
+                        rows.iter_mut().for_each(|r| r.resize(cols, String::new()));
+                        blocks.push(Block::Table(rows));
+                    }
+                }
+                "pre" => {
+                    take_loose(&mut loose, paras);
+                    let mut s = String::new();
+                    inline(children, true, &mut s);
+                    lines(&s, paras);
+                }
+                "p" | "blockquote" | "div" | "section" | "article" | "main" | "body" | "html" | "ul" | "ol" | "header" | "footer" | "nav" | "aside" | "form" | "tbody" | "figure" | "dl" | "dd" | "dt" | "details" | "center" | "span" | "a" | "b" | "i" | "em" | "strong" | "u" | "font" | "small" | "sup" | "sub" | "code" | "label" | "figcaption" | "summary" | "cite" | "mark" | "s" | "del" | "ins" | "abbr" | "q" | "time" | "tr" | "td" | "th" | "thead" | "tfoot" => {
+                    // A container holding blocks is walked; one with only inline content is a paragraph.
+                    let has_block = children.iter().any(|c| matches!(c, Node::Element { tag, .. } if matches!(tag.as_str(), "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "li" | "ul" | "ol" | "table" | "pre" | "p" | "div" | "blockquote" | "section" | "article" | "head" | "body" | "title")));
+                    if has_block && depth < 60 {
+                        take_loose(&mut loose, paras);
+                        walk(children, paras, blocks, title, depth + 1);
+                    } else if matches!(tag.as_str(), "p" | "blockquote" | "div" | "section" | "article" | "main" | "body" | "html" | "header" | "footer" | "dd" | "dt" | "center" | "figure" | "details" | "form" | "nav" | "aside" | "figcaption" | "summary" | "tr" | "td" | "th") {
+                        take_loose(&mut loose, paras);
+                        let mut s = String::new();
+                        inline(children, false, &mut s);
+                        lines(&s, paras);
+                    } else {
+                        loose.push(n.clone());
+                    }
+                }
+                _ => loose.push(n.clone()),
+            }
+        }
+        take_loose(&mut loose, paras);
+    }
+
+    walk(&tree, &mut paras, &mut blocks, &mut title, 0);
     flush(&mut paras, &mut blocks);
     if blocks.is_empty() {
-        let text = strip_tags(&body);
+        let text: String = tree.iter().map(|n| n.text()).collect();
         blocks.push(Block::Text(text_paragraphs(text.trim())));
     }
     (title, blocks)

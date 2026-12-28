@@ -592,3 +592,24 @@ fn lock_file_names_other_computers_and_sync_folders() {
     drop(held);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn html_reader_handles_what_regexes_get_wrong() {
+    use crate::importer::html_blocks;
+    use crate::markdown::Block;
+    let text_of = |b: &[Block]| -> Vec<String> { b.iter().flat_map(|b| match b { Block::Text(p) => p.iter().map(|p| p.text.clone()).collect(), _ => vec![] }).collect() };
+    // Nested divs, a `>` inside an attribute, a comment with tags, numeric and named entities.
+    let (_, b) = html_blocks(r#"<div><div><p title="a>b">Eins &amp; &#228; &#xF6; &uuml;</p></div><!-- <p>weg</p> -->Zwei</div>"#);
+    assert_eq!(text_of(&b), ["Eins & ä ö ü", "Zwei"]);
+    // Unclosed list items and crossed tags.
+    let (_, b) = html_blocks("<ul><li>a<li>b<ul><li>c</ul></ul><b><i>x</b></i>");
+    let t = text_of(&b);
+    assert!(t.contains(&"a".to_string()) && t.contains(&"b".to_string()) && t.contains(&"c".to_string()), "{t:?}");
+    // Script content is not text; a table keeps its cells; nesting without end does not overflow.
+    let (_, b) = html_blocks("<script>if (a < b) { x = '</p>' }</script><table><tbody><tr><td>1<td>2<tr><td>3</table>");
+    assert!(b.iter().any(|b| matches!(b, Block::Table(r) if r == &vec![vec!["1".to_string(), "2".to_string()], vec!["3".to_string(), "".to_string()]])), "{b:?}");
+    let deep = "<div>".repeat(50_000) + "tief";
+    let (_, b) = html_blocks(&deep);
+    assert!(text_of(&b).iter().any(|t| t.contains("tief")));
+    assert_eq!(crate::htmlparse::decode_entities("&amp;amp; &#0; &#x110000; &unbekannt; &"), "&amp; &#0; &#x110000; &unbekannt; &");
+}
