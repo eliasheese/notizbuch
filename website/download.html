@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Download – Notizbuch</title>
-<meta name="description" content="Notizbuch für macOS laden. Kostenlos und quelloffen. Linux als Entwicklungsstand, Windows in Planung.">
+<meta name="description" content="Notizbuch für macOS, Windows und Linux laden. Kostenlos und quelloffen.">
 <meta name="theme-color" content="#7c4ddb">
 <meta property="og:title" content="Download – Notizbuch">
-<meta property="og:description" content="Notizbuch für macOS laden. Kostenlos und quelloffen. Linux als Entwicklungsstand, Windows in Planung.">
+<meta property="og:description" content="Notizbuch für macOS, Windows und Linux laden. Kostenlos und quelloffen.">
 <meta property="og:image" content="assets/icon.png">
 <link rel="icon" type="image/png" href="assets/icon.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
@@ -18,44 +18,30 @@
 <header class="nav"><div class="wrap">
 <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
 <button class="burger" aria-label="Menü" aria-expanded="false">☰</button>
-<nav><a href="index.html">Start</a><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeln</a><a href="sicherheit.html">Privatsphäre</a><a href="anleitungen.html">Anleitungen</a><a href="faq.html">FAQ</a><a class="cta" href="download.html">Laden</a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button></nav>
+<nav><a href="index.html">Start</a><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeln</a><a href="sicherheit.html">Privatsphäre</a><a href="anleitungen.html">Anleitungen</a><a href="faq.html">FAQ</a><a class="cta" href="download.html">Laden</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Quellcode auf GitHub" title="Quellcode auf GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button></nav>
 </div></header>
 <main class="page-in">
-<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">Download</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Notizbuch 1.0.0 laden.</h1><p class="lead rv" style="--d:.14s">Kostenlos, ohne Anmeldung. Für macOS gibt es die fertige App, die anderen Systeme befinden sich im Aufbau.</p></div></section>
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">Download</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Notizbuch <span data-ver>v1.0.1</span> laden.</h1><p class="lead rv" style="--d:.14s">Kostenlos, ohne Anmeldung. Wähle dein System, die Schritte zum Einrichten stehen auf der Seite „Installieren“.</p></div></section>
 <section style="padding-top:20px"><div class="wrap"><div class="dl">
-<div class="card rv" data-os="mac"><span class="badge ok">Fertig</span><span class="ico"><svg viewBox="0 0 24 24"><path d="M9 9V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg></span><h3>macOS</h3><p>Apple Silicon (M1 und neuer). Lade die ZIP-Datei <code>Notizbuch-v1.0.0-arm64.zip</code>, entpacke sie und ziehe <code>Notizbuch.app</code> in „Programme“.</p><a class="btn primary" href="https://github.com/eliasheese/notizbuch/releases/latest" id="oslabel">Für macOS laden</a></div>
-<div class="card rv" data-os="linux" style="--d:.08s"><span class="badge dev">Entwicklungsstand</span><span class="ico"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></span><h3>Linux</h3><p>Läuft mit Einschränkungen: Notizen schreiben, ordnen und verschlüsseln geht, einiges fehlt noch. Selbst bauen mit <code>sh scripts/build-linux.sh</code>.</p><a class="btn ghost" href="anleitungen.html#linux">Anleitung zum Bauen</a></div>
-<div class="card rv" data-os="win" style="--d:.16s"><span class="badge soon">In Planung</span><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><h3>Windows</h3><p>Windows-Unterstützung steht auf der Aufgabenliste. Es gibt noch keine fertige App.</p><a class="btn ghost" href="https://github.com/eliasheese/notizbuch/issues/179">Stand verfolgen</a></div>
+<div class="card rv" id="mac" data-os="mac"><span class="badge ok">Fertig</span><span class="ico"><svg viewBox="0 0 24 24"><path d="M9 9V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg></span><h3>macOS</h3><p>Apple Silicon (M1 und neuer), macOS 11 oder neuer. ZIP-Datei laden, entpacken und <code>Notizbuch.app</code> in „Programme“ ziehen.</p><a class="btn primary" data-asset="-arm64.zip" href="https://github.com/eliasheese/notizbuch/releases/latest">Für macOS laden</a><a class="more" href="installation.html#mac">Anleitung für macOS →</a></div>
+<div class="card rv" id="windows" data-os="win" style="--d:.08s"><span class="badge soon">Vorabversion</span><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><h3>Windows</h3><p>Windows 10 und 11 (64 Bit). Die Tests laufen unter Windows 11, im Alltag ist das Paket aber noch wenig erprobt. Es hat dieselben Lücken wie Linux.</p><a class="btn ghost" data-asset="-windows-x64.zip" href="https://github.com/eliasheese/notizbuch/releases/latest">Für Windows laden</a><a class="more" href="installation.html#windows">Anleitung für Windows →</a></div>
+<div class="card rv" id="linux" data-os="linux" style="--d:.16s"><span class="badge dev">Entwicklungsstand</span><span class="ico"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></span><h3>Linux</h3><p>x86-64. Läuft mit Einschränkungen: Notizen schreiben, ordnen und verschlüsseln geht, einiges fehlt noch.</p><a class="btn ghost" data-asset="-linux-x64.tar.gz" href="https://github.com/eliasheese/notizbuch/releases/latest">Für Linux laden</a><a class="more" href="installation.html#linux">Anleitung für Linux →</a></div>
 </div>
-<div class="note rv" style="margin-top:34px"><b>Hinweis:</b> iPhone und iPad werden nicht unterstützt. Auf einem Intel-Mac lässt sich die App mit etwas Rust-Erfahrung selbst bauen, getestet ist das nicht.</div></div></section>
-
-<section style="padding-top:0"><div class="wrap narrow"><h2 class="rv">Installieren, Schritt für Schritt</h2>
-<ol class="steps prose rv">
-<li><b>Laden.</b> Auf der <a href="https://github.com/eliasheese/notizbuch/releases">Releases-Seite</a> die Datei <code>Notizbuch-vX.Y.Z-arm64.zip</code> der neuesten Version laden und entpacken.</li>
-<li><b>Verschieben.</b> <code>Notizbuch.app</code> in den Ordner „Programme“ ziehen.</li>
-<li><b>Erster Start.</b> Per <b>Rechtsklick › Öffnen</b> starten und die Rückfrage bestätigen. Die App ist nicht bei Apple notarisiert, weil dafür ein kostenpflichtiges Entwicklerkonto nötig wäre. macOS fragt deshalb einmalig nach.</li>
-<li><b>Loslegen.</b> ⌘N legt die erste Seite an. Gespeichert wird automatisch.</li></ol>
-
-<h2 class="rv" style="margin-top:56px">Selbst bauen (immer der neueste Stand)</h2>
-<p class="rv">Installiere einmalig <a href="https://rustup.rs">Rust</a>, klone das Repo und führe im Ordner aus:</p>
-<pre class="rv"><code>sh scripts/lokal-aktualisieren.sh</code></pre>
-<p class="rv">Das Skript holt den neuesten Stand, führt die Tests aus, baut die App, legt sie nach „Programme“ und startet sie. Beende Notizbuch vorher mit ⌘Q, deine Notizen bleiben unberührt. Nur bauen, ohne zu installieren: <code>sh scripts/build-mac.sh</code>.</p>
-
-<h2 class="rv" style="margin-top:56px">Aktualisieren</h2>
-<p class="rv">Notizbuch beenden (⌘Q), dann entweder das Skript oben ausführen oder die neue Version von der Releases-Seite laden und die alte App ersetzen. Deine Notizen liegen in einem eigenen Ordner und bleiben dabei unberührt.</p></div></section>
+<p class="center muted rv" style="margin-top:22px;font-size:14px">Aktuelle Version: <span data-ver>v1.0.1</span> · <a href="changelog.html">Was ist neu?</a> · <a href="https://github.com/eliasheese/notizbuch/releases">Alle Versionen</a></p>
+<div class="note rv" style="margin-top:34px"><b>Hinweis:</b> iPhone und iPad werden nicht unterstützt. Auf einem Intel-Mac lässt sich die App mit etwas Rust-Erfahrung selbst bauen, getestet ist das nicht. Fehlt für ein System eine Datei im neuesten Release, führt der Knopf zur Releases-Seite.</div></div></section>
 <section style="padding-top:0"><div class="wrap"><div class="cta-band rv">
 <h2>Schreib los, wo du bist.</h2><p>Notizbuch ist kostenlos, quelloffen und liegt als einzelne App auf deinem Mac. Keine Anmeldung, kein Abo.</p>
-<a class="btn primary" href="download.html">Notizbuch laden</a> <a class="btn ghost" href="anleitungen.html">Anleitungen lesen</a>
+<a class="btn primary" href="download.html">Notizbuch laden</a> <a class="btn ghost" href="anleitungen.html">Anleitungen lesen</a> <a class="btn ghost gh-btn" href="https://github.com/eliasheese/notizbuch"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> Quellcode auf GitHub</a>
 </div></div></section></main>
 <footer><div class="wrap">
 <div class="cols">
 <div><a class="brand" href="index.html" style="opacity:1"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
 <p class="muted" style="margin-top:12px;max-width:290px">Deine Notizen auf dem Mac. Ohne Konto, ohne Cloud, ohne Werbung.</p></div>
-<div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a></div>
-<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="plugins.html">Plugins</a><a href="faq.html">Häufige Fragen</a><a href="changelog.html">Änderungen</a></div>
-<div><h4>Projekt</h4><a href="https://github.com/eliasheese/notizbuch">GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Fehler melden</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="impressum.html">Impressum</a></div>
+<div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a><a href="installation.html">Installieren</a></div>
+<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="plugins.html">Plugins (für Entwickler)</a><a href="faq.html">Häufige Fragen</a><a href="changelog.html">Änderungen</a></div>
+<div><h4>Projekt</h4><a href="https://github.com/eliasheese/notizbuch">Quellcode auf GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Fehler melden</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="impressum.html">Impressum</a></div>
 </div>
-<div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später.</span><span>Version 1.0.0</span></div>
+<div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später.</span><span>Version 1.0.1</span></div>
 <a class="to-top" href="#top" aria-label="Nach oben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Nach oben</a>
 </div></footer>
 <script src="assets/site.js"></script>
