@@ -95,6 +95,12 @@ fn raster(img: &mut image::RgbImage, mesh: &egui::Mesh, tex: &Tex, clip: Rect) {
 
 /// The current page in its light appearance, two pixels per page unit, and the paper colour.
 pub fn page(app: &mut App) -> Option<(image::RgbImage, [u8; 3])> {
+    page_themed(app, false)
+}
+
+/// Wie `page`; mit `as_shown` im Hell/Dunkel der App und mit dem Papier, wie es dort aussieht.
+fn page_themed(app: &mut App, as_shown: bool) -> Option<(image::RgbImage, [u8; 3])> {
+    let dark = as_shown && crate::mac::theme_mix() > 0.5;
     let page = app.cur_page()?.clone();
     let mut width = 700.0f32;
     let mut height = 200.0f32;
@@ -117,7 +123,7 @@ pub fn page(app: &mut App) -> Option<(image::RgbImage, [u8; 3])> {
     let ctx = egui::Context::default();
     crate::style::setup_fonts(&ctx);
     let theme = crate::mac::theme_mix();
-    crate::mac::set_theme_mix(0.0);
+    crate::mac::set_theme_mix(if dark { 1.0 } else { 0.0 });
     crate::mac::apply_style(&ctx);
     let textures_on_screen = std::mem::take(&mut app.textures);
     let kept = (app.zoom, app.focus, app.prev_focus, app.selected, app.math.take(), app.right, app.tool, app.lib.settings.dark);
@@ -127,7 +133,7 @@ pub fn page(app: &mut App) -> Option<(image::RgbImage, [u8; 3])> {
     app.selected = None;
     app.right = crate::app::RightPanel::None;
     app.tool = crate::app::Tool::Type;
-    app.lib.settings.dark = false;
+    app.lib.settings.dark = dark;
     app.printing = true;
 
     let mut textures = HashMap::new();
@@ -142,7 +148,7 @@ pub fn page(app: &mut App) -> Option<(image::RgbImage, [u8; 3])> {
         apply(&mut textures, out.textures_delta);
         shapes = out.shapes;
     }
-    let bg = page.color.unwrap_or([255, 255, 255]);
+    let bg = page.color.unwrap_or_else(|| if as_shown { let c = crate::mac::pal().page; [c.r(), c.g(), c.b()] } else { [255, 255, 255] });
     let mut img = image::RgbImage::from_pixel((size.x * SCALE) as u32, (size.y * SCALE) as u32, image::Rgb(bg));
     for prim in ctx.tessellate(shapes, SCALE) {
         if let egui::epaint::Primitive::Mesh(mesh) = &prim.primitive {
@@ -157,6 +163,26 @@ pub fn page(app: &mut App) -> Option<(image::RgbImage, [u8; 3])> {
     (app.zoom, app.focus, app.prev_focus, app.selected, app.math, app.right, app.tool, app.lib.settings.dark) = kept;
     crate::mac::set_theme_mix(theme);
     Some((img, bg))
+}
+
+/// Ein Notizfeld als Bild, so wie es in der App aussieht (Hell/Dunkel, Feldhintergrund), ohne Alphakanal.
+pub fn card(app: &mut App, id: u64) -> Option<image::RgbImage> {
+    let (x, y, w) = app.cur_page()?.items.iter().find(|c| c.id == id).map(|c| (c.x, c.y, c.w))?;
+    let (img, _) = page_themed(app, true)?;
+    let h = app.heights.get(&id).copied().unwrap_or(40.0);
+    let (x0, y0) = (((x - 8.0).max(0.0) * SCALE) as u32, ((y - 8.0).max(0.0) * SCALE) as u32);
+    let x1 = (((x + w + 8.0) * SCALE) as u32).min(img.width());
+    let y1 = (((y + h + 8.0) * SCALE) as u32).min(img.height());
+    if x1 <= x0 || y1 <= y0 {
+        return None;
+    }
+    Some(image::imageops::crop_imm(&img, x0, y0, x1 - x0, y1 - y0).to_image())
+}
+
+pub fn png_bytes(img: &image::RgbImage) -> Option<Vec<u8>> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut out, image::ImageFormat::Png).ok()?;
+    Some(out.into_inner())
 }
 
 /// Cuts the picture into A4 sheets and wraps them in a PDF.

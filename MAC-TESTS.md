@@ -13,3 +13,5 @@
 - [ ] **Caret bleibt bei Ribbon-Klicks**: In einem Absatz Text markieren, im Ribbon Tab wechseln oder Fett klicken: Markierung/Caret bleiben. Neues leeres Notizfeld anlegen, Ribbon „Einfügen“ öffnen: Feld wird nicht verworfen. Klick ins Leere der Seitenliste oder Notizbuchliste verwirft den Caret weiterhin.
 
 - [ ] **Tags-Symbol**: Ribbon „Start“ → Gruppe Tags: „Tags ▾“ hat ein Symbol wie „Aufgabe“ und „Übersicht“; Klick öffnet die Tag-Liste, Auswahl schließt sie.
+
+- [ ] **Notizfeld exportieren**: Rechtsklick auf ein Notizfeld → „Exportieren“: PNG sichern (Dateidialog), als Bild kopieren (in Vorschau/Pages einfügen: Hintergrund wie in der App, hell und dunkel, kein Alpha), als Text kopieren (Bilder fehlen), als formatierten Text kopieren (in Pages/Mail einfügen: Fett/Farbe bleiben).

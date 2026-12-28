@@ -120,6 +120,16 @@ table{{border-collapse:collapse}}td,th{{border:1px solid #a6a6a6;padding:3px 6px
     let mut items: Vec<&Container> = page.items.iter().collect();
     items.sort_by(|a, b| a.y.partial_cmp(&b.y).unwrap_or(std::cmp::Ordering::Equal));
     for c in items {
+        s.push_str(&container_html(page, c));
+    }
+    s.push_str("</body></html>");
+    s
+}
+
+/// HTML eines einzelnen Notizfelds (ohne Seitenrahmen), wie es die Seite beim Export schreibt.
+pub fn container_html(page: &Page, c: &Container) -> String {
+    let ml = |s: &str| resolve(&esc(s), &page.maths, |r| crate::mathtex::to_mathml(r, false));
+    let mut s = String::new();
         match &c.body {
             Body::Text { paras } => {
                 s.push_str("<div>");
@@ -213,9 +223,23 @@ table{{border-collapse:collapse}}td,th{{border:1px solid #a6a6a6;padding:3px 6px
             Body::Embed { .. } => s.push_str("<p>[Eingebettete Seite]</p>"),
             Body::Web { url, .. } => s.push_str(&format!("<p><a href=\"{0}\">{0}</a></p>", esc(url))),
         }
-    }
-    s.push_str("</body></html>");
     s
+}
+
+/// Text eines Notizfelds für die Zwischenablage; Bilder bleiben außen vor.
+pub fn card_text(page: &Page, c: &Container) -> String {
+    match c.body {
+        Body::Image { .. } => String::new(),
+        _ => c.plain_text(&page.maths),
+    }
+}
+
+/// Formatierter Text (HTML) eines Notizfelds; Bilder bleiben außen vor.
+pub fn card_rich(page: &Page, c: &Container) -> String {
+    match c.body {
+        Body::Image { .. } => String::new(),
+        _ => format!("<html><head><meta charset=\"utf-8\"></head><body>{}</body></html>", container_html(page, c)),
+    }
 }
 
 pub fn export_page(app: &mut App, kind: &str) {
@@ -306,4 +330,29 @@ pub fn add_from_backup(app: &mut App, other: Library, picks: &[Vec<bool>]) {
         app.lib.notebooks.push(nb);
     }
     app.status = format!("{n} Notizbuch/Notizbücher hinzugefügt");
+}
+
+#[cfg(test)]
+mod card_tests {
+    use super::*;
+    use crate::model::{Container, Paragraph};
+
+    fn page_with(body: Body) -> (Page, Container) {
+        (Page::new(1, "T"), Container { id: 7, x: 10.0, y: 10.0, w: 200.0, body })
+    }
+
+    #[test]
+    fn card_text_and_rich() {
+        let (p, c) = page_with(Body::Text { paras: vec![Paragraph::new("Hallo <Welt>")] });
+        assert_eq!(card_text(&p, &c), "Hallo <Welt>");
+        let h = card_rich(&p, &c);
+        assert!(h.starts_with("<html>") && h.contains("Hallo &lt;Welt&gt;"));
+    }
+
+    #[test]
+    fn card_ignores_pictures() {
+        let (p, c) = page_with(Body::Image { file: "a.png".into(), h: 50.0, text: "x".into(), caption: "y".into() });
+        assert!(card_text(&p, &c).is_empty());
+        assert!(card_rich(&p, &c).is_empty());
+    }
 }

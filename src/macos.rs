@@ -724,6 +724,26 @@ mod imp {
         }
     }
 
+    /// Legt ein PNG (ohne Alphakanal vom Aufrufer) in die Zwischenablage.
+    pub fn set_clipboard_png(png: &[u8]) -> bool {
+        unsafe {
+            let pb = pasteboard();
+            let _: isize = msg_send![&pb, clearContents];
+            msg_send![&pb, setData: &*ns_data(png), forType: &*NSString::from_str("public.png")]
+        }
+    }
+
+    /// Formatierter Text (HTML) mit Klartext als Rückfall.
+    pub fn set_clipboard_html(html: &str, plain: &str) -> bool {
+        unsafe {
+            let pb = pasteboard();
+            let _: isize = msg_send![&pb, clearContents];
+            let a: bool = msg_send![&pb, setData: &*ns_data(html.as_bytes()), forType: &*NSString::from_str("public.html")];
+            let b: bool = msg_send![&pb, setString: &*NSString::from_str(plain), forType: &*NSString::from_str("public.utf8-plain-text")];
+            a || b
+        }
+    }
+
     // ------------------------------------------------------------ PDF
 
     unsafe fn file_url(path: &Path) -> Retained<AnyObject> {
@@ -1118,6 +1138,15 @@ mod other {
     }
     pub fn clipboard_string() -> Option<String> {
         arboard::Clipboard::new().ok()?.get_text().ok().filter(|t| !t.is_empty())
+    }
+    pub fn set_clipboard_png(png: &[u8]) -> bool {
+        let Ok(img) = image::load_from_memory(png) else { return false };
+        let rgba = img.to_rgba8();
+        let data = arboard::ImageData { width: rgba.width() as usize, height: rgba.height() as usize, bytes: std::borrow::Cow::Owned(rgba.into_raw()) };
+        arboard::Clipboard::new().and_then(|mut c| c.set_image(data)).is_ok()
+    }
+    pub fn set_clipboard_html(html: &str, plain: &str) -> bool {
+        arboard::Clipboard::new().and_then(|mut c| c.set().html(html, Some(plain))).is_ok()
     }
     /// The picture on the clipboard as PNG bytes.
     pub fn clipboard_image() -> Option<Vec<u8>> {

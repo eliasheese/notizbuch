@@ -108,6 +108,9 @@ pub enum Cmd {
     // Context menus.
     CardDelete(u64),
     CardCopy(u64),
+    CardSavePng(u64),
+    CardCopyImage(u64),
+    CardCopyRich(u64),
     CardFront(u64),
     Present,
     CardFill(u64, Option<Rgb>),
@@ -815,9 +818,30 @@ impl App {
                 }
             }
             Cmd::CardCopy(id) => {
-                let maths = self.cur_page().map(|p| p.maths.clone()).unwrap_or_default();
-                if let Some(c) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == id)) {
-                    ctx.copy_text(c.plain_text(&maths));
+                if let Some(t) = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == id).map(|c| crate::export::card_text(p, c))) {
+                    ctx.copy_text(t);
+                }
+            }
+            Cmd::CardCopyRich(id) => {
+                let both = self.cur_page().and_then(|p| p.items.iter().find(|c| c.id == id).map(|c| (crate::export::card_rich(p, c), crate::export::card_text(p, c))));
+                if let Some((html, plain)) = both {
+                    self.status = if html.is_empty() { "Dieses Feld enthält keinen Text".into() } else if macos::set_clipboard_html(&html, &plain) { "Formatierter Text liegt in der Zwischenablage".into() } else { "Zwischenablage nicht verfügbar".into() };
+                }
+            }
+            Cmd::CardCopyImage(id) | Cmd::CardSavePng(id) => {
+                let Some(png) = crate::render::card(self, id).and_then(|i| crate::render::png_bytes(&i)) else {
+                    self.status = "Das Feld konnte nicht als Bild gerendert werden".into();
+                    return;
+                };
+                if matches!(cmd, Cmd::CardSavePng(_)) {
+                    if let Some(path) = rfd::FileDialog::new().set_file_name("Notizfeld.png").add_filter("PNG", &["png"]).save_file() {
+                        self.status = match crate::store::write_atomic(&path, &png) {
+                            Ok(_) => format!("Gesichert: {}", path.display()),
+                            Err(e) => format!("Sichern fehlgeschlagen: {e}"),
+                        };
+                    }
+                } else {
+                    self.status = if macos::set_clipboard_png(&png) { "Bild liegt in der Zwischenablage".into() } else { "Zwischenablage nicht verfügbar".into() };
                 }
             }
             Cmd::CardFill(id, col) => {
@@ -1578,6 +1602,12 @@ impl App {
             fills.push(item(crate::style::COLOR_NAMES[i], Cmd::CardFill(id, Some(light))));
         }
         m.push(MItem::Sub("Hintergrund".into(), fills));
+        m.push(MItem::Sub("Exportieren".into(), vec![
+            item("Als PNG sichern …", Cmd::CardSavePng(id)),
+            item("Als Bild kopieren", Cmd::CardCopyImage(id)),
+            item("Als Text kopieren", Cmd::CardCopy(id)),
+            item("Als formatierten Text kopieren", Cmd::CardCopyRich(id)),
+        ]));
         m.push(item("Rahmen ein/aus", Cmd::CardBorder(id)));
         m.push(MItem::Sep);
         m.push(MItem::Sub("Pfeile".into(), vec![item("Mit Pfeil verbinden (zweites Feld mit ⇧ am Griff dazuwählen)", Cmd::Connect), item("Pfeile dieses Feldes entfernen", Cmd::Disconnect)]));
