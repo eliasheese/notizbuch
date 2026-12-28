@@ -233,3 +233,6 @@ html{scroll-behavior:smooth}
 .gh-link{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;color:var(--fg);opacity:.75;transition:opacity .2s,color .2s}
 .gh-link:hover{opacity:1;color:var(--accent)}
 .gh-link svg,.gh-btn svg{width:18px;height:18px;fill:currentColor}
+.rv.now{transition:none}
+.page-in.swapped>:first-child{animation:swapin .2s ease-out both}
+@keyframes swapin{from{opacity:.55;transform:translateY(6px)}}
