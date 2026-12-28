@@ -27,7 +27,7 @@ Notizbücher, Abschnitte und Seiten. Schreiben, zeichnen, rechnen, Formeln setze
 | **Medien** | Bilder, PDF-Ausdrucke, Anhänge, Tonaufnahmen |
 | **Finden** | Suche über alle Notizen, auch bei Tippfehlern und im Text von Bildern; gemerkte Suchen |
 | **Schützen** | Abschnitte mit Kennwort verschlüsseln (AES-256), tägliche Sicherungen, Versionsverlauf |
-| **Weitergeben** | Export als PDF, Markdown, Webseite, Text oder Bild; Sicherung mit allen Bildern als ZIP |
+| **Weitergeben** | Export als PDF, Markdown, Webseite, Text oder Bild; ein Notizbuch als `.nbbook`-Datei weitergeben; Sicherung mit allen Bildern als ZIP |
 | **Erweitern** | Eigene Plugins als einfache Skripte ([Anleitung](docs/PLUGINS.md)) |
 
 Eine ausführliche Bedienungsanleitung steht unter [docs/BEDIENUNG.md](docs/BEDIENUNG.md).

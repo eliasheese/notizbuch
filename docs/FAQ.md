@@ -23,6 +23,11 @@ Nein. Notizbuch hat keinen Server, kein Konto und keine Verbindung ins Netz für
 **Wie ziehe ich auf einen neuen Mac um?**
 Entweder den Ordner `Notizbuch` aus `Application Support` kopieren (Notizbuch vorher beenden), oder **Ablage › Sicherung mit Bildern und Anhängen (ZIP) …** erstellen und auf dem neuen Mac über **Sicherung importieren …** einlesen.
 
+## Wie gebe ich ein einzelnes Notizbuch weiter oder bringe es auf einen anderen Rechner?
+
+**Ablage › Exportieren › Notizbuch exportieren …** packt das gezeigte Notizbuch mit seinen Bildern, Anhängen und Zeichnungen in eine Datei mit der Endung `.nbbook`. Auf dem anderen Rechner genügt ein Doppelklick auf die Datei, oder **Ablage › Importieren › Notizbuch importieren …**, oder die Datei auf das Notizbuch-Fenster ziehen. Das Notizbuch kommt als neues Notizbuch dazu, nichts wird überschrieben. Geschützte Abschnitte bleiben verschlüsselt und lassen sich mit demselben Kennwort wie vorher öffnen; zum Exportieren muss man sie nicht entsperren. Stammt die Datei aus einer neueren Version, meldet Notizbuch das und bittet um ein Update.
+
+
 **Ich habe eine Seite aus Versehen gelöscht.**
 Sie liegt 60 Tage im Papierkorb. Außerdem gibt es täglich eine Sicherung (**Ablage › Automatische Sicherungen zeigen**) und den Versionsverlauf der Seite.
 

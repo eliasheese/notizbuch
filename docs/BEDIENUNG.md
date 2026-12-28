@@ -100,6 +100,7 @@ Rechtsklick auf den Abschnitt › **Kennwort festlegen**. Der Inhalt wird mit AE
 ## Sichern und Weitergeben
 - **Ablage › Exportieren:** PDF, Markdown, Webseite, Text oder Bild, für eine Seite, einen Abschnitt oder das Notizbuch.
 - **Tagessicherung:** Jeden Tag entsteht eine Sicherung. **Ablage › Automatische Sicherungen zeigen** öffnet den Ordner.
+- **Ablage › Exportieren › Notizbuch exportieren …** packt ein einzelnes Notizbuch samt Bildern, Anhängen und Zeichnungen in eine `.nbbook`-Datei; **Ablage › Importieren › Notizbuch importieren …** (oder Doppelklick auf die Datei) legt es auf einem anderen Rechner als neues Notizbuch an. Geschützte Abschnitte bleiben verschlüsselt.
 - **Ablage › Sicherung mit Bildern und Anhängen (ZIP) …** nimmt alles mit, zum Beispiel für den Umzug auf einen anderen Mac; eingelesen wird sie mit **Sicherung importieren …**.
 - **Ablage › Bibliothek prüfen** meldet fehlende Dateien.
 - Drucken mit ⌘P.

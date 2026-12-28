@@ -2,6 +2,12 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+Einzelne Notizbücher lassen sich jetzt als eine Datei weitergeben und auf einem anderen Rechner einlesen, samt Bildern, Anhängen und Zeichnungen. Geschützte Abschnitte bleiben dabei verschlüsselt.
+
+### Neu
+- Ablage › Exportieren › „Notizbuch exportieren …“ packt das gezeigte Notizbuch in eine `.nbbook`-Datei; „Notizbuch importieren …“, Doppelklick oder Ziehen aufs Fenster legt es auf einem anderen Rechner als neues Notizbuch an, ohne etwas zu überschreiben. Geschützte Abschnitte bleiben verschlüsselt und öffnen sich mit dem alten Kennwort; neuere Dateiformate und beschädigte Dateien werden mit einer klaren Meldung abgelehnt (19bd72d)
+
 ## [2.0.1] – 28.12.2026
 Korrektur-Update für zwei Fehler im Zeichnen-Bereich, die in 2.0.0 nur halb behoben waren: Alle Zeichenwerkzeuge stehen jetzt wirklich in einer Reihe, und in den Zeichenmodi lässt sich kein Text mehr markieren, auch nicht über mehrere Absätze hinweg.
 

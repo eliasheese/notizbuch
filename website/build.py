@@ -221,7 +221,7 @@ def funktionen():
      ("lock","Schützen","Echte Verschlüsselung",
       ["Abschnitte mit Kennwort und AES-256 schützen, samt Bildern und Anhängen","Kennwort für die ganze Bibliothek","Sperrt sich nach Inaktivität oder sofort mit ⌥⌘L","Tägliche automatische Sicherungen","Ins Git-Repository sichern, geschützte Abschnitte bleiben verschlüsselt"]),
      ("share","Weitergeben","Raus aus der App und wieder hinein",
-      ["Export als PDF (mit unsichtbarer Textebene), Markdown, Webseite, Text, Bild, Word, ZIP","Import von Word, Excel, HTML, Markdown, Text, Bildern, PDF und ganzen Ordnern","Sicherung samt Bildern und Anhängen als ZIP","Drucken mit ⌘P","Bibliothek prüfen: meldet fehlende Dateien"]),
+      ["Export als PDF (mit unsichtbarer Textebene), Markdown, Webseite, Text, Bild, Word, ZIP","Ein einzelnes Notizbuch als .nbbook-Datei weitergeben und auf einem anderen Rechner einlesen","Import von Word, Excel, HTML, Markdown, Text, Bildern, PDF und ganzen Ordnern","Sicherung samt Bildern und Anhängen als ZIP","Drucken mit ⌘P","Bibliothek prüfen: meldet fehlende Dateien"]),
      ("keyboard","Bedienung","Für alle zugänglich",
       ["Vollständig per Tastatur: Fokusring, sinnvolle Tab-Reihenfolge","VoiceOver-Namen für Bedienelemente","Kontrast und reduzierte Bewegung","Eigene Kurzbefehle in den Einstellungen","Oberfläche auf Deutsch und Englisch","Helles und dunkles Aussehen"]),
     ]
@@ -501,6 +501,7 @@ FAQ = [
   ("Wo liegen meine Notizen?","In <code>~/Library/Application Support/Notizbuch/</code>. Im Finder: <b>Gehe zu › Gehe zum Ordner…</b> und den Pfad einfügen."),
   ("Werden meine Notizen irgendwo hochgeladen?","Nein. Notizbuch hat keinen Server, kein Konto und keine Verbindung ins Netz für deine Notizen."),
   ("Wie ziehe ich auf einen neuen Mac um?","Entweder den Ordner <code>Notizbuch</code> aus <code>Application Support</code> kopieren (Notizbuch vorher beenden) oder <b>Ablage › Sicherung mit Bildern und Anhängen (ZIP) …</b> erstellen und auf dem neuen Mac über <b>Sicherung importieren …</b> einlesen."),
+  ("Wie gebe ich ein einzelnes Notizbuch weiter?","<b>Ablage › Exportieren › Notizbuch exportieren …</b> packt das gezeigte Notizbuch mit Bildern, Anhängen und Zeichnungen in eine <code>.nbbook</code>-Datei. Auf dem anderen Rechner genügt ein Doppelklick, oder <b>Ablage › Importieren › Notizbuch importieren …</b>. Es kommt als neues Notizbuch dazu, nichts wird überschrieben. Geschützte Abschnitte bleiben verschlüsselt und öffnen sich mit dem alten Kennwort."),
   ("Ich habe eine Seite aus Versehen gelöscht.","Sie liegt 60 Tage im Papierkorb. Außerdem gibt es täglich eine Sicherung (<b>Ablage › Automatische Sicherungen zeigen</b>) und den Versionsverlauf der Seite."),
   ("Kann ich Notizen aus OneNote übernehmen?","Ja, über einen Export aus OneNote. Die OneNote-Dateien (.one, .onepkg) liest Notizbuch nicht direkt. Exportiere in OneNote als Word-Dokument (.docx) oder Webseite (.mht) und importiere die Dateien in Notizbuch: Text, Überschriften, Listen und Tabellen kommen an, Bilder, Handschrift und Tags nicht. Ein PDF-Export lässt sich als PDF-Ausdruck einfügen. Die Anleitung steht unter <a href=\"anleitungen.html#onenote\">Von OneNote wechseln</a>.")]),
  ("Kennwörter",[
@@ -709,6 +710,7 @@ def anleitungen():
     S.append(("sichern","Sichern und Weitergeben",'''
 <ul><li><b>Ablage › Exportieren:</b> PDF, Markdown, Webseite, Text oder Bild, für eine Seite, einen Abschnitt oder das Notizbuch.</li>
 <li><b>Tagessicherung:</b> Jeden Tag entsteht eine Sicherung. <b>Ablage › Automatische Sicherungen zeigen</b> öffnet den Ordner.</li>
+<li><b>Ablage › Exportieren › Notizbuch exportieren …</b> packt ein einzelnes Notizbuch mit Bildern, Anhängen und Zeichnungen in eine <code>.nbbook</code>-Datei. Auf dem anderen Rechner Doppelklick oder <b>Ablage › Importieren › Notizbuch importieren …</b>; es kommt als neues Notizbuch dazu, geschützte Abschnitte bleiben verschlüsselt.</li>
 <li><b>Ablage › Sicherung mit Bildern und Anhängen (ZIP) …</b> nimmt alles mit, zum Beispiel für den Umzug auf einen anderen Mac. Eingelesen wird sie mit <b>Sicherung importieren …</b>.</li>
 <li><b>Ablage › Bibliothek prüfen</b> meldet fehlende Dateien.</li>
 <li><b>Konfliktseiten:</b> Schreibt ein Sync-Dienst oder ein zweiter Rechner in denselben Ordner und ändert eine Seite von außen, kommt die fremde Fassung als Seite „… (Konflikt hh:mm)“ dazu. Nichts geht verloren, du entscheidest, welche Fassung bleibt.</li>
