@@ -75,3 +75,10 @@ Der Wechsel geht heute über „kein Kennwort“: Seiten und Dateien liegen zwis
 
 ## Nicht geprüft
 Nur Linux-VM (`cargo test`, `cargo check --target aarch64-apple-darwin`). Mac-Punkte stehen in `MAC-TESTS.md`.
+
+## Windows-Test auf echtem PC (28.12.2026)
+- Paket Notizbuch-v1.0.0-windows-x64.zip: SHA-256 stimmt, Exe startet auf Windows 11 mit normalem Grafiktreiber (kein Mesa nötig).
+- Geprüft: neue Seite (Strg+N), Tippen mit Umlauten und €, Autosave nach %APPDATA%\Notizbuch, Rechtsklick-Menü, Suche (Strg+F).
+- Behoben: Ribbon-Symbole fehlten (SF Symbols gibt es nur am Mac): Ersatzzeichen; Strg+F, Strg+S und Strg+1–9 waren durch ⌃⌘-Kurzbefehle belegt (jetzt Strg+Umschalt); Tastensymbole ⌘⌥⇧⌃ erscheinen als Strg/Alt/Umschalt.
+- Nicht geprüft: Kennwort-Verschlüsselung per Oberfläche (kein Test-Kennwort eingegeben; Krypto-Tests laufen in cargo test), Export/Import, Bildschirmleser (#136/#137).
+- cargo test unter Windows: 171 ok, 2 Fehler in gitsync (Git ist auf dem Test-PC nicht installiert).
