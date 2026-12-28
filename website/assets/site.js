@@ -18,6 +18,28 @@
   if(!reduce){var bl=d.querySelectorAll('.aurora i'),ticking=false;
     addEventListener('scroll',function(){if(ticking)return;ticking=true;requestAnimationFrame(function(){
       bl.forEach(function(x,i){x.style.translate='0 '+(scrollY*(.05+i*.04))+'px'});ticking=false})},{passive:true});}
+  // Ausklappbare Kästen (FAQ, Neues): Höhe fährt auf und zu, Inhalt blendet weich ein und aus. Ein Zuhörer für alle Seiten,
+  // gilt also auch für nachgeladene Kästen und nach dem Seitenwechsel. Natives details/summary bleibt (Tastatur, Screenreader).
+  d.addEventListener('click',function(e){
+    var sm=e.target.closest&&e.target.closest('summary');
+    if(!sm||e.defaultPrevented||!sm.parentNode||sm.parentNode.tagName!=='DETAILS'||!sm.animate||reduce)return;
+    var det=sm.parentNode;e.preventDefault();
+    if(det._anim){det._anim.forEach(function(a){a.cancel()});det._anim=null}
+    var kids=Array.prototype.filter.call(det.children,function(c){return c!==sm});
+    var h0=det.getBoundingClientRect().height,opening=!det.open,h1;
+    det.style.overflow='hidden';det.style.boxSizing='border-box';
+    if(opening){det.open=true;h1=det.getBoundingClientRect().height}
+    else{det.style.height='';h1=sm.getBoundingClientRect().height+(det.offsetHeight-det.clientHeight)}
+    var opt={duration:opening?380:300,easing:'cubic-bezier(.22,1,.36,1)',fill:'both'};
+    var anims=[det.animate({height:[h0+'px',h1+'px']},opt)];
+    kids.forEach(function(k){anims.push(k.animate({opacity:opening?[0,1]:[1,0],transform:opening?['translateY(-6px)','none']:['none','translateY(-6px)']},{duration:opt.duration,easing:opening?'ease-out':'ease-in',fill:'both',delay:opening?60:0}))});
+    det._anim=anims;
+    anims[0].finished.then(function(){
+      if(det._anim!==anims)return;
+      det._anim=null;if(!opening)det.open=false;
+      anims.forEach(function(a){a.cancel()});det.style.overflow=det.style.boxSizing=det.style.height='';
+    },function(){});
+  });
   // Nach oben (ein Zuhörer für alle Seiten)
   var topRaf=0;
   function toTop(){
