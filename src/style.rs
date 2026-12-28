@@ -401,6 +401,18 @@ pub fn font_family(i: u8, bold: bool, italic: bool) -> (FontFamily, bool) {
     (FontFamily::Name(format!("user{i}{cut}").into()), italic && FONTS[i as usize].0 == "Comic Sans MS")
 }
 
+/// Inter (SIL OFL 1.1, siehe LIZENZEN.txt): die Standardschrift für Notiztext auf allen Systemen.
+fn add_inter(fonts: &mut FontDefinitions) {
+    for (key, bytes) in [
+        ("inter", &include_bytes!("../assets/fonts/Inter-Regular.ttf")[..]),
+        ("inter_b", &include_bytes!("../assets/fonts/Inter-Bold.ttf")[..]),
+        ("inter_i", &include_bytes!("../assets/fonts/Inter-Italic.ttf")[..]),
+        ("inter_bi", &include_bytes!("../assets/fonts/Inter-BoldItalic.ttf")[..]),
+    ] {
+        fonts.font_data.insert(key.into(), FontData::from_static(bytes));
+    }
+}
+
 fn add_user_fonts(fonts: &mut FontDefinitions) {
     let mac = cfg!(target_os = "macos");
     let body = fonts.families.get(&fam_body()).cloned().unwrap_or_default();
@@ -468,7 +480,7 @@ pub fn setup_fonts(ctx: &egui::Context) {
     let have_mb = load("consolab", "consolab.ttf");
     let have_ui = load("segoeui", "segoeui.ttf");
     let have_sym = load("seguisym", "seguisym.ttf");
-    REAL_ITALIC.store(have_i && have_bi, Ordering::Relaxed);
+    REAL_ITALIC.store(true, Ordering::Relaxed);
 
     let defaults: Vec<String> = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
     let mono_defaults: Vec<String> = fonts.families.get(&FontFamily::Monospace).cloned().unwrap_or_default();
@@ -486,11 +498,14 @@ pub fn setup_fonts(ctx: &egui::Context) {
         v.extend(base.iter().cloned());
         v
     };
-    let body = chain(None, &defaults);
-    let body_b = chain(have_b.then_some("calibrib"), &defaults);
-    let body_i = chain(have_i.then_some("calibrii"), &defaults);
-    let body_bi = chain(have_bi.then_some("calibriz"), &defaults);
-    let light = chain(have_l.then_some("calibril"), &defaults);
+    // Notiztext: Inter, mit Calibri und den Systemschriften als Rückfall für fehlende Zeichen.
+    add_inter(&mut fonts);
+    let body = chain(Some("inter"), &defaults);
+    let body_b = chain(Some("inter_b"), &defaults);
+    let body_i = chain(Some("inter_i"), &defaults);
+    let body_bi = chain(Some("inter_bi"), &defaults);
+    let light = chain(Some("inter"), &defaults);
+    let _ = (have_b, have_i, have_bi, have_l);
     let mono = chain(have_m.then_some("consola"), &mono_defaults);
     let mono_b = chain(have_mb.then_some("consolab").or(have_m.then_some("consola")), &mono_defaults);
     fonts.families.insert(FontFamily::Name("body".into()), body);
@@ -575,14 +590,15 @@ fn setup_fonts_mac(ctx: &egui::Context) -> bool {
     fonts.families.insert(FontFamily::Proportional, chain(&["sf"]));
     fonts.families.insert(FontFamily::Monospace, mono.clone());
     fonts.families.insert(FontFamily::Name("ui_semibold".into()), chain(&["hn_m", "sf"]));
-    fonts.families.insert(FontFamily::Name("body".into()), chain(&["hn"]));
-    fonts.families.insert(FontFamily::Name("body_b".into()), chain(&["hn_b", "hn"]));
-    fonts.families.insert(FontFamily::Name("body_i".into()), chain(&["hn_i", "hn"]));
-    fonts.families.insert(FontFamily::Name("body_bi".into()), chain(&["hn_bi", "hn"]));
-    fonts.families.insert(FontFamily::Name("light".into()), chain(&["hn_b", "hn"]));
+    fonts.families.insert(FontFamily::Name("body".into()), chain(&["inter"]));
+    fonts.families.insert(FontFamily::Name("body_b".into()), chain(&["inter_b", "inter"]));
+    fonts.families.insert(FontFamily::Name("body_i".into()), chain(&["inter_i", "inter"]));
+    fonts.families.insert(FontFamily::Name("body_bi".into()), chain(&["inter_bi", "inter"]));
+    fonts.families.insert(FontFamily::Name("light".into()), chain(&["inter_b", "inter"]));
     fonts.families.insert(FontFamily::Name("mono".into()), mono);
     fonts.families.insert(FontFamily::Name("mono_b".into()), mono_b);
     REAL_ITALIC.store(true, Ordering::Relaxed);
+    add_inter(&mut fonts);
     add_math_fonts(&mut fonts);
     add_user_fonts(&mut fonts);
     ctx.set_fonts(fonts);

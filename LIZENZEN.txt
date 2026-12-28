@@ -45,6 +45,15 @@ packaged in the ratex-katex-fonts crate 0.1.15, so the Reserved Font Names are n
 modified version.
 
 
+Inter (assets/fonts/Inter-*.ttf), SIL Open Font License 1.1:
+
+Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+
+Inter ist die Standardschrift für Notiztext (Schnitte Regular, Bold, Italic, Bold Italic, unverändert aus
+Inter 4.0). Die Lizenz gilt wie für die KaTeX-Schriften; der vollständige Text steht unten und in
+assets/fonts/OFL-Inter.txt.
+
+----------------------------------------------------------------------
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
 -----------------------------------------------------------
