@@ -22,3 +22,5 @@
 - [ ] **Tabellen-Raster**: Einfügen → Tabelle ▾: lückenloses, eckiges 8×8-Raster mit dünnen Linien; beim Überfahren färbt sich der Bereich von links oben bis zur Zelle, die Überschrift zeigt live „Zeilen × Spalten: 2×3“. Klick fügt ein. Hell/Dunkel prüfen.
 
 - [ ] **Systemschriften**: Ribbon Start und Einstellungen → Standardschrift: unter den eingebauten Schriften „Alle Schriften durchsuchen …“ listet alle installierten Familien (kurz „Lade Schriften …“ nach dem Start). Eine wählen: Text wechselt (Fett/Kursiv nutzen die passenden Schnitte), nach Neustart bleibt die Wahl; Export als HTML nennt den Schriftnamen. Wählbare Schrift danach deinstalliert: Text fällt auf Inter zurück, kein Absturz.
+
+- [ ] **MHT-Import**: Eine in OneNote als „Webseite (.mht)“ exportierte Seite per Import öffnen: Titel, Überschriften, Absätze, Listen und Tabellen kommen an (Bilder nicht).

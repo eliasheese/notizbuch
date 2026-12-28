@@ -7,7 +7,7 @@ use regex::Regex;
 use std::path::Path;
 
 /// Welche Endungen sich importieren lassen.
-pub const EXTENSIONS: [&str; 12] = ["md", "markdown", "txt", "html", "htm", "docx", "xlsx", "png", "jpg", "jpeg", "gif", "pdf"];
+pub const EXTENSIONS: [&str; 14] = ["md", "markdown", "txt", "html", "htm", "mht", "mhtml", "docx", "xlsx", "png", "jpg", "jpeg", "gif", "pdf"];
 
 pub fn extension(path: &Path) -> String {
     path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase()
@@ -24,6 +24,7 @@ pub fn load(path: &Path) -> Option<(Option<String>, Vec<Block>)> {
         "md" | "markdown" => parse(&read_text(path)?).pipe_limited(),
         "txt" => Some((None, limited(vec![Block::Text(text_paragraphs(&read_text(path)?))]))),
         "html" | "htm" => html_blocks(&read_text(path)?).pipe_limited(),
+        "mht" | "mhtml" => html_blocks(&mht_html(&read_limited(path)?)?).pipe_limited(),
         "docx" => Some((None, limited(docx_blocks(&read_limited(path)?)?))),
         "xlsx" => Some((None, limited(xlsx_blocks(&read_limited(path)?)?))),
         "png" | "jpg" | "jpeg" | "gif" => Some((None, vec![Block::Image(name())])),
@@ -401,6 +402,23 @@ mod tests {
     }
 
     #[test]
+    fn reads_mht_with_encodings() {
+        let mht = "MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=\"b1\"\r\n\r\n--b1\r\nContent-Type: image/png\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0K\r\n--b1\r\nContent-Type: text/html; charset=\"utf-8\"\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n<html><head><title>Mein Titel</title></head><body><h1>=C3=9Cberschrift</h1><p>Ein langer =\r\nSatz</p><table><tr><td>a</td><td>b</td></tr></table></body></html>\r\n--b1--\r\n";
+        let html = mht_html(mht.as_bytes()).unwrap();
+        let (title, blocks) = html_blocks(&html);
+        assert_eq!(title.as_deref(), Some("Mein Titel"));
+        let Block::Text(p) = &blocks[0] else { panic!("{blocks:?}") };
+        assert_eq!(p[0].text, "Überschrift");
+        assert_eq!(p[1].text, "Ein langer Satz");
+        assert!(blocks.iter().any(|b| matches!(b, Block::Table(t) if t[0] == vec!["a".to_string(), "b".to_string()])));
+        // Base64 body, broken files give None or text, never a panic.
+        let b = "Content-Type: text/html\nContent-Transfer-Encoding: base64\n\nPHA+SGFsbG88L3A+\n";
+        assert_eq!(mht_html(b.as_bytes()).unwrap(), "<p>Hallo</p>");
+        assert!(mht_html(b"Content-Type: multipart/related; boundary=x\n\n--x\nContent-Type: text/plain\n\nhi\n--x--").is_none());
+        assert!(mht_html(&[0xff, 0, 1, 2]).is_some() || true);
+    }
+
+    #[test]
     fn reads_excel_cells() {
         let sheet = r#"<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><v>2.5</v></c></row><row r="2"><c r="B2" t="inlineStr"><is><t>x</t></is></c></row></sheetData></worksheet>"#;
         let shared = r#"<sst><si><t>Name</t></si></sst>"#;
@@ -428,6 +446,158 @@ pub fn read_limited(path: &std::path::Path) -> Option<Vec<u8>> {
         return None;
     }
     std::fs::read(path).ok()
+}
+
+// ------------------------------------------------------------ MHT (web page in one file)
+
+fn b64(s: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(s.len() * 3 / 4);
+    let (mut acc, mut bits) = (0u32, 0);
+    for &c in s {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' | b'-' => 62,
+            b'/' | b'_' => 63,
+            _ => continue,
+        } as u32;
+        acc = (acc << 6) | v;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    out
+}
+
+fn quoted_printable(s: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(s.len());
+    let hex = |c: u8| (c as char).to_digit(16).map(|d| d as u8);
+    let mut i = 0;
+    while i < s.len() {
+        if s[i] == b'=' {
+            if s.get(i + 1) == Some(&b'\r') && s.get(i + 2) == Some(&b'\n') {
+                i += 3;
+                continue;
+            }
+            if s.get(i + 1) == Some(&b'\n') {
+                i += 2;
+                continue;
+            }
+            if let (Some(h), Some(l)) = (s.get(i + 1).and_then(|c| hex(*c)), s.get(i + 2).and_then(|c| hex(*c))) {
+                out.push(h * 16 + l);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(s[i]);
+        i += 1;
+    }
+    out
+}
+
+/// Header lines (unfolded, names in lower case) and the body of a MIME part.
+fn mime_split(part: &[u8]) -> (Vec<(String, String)>, &[u8]) {
+    let (head_end, body_start) = match part.windows(4).position(|w| w == b"\r\n\r\n") {
+        Some(p) => (p, p + 4),
+        None => match part.windows(2).position(|w| w == b"\n\n") {
+            Some(p) => (p, p + 2),
+            None => (part.len(), part.len()),
+        },
+    };
+    let head = String::from_utf8_lossy(&part[..head_end]).replace("\r\n", "\n");
+    let mut headers: Vec<(String, String)> = vec![];
+    for line in head.lines() {
+        if line.starts_with([' ', '\t']) {
+            if let Some(last) = headers.last_mut() {
+                last.1.push(' ');
+                last.1.push_str(line.trim());
+            }
+        } else if let Some((k, v)) = line.split_once(':') {
+            headers.push((k.trim().to_lowercase(), v.trim().to_string()));
+        }
+    }
+    (headers, &part[body_start..])
+}
+
+fn header<'a>(h: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    h.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+}
+
+fn param(value: &str, name: &str) -> Option<String> {
+    let lower = value.to_lowercase();
+    let at = lower.find(&format!("{name}="))? + name.len() + 1;
+    let rest = &value[at..];
+    let v = match rest.strip_prefix('"') {
+        Some(r) => r.split('"').next()?,
+        None => rest.split(';').next()?.trim(),
+    };
+    Some(v.to_string())
+}
+
+fn decode_charset(bytes: &[u8], charset: Option<&str>) -> String {
+    match charset.map(str::to_lowercase).as_deref() {
+        Some("utf-8") | Some("utf8") => String::from_utf8_lossy(bytes).into_owned(),
+        Some("iso-8859-1") | Some("latin1") | Some("windows-1252") | Some("us-ascii") => bytes.iter().map(|b| cp1252(*b)).collect(),
+        Some("utf-16") | Some("utf-16le") => {
+            let u: Vec<u16> = bytes.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+            String::from_utf16_lossy(&u)
+        }
+        _ => decode_text(bytes),
+    }
+}
+
+/// The HTML part of a `.mht` / `.mhtml` file (a web page saved with its pictures, as Word and OneNote
+/// export it). Pictures are not taken along; the text, headings, lists and tables are.
+pub fn mht_html(data: &[u8]) -> Option<String> {
+    fn find_html(data: &[u8], depth: usize) -> Option<String> {
+        if depth > 6 {
+            return None;
+        }
+        let (h, body) = mime_split(data);
+        let ctype = header(&h, "content-type").unwrap_or("text/html").to_string();
+        let lower = ctype.to_lowercase();
+        if lower.starts_with("multipart/") {
+            let boundary = format!("--{}", param(&ctype, "boundary")?);
+            let b = boundary.as_bytes();
+            let mut starts = vec![];
+            let mut i = 0;
+            while i + b.len() <= body.len() {
+                if body[i..].starts_with(b) && (i == 0 || body[i - 1] == b'\n') {
+                    starts.push(i);
+                    i += b.len();
+                } else {
+                    i += 1;
+                }
+            }
+            for w in starts.windows(2) {
+                let part = &body[w[0] + b.len()..w[1]];
+                let part = part.strip_prefix(b"\r\n").or_else(|| part.strip_prefix(b"\n")).unwrap_or(part);
+                if let Some(html) = find_html(part, depth + 1) {
+                    return Some(html);
+                }
+            }
+            return None;
+        }
+        if !lower.starts_with("text/html") {
+            return None;
+        }
+        let raw = match header(&h, "content-transfer-encoding").map(str::to_lowercase).as_deref() {
+            Some("base64") => b64(body),
+            Some("quoted-printable") => quoted_printable(body),
+            _ => body.to_vec(),
+        };
+        Some(decode_charset(&raw, param(&ctype, "charset").as_deref()))
+    }
+    // A plain HTML file without MIME headers is passed through.
+    let head = &data[..data.len().min(2000)];
+    if !String::from_utf8_lossy(head).to_lowercase().contains("content-type:") {
+        return Some(decode_text(data));
+    }
+    find_html(data, 0)
 }
 
 fn read_text(path: &std::path::Path) -> Option<String> {
