@@ -1,4 +1,4 @@
-# Änderungen
+﻿# Änderungen
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
@@ -6,7 +6,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 Aufräum- und Tempo-Release nach dem Stabilitäts- und Performance-Durchgang.
 
 ### Neu
-- Update-Hinweis: Beim Start fragt Notizbuch im Hintergrund die GitHub-Releases ab (abschaltbar unter Einstellungen › Allgemein › Updates). Gibt es eine neuere Version, erscheint „Update X.Y.Z“ in der Statusleiste. Am Mac ersetzt „Aktualisieren“ die App an Ort und Stelle (Prüfsumme wird geprüft) und startet neu; sonst führt der Hinweis zur Release-Seite
+- Update-Hinweis: Beim Start fragt Notizbuch im Hintergrund die GitHub-Releases ab (abschaltbar unter Einstellungen › Allgemein › Updates). Gibt es eine neuere Version, erscheint „Update X.Y.Z“ in der Statusleiste. Am Mac und unter Windows ersetzt „Aktualisieren“ die App an Ort und Stelle (Prüfsumme wird geprüft) und startet neu; sonst führt der Hinweis zur Release-Seite
 
 ### Geändert
 - Der Auswahlbalken (Menüband-Register, Seiten- und Notizbuchliste) schnappt schnell zum neuen Element, statt gleichmäßig zu gleiten
@@ -22,6 +22,7 @@ Aufräum- und Tempo-Release nach dem Stabilitäts- und Performance-Durchgang.
 
 ### Veröffentlichen
 - `sh scripts/release-mac.sh` baut am Mac, testet und hängt die App an den Release (Update-Funktion der App findet sie dort)
+- `powershell -File scripts\release-windows.ps1` baut unter Windows, testet und hängt `Notizbuch-vX.Y.Z-windows-x64.zip` mit Prüfsumme an denselben Release (ohne „Latest“ zu ändern)
 
 ## [1.0.0] – 19.12.2026
 Seit 0.1.0 (17.12.2026) sind rund 250 Änderungen hinzugekommen. Alle Aufgaben stehen in den geschlossenen [Issues](../../issues?q=is%3Aissue+is%3Aclosed) und in [AUFGABEN.md](AUFGABEN.md).

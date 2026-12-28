@@ -1,4 +1,4 @@
-# Häufige Fragen
+﻿# Häufige Fragen
 
 ## Installation
 **macOS sagt, die App stamme von einem nicht verifizierten Entwickler.**
@@ -8,7 +8,7 @@ Notizbuch ist nicht bei Apple notarisiert (dafür wäre ein kostenpflichtiges En
 Die fertigen Apps sind für Apple Silicon (M1 und neuer). Auf einem Intel-Mac lässt sich die App mit etwas Rust-Erfahrung selbst bauen, getestet ist das nicht.
 
 **Gibt es Notizbuch für Windows, Linux, iPhone oder iPad?**
-Linux läuft als Entwicklungsstand mit Lücken ([LINUX.md](LINUX.md)), Windows ist geplant. Eine App für iPhone oder iPad gibt es nicht.
+Linux läuft als Entwicklungsstand mit Lücken ([LINUX.md](LINUX.md)). Für Windows gibt es ein Paket (`Notizbuch-vX.Y.Z-windows-x64.zip` in den Releases; Exe entpacken und starten, Daten in `%APPDATA%\Notizbuch`), mit denselben Lücken wie unter Linux. Eine App für iPhone oder iPad gibt es nicht.
 
 **Wie aktualisiere ich?**
 Notizbuch zeigt beim Start in der Statusleiste „Update X.Y.Z“, sobald auf GitHub eine neuere Version liegt; ein Klick darauf und „Aktualisieren“ ersetzt die App und startet sie neu (abschaltbar unter Einstellungen › Allgemein › Updates; am Mac nur, wenn die App in „Programme“ liegt). Von Hand: Notizbuch beenden (⌘Q) und `sh scripts/lokal-aktualisieren.sh` ausführen, oder die neue Version von der Releases-Seite des Repos laden. Deine Notizen bleiben dabei unberührt.

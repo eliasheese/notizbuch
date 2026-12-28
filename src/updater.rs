@@ -1,8 +1,8 @@
-//! In-App-Updates über die öffentlichen GitHub-Releases (ohne Token, ohne eigenen Server).
+﻿//! In-App-Updates über die öffentlichen GitHub-Releases (ohne Token, ohne eigenen Server).
 //!
 //! Beim Start fragt ein Hintergrund-Thread `releases/latest` ab. Ist das Netz weg oder die Antwort
 //! unbrauchbar, passiert nichts. Gibt es eine neuere Version, zeigt die Statusleiste einen Hinweis.
-//! Auf macOS ersetzt „Aktualisieren“ die laufende `Notizbuch.app` an Ort und Stelle: Zip laden,
+//! Auf macOS ersetzt „Aktualisieren“ die laufende `Notizbuch.app` (unter Windows die `Notizbuch.exe`) an Ort und Stelle: Zip laden,
 //! SHA-256 gegen die `.sha256`-Datei des Releases prüfen, entpacken, Signatur und Version prüfen,
 //! alte App weglegen, neue hinstellen, neu starten. Auf allen anderen Systemen (und überall dort, wo
 //! das Ersetzen nicht sicher geht) bleibt es beim Hinweis mit Link zur Release-Seite.
@@ -122,8 +122,30 @@ pub fn swap_bundle(new: &Path, target: &Path, backup: &Path) -> std::io::Result<
     Ok(())
 }
 
+/// Kann „Aktualisieren“ die App auf diesem System selbst ersetzen?
+pub const fn can_replace_os() -> bool {
+    cfg!(any(target_os = "macos", target_os = "windows"))
+}
+
 /// Befehl, der wartet, bis die laufende App beendet ist, die alte löscht und die neue startet.
 /// Pfade kommen als Argumente, nie als Teil des Skripts.
+#[cfg(windows)]
+pub fn restart_command(pid: u32, app: &Path, backup: &Path) -> Command {
+    use std::os::windows::process::CommandExt;
+    let mut c = Command::new("powershell.exe");
+    c.args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command"])
+        .arg("& { param($p, $a, $w) Wait-Process -Id $p -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 300; Remove-Item -LiteralPath $w -Recurse -Force -ErrorAction SilentlyContinue; Start-Process -FilePath $a }")
+        .arg(pid.to_string())
+        .arg(app)
+        .arg(backup)
+        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    c
+}
+
+#[cfg(not(windows))]
 pub fn restart_command(pid: u32, app: &Path, backup: &Path) -> Command {
     let mut c = Command::new("/bin/sh");
     c.arg("-c")
@@ -143,7 +165,36 @@ pub fn restart_command(pid: u32, app: &Path, backup: &Path) -> Command {
 /// Zufallsort und die Änderung käme nie beim Nutzer an).
 pub fn running_bundle() -> Result<PathBuf, &'static str> {
     let exe = std::env::current_exe().map_err(|_| "Der Ort der App ist unbekannt.")?;
+    if cfg!(target_os = "windows") {
+        return exe_of(&exe);
+    }
     bundle_of(&exe)
+}
+
+/// Windows: die laufende `Notizbuch.exe` aus dem entpackten Paket (kein `cargo run` aus `target`).
+pub fn exe_of(exe: &Path) -> Result<PathBuf, &'static str> {
+    let name = exe.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    let dev = exe.components().any(|c| c.as_os_str() == "target");
+    if name == "notizbuch.exe" && !dev {
+        Ok(exe.to_path_buf())
+    } else {
+        Err("Die App läuft nicht aus dem Windows-Paket (Notizbuch.exe).")
+    }
+}
+
+/// Entpackt ein Zip nach `out`: `ditto` am Mac, das in Windows 10/11 mitgelieferte `tar` (versteht Zip).
+fn unzip(zip: &Path, out: &Path) -> bool {
+    let _ = std::fs::create_dir_all(out);
+    let mut c = if cfg!(target_os = "windows") {
+        let mut c = Command::new("tar.exe");
+        c.arg("-xf").arg(zip).arg("-C").arg(out);
+        c
+    } else {
+        let mut c = Command::new("/usr/bin/ditto");
+        c.args(["-x", "-k"]).arg(zip).arg(out);
+        c
+    };
+    c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
 }
 
 pub fn bundle_of(exe: &Path) -> Result<PathBuf, &'static str> {
@@ -180,10 +231,10 @@ pub fn fetch_latest() -> Option<Release> {
 /// Lädt, prüft und tauscht die App. Gibt Pfade der neuen App und der weggelegten alten zurück.
 /// `step` meldet Zwischenschritte für die Anzeige.
 pub fn install(rel: &Release, step: &dyn Fn(&str)) -> Result<(PathBuf, PathBuf), String> {
-    if !cfg!(target_os = "macos") {
-        return Err("Das Ersetzen der App geht nur auf dem Mac.".into());
+    if !can_replace_os() {
+        return Err("Das Ersetzen der App geht nur auf dem Mac und unter Windows.".into());
     }
-    let (asset, sum) = rel.asset.as_ref().zip(rel.sum.as_ref()).ok_or("Das Release hat keine Datei mit Prüfsumme für diesen Mac.")?;
+    let (asset, sum) = rel.asset.as_ref().zip(rel.sum.as_ref()).ok_or("Das Release hat keine Datei mit Prüfsumme für dieses System.")?;
     let app = running_bundle().map_err(|e| e.to_string())?;
     let parent = app.parent().ok_or("Der Ordner der App ist unbekannt.")?;
     // Der Arbeitsordner liegt neben der App, damit der Tausch nur ein Umbenennen auf demselben Laufwerk ist.
@@ -207,7 +258,18 @@ pub fn install(rel: &Release, step: &dyn Fn(&str)) -> Result<(PathBuf, PathBuf),
         drop(bytes);
         step("Entpacke …");
         let out = work.join("neu");
-        let ok = Command::new("/usr/bin/ditto").args(["-x", "-k"]).arg(&zip).arg(&out).status().map(|s| s.success()).unwrap_or(false);
+        let ok = unzip(&zip, &out);
+        if cfg!(target_os = "windows") {
+            let new_exe = out.join("Notizbuch.exe");
+            if !ok || !new_exe.is_file() {
+                return Err("Das Archiv enthält keine gültige Notizbuch.exe.".to_string());
+            }
+            step("Ersetze App …");
+            // Eine laufende Exe lässt sich unter Windows umbenennen (aber nicht löschen): alte weglegen, neue hinstellen.
+            let backup = work.join("alt.exe");
+            swap_bundle(&new_exe, &app, &backup).map_err(|e| format!("Die App ließ sich nicht ersetzen: {e}"))?;
+            return Ok(backup);
+        }
         let new_app = out.join("Notizbuch.app");
         if !ok || !new_app.join("Contents/MacOS/Notizbuch").is_file() {
             return Err("Das Archiv enthält keine gültige Notizbuch.app.".to_string());
@@ -440,6 +502,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    #[test]
+    fn finds_the_windows_exe_only_for_the_package() {
+        assert!(exe_of(Path::new(r"C:\Users\x\Notizbuch\Notizbuch.exe")).is_ok());
+        assert!(exe_of(Path::new(r"C:\Users\x\Notizbuch\NOTIZBUCH.EXE")).is_ok());
+        assert!(exe_of(Path::new(r"C:\src\notizbuch\target\release\notizbuch.exe")).is_err());
+        assert!(exe_of(Path::new(r"C:\Windows\cmd.exe")).is_err());
+    }
+
+    #[cfg(not(windows))]
     #[test]
     fn restart_passes_paths_as_arguments() {
         let c = restart_command(42, Path::new("/Applications/a b$(x).app"), Path::new("/tmp/w"));
