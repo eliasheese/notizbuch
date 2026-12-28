@@ -7,6 +7,7 @@ mod crypto;
 mod diff;
 mod docx;
 mod importer;
+mod htmlparse;
 mod csv;
 mod diagram;
 mod lock;
