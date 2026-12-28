@@ -140,19 +140,52 @@ fn git_program() -> Option<&'static str> {
     })
 }
 
+/// Dateioperationen im Repository kurz wiederholen: Unter Windows halten Virenscanner, Suchindex oder ein
+/// gerade beendeter Git-Prozess frisch geschriebene Dateien einen Moment fest („Zugriff verweigert“,
+/// „von einem anderen Prozess verwendet“). Dauerhafte Fehler kommen nach wenigen Versuchen trotzdem an.
+fn retry<T>(mut f: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    let mut wait = 0;
+    loop {
+        match f() {
+            Ok(v) => return Ok(v),
+            Err(e) if wait >= 5 || e.kind() == std::io::ErrorKind::NotFound => return Err(e),
+            Err(_) => {
+                wait += 1;
+                std::thread::sleep(std::time::Duration::from_millis(40 * wait));
+            }
+        }
+    }
+}
+
 fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
     let prog = git_program().ok_or_else(|| "Git ist nicht installiert (in Terminal „git --version“ eingeben, macOS bietet die Installation an).".to_string())?;
-    let out = Command::new(prog)
-        .arg("-C")
-        .arg(dir)
-        .args(["-c", "user.name=Notizbuch", "-c", "user.email=notizbuch@localhost", "-c", "commit.gpgsign=false", "-c", "core.quotepath=off"])
-        .args(args)
-        .output()
-        .map_err(|_| "Git ist nicht installiert (in Terminal „git --version“ eingeben, macOS bietet die Installation an).".to_string())?;
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-    } else {
-        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    let mut tries = 0;
+    loop {
+        let out = Command::new(prog)
+            .arg("-C")
+            .arg(dir)
+            // Feste Einstellungen, damit weder eine globale Git-Konfiguration (Zeilenenden, Hooks, Dateiüberwachung,
+            // Signieren) noch ein Hintergrundlauf von `gc` das Ergebnis beeinflusst.
+            .args(["-c", "user.name=Notizbuch", "-c", "user.email=notizbuch@localhost", "-c", "commit.gpgsign=false", "-c", "core.quotepath=off"])
+            .args(["-c", "core.autocrlf=false", "-c", "core.safecrlf=false", "-c", "core.fsmonitor=false", "-c", "gc.auto=0", "-c", "maintenance.auto=false"])
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .args(args)
+            .output()
+            .map_err(|_| "Git ist nicht installiert (in Terminal „git --version“ eingeben, macOS bietet die Installation an).".to_string())?;
+        if out.status.success() {
+            return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
+        }
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        // Eine Sperrdatei (`index.lock`) hält meist nur ein anderer Git-Prozess für Sekundenbruchteile.
+        if tries < 5 && (err.contains(".lock") || err.contains("Permission denied") || err.contains("Zugriff verweigert")) {
+            tries += 1;
+            std::thread::sleep(std::time::Duration::from_millis(60 * tries));
+            continue;
+        }
+        return Err(err);
     }
 }
 
@@ -170,24 +203,24 @@ pub fn commit(data: &Path, nb: &Notebook, protected: impl Fn(u64) -> bool, keys:
     for e in std::fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten() {
         if e.file_name() != ".git" {
             let p = e.path();
-            if let Err(e) = if p.is_dir() { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) } {
+            if let Err(e) = retry(|| if p.is_dir() { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) }) {
                 return Err(format!("{} ließ sich nicht entfernen: {e}", p.display()));
             }
         }
     }
-    std::fs::write(dir.join(".gitignore"), ".offen/\n.DS_Store\n").map_err(|e| e.to_string())?;
+    retry(|| std::fs::write(dir.join(".gitignore"), ".offen/\n.DS_Store\n")).map_err(|e| e.to_string())?;
     for (rel, bytes) in files {
         let path = dir.join(rel);
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+        retry(|| std::fs::write(&path, &bytes)).map_err(|e| e.to_string())?;
     }
     git(&dir, &["add", "-A"])?;
     if git(&dir, &["status", "--porcelain"])?.trim().is_empty() {
         return Ok(false);
     }
-    git(&dir, &["commit", "-q", "-m", message])?;
+    git(&dir, &["commit", "-q", "--no-verify", "-m", message])?;
     Ok(true)
 }
 
@@ -221,7 +254,9 @@ mod tests {
     use super::*;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("nb-git-{name}-{}", std::process::id()));
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let d = std::env::temp_dir().join(format!("nb-git-{name}-{}-{n}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
