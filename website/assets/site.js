@@ -1,5 +1,5 @@
 (function(){
-  var d=document,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var d=document,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,EN=d.documentElement.lang==='en';
   // Theme
   var saved=localStorage.getItem('nb-theme');if(saved)d.documentElement.dataset.theme=saved;
   var tt=d.querySelector('.theme-toggle');
@@ -19,7 +19,27 @@
     addEventListener('scroll',function(){if(ticking)return;ticking=true;requestAnimationFrame(function(){
       bl.forEach(function(x,i){x.style.translate='0 '+(scrollY*(.05+i*.04))+'px'});ticking=false})},{passive:true});}
   // Nach oben (ein Zuhörer für alle Seiten)
-  d.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('.to-top');if(!a)return;e.preventDefault();scrollTo({top:0,behavior:reduce?'auto':'smooth'})});
+  var topRaf=0;
+  function toTop(){
+    var y0=scrollY,root=d.documentElement;
+    if(topRaf){cancelAnimationFrame(topRaf);topRaf=0}
+    var done=function(){var m=d.getElementById('top');if(m){m.setAttribute('tabindex','-1');m.focus({preventScroll:true})}};
+    if(reduce||y0<2){scrollTo({top:0,behavior:'instant'});done();return}
+    var dur=1000,t0=null,last=y0,prev=root.style.scrollBehavior;
+    root.style.scrollBehavior='auto';
+    function stop(){if(topRaf){cancelAnimationFrame(topRaf);topRaf=0}root.style.scrollBehavior=prev;['wheel','touchstart','keydown','mousedown'].forEach(function(n){removeEventListener(n,stop)})}
+    ['wheel','touchstart','keydown','mousedown'].forEach(function(n){addEventListener(n,stop,{passive:true})});
+    function ease(t){return t<.5?16*t*t*t*t*t:1-Math.pow(-2*t+2,5)/2}/* Quint in-out: symmetrisch */
+    function step(ts){
+      if(t0===null)t0=ts;
+      var t=Math.min(1,(ts-t0)/dur);
+      if(Math.abs(scrollY-last)>2&&t>0){stop();return}/* Nutzer hat selbst gescrollt */
+      var y=y0*(1-ease(t));scrollTo(0,y);last=scrollY;
+      if(t<1)topRaf=requestAnimationFrame(step);else{stop();done()}
+    }
+    topRaf=requestAnimationFrame(step);
+  }
+  d.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('.to-top');if(!a)return;e.preventDefault();toTop()});
 
   // ---- Inhalt einer Seite einrichten; läuft beim Laden und nach jedem Seitenwechsel
   var cleanups=[];
@@ -33,9 +53,9 @@
   var demo=d.getElementById('typedemo');
   if(demo){
     var sets={
-      rechnen:{t:'Kopfrechnen',lines:[['12*3= ','36'],['a = 5',''],['a*4= ','20'],['5 km in m= ','5000 m']]},
-      gleichung:{t:'Gleichungen',lines:[['2x+3=7 => ','x = 2'],['x^2=16 => ','x = −4 oder x = 4']]},
-      markdown:{t:'Schreiben',lines:[['# Wochenplan',''],['- Einkaufen',''],['[ ] Anruf bei Anna',''],['mfg ','Mit freundlichen Grüßen']]}
+      rechnen:{t:EN?'Mental math':'Kopfrechnen',lines:[['12*3= ','36'],['a = 5',''],['a*4= ','20'],['5 km in m= ','5000 m']]},
+      gleichung:{t:EN?'Equations':'Gleichungen',lines:[['2x+3=7 => ','x = 2'],['x^2=16 => ',EN?'x = −4 or x = 4':'x = −4 oder x = 4']]},
+      markdown:EN?{t:'Writing',lines:[['# Weekly plan',''],['- Groceries',''],['[ ] Call Anna',''],['brb ','Be right back']]}:{t:'Schreiben',lines:[['# Wochenplan',''],['- Einkaufen',''],['[ ] Anruf bei Anna',''],['mfg ','Mit freundlichen Grüßen']]}
     };
     var ln=demo.querySelector('.lines'),tt2=demo.querySelector('.t'),tabs=d.querySelectorAll('.demo .tabs button'),run=0;
     function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
@@ -51,7 +71,7 @@
       }
       await sleep(3200);if(id===run)play(key);
     }
-    tabs.forEach(function(b){b.addEventListener('click',function(){tabs.forEach(function(x){x.classList.remove('on')});b.classList.add('on');play(b.dataset.k)})});
+    tabs.forEach(function(b){b.addEventListener('click',function(){tabs.forEach(function(x){x.classList.remove('on')});b.classList.add('on');started=true;play(b.dataset.k)})});
     var started=false,dio=new IntersectionObserver(function(es,o){if(es[0].isIntersecting&&!started){started=true;play('rechnen');o.disconnect()}},{threshold:.3});dio.observe(demo);
     cleanups.push(function(){run++;dio.disconnect()});
   }
@@ -74,12 +94,12 @@
   var os=mobile?'':/Win/i.test(pf)?'win':/Mac/i.test(pf)?'mac':/Linux|X11/i.test(pf+ua)?'linux':'';
   d.querySelectorAll('[data-os]').forEach(function(el){if(el.dataset.os===os)el.classList.add('mine')});
   var OS={
-    mac:{n:'macOS',a:'-arm64.zip',h:'installation.html#mac',s:'Kostenlos und quelloffen (GPL 3) · Apple Silicon (M1 oder neuer)'},
-    win:{n:'Windows',a:'-windows-x64.zip',h:'installation.html#windows',s:'Kostenlos und quelloffen (GPL 3) · Windows 10 und 11 (64 Bit) · Vorabversion'},
-    linux:{n:'Linux',a:'-linux-x64.tar.gz',h:'installation.html#linux',s:'Kostenlos und quelloffen (GPL 3) · Linux x86-64 · Entwicklungsstand'}};
+    mac:{n:'macOS',a:'-arm64.zip',h:'installation.html#mac',s:EN?'Free and open source (GPL 3) · Apple Silicon (M1 or newer)':'Kostenlos und quelloffen (GPL 3) · Apple Silicon (M1 oder neuer)'},
+    win:{n:'Windows',a:'-windows-x64.zip',h:'installation.html#windows',s:EN?'Free and open source (GPL 3) · Windows 10 and 11 (64-bit) · Preview':'Kostenlos und quelloffen (GPL 3) · Windows 10 und 11 (64 Bit) · Vorabversion'},
+    linux:{n:'Linux',a:'-linux-x64.tar.gz',h:'installation.html#linux',s:EN?'Free and open source (GPL 3) · Linux x86-64 · Work in progress':'Kostenlos und quelloffen (GPL 3) · Linux x86-64 · Entwicklungsstand'}};
   var cur=OS[os]||OS.mac,dmain=d.getElementById('dl-main'),note=d.getElementById('dl-note');
-  if(dmain){dmain.textContent='Für '+cur.n+' laden';dmain.href='download.html#'+(os==='win'?'windows':OS[os]?os:'mac');}
-  if(note&&OS[os]){note.textContent=cur.s+' · ';var ia=d.createElement('a');ia.href=cur.h;ia.textContent='Installationsanleitung';note.appendChild(ia);}
+  if(dmain){dmain.textContent=EN?'Download for '+cur.n:'Für '+cur.n+' laden';dmain.href='download.html#'+(os==='win'?'windows':OS[os]?os:'mac');}
+  if(note&&OS[os]){note.textContent=cur.s+' · ';var ia=d.createElement('a');ia.href=cur.h;ia.textContent=EN?'Installation guide':'Installationsanleitung';note.appendChild(ia);}
   function release(cb){
     try{var c=sessionStorage.getItem('nb-rel');if(c)return cb(JSON.parse(c))}catch(e){}
     fetch('https://api.github.com/repos/eliasheese/notizbuch/releases/latest',{headers:{Accept:'application/vnd.github+json'}})
@@ -146,7 +166,7 @@
   }
   function verKey(t){return (t.replace(/^v/,'').match(/\d+/g)||[]).map(Number)}
   function cmpVer(a,b){var x=verKey(a.tag_name),y=verKey(b.tag_name);for(var i=0;i<Math.max(x.length,y.length);i++){var d1=(y[i]||0)-(x[i]||0);if(d1)return d1}return 0}
-  function fmtDate(iso){var t=new Date(iso);return isNaN(t)?'':t.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})}
+  function fmtDate(iso){var t=new Date(iso);return isNaN(t)?'':(EN?t.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):t.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}))}
   function loadReleases(list){
     function get(cb){
       try{var c=sessionStorage.getItem('nb-rels');if(c)return cb(JSON.parse(c))}catch(e){}
@@ -197,6 +217,7 @@
     if(!nm)throw 0;
     cleanups.splice(0).forEach(function(f){f()});
     d.title=doc.title;
+    var sw0=d.querySelector('.lang-sw'),sw1=doc.querySelector('.lang-sw');if(sw0&&sw1)sw0.setAttribute('href',sw1.getAttribute('href'));  // Umschalter zeigt auf die gleiche Seite in der anderen Sprache
     var md=doc.querySelector('meta[name=description]'),cd=d.querySelector('meta[name=description]');
     if(md&&cd)cd.content=md.content;
     d.querySelector('main').replaceWith(d.importNode(nm,true));
@@ -223,6 +244,7 @@
     if(e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
     var a=e.target.closest&&e.target.closest('a[href]');
     if(!a||(a.target&&a.target!=='_self')||a.hasAttribute('download')||a.rel==='external')return;
+    if(a.classList.contains('lang-sw')){try{localStorage.setItem('nb-lang',a.dataset.lang)}catch(_){}return}  // Sprachwechsel: normal laden, Wahl merken
     var u=new URL(a.href,location.href);
     if(!internal(u))return;
     if(key(u)===key(location)&&(u.hash||u.search===location.search)&&u.hash)return; // Sprung innerhalb der Seite: Browser erledigt das
@@ -238,7 +260,7 @@
   function warm(){
     var c=navigator.connection||{};if(c.saveData||/(^|-)2g$/.test(c.effectiveType||''))return;
     var list=[];
-    d.querySelectorAll('header.nav nav a[href],footer a[href]').forEach(function(a){
+    d.querySelectorAll('header.nav nav a[href]:not(.lang-sw),footer a[href]').forEach(function(a){
       var u=new URL(a.getAttribute('href'),location.href);
       if(!internal(u))return;var k=key(u);
       if(k!==key(location)&&list.indexOf(k)<0)list.push(k);

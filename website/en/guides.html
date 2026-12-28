@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guides – Notizbuch</title>
+<meta name="description" content="Manual for Notizbuch: getting started, writing, formulas, tables, drawing, encryption, backups, plugins and shortcuts.">
+<meta name="theme-color" content="#7c4ddb">
+<link rel="alternate" hreflang="de" href="../anleitungen.html">
+<link rel="alternate" hreflang="en" href="guides.html">
+<link rel="alternate" hreflang="x-default" href="../anleitungen.html">
+<meta property="og:title" content="Guides – Notizbuch">
+<meta property="og:description" content="Manual for Notizbuch: getting started, writing, formulas, tables, drawing, encryption, backups, plugins and shortcuts.">
+<meta property="og:image" content="../assets/icon.png">
+<link rel="icon" type="image/png" href="../assets/icon-208.png">
+<link rel="apple-touch-icon" href="../assets/icon-208.png">
+<link rel="stylesheet" href="../assets/style.css?v=738215f1">
+<script>try{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+
+</head>
+<body id="top">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menu" aria-expanded="false">☰</button>
+<nav><a href="index.html">Home</a><a href="features.html">Features</a><a href="formulas.html">Formulas</a><a href="privacy.html">Privacy</a><a href="guides.html" aria-current="page">Guides</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a><a class="cta" href="download.html">Download</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Toggle light/dark">◐</button><a class="lang-sw" href="../anleitungen.html" hreflang="de" lang="de" data-lang="de" title="Auf Deutsch lesen" aria-label="Auf Deutsch lesen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>DE</a></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">Guides</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Notizbuch, step by step.</h1><p class="lead rv" style="--d:.14s">The manual from the app, expanded with examples and tables. You’ll find the same basics in the app under “Help”.</p></div></section>
+<section style="padding-top:10px"><div class="wrap"><div class="doc">
+<aside class="toc"><h4>Contents</h4><a href="#start">Getting started</a><a href="#schreiben">Writing</a><a href="#verbinden">Linking pages</a><a href="#formeln">Formulas and calculating</a><a href="#tabellen">Tables</a><a href="#zeichnen">Drawing</a><a href="#medien">Media and recordings</a><a href="#finden">Organizing and finding</a><a href="#ansicht">Tabs and windows</a><a href="#vorlagen">Templates</a><a href="#schutz">Protected sections</a><a href="#sichern">Backing up and sharing</a><a href="#einstellungen">Settings and shortcuts</a><a href="#plugins">Plugins</a><a href="#linux">Linux (work in progress)</a><a href="#hilfe">When something goes wrong</a><a href="#onenote">Switching from OneNote</a></aside>
+<article class="prose"><h2 id="start">Getting started</h2>
+<p>A <b>notebook</b> contains <b>sections</b>, and a section contains <b>pages</b> (and subpages). Notebooks and sections are on the left, then the page list, and the page itself on the right. A page holds <b>note boxes</b> that you can place freely.</p>
+<ol class="steps">
+<li><b>New page:</b> <kbd>⌘N</kbd>.</li>
+<li><b>Writing:</b> Click anywhere on the page and type. You move each note box by its top edge.</li>
+<li><b>Formatting:</b> <code>- </code> starts a bullet list, <code># </code> a heading, <code>[ ] </code> a task. <code>/</code> opens the Insert menu.</li>
+<li><b>Linking pages:</b> type <code>[[</code> and choose a page. <kbd>⌘</kbd>-click opens the link.</li>
+<li><b>Formula:</b> press <kbd>⌥=</kbd> and start typing.</li>
+<li><b>Searching:</b> <kbd>⌘F</kbd> searches everything. <kbd>⌘O</kbd> jumps to a page, <kbd>⇧⌘P</kbd> shows all commands.</li>
+<li><b>Protecting:</b> right-click a section › “Set Password”.</li></ol>
+<div class="note">Saving is automatic, every two seconds and only what changed. You never have to save by hand.</div>
+<table><tr><th>Action</th><th>Shortcut</th></tr><tr><td>New page</td><td><kbd>⌘N</kbd></td></tr><tr><td>New subpage</td><td><kbd>⌥⌘N</kbd></td></tr><tr><td>New section</td><td><kbd>⌘T</kbd></td></tr><tr><td>Open a page by name</td><td><kbd>⌘O</kbd></td></tr><tr><td>Search all commands</td><td><kbd>⇧⌘P</kbd></td></tr></table><h2 id="schreiben">Writing</h2>
+<p>Click anywhere on the page and type. You move a note box by its top edge. Much of the formatting happens as you type:</p>
+<table><tr><th>You type</th><th>Result</th></tr>
+<tr><td><code>- </code> or <code>* </code></td><td>Bullet list</td></tr><tr><td><code>1. </code></td><td>Numbered list</td></tr><tr><td><code>[ ] </code></td><td>Task with checkbox</td></tr>
+<tr><td><code># </code>, <code>## </code>, <code>### </code></td><td>Headings</td></tr><tr><td><code>&gt; </code></td><td>Quote</td></tr><tr><td><code>---</code> on an empty line</td><td>Divider</td></tr>
+<tr><td><code>**bold**</code>, <code>*italic*</code>, <code>~~strikethrough~~</code></td><td>applied as you type</td></tr>
+<tr><td><code>-&gt;</code>, <code>&lt;-</code>, <code>=&gt;</code></td><td>Arrows</td></tr><tr><td><code>/</code></td><td>Insert menu</td></tr>
+<tr><td><kbd>⇥</kbd> / <kbd>⇧⇥</kbd></td><td>Increase / decrease indent</td></tr><tr><td><kbd>⌥⇧↑</kbd> / <kbd>⌥⇧↓</kbd></td><td>Move paragraph</td></tr></table>
+<h3>Shortcuts</h3><p>You create your own shortcuts (“brb” becomes “Be right back”) under <b>Settings › Writing</b>.</p>
+<h3>Images and attachments</h3><p>Paste images and screenshots with <kbd>⌘V</kbd>; add files as attachments through the <b>Insert</b> menu. PDF, image and Office attachments show a preview.</p><h2 id="verbinden">Linking pages</h2>
+<ul><li>Type <code>[[</code> and choose a page or a section. <kbd>⌘</kbd>-click on the link opens it. Section links look like this: <code>[[Section: Name]]</code>. You copy the link from the section’s right-click menu.</li>
+<li>Below the page title you can see which pages link here or mention the title.</li>
+<li><kbd>⌘[</kbd> and <kbd>⌘]</kbd> go back and forward.</li>
+<li><b>File › Daily Note</b> (<kbd>⇧⌘T</kbd>) and <b>Weekly Note</b> open the page for today or this week.</li></ul>
+<div class="note">Tip: Create a daily note as a template with <code>{{datum}}</code> and link from it to your current projects. A web of pages grows on its own.</div><h2 id="formeln">Formulas and calculating</h2>
+<ul><li><kbd>⌥=</kbd> or <kbd>⌥⌘M</kbd> starts a formula. You don’t need LaTeX; symbols and templates are in the ribbon.</li>
+<li>Inside a formula: <code>^</code> for superscript, <code>_</code> for subscript.</li>
+<li>If you like, type <code>\alpha</code> and pick the symbol; under <b>Help</b> you can search all symbols.</li></ul>
+<h3>Calculating in text</h3>
+<table><tr><th>You type</th><th>Result</th></tr>
+<tr><td><code>12*3= </code></td><td>36 (the result appears after the space)</td></tr>
+<tr><td><code>a = 5</code></td><td>applies to later lines in the same box</td></tr>
+<tr><td><code>5 km in m= </code></td><td>converts units</td></tr>
+<tr><td><code>2x+3=7 =&gt; </code></td><td>solves the equation</td></tr></table><h2 id="tabellen">Tables</h2>
+<p>Cells that start with <code>=</code> calculate like a spreadsheet, for example <code>=SUMME(A1:A3)</code>. Cells are named A1, B2, ranges <code>A1:B3</code>, arguments are separated by <code>;</code>, and the decimal separator is the comma. Text goes in <code>"…"</code>.</p>
+<p>You can merge and split cells, reorder rows and columns by dragging, color by value, and turn tables into charts. The sum of the selection appears in the status bar. All functions are listed on the page <a href="formulas.html">Formula editor and calculating</a>.</p><h2 id="zeichnen">Drawing</h2>
+<p>In the <b>Draw</b> tab you pick a pen, pencil, marker, eraser or a shape.</p>
+<ul><li>With the <b>lasso</b> you circle strokes and can recolor, enlarge, rotate or duplicate them.</li>
+<li>Pens you use often are saved under “My Pens”.</li>
+<li>Drawn shapes are recognized and straightened.</li>
+<li>Ruler and set square (with protractor) help with clean lines.</li>
+<li>Handwriting can be converted to text and made searchable.</li></ul><h2 id="medien">Media and recordings</h2>
+<ul><li><b>Images:</b> paste with <kbd>⌘V</kbd>, adjust, and add frames.</li>
+<li><b>PDF printouts and attachments:</b> via <b>Insert</b>; PDF, images and Office files show a preview.</li>
+<li><b>Videos and websites</b> can be embedded right on the page.</li>
+<li><b>Audio recordings:</b> with rewind, speed and remembering your position.</li>
+<li><b>QR codes</b> can be generated on the page.</li></ul><h2 id="finden">Organizing and finding</h2>
+<ul><li><kbd>⌘F</kbd> searches all notes, even with small typos and in the text of images. Searches can be saved; filters and regular expressions are possible.</li>
+<li><b>Tags:</b> <kbd>⌘1</kbd> to <kbd>⌘9</kbd> set them, <kbd>⌘0</kbd> removes them. You’ll find open tasks at the bottom left.</li>
+<li><b>Trash:</b> Deleted pages are kept for 60 days.</li>
+<li><b>Right-click a section</b> to set its color, the template for new pages and a password.</li>
+<li>Pages can be reordered by dragging, marked as favorites and given a color or symbol.</li>
+<li>Earlier states of a page are in the <b>Version History</b>.</li></ul><h2 id="ansicht">Tabs and windows</h2>
+<ul><li>Pages can be opened in <b>tabs</b>, side by side in <b>split view</b>, or in a <b>second window</b> that is also editable.</li>
+<li><kbd>⌘O</kbd> is the quick switcher, <kbd>⇧⌘P</kbd> the command palette.</li>
+<li>The ribbon can be collapsed; in Settings you choose which tabs it shows (Home, Formula, Table, Image and more).</li>
+<li>There is a <b>presentation mode</b>.</li></ul><h2 id="vorlagen">Templates</h2>
+<p>A page can be saved as your own template. For each section you decide by right-click which template new pages get. In templates, these placeholders are replaced when a page is created:</p>
+<table><tr><th>Placeholder</th><th>Becomes</th></tr><tr><td><code>{{datum}}</code></td><td>today’s date</td></tr><tr><td><code>{{uhrzeit}}</code></td><td>current time</td></tr><tr><td><code>{{wochentag}}</code></td><td>day of the week</td></tr><tr><td><code>{{kw}}</code></td><td>calendar week</td></tr><tr><td><code>{{jahr}}</code></td><td>year</td></tr></table><h2 id="schutz">Protected sections</h2>
+<p>Right-click the section › <b>Set Password</b>. The content is encrypted with AES-256, including images and attachments.</p>
+<ul><li><b>A forgotten password cannot be reset.</b> Write it down somewhere safe.</li>
+<li><kbd>⌥⌘L</kbd> locks immediately; otherwise the app locks by itself after a while.</li>
+<li>Locked sections are not searchable; exporting and printing only work while unlocked.</li>
+<li>Older automatic backups made before the section was protected still contain the content unencrypted.</li>
+<li>Plugins receive the plain text of the open page while the section is unlocked.</li></ul><h2 id="sichern">Backing up and sharing</h2>
+<ul><li><b>File › Export:</b> PDF, Markdown, web page, text or image, for a page, a section or the whole notebook.</li>
+<li><b>Daily backup:</b> A backup is created every day. <b>File › Show Automatic Backups</b> opens the folder.</li>
+<li><b>File › Backup with Images and Attachments (ZIP) …</b> takes everything along, for example when moving to another Mac. You read it back in with <b>Import Backup …</b>.</li>
+<li><b>File › Check Library</b> reports missing files.</li>
+<li><b>Conflict pages:</b> If a sync service or a second computer writes to the same folder and changes a page from outside, the other version is added as a page “… (Conflict hh:mm)”. Nothing is lost; you decide which version stays.</li>
+<li>Print with <kbd>⌘P</kbd>.</li></ul>
+<h3>Where are the files?</h3>
+<pre><code>~/Library/Application Support/Notizbuch/
+  bibliothek/index.json        structure, settings, trash, templates
+  bibliothek/seiten/&lt;id&gt;.json  one page  (.nbp = encrypted)
+  bilder/  dateien/            images and attachments
+  versions.json                page history
+  sicherungen/&lt;datum&gt;.json     whole library, one per day</code></pre><h2 id="einstellungen">Settings and shortcuts</h2>
+<p><kbd>⌘,</kbd> opens Settings. Under “Menu shortcuts” choose <b>Change</b> and press the new combination; <kbd>⌫</kbd> removes the shortcut, <kbd>⎋</kbd> cancels.</p>
+<table><tr><th>Shortcut</th><th>Effect</th></tr>
+<tr><td><kbd>⌘N</kbd> / <kbd>⌥⌘N</kbd> / <kbd>⌘T</kbd></td><td>New page / subpage / section</td></tr>
+<tr><td><kbd>⌘F</kbd></td><td>Search all notes</td></tr><tr><td><kbd>⌘O</kbd></td><td>Open a page by name</td></tr>
+<tr><td><kbd>⇧⌘P</kbd></td><td>Search all commands</td></tr><tr><td><kbd>⌘[</kbd> / <kbd>⌘]</kbd></td><td>Back / forward</td></tr>
+<tr><td><kbd>⌥=</kbd> or <kbd>⌥⌘M</kbd></td><td>Insert formula</td></tr><tr><td><kbd>⌘1</kbd> to <kbd>⌘9</kbd>, <kbd>⌘0</kbd></td><td>Set, remove tags</td></tr>
+<tr><td><kbd>⇧⌘T</kbd></td><td>Daily note</td></tr><tr><td><kbd>⌥⌘L</kbd></td><td>Lock protected sections immediately</td></tr>
+<tr><td><kbd>⌘P</kbd></td><td>Print</td></tr><tr><td><kbd>⌘,</kbd></td><td>Settings</td></tr></table>
+<h3>Updates</h3>
+<p>On startup, Notizbuch checks the GitHub releases in the background. If a newer version exists, “Update X.Y.Z” appears in the status bar. You can turn this off under <b>Settings › General › Updates</b>. On Mac and Windows the app then replaces itself (the checksum is verified) and restarts; otherwise the hint leads to the release page.</p>
+<p>You’ll find all shortcuts and accessibility options in the app under <b>Help</b>.</p><h2 id="plugins">Plugins</h2><p>Your own commands as small scripts: a folder with <code>plugin.json</code> and a program in the plugins folder, then <b>Plugins › Reload Plugins</b>. The complete developer guide with examples in shell and Python is on the <a href="plugins.html">Plugins</a> page.</p><h2 id="linux">Linux (work in progress)</h2>
+<p>Notizbuch is a Mac app. On Linux it runs as a work in progress: writing, organizing and encrypting notes works, some parts are still missing.</p>
+<h3>Building</h3>
+<p>You need <a href="https://rustup.rs">Rust</a> and the usual development packages for windowing and graphics (X11 or Wayland, OpenGL).</p>
+<pre><code>sh scripts/build-linux.sh</code></pre>
+<p>Result: <code>dist/Notizbuch-vX.Y.Z-linux-x64.tar.gz</code> with the program, icon and <code>installieren.sh</code>. Unpack it and run <code>sh installieren.sh</code>, and the app appears in the application menu. Notes are stored in <code>~/.local/share/Notizbuch</code>. A ready step-by-step guide is under <a href="installation.html#linux">Installation</a>.</p>
+<h3>Optional system programs</h3>
+<table><tr><th>Function</th><th>Program</th></tr><tr><td>Spell checking</td><td><code>hunspell</code> with dictionary <code>de_DE</code> (and <code>en_US</code>)</td></tr><tr><td>Text recognition in images</td><td><code>tesseract</code> (deu, eng)</td></tr><tr><td>PDF pages as images, PDF search</td><td><code>pdftoppm</code>, <code>pdftotext</code> (poppler-utils)</td></tr><tr><td>Print</td><td><code>lp</code> (CUPS), otherwise <code>xdg-open</code></td></tr><tr><td>Audio recording</td><td><code>arecord</code> (alsa-utils)</td></tr><tr><td>Playback with seeking and speed</td><td><code>ffplay</code> (ffmpeg)</td></tr></table>
+<pre><code>sudo apt install hunspell hunspell-de-de tesseract-ocr tesseract-ocr-deu poppler-utils cups-client alsa-utils ffmpeg</code></pre>
+<h3>What’s still missing</h3>
+<ul><li>Clipboard: text and images work, other formats don’t; screenshot capture and page preview are missing.</li><li>Dock menu, <code>notizbuch://</code> links, “Open with”.</li></ul>
+<p>On Linux the app draws the menu bar and context menus itself. Encrypted files are interchangeable between Mac and Linux.</p><h2 id="hilfe">When something goes wrong</h2>
+<ul><li>Search doesn’t find text in an image? Text recognition needs a moment after pasting.</li>
+<li>A page is missing? Check the trash, the daily backups and the version history.</li>
+<li>Files missing? <b>File › Check Library</b> will tell you.</li>
+<li>More in the <a href="faq.html">frequently asked questions</a>.</li></ul>
+<p>You can report bugs as an <a href="https://github.com/eliasheese/notizbuch/issues/new/choose">issue</a>. Say what you did, what happened, what you expected and your macOS version, but don’t attach real notes.</p><h2 id="onenote">Switching from OneNote</h2>
+<p>Notizbuch does <b>not</b> read OneNote files (<code>.one</code>, <code>.onepkg</code>) directly, because that format isn’t openly documented and an import wouldn’t be reliable. Your notes still make it over if you export them from OneNote to an open format and then import them into Notizbuch. Which options your OneNote offers depends on its version and system; menu names may differ.</p>
+<table><tr><th>Export in OneNote</th><th>Import in Notizbuch</th><th>What arrives</th></tr>
+<tr><td><b>Word document</b> (<code>.docx</code>), per page or section</td><td>File › Import, or drag the file onto the window</td><td>Text, headings, lists, tables. Not images, handwriting, tags or audio.</td></tr>
+<tr><td><b>Web page</b> (<code>.mht</code> or <code>.htm</code>)</td><td>as above</td><td>Title, text, headings, lists, tables. Not images.</td></tr>
+<tr><td><b>PDF</b></td><td>Insert › PDF Printout</td><td>The look is preserved and you write on top of it. The text is searchable but not editable.</td></tr>
+<tr><td><b>Markdown</b> via third-party tools</td><td>Import folder</td><td>Text, headings, lists, tables, and images that are in the folder. Check the tool yourself; Notizbuch doesn’t recommend any.</td></tr></table>
+<ol class="steps"><li>In OneNote, export the pages or sections (File › Export), preferably as a Word document.</li>
+<li>In Notizbuch, choose the section the pages should go to, then choose <b>File › Import</b>. You can import several files at once.</li>
+<li>Check the most important pages. What doesn’t arrive (images, handwriting) you can add from the PDF export if needed.</li></ol>
+<div class="note">The export files <code>.one</code> and <code>.onepkg</code> are only good for keeping the original. OneNote and Microsoft are trademarks of Microsoft; Notizbuch is independent and has no connection to them.</div></article></div></div></section><section style="padding-top:0"><div class="wrap"><div class="cta-band rv">
+<h2>Start writing, wherever you are.</h2><p>Notizbuch is free, open source and lives as a single app on your Mac. No sign-up, no subscription.</p>
+<a class="btn primary" href="download.html">Download Notizbuch</a> <a class="btn ghost" href="guides.html">Read the guides</a> <a class="btn ghost gh-btn" href="https://github.com/eliasheese/notizbuch"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> Source code on GitHub</a>
+</div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Your notes on your Mac. No account, no cloud, no ads.</p></div>
+<div><h4>Product</h4><a href="features.html">Features</a><a href="formulas.html">Formula editor</a><a href="privacy.html">Privacy</a><a href="download.html">Download</a><a href="installation.html">Install</a></div>
+<div><h4>Learn</h4><a href="guides.html">Guides</a><a href="plugins.html">Plugins (for developers)</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a></div>
+<div><h4>Project</h4><a href="https://github.com/eliasheese/notizbuch">Source code on GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Report a bug</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">License (GPL 3)</a><a href="licenses.html">Licenses &amp; credits</a><a href="imprint.html">Imprint</a></div>
+</div>
+<div class="fine"><span>Notizbuch is free software under the GNU GPL 3 or later. All trademarks mentioned belong to their owners; no affiliation with or endorsement by them.</span><span>Version 1.0.2</span></div>
+<a class="to-top" href="#top" aria-label="Back to top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Back to top</a>
+</div></footer>
+<script src="../assets/site.js?v=301a98c8" defer></script>
+</body></html>
