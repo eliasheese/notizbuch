@@ -58,11 +58,33 @@
   if(s){var items=d.querySelectorAll('[data-search]');
     s.addEventListener('input',function(){var q=s.value.trim().toLowerCase();
       items.forEach(function(it){var hit=!q||it.textContent.toLowerCase().indexOf(q)>-1;it.style.display=hit?'':'none';if(q&&hit&&it.tagName==='DETAILS')it.open=true;});});}
-  // Download: Betriebssystem erkennen
-  var os=/Mac/.test(navigator.platform)?'mac':/Win/.test(navigator.platform)?'win':/Linux/.test(navigator.platform)?'linux':'';
+  // Download: Betriebssystem erkennen, neueste Version holen
+  var ua=navigator.userAgent,pf=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'';
+  var mobile=/Android|iPhone|iPad|iPod/.test(ua)||(/Mac/.test(pf)&&navigator.maxTouchPoints>1);
+  var os=mobile?'':/Win/i.test(pf)?'win':/Mac/i.test(pf)?'mac':/Linux|X11/i.test(pf+ua)?'linux':'';
   d.querySelectorAll('[data-os]').forEach(function(el){if(el.dataset.os===os)el.classList.add('mine')});
-  var lab=d.getElementById('oslabel');
-  if(lab){lab.textContent=os==='mac'?'Für macOS laden':os==='win'?'Windows ist in Planung':os==='linux'?'Für Linux (Entwicklungsstand)':'Für macOS laden'}
+  var OS={
+    mac:{n:'macOS',a:'-arm64.zip',h:'installation.html#mac',s:'Kostenlos und quelloffen (GPL 3) · Apple Silicon (M1 oder neuer)'},
+    win:{n:'Windows',a:'-windows-x64.zip',h:'installation.html#windows',s:'Kostenlos und quelloffen (GPL 3) · Windows 10 und 11 (64 Bit) · Vorabversion'},
+    linux:{n:'Linux',a:'-linux-x64.tar.gz',h:'installation.html#linux',s:'Kostenlos und quelloffen (GPL 3) · Linux x86-64 · Entwicklungsstand'}};
+  var cur=OS[os]||OS.mac,main=d.getElementById('dl-main'),note=d.getElementById('dl-note');
+  if(main){main.textContent='Für '+cur.n+' laden';main.href='download.html#'+(os==='win'?'windows':OS[os]?os:'mac');}
+  if(note&&OS[os]){note.textContent=cur.s+' · ';var ia=d.createElement('a');ia.href=cur.h;ia.textContent='Installationsanleitung';note.appendChild(ia);}
+  function release(cb){
+    try{var c=sessionStorage.getItem('nb-rel');if(c)return cb(JSON.parse(c))}catch(e){}
+    fetch('https://api.github.com/repos/eliasheese/notizbuch/releases/latest',{headers:{Accept:'application/vnd.github+json'}})
+      .then(function(r){return r.ok?r.json():null}).then(function(r){
+        if(!r||!r.tag_name)return;
+        var o={tag:r.tag_name,assets:(r.assets||[]).map(function(x){return{n:x.name,u:x.browser_download_url}})};
+        try{sessionStorage.setItem('nb-rel',JSON.stringify(o))}catch(e){}
+        cb(o)}).catch(function(){});
+  }
+  function asset(o,suffix){for(var i=0;i<o.assets.length;i++)if(o.assets[i].n.slice(-suffix.length)===suffix)return o.assets[i].u;return''}
+  if(main||d.querySelector('[data-ver],[data-asset]'))release(function(o){
+    d.querySelectorAll('[data-ver],#dl-ver').forEach(function(el){el.textContent=o.tag});
+    d.querySelectorAll('[data-asset]').forEach(function(el){var u=asset(o,el.dataset.asset);if(u)el.href=u});
+    if(main){var u=asset(o,cur.a);if(u)main.href=u}
+  });
   // Nach oben
   var up=d.querySelector('.to-top');
   if(up)up.addEventListener('click',function(e){e.preventDefault();scrollTo({top:0,behavior:reduce?'auto':'smooth'})});

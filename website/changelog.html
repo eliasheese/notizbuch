@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Änderungen – Notizbuch</title>
-<meta name="description" content="Änderungsprotokoll von Notizbuch von Version 0.1.0 bis 1.0.0.">
+<meta name="description" content="Änderungsprotokoll von Notizbuch von Version 0.1.0 bis 1.0.1.">
 <meta name="theme-color" content="#7c4ddb">
 <meta property="og:title" content="Änderungen – Notizbuch">
-<meta property="og:description" content="Änderungsprotokoll von Notizbuch von Version 0.1.0 bis 1.0.0.">
+<meta property="og:description" content="Änderungsprotokoll von Notizbuch von Version 0.1.0 bis 1.0.1.">
 <meta property="og:image" content="assets/icon.png">
 <link rel="icon" type="image/png" href="assets/icon.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
@@ -18,11 +18,21 @@
 <header class="nav"><div class="wrap">
 <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
 <button class="burger" aria-label="Menü" aria-expanded="false">☰</button>
-<nav><a href="index.html">Start</a><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeln</a><a href="sicherheit.html">Privatsphäre</a><a href="anleitungen.html">Anleitungen</a><a href="faq.html">FAQ</a><a class="cta" href="download.html">Laden</a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button></nav>
+<nav><a href="index.html">Start</a><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeln</a><a href="sicherheit.html">Privatsphäre</a><a href="anleitungen.html">Anleitungen</a><a href="faq.html">FAQ</a><a class="cta" href="download.html">Laden</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Quellcode auf GitHub" title="Quellcode auf GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button></nav>
 </div></header>
 <main class="page-in">
-<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">Änderungen</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Was sich getan hat.</h1><p class="lead rv" style="--d:.14s">Von der ersten Version bis 1.0.0. Das vollständige Änderungsprotokoll steht im <a href="https://github.com/eliasheese/notizbuch/blob/main/CHANGELOG.md">Projekt</a>.</p></div></section>
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">Änderungen</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Was sich getan hat.</h1><p class="lead rv" style="--d:.14s">Von der ersten Version bis 1.0.1. Das vollständige Änderungsprotokoll steht im <a href="https://github.com/eliasheese/notizbuch/blob/main/CHANGELOG.md">Projekt</a>.</p></div></section>
 <section style="padding-top:10px"><div class="wrap narrow"><div class="timeline prose">
+<div class="it rv"><span class="eyebrow">28.12.2026</span><h2 style="margin-top:0;font-size:32px">Version 1.0.1</h2>
+<p class="muted">Aufräum- und Tempo-Release.</p>
+<h3>Neu</h3><ul>
+<li>Update-Hinweis: Beim Start fragt Notizbuch im Hintergrund die GitHub-Releases ab (abschaltbar unter Einstellungen › Allgemein › Updates); eine neuere Version erscheint als „Update X.Y.Z“ in der Statusleiste</li></ul>
+<h3>Geändert</h3><ul>
+<li>Schnellerer Start, schnellere Suche und Seitenliste, weniger Arbeit je Bild</li>
+<li>Schnellerer Word-Import und schnellere Regex-Suche mit vielen Treffern</li></ul>
+<h3>Behoben</h3><ul>
+<li>Tabellenformeln in langen Ketten ließen die Anzeige einfrieren</li>
+<li>Verschlüsselungsfehler führen nicht mehr zum Absturz; von außen geänderte Seiten kommen als Konfliktseite zurück</li></ul></div>
 <div class="it rv"><span class="eyebrow">19.12.2026</span><h2 style="margin-top:0;font-size:32px">Version 1.0.0</h2>
 <p class="muted">Seit 0.1.0 sind rund 250 Änderungen hinzugekommen.</p>
 <h3>Neu</h3><ul>
@@ -45,17 +55,17 @@
 <div class="it rv"><span class="eyebrow">17.12.2026</span><h2 style="margin-top:0;font-size:32px">Version 0.1.0</h2><p>Erste Version: Notizbücher, Abschnitte, Seiten, Formeleditor, Zeichnen, Suche, verschlüsselte Abschnitte, Export.</p></div>
 </div></div></section><section style="padding-top:0"><div class="wrap"><div class="cta-band rv">
 <h2>Schreib los, wo du bist.</h2><p>Notizbuch ist kostenlos, quelloffen und liegt als einzelne App auf deinem Mac. Keine Anmeldung, kein Abo.</p>
-<a class="btn primary" href="download.html">Notizbuch laden</a> <a class="btn ghost" href="anleitungen.html">Anleitungen lesen</a>
+<a class="btn primary" href="download.html">Notizbuch laden</a> <a class="btn ghost" href="anleitungen.html">Anleitungen lesen</a> <a class="btn ghost gh-btn" href="https://github.com/eliasheese/notizbuch"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> Quellcode auf GitHub</a>
 </div></div></section></main>
 <footer><div class="wrap">
 <div class="cols">
 <div><a class="brand" href="index.html" style="opacity:1"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
 <p class="muted" style="margin-top:12px;max-width:290px">Deine Notizen auf dem Mac. Ohne Konto, ohne Cloud, ohne Werbung.</p></div>
-<div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a></div>
-<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="plugins.html">Plugins</a><a href="faq.html">Häufige Fragen</a><a href="changelog.html">Änderungen</a></div>
-<div><h4>Projekt</h4><a href="https://github.com/eliasheese/notizbuch">GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Fehler melden</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="impressum.html">Impressum</a></div>
+<div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a><a href="installation.html">Installieren</a></div>
+<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="plugins.html">Plugins (für Entwickler)</a><a href="faq.html">Häufige Fragen</a><a href="changelog.html">Änderungen</a></div>
+<div><h4>Projekt</h4><a href="https://github.com/eliasheese/notizbuch">Quellcode auf GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Fehler melden</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="impressum.html">Impressum</a></div>
 </div>
-<div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später.</span><span>Version 1.0.0</span></div>
+<div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später.</span><span>Version 1.0.1</span></div>
 <a class="to-top" href="#top" aria-label="Nach oben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Nach oben</a>
 </div></footer>
 <script src="assets/site.js"></script>

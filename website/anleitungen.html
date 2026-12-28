@@ -18,7 +18,7 @@
 <header class="nav"><div class="wrap">
 <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
 <button class="burger" aria-label="Menü" aria-expanded="false">☰</button>
-<nav><a href="index.html">Start</a><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeln</a><a href="sicherheit.html">Privatsphäre</a><a href="anleitungen.html" aria-current="page">Anleitungen</a><a href="faq.html">FAQ</a><a class="cta" href="download.html">Laden</a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button></nav>
+<nav><a href="index.html">Start</a><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeln</a><a href="sicherheit.html">Privatsphäre</a><a href="anleitungen.html" aria-current="page">Anleitungen</a><a href="faq.html">FAQ</a><a class="cta" href="download.html">Laden</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Quellcode auf GitHub" title="Quellcode auf GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button></nav>
 </div></header>
 <main class="page-in">
 <section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">Anleitungen</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Notizbuch Schritt für Schritt.</h1><p class="lead rv" style="--d:.14s">Die Bedienungsanleitung der App, erweitert um Beispiele und Tabellen. Dieselben Grundlagen findest du in der App unter „Hilfe“.</p></div></section>
@@ -94,6 +94,7 @@
 <li><b>Tagessicherung:</b> Jeden Tag entsteht eine Sicherung. <b>Ablage › Automatische Sicherungen zeigen</b> öffnet den Ordner.</li>
 <li><b>Ablage › Sicherung mit Bildern und Anhängen (ZIP) …</b> nimmt alles mit, zum Beispiel für den Umzug auf einen anderen Mac. Eingelesen wird sie mit <b>Sicherung importieren …</b>.</li>
 <li><b>Ablage › Bibliothek prüfen</b> meldet fehlende Dateien.</li>
+<li><b>Konfliktseiten:</b> Schreibt ein Sync-Dienst oder ein zweiter Rechner in denselben Ordner und ändert eine Seite von außen, kommt die fremde Fassung als Seite „… (Konflikt hh:mm)“ dazu. Nichts geht verloren, du entscheidest, welche Fassung bleibt.</li>
 <li>Drucken mit <kbd>⌘P</kbd>.</li></ul>
 <h3>Wo liegen die Dateien?</h3>
 <pre><code>~/Library/Application Support/Notizbuch/
@@ -110,12 +111,14 @@
 <tr><td><kbd>⌥=</kbd> oder <kbd>⌥⌘M</kbd></td><td>Formel einfügen</td></tr><tr><td><kbd>⌘1</kbd> bis <kbd>⌘9</kbd>, <kbd>⌘0</kbd></td><td>Tags setzen, entfernen</td></tr>
 <tr><td><kbd>⇧⌘T</kbd></td><td>Tagesnotiz</td></tr><tr><td><kbd>⌥⌘L</kbd></td><td>Geschützte Abschnitte sofort sperren</td></tr>
 <tr><td><kbd>⌘P</kbd></td><td>Drucken</td></tr><tr><td><kbd>⌘,</kbd></td><td>Einstellungen</td></tr></table>
-<p>Alle Kurzbefehle und Eingabehilfen findest du in der App unter <b>Hilfe</b>.</p><h2 id="plugins">Plugins</h2><p>Eigene Befehle als kleine Skripte: Ordner mit <code>plugin.json</code> und einem Programm im Plugins-Ordner, danach <b>Plugins › Plugins neu laden</b>. Die komplette Anleitung mit Beispiel steht auf der Seite <a href="plugins.html">Plugins</a>.</p><h2 id="linux">Linux (Entwicklungsstand)</h2>
+<h3>Updates</h3>
+<p>Beim Start fragt Notizbuch im Hintergrund die GitHub-Releases ab. Gibt es eine neuere Version, steht „Update X.Y.Z“ in der Statusleiste. Das lässt sich unter <b>Einstellungen › Allgemein › Updates</b> abschalten. Am Mac und unter Windows ersetzt sich die App dann selbst (Prüfsumme wird geprüft) und startet neu, sonst führt der Hinweis zur Release-Seite.</p>
+<p>Alle Kurzbefehle und Eingabehilfen findest du in der App unter <b>Hilfe</b>.</p><h2 id="plugins">Plugins</h2><p>Eigene Befehle als kleine Skripte: Ordner mit <code>plugin.json</code> und einem Programm im Plugins-Ordner, danach <b>Plugins › Plugins neu laden</b>. Die komplette Anleitung für Entwickler mit Beispielen in Shell und Python steht auf der Seite <a href="plugins.html">Plugins</a>.</p><h2 id="linux">Linux (Entwicklungsstand)</h2>
 <p>Notizbuch ist eine Mac-App. Unter Linux läuft sie als Entwicklungsstand: Notizen schreiben, ordnen und verschlüsseln geht, einige Teile fehlen noch.</p>
 <h3>Bauen</h3>
 <p>Voraussetzung ist <a href="https://rustup.rs">Rust</a> samt den üblichen Entwicklungspaketen für Fenster und Grafik (X11 oder Wayland, OpenGL).</p>
 <pre><code>sh scripts/build-linux.sh</code></pre>
-<p>Ergebnis: <code>dist/Notizbuch-vX.Y.Z-linux-x64.tar.gz</code> mit Programm, Symbol und <code>installieren.sh</code>. Entpacken und <code>sh installieren.sh</code> ausführen, dann erscheint die App im Anwendungsmenü. Die Notizen liegen in <code>~/.local/share/Notizbuch</code>.</p>
+<p>Ergebnis: <code>dist/Notizbuch-vX.Y.Z-linux-x64.tar.gz</code> mit Programm, Symbol und <code>installieren.sh</code>. Entpacken und <code>sh installieren.sh</code> ausführen, dann erscheint die App im Anwendungsmenü. Die Notizen liegen in <code>~/.local/share/Notizbuch</code>. Eine fertige Schritt-für-Schritt-Anleitung steht unter <a href="installation.html#linux">Installieren</a>.</p>
 <h3>Optionale Systemprogramme</h3>
 <table><tr><th>Funktion</th><th>Programm</th></tr><tr><td>Rechtschreibprüfung</td><td><code>hunspell</code> mit Wörterbuch <code>de_DE</code> (und <code>en_US</code>)</td></tr><tr><td>Texterkennung in Bildern</td><td><code>tesseract</code> (deu, eng)</td></tr><tr><td>PDF-Seiten als Bilder, PDF-Suche</td><td><code>pdftoppm</code>, <code>pdftotext</code> (poppler-utils)</td></tr><tr><td>Drucken</td><td><code>lp</code> (CUPS), sonst <code>xdg-open</code></td></tr><tr><td>Tonaufnahme</td><td><code>arecord</code> (alsa-utils)</td></tr><tr><td>Wiedergabe mit Springen und Tempo</td><td><code>ffplay</code> (ffmpeg)</td></tr></table>
 <pre><code>sudo apt install hunspell hunspell-de-de tesseract-ocr tesseract-ocr-deu poppler-utils cups-client alsa-utils ffmpeg</code></pre>
@@ -128,17 +131,17 @@
 <li>Mehr in den <a href="faq.html">häufigen Fragen</a>.</li></ul>
 <p>Fehler melden kannst du als <a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Issue</a>. Nenne, was du getan hast, was passiert ist, was du erwartet hast und deine macOS-Version, aber hänge keine echten Notizen an.</p></article></div></div></section><section style="padding-top:0"><div class="wrap"><div class="cta-band rv">
 <h2>Schreib los, wo du bist.</h2><p>Notizbuch ist kostenlos, quelloffen und liegt als einzelne App auf deinem Mac. Keine Anmeldung, kein Abo.</p>
-<a class="btn primary" href="download.html">Notizbuch laden</a> <a class="btn ghost" href="anleitungen.html">Anleitungen lesen</a>
+<a class="btn primary" href="download.html">Notizbuch laden</a> <a class="btn ghost" href="anleitungen.html">Anleitungen lesen</a> <a class="btn ghost gh-btn" href="https://github.com/eliasheese/notizbuch"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> Quellcode auf GitHub</a>
 </div></div></section></main>
 <footer><div class="wrap">
 <div class="cols">
 <div><a class="brand" href="index.html" style="opacity:1"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
 <p class="muted" style="margin-top:12px;max-width:290px">Deine Notizen auf dem Mac. Ohne Konto, ohne Cloud, ohne Werbung.</p></div>
-<div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a></div>
-<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="plugins.html">Plugins</a><a href="faq.html">Häufige Fragen</a><a href="changelog.html">Änderungen</a></div>
-<div><h4>Projekt</h4><a href="https://github.com/eliasheese/notizbuch">GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Fehler melden</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="impressum.html">Impressum</a></div>
+<div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a><a href="installation.html">Installieren</a></div>
+<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="plugins.html">Plugins (für Entwickler)</a><a href="faq.html">Häufige Fragen</a><a href="changelog.html">Änderungen</a></div>
+<div><h4>Projekt</h4><a href="https://github.com/eliasheese/notizbuch">Quellcode auf GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Fehler melden</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="impressum.html">Impressum</a></div>
 </div>
-<div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später.</span><span>Version 1.0.0</span></div>
+<div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später.</span><span>Version 1.0.1</span></div>
 <a class="to-top" href="#top" aria-label="Nach oben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Nach oben</a>
 </div></footer>
 <script src="assets/site.js"></script>

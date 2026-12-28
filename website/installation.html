@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Installieren – Notizbuch</title>
+<meta name="description" content="Installationsanleitung für Notizbuch auf macOS, Windows und Linux: laden, einrichten, aktualisieren, deinstallieren.">
+<meta name="theme-color" content="#7c4ddb">
+<meta property="og:title" content="Installieren – Notizbuch">
+<meta property="og:description" content="Installationsanleitung für Notizbuch auf macOS, Windows und Linux: laden, einrichten, aktualisieren, deinstallieren.">
+<meta property="og:image" content="assets/icon.png">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body id="top">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menü" aria-expanded="false">☰</button>
+<nav><a href="index.html">Start</a><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeln</a><a href="sicherheit.html">Privatsphäre</a><a href="anleitungen.html">Anleitungen</a><a href="faq.html">FAQ</a><a class="cta" href="download.html">Laden</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Quellcode auf GitHub" title="Quellcode auf GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">Installieren</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Notizbuch einrichten.</h1><p class="lead rv" style="--d:.14s">Schritt für Schritt für macOS, Windows und Linux. Deine Notizen bleiben bei jedem Update und jeder Deinstallation unberührt.</p></div></section>
+<section style="padding-top:0"><div class="wrap narrow"><div class="tabs ostabs rv"><a href="#mac">macOS</a><a href="#windows">Windows</a><a href="#linux">Linux</a></div></div></section>
+
+<section style="padding-top:0"><div class="wrap narrow prose">
+<div class="osblock" id="mac" data-os="mac"><span class="badge ok">Fertig</span>
+<h2 class="rv">macOS</h2>
+<p class="rv">Voraussetzung: Mac mit Apple Silicon (M1 oder neuer), macOS 11 oder neuer.</p>
+<ol class="steps rv">
+<li><b>Laden.</b> Auf der <a href="download.html">Download-Seite</a> die Datei <code>Notizbuch-vX.Y.Z-arm64.zip</code> laden. Ein Doppelklick entpackt sie.</li>
+<li><b>Verschieben.</b> <code>Notizbuch.app</code> in den Ordner „Programme“ ziehen.</li>
+<li><b>Erster Start.</b> Die App ist nicht bei Apple notarisiert, weil dafür ein kostenpflichtiges Entwicklerkonto nötig wäre. macOS fragt deshalb einmalig nach. Bis macOS 14: <b>Rechtsklick › Öffnen</b> und die Rückfrage bestätigen. Ab macOS 15: einmal normal öffnen, dann in den <b>Systemeinstellungen › Datenschutz &amp; Sicherheit</b> ganz unten <b>Trotzdem öffnen</b> wählen.</li>
+<li><b>Loslegen.</b> <kbd>⌘N</kbd> legt die erste Seite an. Gespeichert wird automatisch.</li></ol>
+<h3 class="rv">Prüfen, ob die Datei echt ist (optional)</h3>
+<p class="rv">Neben der ZIP-Datei liegt eine <code>.sha256</code>-Datei im Release. Im Terminal den Wert berechnen und mit dem Inhalt der Datei vergleichen:</p>
+<pre class="rv"><code>shasum -a 256 Notizbuch-vX.Y.Z-arm64.zip</code></pre>
+<h3 class="rv">Aktualisieren</h3>
+<p class="rv">Notizbuch fragt beim Start im Hintergrund die GitHub-Releases ab (abschaltbar unter <b>Einstellungen › Allgemein › Updates</b>). Gibt es eine neuere Version, steht „Update X.Y.Z“ in der Statusleiste, und die App tauscht sich selbst aus. Alternativ die neue ZIP-Datei laden und die alte App ersetzen.</p>
+<h3 class="rv">Deinstallieren</h3>
+<p class="rv"><code>Notizbuch.app</code> in den Papierkorb ziehen. Die Notizen bleiben in <code>~/Library/Application Support/Notizbuch/</code>, bis du den Ordner selbst löschst.</p>
+<h3 class="rv">Selbst bauen (immer der neueste Stand)</h3>
+<p class="rv"><a href="https://rustup.rs">Rust</a> installieren, das <a href="https://github.com/eliasheese/notizbuch">Repo</a> klonen und im Ordner ausführen. Das Skript holt den neuesten Stand, testet, baut, legt die App nach „Programme“ und startet sie (Notizbuch vorher mit <kbd>⌘Q</kbd> beenden):</p>
+<pre class="rv"><code>sh scripts/lokal-aktualisieren.sh</code></pre>
+</div>
+
+<div class="osblock" id="windows" data-os="win"><span class="badge soon">Vorabversion</span>
+<h2 class="rv">Windows</h2>
+<p class="rv">Voraussetzung: Windows 10 oder 11, 64 Bit. Das Windows-Paket entsteht aus demselben Quellstand wie die Mac-App, die Tests laufen unter Windows 11. Im Alltag ist es aber noch wenig erprobt und hat dieselben Lücken wie unter Linux (siehe <a href="anleitungen.html#linux">Anleitung</a>). Fehler gern <a href="https://github.com/eliasheese/notizbuch/issues/new/choose">melden</a>.</p>
+<ol class="steps rv">
+<li><b>Laden.</b> Auf der <a href="download.html">Download-Seite</a> die Datei <code>Notizbuch-vX.Y.Z-windows-x64.zip</code> laden.</li>
+<li><b>Entpacken.</b> Rechtsklick auf die ZIP-Datei › <b>Alle extrahieren …</b> und den Ordner an einen festen Ort legen, zum Beispiel in dein Benutzerverzeichnis.</li>
+<li><b>Erster Start.</b> <code>Notizbuch.exe</code> doppelklicken. Weil das Programm nicht signiert ist, zeigt Windows eventuell „Der Computer wurde durch Windows geschützt“. Dann <b>Weitere Informationen › Trotzdem ausführen</b> wählen.</li>
+<li><b>Verknüpfung (optional).</b> Rechtsklick auf <code>Notizbuch.exe</code> › <b>Verknüpfung erstellen</b> und sie auf den Desktop oder ins Startmenü-Verzeichnis legen.</li></ol>
+<p class="rv">Tastenkürzel nutzen <kbd>Strg</kbd> statt <kbd>⌘</kbd>. Die Notizen liegen in <code>%APPDATA%\Notizbuch</code>.</p>
+<h3 class="rv">Prüfen, ob die Datei echt ist (optional)</h3>
+<pre class="rv"><code>Get-FileHash .\Notizbuch-vX.Y.Z-windows-x64.zip -Algorithm SHA256</code></pre>
+<p class="rv">Den Wert mit dem Inhalt der <code>.sha256</code>-Datei aus dem Release vergleichen (PowerShell).</p>
+<h3 class="rv">Aktualisieren und Deinstallieren</h3>
+<p class="rv">Notizbuch fragt beim Start im Hintergrund die GitHub-Releases ab (abschaltbar unter <b>Einstellungen › Allgemein › Updates</b>). Gibt es eine neuere Version, steht „Update X.Y.Z“ in der Statusleiste, und die App ersetzt sich selbst (Prüfsumme wird geprüft) und startet neu. Alternativ die neue ZIP-Datei laden und den Programmordner ersetzen. Zum Deinstallieren löschst du den Programmordner; die Notizen in <code>%APPDATA%\Notizbuch</code> bleiben, bis du sie selbst löschst.</p>
+<h3 class="rv">Selbst bauen</h3>
+<p class="rv"><a href="https://rustup.rs">Rust</a> installieren, Repo klonen, dann in einer Eingabeaufforderung im Repo-Ordner <code>cargo build --release</code>. Das Programm liegt danach in <code>target\release\notizbuch.exe</code>.</p>
+</div>
+
+<div class="osblock" id="linux" data-os="linux"><span class="badge dev">Entwicklungsstand</span>
+<h2 class="rv">Linux</h2>
+<p class="rv">Voraussetzung: 64-Bit-Linux (x86-64) mit grafischer Oberfläche (X11 oder Wayland, OpenGL). Notizen schreiben, ordnen und verschlüsseln geht, einiges fehlt noch (siehe <a href="anleitungen.html#linux">Anleitung</a>).</p>
+<ol class="steps rv">
+<li><b>Laden.</b> Auf der <a href="download.html">Download-Seite</a> die Datei <code>Notizbuch-vX.Y.Z-linux-x64.tar.gz</code> laden.</li>
+<li><b>Entpacken und einrichten.</b> Im Terminal im Download-Ordner:
+<pre><code>tar xzf Notizbuch-vX.Y.Z-linux-x64.tar.gz
+cd Notizbuch-vX.Y.Z-linux-x64
+sh installieren.sh</code></pre>
+Das Skript braucht kein <code>root</code>: Das Programm kommt nach <code>~/.local/bin</code>, Symbol und Menüeintrag in <code>~/.local/share</code>.</li>
+<li><b>Starten.</b> Über das Anwendungsmenü („Notizbuch“) oder im Terminal mit <code>notizbuch</code> (steht <code>~/.local/bin</code> nicht im <code>PATH</code>, den vollen Pfad nutzen).</li>
+<li><b>Optional: Zusatzprogramme.</b> Rechtschreibung, Texterkennung, PDF, Druck und Ton nutzen kleine Systemprogramme, sofern vorhanden. Debian/Ubuntu:
+<pre><code>sudo apt install hunspell hunspell-de-de tesseract-ocr tesseract-ocr-deu poppler-utils cups-client alsa-utils ffmpeg</code></pre></li></ol>
+<p class="rv">Tastenkürzel nutzen <kbd>Strg</kbd> statt <kbd>⌘</kbd>. Die Notizen liegen in <code>~/.local/share/Notizbuch</code>.</p>
+<h3 class="rv">Prüfen, ob die Datei echt ist (optional)</h3>
+<pre class="rv"><code>sha256sum Notizbuch-vX.Y.Z-linux-x64.tar.gz</code></pre>
+<p class="rv">Den Wert mit dem Inhalt der <code>.sha256</code>-Datei aus dem Release vergleichen.</p>
+<h3 class="rv">Aktualisieren und Deinstallieren</h3>
+<p class="rv">Neue Versionen lädst du von der Release-Seite: Paket entpacken und <code>installieren.sh</code> erneut ausführen. Zum Deinstallieren:</p>
+<pre class="rv"><code>rm ~/.local/bin/notizbuch ~/.local/share/applications/notizbuch.desktop \
+   ~/.local/share/icons/hicolor/512x512/apps/notizbuch.png</code></pre>
+<p class="rv">Die Notizen in <code>~/.local/share/Notizbuch</code> bleiben, bis du sie selbst löschst.</p>
+<h3 class="rv">Selbst bauen</h3>
+<p class="rv"><a href="https://rustup.rs">Rust</a> und die Entwicklungspakete für Fenster und Grafik installieren, dann <code>sh scripts/build-linux.sh</code>. Das Ergebnis liegt in <code>dist/</code>.</p>
+</div>
+<div class="note rv"><b>Probleme?</b> Schau in die <a href="faq.html">häufigen Fragen</a> oder lege im Projekt ein <a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Issue</a> an.</div>
+</div></section><section style="padding-top:0"><div class="wrap"><div class="cta-band rv">
+<h2>Schreib los, wo du bist.</h2><p>Notizbuch ist kostenlos, quelloffen und liegt als einzelne App auf deinem Mac. Keine Anmeldung, kein Abo.</p>
+<a class="btn primary" href="download.html">Notizbuch laden</a> <a class="btn ghost" href="anleitungen.html">Anleitungen lesen</a> <a class="btn ghost gh-btn" href="https://github.com/eliasheese/notizbuch"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> Quellcode auf GitHub</a>
+</div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="assets/icon.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Deine Notizen auf dem Mac. Ohne Konto, ohne Cloud, ohne Werbung.</p></div>
+<div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a><a href="installation.html">Installieren</a></div>
+<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="plugins.html">Plugins (für Entwickler)</a><a href="faq.html">Häufige Fragen</a><a href="changelog.html">Änderungen</a></div>
+<div><h4>Projekt</h4><a href="https://github.com/eliasheese/notizbuch">Quellcode auf GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Fehler melden</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="impressum.html">Impressum</a></div>
+</div>
+<div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später.</span><span>Version 1.0.1</span></div>
+<a class="to-top" href="#top" aria-label="Nach oben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Nach oben</a>
+</div></footer>
+<script src="assets/site.js"></script>
+</body></html>

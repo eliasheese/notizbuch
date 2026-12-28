@@ -218,3 +218,18 @@ footer .fine{margin-top:36px;color:var(--muted);font-size:13.5px;display:flex;ju
 
 footer a.to-top{display:flex;align-items:center;justify-content:center;gap:8px;width:max-content;margin:32px auto 0;padding:9px 18px;border:1px solid var(--line);border-radius:999px;opacity:1;font-size:14.5px}
 footer a.to-top svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hero .dlwrap{position:relative;display:inline-flex}
+.hero .ver{position:absolute;left:0;right:0;top:100%;margin-top:9px;text-align:center;font-size:13px;color:var(--muted);letter-spacing:.02em}
+.hero .actions+small{margin-top:46px}
+.dl .card .more{display:block;margin-top:14px;text-align:center;font-size:14.5px}
+.ostabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.ostabs a{padding:9px 20px;border:1px solid var(--line);border-radius:999px;color:var(--fg);font-weight:600;font-size:15px}
+.ostabs a:hover{text-decoration:none;border-color:var(--accent);color:var(--accent)}
+.osblock{scroll-margin-top:90px;padding:8px 0 28px;margin-bottom:28px;border-bottom:1px solid var(--line)}
+.osblock.mine h2::after{content:"Dein System";margin-left:12px;font-size:12px;font-weight:650;letter-spacing:.04em;vertical-align:middle;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.osblock pre{margin:10px 0}
+html{scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.gh-link{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;color:var(--fg);opacity:.75;transition:opacity .2s,color .2s}
+.gh-link:hover{opacity:1;color:var(--accent)}
+.gh-link svg,.gh-btn svg{width:18px;height:18px;fill:currentColor}
