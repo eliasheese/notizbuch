@@ -42,6 +42,11 @@ fn big_menu(app: &App, ui: &mut Ui, name: &str, label: &str, tip: &str, items: i
 
 /// A ribbon group: a softly tinted, rounded tray with a small caption underneath.
 fn group(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
+    group_w(ui, title, 420.0, add)
+}
+
+/// Like `group`, but with room for `max_w` before the buttons wrap (on narrow windows they still wrap).
+fn group_w(ui: &mut Ui, title: &str, max_w: f32, add: impl FnOnce(&mut Ui)) {
     let p = mac::pal();
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 3.0;
@@ -61,7 +66,7 @@ fn group(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
                 w.active.weak_bg_fill = p.press;
                 w.active.bg_stroke = egui::Stroke::NONE;
                 ui.spacing_mut().button_padding = vec2(8.0, 6.0);
-                ui.set_max_width(420.0);
+                ui.set_max_width(max_w.min(ui.available_width().max(420.0)));
                 add(ui)
             });
         });
@@ -1103,7 +1108,7 @@ fn my_pens(app: &mut App, ui: &mut Ui) {
 }
 
 fn draw_tab(app: &mut App, ui: &mut Ui) {
-    group(ui, "Werkzeuge", |ui| {
+    group_w(ui, "Werkzeuge", 900.0, |ui| {
         ui.set_max_width(520.0);
         if big(app, ui, app.tool == Tool::Type, "cursorarrow", "Eingabe", "Text eingeben und auswählen (Esc)").clicked() {
             app.tool = Tool::Type;
