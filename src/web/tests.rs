@@ -211,12 +211,14 @@ fn coupling_shares_navigation_and_uncoupled_does_not() {
         assert!(page_ids.len() >= 3);
         let host_before = r.app.cur_page().unwrap().id;
         let target = *page_ids.iter().find(|p| **p != host_before).unwrap();
-        // Browser wechselt die Seite.
+        // Browser wechselt die Seite (innerhalb eines Bildes, hier von Hand nachgestellt).
+        say(&mut a, &proto::ClientMsg::Focus { on: true });
         {
             let h = r.app.web_hub.as_mut().unwrap();
             let s = &mut h.sessions[0];
             std::mem::swap(&mut r.app.lib, &mut s.app.lib);
             s.app.go_page_id(target);
+            s.last_page = Some(target);
             std::mem::swap(&mut r.app.lib, &mut s.app.lib);
         }
         let mut n = 0;
@@ -234,9 +236,11 @@ fn coupling_shares_navigation_and_uncoupled_does_not() {
         r.app.go_page_id(host_before);
         r.app.go_page_id(page_ids[page_ids.len() - 1]);
         let host_target = page_ids[page_ids.len() - 1];
+        let n0 = n;
+        after_host(&mut r.app); // wie am Ende eines Host-Bildes
         until(&mut r.app, &mut [&mut a], |_, _, _| {
             n += 1;
-            n > 14
+            n > n0 + 6
         });
         let s_page = r.app.web_hub.as_ref().unwrap().sessions[0].app.lib.notebooks.len(); // Platzhalter: Bibliothek steckt beim Host
         let _ = s_page;
@@ -357,4 +361,32 @@ fn confirmations_in_the_browser_count_as_refused() {
     let r = MessageDialog::new().set_title("x").set_buttons(MessageButtons::YesNo).show();
     super::session::leave_for_test();
     assert!(matches!(r, MessageDialogResult::No));
+}
+
+/// Für den Browser-Test von Hand: `NB_E2E_SECS=60 cargo test serve_for_browser -- --ignored --nocapture`
+/// startet den Server auf Port 8799 und pumpt Bilder wie das Hauptfenster. Schreibt den Stand der Seite nach `NB_E2E_OUT`.
+#[test]
+#[ignore]
+fn serve_for_browser() {
+    let secs: u64 = std::env::var("NB_E2E_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(30);
+    let mut r = rig("browser", None, false);
+    let port: u16 = 8799;
+    let ctx = egui::Context::default();
+    r.app.web_hub.as_mut().unwrap().stop();
+    r.app.web_hub = Some(start(&r.app, &ctx, port).unwrap());
+    println!("LISTENING {port}");
+    let end = Instant::now() + Duration::from_secs(secs);
+    while Instant::now() < end {
+        pump(&mut r.app);
+        after_host(&mut r.app);
+        std::thread::sleep(Duration::from_millis(8));
+    }
+    if let Ok(out) = std::env::var("NB_E2E_OUT") {
+        let titles: Vec<String> = r.app.lib.notebooks.iter().flat_map(|n| &n.sections).flat_map(|s| &s.pages).map(|p| p.title.clone()).collect();
+        let text: Vec<String> = r.app.lib.notebooks.iter().flat_map(|n| &n.sections).flat_map(|s| &s.pages).flat_map(|p| p.items.iter()).filter_map(|c| match &c.body {
+            crate::model::Body::Text { .. } => Some(format!("{:?}", c.body)),
+            _ => None,
+        }).collect();
+        std::fs::write(out, format!("{}\n{}", titles.join("|"), text.join("\n"))).unwrap();
+    }
 }

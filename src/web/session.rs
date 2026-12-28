@@ -89,7 +89,7 @@ pub struct Session {
     cursor: egui::CursorIcon,
     pub seen_rev: u64,
     pub pending_page: Option<u64>,
-    last_page: Option<u64>,
+    pub(super) last_page: Option<u64>,
     next_upload: u64,
     upload_req: Option<(u64, Option<Cmd>)>,
     uploads_ready: Vec<PathBuf>,
@@ -305,10 +305,12 @@ impl Session {
         let ctx = self.ctx.clone();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ctx.run(raw, |c| app.update_web(c))));
         let dlg = DLG.with(|d| d.borrow_mut().take()).unwrap_or_default();
+        // Die Seite muss gelesen werden, solange die Bibliothek noch in der Sitzung steckt.
+        let shown = self.app.cur_page().map(|p| p.id);
         std::mem::swap(&mut host.lib, &mut self.app.lib);
         let Ok(full) = result else { return Err(()) };
         self.frames += 1;
-        self.last_page = self.app.cur_page().map(|p| p.id);
+        self.last_page = shown;
 
         for n in dlg.notes {
             self.app.status = n;

@@ -77,6 +77,11 @@ pub fn start(app: &App, ctx: &egui::Context, port: u16) -> Result<Box<Hub>, Stri
 }
 
 impl Hub {
+    #[cfg(test)]
+    pub fn dbg(&self) -> (Option<u64>, u64, u64) {
+        (self.page, self.rev, self.host_seen_rev)
+    }
+
     pub fn clients(&self) -> usize {
         self.sessions.len()
     }
@@ -150,6 +155,7 @@ impl Hub {
             }
         }
         self.host_seen_rev = self.rev;
+        self.host_page = host.cur_page().map(|p| p.id);
 
         let now = Instant::now();
         let mut changed = self.stamp(host) != self.last_stamp;
@@ -158,7 +164,7 @@ impl Hub {
             let mut any = false;
             for i in 0..self.sessions.len() {
                 let s = &mut self.sessions[i];
-                if !(s.wants_frame(now) || (changed && round == 0) || (any && round > 0)) {
+                if !(s.wants_frame(now) || (changed && round == 0) || (any && round > 0) || (coupled && s.seen_rev != self.rev)) {
                     continue;
                 }
                 let before = (s.app.edits, s.app.last_change.to_bits());
@@ -199,16 +205,15 @@ impl Hub {
     /// Am Ende des Host-Bildes: Seite merken, bei Kopplung weitergeben, Browser über Änderungen informieren.
     pub fn after_host(&mut self, host: &App) {
         let cur = host.cur_page().map(|p| p.id);
-        self.host_page = cur;
-        if host.lib.settings.web.coupled {
+        // Nur wenn der Host selbst geblättert hat (nicht, wenn er gerade einem Browser gefolgt ist).
+        if host.lib.settings.web.coupled && cur != self.host_page {
             if let Some(p) = cur {
-                if self.page != Some(p) {
-                    self.page = Some(p);
-                    self.rev += 1;
-                    self.host_seen_rev = self.rev;
-                }
+                self.page = Some(p);
+                self.rev += 1;
+                self.host_seen_rev = self.rev;
             }
         }
+        self.host_page = cur;
         if self.stamp(host) != self.last_stamp && !self.sessions.is_empty() {
             self.ctx.request_repaint();
         }
