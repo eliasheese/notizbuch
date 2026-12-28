@@ -2,6 +2,26 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [1.0.2] – 28.12.2026
+Schriften, Tabellen, Texteingabe und Lizenzen.
+
+### Neu
+- Alle installierten Systemschriften sind wählbar (Menüband „Schriftart“ und Einstellungen › Standardschrift, mit Suche); die Liste wird beim Start im Hintergrund eingelesen
+- Neue Standardschrift Inter (SIL Open Font License, Lizenztext und Quelle liegen jedem Paket bei); Text ohne eigene Schrift folgt der Standardschrift
+- Gleitender Cursor beim Tippen und Löschen (Einstellungen › Textcursor, standardmäßig an)
+- Rechtsklick auf ein Notizfeld › Exportieren: als PNG sichern, als Bild, als Text oder als formatierten Text in die Zwischenablage
+- Pfeiltasten wechseln zwischen Tabellenzellen
+- Tabelle einfügen: lückenloses, eckiges Raster mit Live-Anzeige „Zeilen × Spalten: 2×3“
+- Import von `.mht`/`.mhtml` (Webseite in einer Datei, z. B. aus einem OneNote-Export); Anleitung „Von OneNote wechseln“ auf der Website
+- Fenster „Über Notizbuch“ unter Windows und Linux, Lizenzliste in der App (Einstellungen › Sicherung), `THIRD-PARTY-LICENSES.md` in allen Paketen (erzeugt mit `sh scripts/third-party.sh`), Seite „Lizenzen & Danksagungen“ auf der Website
+
+### Geändert
+- Neue Tabellen haben keine hinterlegte Kopfzeile mehr; sie lässt sich im Menüband „Tabelle“ einschalten, ältere Tabellen behalten ihre
+- Cursor und Markierung bleiben bei Klicks ins Menüband und in Menüs erhalten; ein leeres neues Notizfeld verschwindet dabei nicht mehr
+- „Tags“ im Menüband hat ein Symbol
+- Werbetexte und Skripte ohne Vergleiche mit fremden Marken; Markenhinweis in README, Website, Lizenzliste und Über-Fenster
+- Dokumentation auf den aktuellen Stand gebracht (Updates unter Linux, Paketbau, Bedienung)
+
 ## [1.0.1] – 28.12.2026
 Aufräum- und Tempo-Release nach dem Stabilitäts- und Performance-Durchgang.
 
@@ -20,10 +40,6 @@ Aufräum- und Tempo-Release nach dem Stabilitäts- und Performance-Durchgang.
 - Tabellenformeln, die sich in langen Ketten aufeinander beziehen (z. B. `=A1+A1` über viele Zeilen), ließen die Anzeige einfrieren
 - Nicht lesbare Bilder wurden in jedem Bild neu von der Platte gelesen
 - Stabilität: Verschlüsselungsfehler führen nicht mehr zum Absturz, von außen geänderte Seiten kommen als Konfliktseite zurück, HTML-Import mit echtem Leser, Hinweis bei Sync-Ordnern
-
-### Veröffentlichen
-- `sh scripts/release-mac.sh` baut am Mac, testet und hängt die App an den Release (Update-Funktion der App findet sie dort)
-- `powershell -File scripts\release-windows.ps1` baut unter Windows, testet und hängt `Notizbuch-vX.Y.Z-windows-x64.zip` mit Prüfsumme an denselben Release (ohne „Latest“ zu ändern)
 
 ## [1.0.0] – 19.12.2026
 Seit 0.1.0 (17.12.2026) sind rund 250 Änderungen hinzugekommen. Alle Aufgaben stehen in den geschlossenen [Issues](../../issues?q=is%3Aissue+is%3Aclosed) und in [AUFGABEN.md](AUFGABEN.md).

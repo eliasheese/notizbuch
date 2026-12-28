@@ -111,4 +111,6 @@ Offene Aufgaben stehen in den [Issues](../../issues) und in [AUFGABEN.md](AUFGAB
 
 ## Lizenz
 Notizbuch ist freie Software unter der [GNU General Public License 3](LICENSE) (oder später). Du darfst sie nutzen, ändern und weitergeben; Abwandlungen müssen unter derselben Lizenz bleiben.
-Fremde Anteile (NoteCraft unter MIT, KaTeX-Schriften unter OFL, Rust-Bibliotheken) sind in [NOTICE](NOTICE) und [LIZENZEN.txt](LIZENZEN.txt) aufgeführt.
+Fremde Anteile (NoteCraft unter MIT, die Schriften Inter und KaTeX unter OFL, Rust-Bibliotheken) sind in [NOTICE](NOTICE), [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) (erzeugt mit `sh scripts/third-party.sh`) und [LIZENZEN.txt](LIZENZEN.txt) aufgeführt; die App zeigt sie unter „Über Notizbuch“ und in den Einstellungen.
+
+Alle genannten Marken (zum Beispiel Apple, macOS, Microsoft, OneNote, Windows, GitHub) gehören ihren jeweiligen Inhabern. Notizbuch ist unabhängig und steht in keiner Verbindung zu ihnen; sie unterstützen oder empfehlen es nicht.

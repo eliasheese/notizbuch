@@ -117,6 +117,21 @@ Was früher automatisch lief, läuft jetzt lokal:
 - **MAC-TESTS.md:** wie bisher von Hand im selben Pull Request.
 Pull Requests werden ohne CI gemergt, nachdem die Tests lokal grün waren.
 
+## Changelog und Release-Notes
+Jeder Abschnitt in `CHANGELOG.md` und jeder GitHub-Release hat genau diese Gliederung, in dieser Reihenfolge, leere Abschnitte entfallen: `### Neu`, `### Geändert`, `### Behoben` (nach Keep a Changelog). Keine weiteren Zwischenüberschriften (kein „Veröffentlichen“ o. Ä.; Anleitungen dazu gehören ins README). Eine kurze Einleitungszeile unter der Versionsüberschrift ist erlaubt.
+```
+## [1.2.3] – 31.12.2026
+Eine Zeile, worum es geht.
+
+### Neu
+- …
+### Geändert
+- …
+### Behoben
+- …
+```
+`scripts/release-mac.sh` übernimmt den Abschnitt der Version aus `CHANGELOG.md` als Text des Releases; Windows- und Linux-Pakete hängen am selben Release. Bei einem nachträglichen Fix den Abschnitt ändern und `gh release edit vX.Y.Z --notes-file …` ausführen, damit beide gleich bleiben.
+
 ## Fertig heißt
 `cargo test` grün, `sh scripts/build-mac.sh` baut, Änderung an der Oberfläche per Bildschirmfoto
 angesehen, und ehrlich gesagt, was nicht ausprobiert wurde.
