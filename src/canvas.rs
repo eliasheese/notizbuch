@@ -2370,7 +2370,49 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                             Some((r + 1, 0))
                         }
                     } else {
-                        None
+                        // Pfeiltasten wechseln die Zelle, sobald der Cursor am Rand des Zelltextes steht.
+                        let pos: Option<(usize, usize, usize, usize, bool)> = ctx.data(|d| d.get_temp(Id::new(("cellpos", cid, r, col))));
+                        match pos {
+                            Some((at, row, nrows, len, plain)) if plain => {
+                                let ctx2 = ctx.clone();
+                                let go = |k: Key| ctx2.input_mut(|i| i.consume_key(Modifiers::NONE, k));
+                                let end_of = |rr: usize, cc: usize| -> usize { ctx2.data(|d| d.get_temp::<(usize, usize, usize, usize, bool)>(Id::new(("cellpos", cid, rr, cc)))).map_or(0, |p| p.3) };
+                                if at == 0 && go(Key::ArrowLeft) {
+                                    if col > 0 {
+                                        let nc = style.covered_by(r, col - 1).unwrap_or(col - 1);
+                                        Some((r, nc, Some(end_of(r, nc))))
+                                    } else if r > 0 {
+                                        Some((r - 1, cols - 1, Some(end_of(r - 1, cols - 1))))
+                                    } else {
+                                        None
+                                    }
+                                } else if at == len && go(Key::ArrowRight) {
+                                    if col + span < cols {
+                                        Some((r, col + span, Some(0)))
+                                    } else if r + 1 < rows {
+                                        Some((r + 1, 0, Some(0)))
+                                    } else {
+                                        None
+                                    }
+                                } else if row == 0 && go(Key::ArrowUp) {
+                                    (r > 0).then(|| (r - 1, col, None))
+                                } else if row + 1 >= nrows && go(Key::ArrowDown) {
+                                    (r + 1 < rows).then(|| (r + 1, col, None))
+                                } else {
+                                    None
+                                }
+                                .map(|(nr, nc, at)| {
+                                    if let Some(at) = at {
+                                        let tid = Id::new(("cell", cid, nr, nc));
+                                        let mut st = egui::text_edit::TextEditState::load(&ctx, tid).unwrap_or_default();
+                                        st.cursor.set_char_range(Some(CCursorRange::one(CCursor::new(at))));
+                                        st.store(&ctx, tid);
+                                    }
+                                    (nr, nc)
+                                })
+                            }
+                            _ => None,
+                        }
                     };
                     if let Some((nr, nc)) = next {
                         app.want_cell = Some((cid, nr, nc));
@@ -2474,6 +2516,11 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                             st.store(&ctx, id);
                             resp.request_focus();
                         }
+                    }
+                    if let Some(cr) = out.cursor_range {
+                        let row = out.galley.from_ccursor(cr.primary.ccursor).rcursor.row;
+                        let len = cell.chars().count();
+                        ctx.data_mut(|d| d.insert_temp(Id::new(("cellpos", cid, r, col)), (cr.primary.ccursor.index, row, out.galley.rows.len(), len, cr.primary == cr.secondary)));
                     }
                     app.focused_cell = Some((cid, r, col));
                     app.last_cell = Some((cid, r, col));

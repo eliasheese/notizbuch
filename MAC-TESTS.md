@@ -15,3 +15,6 @@
 - [ ] **Tags-Symbol**: Ribbon „Start“ → Gruppe Tags: „Tags ▾“ hat ein Symbol wie „Aufgabe“ und „Übersicht“; Klick öffnet die Tag-Liste, Auswahl schließt sie.
 
 - [ ] **Notizfeld exportieren**: Rechtsklick auf ein Notizfeld → „Exportieren“: PNG sichern (Dateidialog), als Bild kopieren (in Vorschau/Pages einfügen: Hintergrund wie in der App, hell und dunkel, kein Alpha), als Text kopieren (Bilder fehlen), als formatierten Text kopieren (in Pages/Mail einfügen: Fett/Farbe bleiben).
+
+- [ ] **Tabellen ohne Kopfzeile**: Neue Tabelle hat keine hinterlegte erste Zeile; Ribbon „Tabelle“ → Kopfzeile schaltet sie ein/aus. Eine ältere Tabelle mit Kopfzeile behält sie.
+- [ ] **Pfeiltasten in Tabellen**: ←/→ am Anfang/Ende des Zelltextes wechseln die Zelle (am Zeilenende in die nächste Zeile); ↑/↓ in der ersten/letzten Textzeile der Zelle wechseln die Zeile. Mit ⇧ wird weiter markiert, Tab/⇧Tab unverändert.
