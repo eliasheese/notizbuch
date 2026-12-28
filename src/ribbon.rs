@@ -757,19 +757,33 @@ fn insert_tab(app: &mut App, ui: &mut Ui) {
             ui.memory_mut(|m| m.toggle_popup(id));
         }
         egui::popup_below_widget(ui, id, &b, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
-            ui.set_min_width(130.0);
-            ui.label("Zeilen × Spalten");
-            egui::Grid::new("table_pick").spacing(vec2(2.0, 2.0)).show(ui, |ui| {
-                for r in 1..=6 {
-                    for col in 1..=6 {
-                        if ui.add(egui::Button::new(" ").min_size(vec2(18.0, 18.0))).on_hover_text(format!("{r} × {col}")).clicked() {
-                            app.insert_table(r, col);
-                            ui.memory_mut(|m| m.close_popup());
-                        }
-                    }
-                    ui.end_row();
+            let p = mac::pal();
+            let (n, side) = (8usize, 20.0f32);
+            let (head, _) = ui.allocate_exact_size(vec2(n as f32 * side, 16.0), Sense::hover());
+            ui.add_space(4.0);
+            let (grid, resp) = ui.allocate_exact_size(vec2(n as f32 * side, n as f32 * side), Sense::click());
+            let hover = resp.hover_pos().map(|q| (((q.y - grid.top()) / side) as usize + 1, ((q.x - grid.left()) / side) as usize + 1)).filter(|&(r, c)| r <= n && c <= n);
+            let title = crate::lang::tr("Zeilen × Spalten");
+            let text = match hover { Some((r, c)) => format!("{title}: {r}×{c}"), None => title };
+            ui.painter().text(head.left_center(), egui::Align2::LEFT_CENTER, text, mac::font(12.0), p.label);
+            let line = egui::Stroke::new(1.0, p.separator);
+            for r in 1..=n {
+                for c in 1..=n {
+                    let cell = egui::Rect::from_min_size(grid.min + vec2((c - 1) as f32, (r - 1) as f32) * side, vec2(side, side));
+                    let on = hover.is_some_and(|(hr, hc)| r <= hr && c <= hc);
+                    ui.painter().rect_filled(cell, 0.0, if on { p.accent.gamma_multiply(0.35) } else { p.field });
+                    ui.painter().rect_stroke(cell, 0.0, if on { egui::Stroke::new(1.0, p.accent) } else { line });
                 }
-            });
+            }
+            if hover.is_some() {
+                ui.ctx().request_repaint();
+            }
+            if resp.clicked() {
+                if let Some((r, c)) = hover {
+                    app.insert_table(r, c);
+                    ui.memory_mut(|m| m.close_popup());
+                }
+            }
         });
     });
     group(ui, "Dateien", |ui| {

@@ -18,3 +18,5 @@
 
 - [ ] **Tabellen ohne Kopfzeile**: Neue Tabelle hat keine hinterlegte erste Zeile; Ribbon „Tabelle“ → Kopfzeile schaltet sie ein/aus. Eine ältere Tabelle mit Kopfzeile behält sie.
 - [ ] **Pfeiltasten in Tabellen**: ←/→ am Anfang/Ende des Zelltextes wechseln die Zelle (am Zeilenende in die nächste Zeile); ↑/↓ in der ersten/letzten Textzeile der Zelle wechseln die Zeile. Mit ⇧ wird weiter markiert, Tab/⇧Tab unverändert.
+
+- [ ] **Tabellen-Raster**: Einfügen → Tabelle ▾: lückenloses, eckiges 8×8-Raster mit dünnen Linien; beim Überfahren färbt sich der Bereich von links oben bis zur Zelle, die Überschrift zeigt live „Zeilen × Spalten: 2×3“. Klick fügt ein. Hell/Dunkel prüfen.
