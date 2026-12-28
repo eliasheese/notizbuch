@@ -263,6 +263,8 @@ pub struct App {
     pub last_save: f64,
     pub no_save: bool,
     pub screenshot: Option<PathBuf>,
+    /// Meldung der Skin-Einstellungen (Import/Export).
+    pub skin_msg: Option<String>,
     pub frame: u64,
     pub shot_requested: bool,
     /// With `--screenshot`: `--do "click:300,200|text:abc|key:alt+Equals"`, one step every few frames.
@@ -728,6 +730,7 @@ impl App {
             last_save: 0.0,
             no_save,
             screenshot,
+            skin_msg: None,
             frame: 0,
             shot_requested: false,
             script: Default::default(),
@@ -920,7 +923,13 @@ impl App {
         }
         let target = if self.lib.settings.dark { 1.0 } else { 0.0 };
         let t = ctx.animate_value_with_time(egui::Id::new("theme_mix"), target, crate::mac::dur(0.35));
-        if (t - crate::mac::theme_mix()).abs() > 1e-4 || self.frame <= 1 {
+        // Skin gewechselt oder bearbeitet: neu aufbauen.
+        let want = crate::skin::find(&self.lib.settings.skin, &self.lib.settings.custom_skins);
+        let changed = crate::skin::needs_update(&want);
+        if changed {
+            crate::skin::activate(&want);
+        }
+        if changed || (t - crate::mac::theme_mix()).abs() > 1e-4 || self.frame <= 1 {
             crate::mac::set_theme_mix(t);
             self.apply_visuals(ctx);
         }

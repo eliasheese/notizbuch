@@ -6,7 +6,7 @@ use crate::model::Lines;
 use crate::style;
 use eframe::egui::{self, vec2, RichText, Ui};
 
-const PAGES: [&str; 5] = ["Allgemein", "Schrift", "Seiten", "Schreiben", "Sicherung"];
+const PAGES: [&str; 6] = ["Allgemein", "Schrift", "Seiten", "Schreiben", "Sicherung", "Skins"];
 
 fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
     ui.label(crate::lang::tr(label));
@@ -80,6 +80,10 @@ fn contents(app: &mut App, ui: &mut Ui) {
         }
     });
     ui.add_space(14.0);
+    if app.prefs_tab == 5 {
+        crate::skinui::tab(app, ui);
+        return;
+    }
     let old = app.lib.settings.clone();
     let s = &mut app.lib.settings;
     let templates = &mut app.lib.templates;
