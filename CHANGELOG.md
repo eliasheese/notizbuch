@@ -6,8 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 Korrektur-Update für zwei Fehler im Zeichnen-Bereich, die in 2.0.0 nur halb behoben waren: Alle Zeichenwerkzeuge stehen jetzt wirklich in einer Reihe, und in den Zeichenmodi lässt sich kein Text mehr markieren, auch nicht über mehrere Absätze hinweg.
 
 ### Behoben
-- Zeichnen-Menüband: „Platz“ und „Laser“ rutschten durch eine zweite Breitenbegrenzung weiter in eine zweite Reihe; jetzt stehen alle Werkzeuge in einer Reihe (a899606, 365bdf1)
-- In allen Zeichenmodi (alles außer „Eingabe“) lässt sich kein Text mehr markieren, auch nicht durch Ziehen über mehrere Absätze, Tabellenzellen oder den Seitentitel (1bf6c4b, eb4b500)
+- Zeichnen-Menüband: „Platz“ und „Laser“ rutschten durch eine zweite Breitenbegrenzung weiter in eine zweite Reihe; jetzt stehen alle Werkzeuge in einer Reihe (ab3c9ab, 365bdf1)
+- In allen Zeichenmodi (alles außer „Eingabe“) lässt sich kein Text mehr markieren, auch nicht durch Ziehen über mehrere Absätze, Tabellenzellen oder den Seitentitel (c3a9ab0, eb4b500)
 
 ## [2.0.0] – 28.12.2026
 Erste vollständige Version: Notizbuch ist jetzt auf Mac, Windows und Linux nutzbar, hält sich selbst aktuell und fühlt sich rund an. Die größten Neuerungen sind die moderne Standardschrift Inter mit Zugriff auf alle installierten Schriften, ein gleitender Cursor, Tabellen mit Pfeiltasten-Bedienung und einem Einfüge-Raster, der Export einzelner Notizfelder und ein deutlich schnellerer Start. Dazu kommen Lizenzliste und Credits in der App, eine Anleitung für den Umstieg von OneNote und viele Verbesserungen an Stabilität und Bedienung.
