@@ -2,6 +2,8 @@
 //! „=SUMME(A1:A3)“. Spalten heißen A, B, C …, Zeilen 1, 2, 3 ….
 
 use crate::math::format_number;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 
 pub type Cells = [Vec<String>];
 
@@ -16,7 +18,18 @@ pub fn display(cells: &Cells, r: usize, c: usize) -> String {
         return text.clone();
     }
     let mut open = vec![];
-    show(&cell(cells, r, c, &mut open))
+    // Während dieser Berechnung merkt sich jede Formelzelle ihr Ergebnis; sonst würde „=A1+A1“ in einer Kette
+    // verdoppelt, bis die Anzeige einfriert.
+    let outer = MEMO.with(|m| m.replace(Some(HashMap::new())));
+    let v = cell(cells, r, c, &mut open);
+    MEMO.with(|m| *m.borrow_mut() = outer);
+    show(&v)
+}
+
+thread_local! {
+    static MEMO: RefCell<Option<HashMap<(usize, usize), Val>>> = const { RefCell::new(None) };
+    /// Zählt erkannte Kreisbezüge; ein Ergebnis, das auf einen traf, hängt vom Weg ab und wird nicht gemerkt.
+    static CYCLES: Cell<u32> = const { Cell::new(0) };
 }
 
 /// Zahl in einer Zelle; „1.234,50 €“ zählt als 1234,5.
@@ -64,11 +77,23 @@ fn cell(cells: &Cells, r: usize, c: usize, open: &mut Vec<(usize, usize)>) -> Va
     };
     // Cycles (A1 refers to itself) and endless chains end here.
     if open.contains(&(r, c)) || open.len() > 50 {
+        CYCLES.with(|n| n.set(n.get() + 1));
         return Val::Err("#Fehler");
     }
+    if let Some(v) = MEMO.with(|m| m.borrow().as_ref().and_then(|m| m.get(&(r, c)).cloned())) {
+        return v;
+    }
+    let cycles = CYCLES.with(|n| n.get());
     open.push((r, c));
     let v = Parser { s: formula.chars().collect(), i: 0, cells, open }.run();
     open.pop();
+    if CYCLES.with(|n| n.get()) == cycles {
+        MEMO.with(|m| {
+            if let Some(m) = m.borrow_mut().as_mut() {
+                m.insert((r, c), v.clone());
+            }
+        });
+    }
     v
 }
 
@@ -875,6 +900,26 @@ pub fn selection_summary(cells: &Cells, r0: usize, c0: usize, r1: usize, c1: usi
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn doubling_chain_does_not_freeze() {
+        // A1 = 1, A2 = A1+A1, … : without remembering results this would take 2^40 steps.
+        let mut rows: Vec<Vec<String>> = vec![vec!["1".into()]];
+        for r in 1..40 {
+            rows.push(vec![format!("=A{r}+A{r}")]);
+        }
+        let t = std::time::Instant::now();
+        assert_eq!(display(&rows, 39, 0), "549755813888");
+        assert!(t.elapsed().as_secs() < 2);
+    }
+
+    #[test]
+    fn cycles_stay_errors_with_results_remembered() {
+        let t = table(&[&["=B1", "=A1"], &["=A1+1", "5"]]);
+        assert_eq!(display(&t, 0, 0), "#Fehler");
+        assert_eq!(display(&t, 1, 0), "#Fehler");
+        assert_eq!(display(&t, 1, 1), "5");
+    }
+
     use super::*;
 
     fn table(rows: &[&[&str]]) -> Vec<Vec<String>> {

@@ -69,3 +69,4 @@ Was nicht stimmt, bitte kurz mit der Nummer melden (z. B. „2b“).
 - [ ] P6: Suche mit „.*“ (regulärer Ausdruck) in einer langen Seite mit vielen Treffern und Umlauten: Treffer werden an der richtigen Stelle markiert, kein Ruckeln.
 - [ ] P7: Seite mit viel Handschrift (lang, viele Striche): Scrollen, Zoomen und Schreiben bleiben flüssig; beim Scrollen erscheinen alle Striche vollständig (nichts fehlt am Bildrand, auch Markierer und gestrichelte/gefüllte Formen); „Wiedergabe“ der Handschrift läuft wie vorher.
 - [ ] P8: Start mit großer Bibliothek (viele hundert Seiten): die App öffnet schneller als vorher, alle Seiten sind da (Seitenzahl je Abschnitt stimmt), „Bibliothek prüfen“ meldet nichts Neues.
+- [ ] P9: Tabelle mit Formeln, die sich gegenseitig ketten (z. B. jede Zeile `=A1+A1` auf die Zeile darüber, 40 Zeilen): die App friert nicht ein, das Ergebnis stimmt; Kreisbezüge zeigen weiter „#Fehler“.
