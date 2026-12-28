@@ -44,6 +44,9 @@ pub struct Store {
     stamps: HashMap<PathBuf, (u64, std::time::SystemTime)>,
     /// Pages changed from outside whose disk version was kept aside before ours replaced it.
     conflicts: Vec<String>,
+    /// The disk version of a plain page that was changed from outside (page number, page), to be
+    /// added as a page of its own.
+    conflict_pages: Vec<(u64, Page)>,
     /// Files already known to be encrypted with the key of this salt.
     checked: HashMap<PathBuf, [u8; 16]>,
 }
@@ -301,6 +304,12 @@ impl Store {
         let aside = root(dir).join("seiten").join(".konflikt");
         let name = format!("{}-{}", chrono::Local::now().format("%Y-%m-%d-%H%M%S"), path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
         if std::fs::create_dir_all(&aside).is_ok() && std::fs::copy(path, aside.join(&name)).is_ok() {
+            if path.extension().is_some_and(|e| e == "json") {
+                if let Some(page) = std::fs::read(path).ok().and_then(|d| serde_json::from_slice::<Page>(&d).ok()) {
+                    let id = page.id;
+                    self.conflict_pages.push((id, page));
+                }
+            }
             self.conflicts.push(format!("Die Seitendatei {} wurde von außen geändert; die andere Fassung liegt als {name} in seiten/.konflikt.", path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
         }
     }
@@ -309,6 +318,11 @@ impl Store {
         if let Some(s) = stamp_of(path) {
             self.stamps.insert(path.to_path_buf(), s);
         }
+    }
+
+    /// The other versions of pages changed from outside, for `App` to add as pages.
+    pub fn take_conflict_pages(&mut self) -> Vec<(u64, Page)> {
+        std::mem::take(&mut self.conflict_pages)
     }
 
     /// What `save` found changed from outside since the last call.
