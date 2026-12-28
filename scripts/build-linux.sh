@@ -12,6 +12,7 @@ mkdir -p "dist/$NAME"
 cp target/release/notizbuch "dist/$NAME/"
 cp assets/icon.png "dist/$NAME/notizbuch.png"
 cp LICENSE LIZENZEN.txt NOTICE README.md "dist/$NAME/"
+cp assets/fonts/OFL-Inter.txt "dist/$NAME/"
 cat > "dist/$NAME/notizbuch.desktop" <<'D'
 [Desktop Entry]
 Type=Application

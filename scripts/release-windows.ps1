@@ -34,6 +34,7 @@ Remove-Item -Recurse -Force $pack, "dist\$name.zip", "dist\$name.zip.sha256" -Er
 New-Item -ItemType Directory $pack -Force | Out-Null
 Copy-Item target\release\notizbuch.exe "$pack\Notizbuch.exe"
 Copy-Item LICENSE, LIZENZEN.txt, NOTICE, README.md $pack
+Copy-Item assets\fonts\OFL-Inter.txt $pack
 Compress-Archive -Path "$pack\*" -DestinationPath "dist\$name.zip"
 $hash = (Get-FileHash "dist\$name.zip" -Algorithm SHA256).Hash.ToLower()
 # Eine Zeile "<hash>  <name>", LF, ohne BOM (wie sha256sum und shasum)
