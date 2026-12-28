@@ -18,12 +18,23 @@ cat > "dist/$NAME/notizbuch.desktop" <<'D'
 Type=Application
 Name=Notizbuch
 Comment=Notizen mit Notizbüchern, Abschnitten und Seiten
-Exec=notizbuch
+Exec=notizbuch %f
 Icon=notizbuch
 Categories=Office;
+MimeType=application/x-notizbuch-book;
 StartupWMClass=notizbuch
 Terminal=false
 D
+cat > "dist/$NAME/notizbuch-book.xml" <<'X'
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-notizbuch-book">
+    <comment>Notizbuch-Datei</comment>
+    <comment xml:lang="en">Notizbuch notebook file</comment>
+    <glob pattern="*.nbbook"/>
+  </mime-type>
+</mime-info>
+X
 cat > "dist/$NAME/installieren.sh" <<'I'
 #!/bin/sh
 # Legt Programm, Symbol und Menüeintrag im Benutzerordner an (kein root nötig): sh installieren.sh
@@ -32,7 +43,12 @@ cd "$(dirname "$0")"
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor/512x512/apps"
 cp notizbuch "$HOME/.local/bin/"
 cp notizbuch.png "$HOME/.local/share/icons/hicolor/512x512/apps/notizbuch.png"
-sed "s|^Exec=.*|Exec=$HOME/.local/bin/notizbuch|" notizbuch.desktop > "$HOME/.local/share/applications/notizbuch.desktop"
+sed "s|^Exec=.*|Exec=$HOME/.local/bin/notizbuch %f|" notizbuch.desktop > "$HOME/.local/share/applications/notizbuch.desktop"
+# Dateityp .nbbook (Notizbuch-Datei): Doppelklick öffnet Notizbuch. Fehlt ein Werkzeug, geht der Rest trotzdem.
+mkdir -p "$HOME/.local/share/mime/packages"
+cp notizbuch-book.xml "$HOME/.local/share/mime/packages/"
+update-mime-database "$HOME/.local/share/mime" 2>/dev/null || true
+update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
 echo "Fertig. Notizbuch steht jetzt im Anwendungsmenü; die Notizen liegen in ~/.local/share/Notizbuch."
 I
 chmod +x "dist/$NAME/installieren.sh" "dist/$NAME/notizbuch"

@@ -209,6 +209,8 @@ impl App {
                     Some(id) => self.go_page_id(id),
                     None => self.status = "Diese Seite gibt es nicht".into(),
                 }
+            } else if crate::book::is_book(std::path::Path::new(&s)) {
+                self.import_book_path(std::path::Path::new(&s));
             } else if !self.read_only && !self.no_save {
                 self.insert_file(std::path::Path::new(&s));
             }

@@ -1118,8 +1118,15 @@ mod other {
             POPUP.with(|p| *p.borrow_mut() = Some((items, Some(pos))));
         }
     }
+    /// Windows und Linux: Notizbuch-Dateien (`.nbbook`), mit denen das Programm gestartet wurde (Doppelklick,
+    /// „Öffnen mit“, Kommandozeile). Sie werden einmal geliefert.
     pub fn take_opened() -> Vec<String> {
-        vec![]
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        let mut out = vec![];
+        ONCE.call_once(|| {
+            out = std::env::args().skip(1).filter(|a| crate::book::is_book(std::path::Path::new(a)) && std::path::Path::new(a).is_file()).collect();
+        });
+        out
     }
     pub fn set_dock_items(_: Vec<(String, Cmd)>) {}
     pub fn set_status_item(_: bool) {}

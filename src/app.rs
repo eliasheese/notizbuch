@@ -3020,7 +3020,9 @@ impl App {
         self.paint_format(ctx);
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
         for path in dropped {
-            if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
+            if crate::book::is_book(&path) {
+                self.import_book_path(&path);
+            } else if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
                 self.insert_pdf(&path);
             } else {
                 self.insert_file(&path);

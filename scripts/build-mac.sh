@@ -36,8 +36,21 @@ cat > "$APP/Contents/Info.plist" <<EOF
     <key>CFBundleURLName</key><string>Notizbuch-Link</string>
     <key>CFBundleURLSchemes</key><array><string>notizbuch</string></array>
   </dict></array>
+  <key>UTExportedTypeDeclarations</key>
+  <array><dict>
+    <key>UTTypeIdentifier</key><string>de.notizbuch.book</string>
+    <key>UTTypeDescription</key><string>Notizbuch-Datei</string>
+    <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.archive</string></array>
+    <key>UTTypeTagSpecification</key>
+    <dict><key>public.filename-extension</key><array><string>nbbook</string></array></dict>
+  </dict></array>
   <key>CFBundleDocumentTypes</key>
   <array><dict>
+    <key>CFBundleTypeName</key><string>Notizbuch-Datei</string>
+    <key>CFBundleTypeRole</key><string>Editor</string>
+    <key>LSHandlerRank</key><string>Owner</string>
+    <key>LSItemContentTypes</key><array><string>de.notizbuch.book</string></array>
+  </dict><dict>
     <key>CFBundleTypeName</key><string>Bild, PDF oder Datei zum Einfügen</string>
     <key>CFBundleTypeRole</key><string>Viewer</string>
     <key>LSHandlerRank</key><string>Alternate</string>

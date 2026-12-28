@@ -19,6 +19,8 @@ pub enum Cmd {
     QuickNote,
     ImportPdf,
     ImportBackup,
+    ExportBook,
+    ImportBook,
     ImportCsv,
     ImportMarkdown,
     ImportMarkdownFolder,
@@ -295,12 +297,13 @@ impl App {
                     item("PDF als Ausdruck einfügen …", Cmd::ImportPdf),
                     item("CSV als Tabelle einfügen …", Cmd::ImportCsv),
                     MItem::Sep,
+                    item("Notizbuch importieren …", Cmd::ImportBook),
                     item("Sicherung importieren …", Cmd::ImportBackup),
                 ],
             ),
             MItem::Sub(
                 "Exportieren".into(),
-                vec![keyed("Seite als PDF …", Cmd::ExportPdf, "e", CMD | SHIFT), item("Als Markdown …", Cmd::ExportMd), item("Als Webseite …", Cmd::ExportHtml), item("Als Text …", Cmd::ExportTxt), item("Als Word-Datei (.docx) …", Cmd::ExportDocx), item("Als Bild (PNG) …", Cmd::ExportPng), MItem::Sep, item("Abschnitt als PDF …", Cmd::ExportManyPdf(false)), item("Notizbuch als PDF …", Cmd::ExportManyPdf(true)), item("Abschnitt als Markdown …", Cmd::ExportMany(false, false)), item("Abschnitt als Webseite …", Cmd::ExportMany(false, true)), item("Notizbuch als Markdown …", Cmd::ExportMany(true, false)), item("Notizbuch als Webseite …", Cmd::ExportMany(true, true))],
+                vec![item("Notizbuch exportieren …", Cmd::ExportBook), MItem::Sep, keyed("Seite als PDF …", Cmd::ExportPdf, "e", CMD | SHIFT), item("Als Markdown …", Cmd::ExportMd), item("Als Webseite …", Cmd::ExportHtml), item("Als Text …", Cmd::ExportTxt), item("Als Word-Datei (.docx) …", Cmd::ExportDocx), item("Als Bild (PNG) …", Cmd::ExportPng), MItem::Sep, item("Abschnitt als PDF …", Cmd::ExportManyPdf(false)), item("Notizbuch als PDF …", Cmd::ExportManyPdf(true)), item("Abschnitt als Markdown …", Cmd::ExportMany(false, false)), item("Abschnitt als Webseite …", Cmd::ExportMany(false, true)), item("Notizbuch als Markdown …", Cmd::ExportMany(true, false)), item("Notizbuch als Webseite …", Cmd::ExportMany(true, true))],
             ),
             MItem::Sub(
                 "Sicherung und Pflege".into(),
@@ -641,6 +644,8 @@ impl App {
             }
             Cmd::ImportPdf => self.import_pdf(),
             Cmd::ImportBackup => crate::export::restore_backup(self),
+            Cmd::ExportBook => self.export_book(),
+            Cmd::ImportBook => self.import_book(),
             Cmd::ImportCsv => self.choose_csv(),
             Cmd::ImportMarkdown => self.choose_markdown(),
             Cmd::ImportMarkdownFolder => self.choose_markdown_folder(),

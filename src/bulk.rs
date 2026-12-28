@@ -6,6 +6,10 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// Ein Dateiname, der auf jedem System geht.
+pub fn clean_name(name: &str) -> String {
+    clean(name)
+}
+
 fn clean(name: &str) -> String {
     let s: String = name.chars().filter(|c| !"\\/:*?\"<>|".contains(*c) && !c.is_control()).collect();
     let s = s.trim().trim_start_matches('.').chars().take(80).collect::<String>();

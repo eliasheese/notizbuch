@@ -3,6 +3,7 @@
 mod app;
 mod sysfonts;
 mod lang;
+mod book;
 mod bulk;
 mod crypto;
 mod diff;

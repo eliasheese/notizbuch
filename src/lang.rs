@@ -88,6 +88,8 @@ const TABLE: &[(&str, &str)] = &[
     ("Dateien importieren (Markdown, Text, Word, Excel, HTML, Bilder, PDF)", "Import Files (Markdown, Text, Word, Excel, HTML, Images, PDF)"),
     ("Ordner importieren (Unterordner werden Abschnitte)", "Import Folder (Subfolders become Sections)"),
     ("Sicherung importieren", "Import Backup"),
+    ("Notizbuch exportieren", "Export Notebook"),
+    ("Notizbuch importieren", "Import Notebook"),
     ("Exportieren", "Export"),
     ("Version", "Version"),
     ("Freie Software unter der GNU General Public License 3 oder später.", "Free software under the GNU General Public License 3 or later."),
