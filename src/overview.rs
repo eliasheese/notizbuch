@@ -130,34 +130,41 @@ pub fn links_pane(app: &mut App, ui: &mut egui::Ui) {
     let p = mac::pal();
     let Some(cur) = app.cur_page() else { return };
     let (cur_id, cur_title) = (cur.id, page_title(cur));
-    let outgoing: Vec<String> = {
-        let mut v = link_targets(&cur.all_text());
-        v.dedup();
-        v
-    };
-    // Where a title lives: (page, title) for every open page.
-    let mut titles: HashMap<String, u64> = HashMap::new();
-    let mut backlinks: Vec<(u64, String)> = vec![];
-    let mut counts: Vec<(u64, String, usize)> = vec![];
-    for nb in &app.lib.notebooks {
-        for sec in nb.sections.iter().filter(|s| !app.is_locked(s.id)) {
-            for page in &sec.pages {
-                titles.insert(page.title.to_lowercase(), page.id);
-                let targets = link_targets(&page.all_text());
-                if page.id != cur_id && targets.iter().any(|t| t.eq_ignore_ascii_case(&cur_title)) {
-                    backlinks.push((page.id, page_title(page)));
+    let (key, now) = (app.scan_key(&format!("{cur_id}"), crate::app::Scope::All), ui.input(|i| i.time));
+    let mut cache = std::mem::take(&mut app.links_cache);
+    let scan = cache.get(key, now, app.scan_quiet(), || {
+        let outgoing: Vec<String> = {
+            let mut v = link_targets(&app.cur_page().map(|c| c.all_text()).unwrap_or_default());
+            v.dedup();
+            v
+        };
+        // Where a title lives: (page, title) for every open page.
+        let mut titles: HashMap<String, u64> = HashMap::new();
+        let mut backlinks: Vec<(u64, String)> = vec![];
+        let mut counts: Vec<(u64, String, usize)> = vec![];
+        for nb in &app.lib.notebooks {
+            for sec in nb.sections.iter().filter(|s| !app.is_locked(s.id)) {
+                for page in &sec.pages {
+                    titles.insert(page.title.to_lowercase(), page.id);
+                    let targets = link_targets(&page.all_text());
+                    if page.id != cur_id && targets.iter().any(|t| t.eq_ignore_ascii_case(&cur_title)) {
+                        backlinks.push((page.id, page_title(page)));
+                    }
+                    counts.push((page.id, page_title(page), targets.len()));
                 }
-                counts.push((page.id, page_title(page), targets.len()));
             }
         }
-    }
+        (outgoing, titles, backlinks, counts)
+    });
+    app.links_cache = cache;
+    let (outgoing, titles, backlinks, counts) = (&scan.0, &scan.1, &scan.2, &scan.3);
     let mut go = None;
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         ui.label(RichText::new("Verweist auf").font(mac::semibold(12.5)).color(p.secondary));
         if outgoing.is_empty() {
             ui.label(RichText::new("Keine [[Seitenlinks]] auf dieser Seite.").font(mac::font(12.0)).color(p.tertiary));
         }
-        for t in &outgoing {
+        for t in outgoing.iter() {
             let found = titles.get(&t.to_lowercase()).copied();
             let col = if found.is_some() { p.accent } else { p.destructive };
             let r = ui.add(egui::Label::new(RichText::new(if found.is_some() { t.clone() } else { format!("{t} (gibt es nicht)") }).font(mac::font(13.0)).color(col)).truncate().sense(Sense::click()));
@@ -170,12 +177,13 @@ pub fn links_pane(app: &mut App, ui: &mut egui::Ui) {
         if backlinks.is_empty() {
             ui.label(RichText::new("Keine andere Seite verweist hierher.").font(mac::font(12.0)).color(p.tertiary));
         }
-        for (id, t) in &backlinks {
+        for (id, t) in backlinks.iter() {
             let r = ui.add(egui::Label::new(RichText::new(t).font(mac::font(13.0)).color(p.accent)).truncate().sense(Sense::click()));
             if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                 go = Some(*id);
             }
         }
+        let mut counts: Vec<_> = counts.iter().collect();
         counts.sort_by(|a, b| b.2.cmp(&a.2));
         if counts.iter().any(|c| c.2 > 0) {
             ui.add_space(12.0);
