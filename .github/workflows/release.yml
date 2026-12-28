@@ -19,3 +19,28 @@ jobs:
       - run: gh release create "$GITHUB_REF_NAME" Notizbuch-*.zip --title "Notizbuch $GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
+
+  windows:
+    # Windows-Paket aus demselben Quellstand wie die Mac-App: kein eigener Zweig, nichts von Hand.
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked --release
+      - run: cargo build --locked --release
+      - name: Paket schnüren
+        shell: pwsh
+        run: |
+          $n = "Notizbuch-$env:GITHUB_REF_NAME-windows-x64"
+          New-Item -ItemType Directory $n | Out-Null
+          Copy-Item target/release/notizbuch.exe "$n/Notizbuch.exe"
+          Copy-Item LICENSE, LIZENZEN.txt, NOTICE, README.md $n
+          Compress-Archive -Path "$n/*" -DestinationPath "$n.zip"
+          $h = (Get-FileHash "$n.zip" -Algorithm SHA256).Hash.ToLower()
+          "$h  $n.zip" | Out-File -Encoding ascii "$n.zip.sha256"
+      - run: gh release upload "$env:GITHUB_REF_NAME" Notizbuch-*-windows-x64.zip Notizbuch-*-windows-x64.zip.sha256 --clobber
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
