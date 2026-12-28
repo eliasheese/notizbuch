@@ -1,4 +1,4 @@
-# Stand: Stabilitätsplan
+﻿# Stand: Stabilitätsplan
 
 Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfälle“ (Projektdatei `Stabilitaetsplan.md`, Stand 22.12.2026). Wird in jedem Paket-PR fortgeschrieben.
 
@@ -103,3 +103,8 @@ Nur Linux-VM (`cargo test`, `cargo check --target aarch64-apple-darwin`). Mac-Pu
 - `scripts/build-linux.sh` baut `dist/Notizbuch-v<Version>-linux-x64.tar.gz` (+ `.sha256`) mit Programm, Symbol, `.desktop`, `installieren.sh`.
 - `release.yml` hat einen `linux`-Job (ubuntu-latest, Tests, Bau, Upload). Er lief noch nie in GitHub; erster Lauf beim nächsten Tag. Lokal auf der stud-VM getestet: Bau, Paketinhalt, Installationsskript, Start unter Xvfb (Daten landen in `~/.local/share/Notizbuch`).
 - Strg-Kürzel, Ersatzsymbole und XDG-Datenordner kamen schon mit #385 und #381. Automatische Updates (#377) gibt es unter Linux noch nicht.
+
+## Windows-Release 1.0.1 (28.12.2026)
+- `cargo test --locked --release` unter Windows 11: 189 ok, 0 Fehler (Git installiert; der Sperrdatei-Test liest erst nach dem Loslassen, weil Windows-Sperren zwingend sind).
+- In-App-Update unter Windows: `Notizbuch.exe` wird umbenannt (alt.exe im Arbeitsordner), die neue an ihre Stelle gelegt, Neustart und Aufräumen über einen PowerShell-Helfer. Zip wird mit `tar.exe` entpackt. Nicht auf einem echten Update-Lauf ausprobiert (erst möglich, wenn nach 1.0.1 eine neuere Version erscheint).
+- `scripts\release-windows.ps1` baut, testet, packt und hängt Zip und Prüfsumme an den bestehenden Release (`--clobber`, "Latest" bleibt).

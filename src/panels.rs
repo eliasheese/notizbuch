@@ -1,4 +1,4 @@
-//! Unified toolbar with search, floating sidebar (notebooks and sections), page list, inspector panes
+﻿//! Unified toolbar with search, floating sidebar (notebooks and sections), page list, inspector panes
 //! (search, tags, recycle bin), status bar and alerts – laid out and animated like a modern Mac app.
 
 use crate::app::{date_text, time_text, page_title, search_hits, short_date, tag_hits, App, FocusReq, RenameTarget, RibbonTab, RightPanel, Scope};
@@ -1577,7 +1577,7 @@ fn alert_buttons(ui: &mut egui::Ui, ok: &str, kind: ButtonKind) -> Option<bool> 
     out
 }
 
-/// Hinweis auf eine neue Version: „Aktualisieren“ (macOS, wenn das Ersetzen geht) oder Link zur Release-Seite.
+/// Hinweis auf eine neue Version: „Aktualisieren“ (macOS und Windows, wenn das Ersetzen geht) oder Link zur Release-Seite.
 fn update_dialog(app: &mut App, ctx: &egui::Context) {
     use crate::updater::State;
     if !app.updater.dialog {
@@ -1606,8 +1606,8 @@ fn update_dialog(app: &mut App, ctx: &egui::Context) {
     match &app.updater.state {
         State::Available(rel) => {
             let rel = rel.clone();
-            let can_replace = cfg!(target_os = "macos") && rel.asset.is_some() && rel.sum.is_some() && crate::updater::running_bundle().is_ok();
-            let why = if cfg!(target_os = "macos") { crate::updater::running_bundle().err().unwrap_or("") } else { "" };
+            let can_replace = crate::updater::can_replace_os() && rel.asset.is_some() && rel.sum.is_some() && crate::updater::running_bundle().is_ok();
+            let why = if crate::updater::can_replace_os() { crate::updater::running_bundle().err().unwrap_or("") } else { "" };
             let msg = format!("Du hast Version {}, neu ist {}.{}", crate::updater::CURRENT, rel.version, if why.is_empty() { String::new() } else { format!("\n{why}") });
             let title = format!("Notizbuch {} ist verfügbar", rel.version);
             let primary = if can_replace { "Aktualisieren" } else { "Release-Seite öffnen" };

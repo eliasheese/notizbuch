@@ -1,4 +1,4 @@
-# Notizbuch unter Linux (Entwicklungsstand)
+﻿# Notizbuch unter Linux (Entwicklungsstand)
 
 Notizbuch ist eine Mac-App. Unter Linux läuft sie als Entwicklungsstand: Notizen schreiben, ordnen und verschlüsseln geht, einige Teile fehlen noch.
 
@@ -32,4 +32,4 @@ Alles, was direkt an macOS hängt, ist unter Linux ein Platzhalter:
 - Zwischenablage: Text und Bilder gehen, andere Formate nicht; Bildschirmfoto und Seitenvorschau fehlen
 - Dock-Menü, `notizbuch://`-Links, „Öffnen mit“
 
-Windows hat dieselben Lücken; der Bau ist dort noch nicht ausprobiert.
+Windows hat dieselben Lücken; das Paket baut `scripts\release-windows.ps1` und läuft auf Windows 11 (siehe STATUS.md).

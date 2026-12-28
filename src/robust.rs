@@ -1,4 +1,4 @@
-//! Testkorpus „kaputte Daten“: jede Dateiart in Varianten laden (abgeschnitten, leer, Nullbytes,
+﻿//! Testkorpus „kaputte Daten“: jede Dateiart in Varianten laden (abgeschnitten, leer, Nullbytes,
 //! geänderte Bytes). Erwartung: kein Panic, nichts Vorhandenes wird überschrieben.
 //! Läuft nur in `cargo test`, in wenigen Sekunden.
 
@@ -587,9 +587,10 @@ fn lock_file_names_other_computers_and_sync_folders() {
     let dir = tmp("sperre");
     let held = store::claim(&dir).unwrap();
     assert!(held.is_some());
+    // Unter Windows sperrt die Sperre zwingend: erst loslassen, dann lesen.
+    drop(held);
     let text = std::fs::read_to_string(dir.join("sperre")).unwrap();
     assert_eq!(text.lines().count(), 2);
-    drop(held);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
