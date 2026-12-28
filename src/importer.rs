@@ -39,12 +39,20 @@ fn text_paragraphs(text: &str) -> Vec<Paragraph> {
     lines.into_iter().map(Paragraph::new).collect()
 }
 
+/// Ein fester Ausdruck, der nur einmal übersetzt wird (nicht für jeden Absatz neu).
+macro_rules! re {
+    ($pat:expr) => {{
+        static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+        RE.get_or_init(|| Regex::new($pat).unwrap())
+    }};
+}
+
 fn unescape(s: &str) -> String {
     s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&nbsp;", " ").replace("&amp;", "&")
 }
 
 fn strip_tags(s: &str) -> String {
-    let tag = Regex::new(r"(?s)<[^>]*>").unwrap();
+    let tag = re!(r"(?s)<[^>]*>");
     unescape(&tag.replace_all(s, ""))
 }
 
@@ -234,8 +242,8 @@ pub fn html_blocks(html: &str) -> (Option<String>, Vec<Block>) {
 // ------------------------------------------------------------ Word
 
 fn docx_paragraph(xml: &str) -> Option<Paragraph> {
-    let run = Regex::new(r"(?s)<w:r[ >].*?</w:r>").unwrap();
-    let piece = Regex::new(r"(?s)<w:t[^>]*>(.*?)</w:t>|<w:tab/>|<w:br/>").unwrap();
+    let run = re!(r"(?s)<w:r[ >].*?</w:r>");
+    let piece = re!(r"(?s)<w:t[^>]*>(.*?)</w:t>|<w:tab/>|<w:br/>");
     let on = |rpr: &str, tag: &str| rpr.contains(&format!("<w:{tag}/>")) || (rpr.contains(&format!("<w:{tag} ")) && !rpr.contains(&format!("<w:{tag} w:val=\"0\"")) && !rpr.contains(&format!("<w:{tag} w:val=\"false\"")));
     let mut text = String::new();
     let mut marks: Vec<(usize, usize, bool, bool, bool, bool)> = vec![];
@@ -254,7 +262,7 @@ fn docx_paragraph(xml: &str) -> Option<Paragraph> {
             marks.push((start, end, on(rpr, "b"), on(rpr, "i"), on(rpr, "u") && !rpr.contains("w:val=\"none\""), on(rpr, "strike")));
         }
     }
-    let style = Regex::new(r#"<w:pStyle w:val="([^"]*)""#).unwrap().captures(xml).map(|c| c[1].to_lowercase()).unwrap_or_default();
+    let style = re!(r#"<w:pStyle w:val="([^"]*)""#).captures(xml).map(|c| c[1].to_lowercase()).unwrap_or_default();
     let mut p = Paragraph::new(&text);
     for (a, b, bold, italic, underline, strike) in marks {
         p.format_range(a, b, |f| {
