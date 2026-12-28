@@ -2138,8 +2138,13 @@ impl App {
         }
         let saved = self.store.save(&self.data_dir, &self.lib, &self.keys);
         let conflicts = self.store.take_conflicts();
+        let adopted = self.adopt_conflict_pages(now);
         if !conflicts.is_empty() {
-            self.status = format!("{} (Ein Sync-Dienst oder ein zweiter Rechner schreibt in denselben Ordner.)", conflicts.join(" "));
+            self.status = format!(
+                "{}{} (Ein Sync-Dienst oder ein zweiter Rechner schreibt in denselben Ordner.)",
+                if adopted > 0 { format!("{adopted} Seite(n) mit „(Konflikt …)“ im Titel hinzugefügt. ") } else { String::new() },
+                conflicts.join(" ")
+            );
         }
         self.save_failed = saved.is_err();
         if let Err(e) = saved {
@@ -2157,6 +2162,26 @@ impl App {
             self.save_failed_since = None;
         }
         self.save_versions();
+    }
+
+    /// The version of a page that another computer wrote is added right after the page, titled
+    /// „… (Konflikt hh:mm)“; nothing is lost and the user decides which to keep.
+    pub fn adopt_conflict_pages(&mut self, now: f64) -> usize {
+        let mut n = 0;
+        let stamp = chrono::Local::now().format("%H:%M").to_string();
+        for (id, mut page) in self.store.take_conflict_pages() {
+            let Some((nb, s, p)) = self.lib.find_page(id) else { continue };
+            page.id = self.lib.new_id();
+            self.lib.fresh_note_ids(&mut page);
+            page.level = self.lib.notebooks[nb].sections[s].pages[p].level;
+            page.title = format!("{} (Konflikt {stamp})", if page.title.is_empty() { "Ohne Titel" } else { page.title.as_str() });
+            self.lib.notebooks[nb].sections[s].pages.insert(p + 1, page);
+            n += 1;
+        }
+        if n > 0 {
+            self.last_change = now;
+        }
+        n
     }
 
     /// Sperrt geschützte Abschnitte nach Untätigkeit oder Ruhezustand, bevor wieder etwas gezeigt wird.

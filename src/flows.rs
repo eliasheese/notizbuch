@@ -481,3 +481,26 @@ fn random_sequences_keep_the_library_consistent() {
         random_run(seed, 60, crypto);
     }
 }
+
+#[test]
+fn a_page_changed_from_outside_comes_back_as_a_conflict_page() {
+    let (mut app, dir) = start("konflikt");
+    save(&mut app);
+    let before = titles(&app, 0);
+    let id = app.lib.notebooks[0].sections[0].pages[0].id;
+    let file = dir.0.join(format!("bibliothek/seiten/{id}.json"));
+    let mut theirs = app.lib.notebooks[0].sections[0].pages[0].clone();
+    theirs.title = "Vom anderen Rechner mit einem recht langen Titel".into();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(&file, serde_json::to_vec(&theirs).unwrap()).unwrap();
+    app.lib.notebooks[0].sections[0].pages[0].title = "Meine Fassung".into();
+    save(&mut app);
+    let after = titles(&app, 0);
+    assert_eq!(after.len(), before.len() + 1);
+    assert!(after[1].starts_with("Vom anderen Rechner") && after[1].contains("(Konflikt"), "{after:?}");
+    assert_eq!(after[0], "Meine Fassung");
+    // The new page has its own number and is saved with the next round.
+    assert_ne!(app.lib.notebooks[0].sections[0].pages[1].id, id);
+    save(&mut app);
+    assert_eq!(reload(&dir.0).notebooks[0].sections[0].pages.len(), after.len());
+}

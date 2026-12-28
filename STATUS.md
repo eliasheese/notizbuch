@@ -19,8 +19,8 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 | 6 | 5.2 Zufallsfolgen | gemergt (#383) |
 | 7 | Reste: ZIP-Vollsicherung, zweite Tagessicherung, Zeichen-/Byte-Audit | gemergt (#384) |
 | 8a | `seal_page` ohne Panic (2.4) | gemergt (#387) |
-| 8b | Rechnername in `sperre`, Warnung bei Sync-Ordnern (1.8) | umgesetzt, PR offen |
-| 8c | Konflikt als Seite „(Konflikt)“ (1.8) | offen |
+| 8b | Rechnername in `sperre`, Warnung bei Sync-Ordnern (1.8) | gemergt (#388) |
+| 8c | Konflikt als Seite „(Konflikt)“ (1.8) | umgesetzt, PR offen |
 | 8d | echter HTML/XML-Parser im Importer (4.1) | offen |
 
 ## Paket 1: Was geändert wurde
@@ -74,6 +74,9 @@ Arbeitsstand für die Umsetzung des Plans „Stabilität, Härtung und Randfäll
 
 ## Paket 8b: Was geändert wurde
 - 1.8 (Rest): `sperre` enthält jetzt Rechnername und Startzeit. Stand beim Start ein anderer Rechner darin, meldet die App es; liegt der Datenordner in einem erkennbaren Sync-Ordner (iCloud Drive, Dropbox, OneDrive, Google Drive, Syncthing, Nextcloud, Cloud-Ordner), gibt es eine Warnung.
+
+## Paket 8c: Was geändert wurde
+- 1.8 (Rest): Wurde eine unverschlüsselte Seitendatei von außen geändert, kommt deren Fassung als eigene Seite „<Titel> (Konflikt hh:mm)“ direkt hinter die Seite (neue Nummer, eigene Notiznummern); die Kopie in `seiten/.konflikt/` bleibt zusätzlich. Verschlüsselte Seiten: nur die Kopie.
 
 ## Was noch offen ist
 - 2.2 Kennwortwechsel (siehe unten, braucht eigenen Auftrag).
