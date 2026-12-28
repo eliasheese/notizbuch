@@ -1,6 +1,6 @@
 # Rechnen in Tabellen
 
-Eine Zelle, die mit `=` beginnt, rechnet. Zellen heißen wie in Excel (A1, B2), Bereiche `A1:B3`, Argumente trennt `;`,
+Eine Zelle, die mit `=` beginnt, rechnet. Zellen heißen A1, B2, Bereiche `A1:B3`, Argumente trennt `;`,
 Dezimalzeichen ist das Komma. Texte stehen in `"…"`. Operatoren: `+ - * / ^ & = <> < > <= >=` und `%`.
 Englische Namen (SUM, IF, ROUND …) gelten auch.
 
@@ -13,4 +13,4 @@ Englische Namen (SUM, IF, ROUND …) gelten auch.
 | Text | LÄNGE, GROSS, KLEIN, GLÄTTEN, LINKS, RECHTS, TEIL, VERKETTEN (oder `&`) |
 | Suchen | SVERWEIS, INDEX, ZEILEN, SPALTEN |
 
-Fehler zeigen sich wie in Excel: `#DIV/0!`, `#WERT!`, `#NAME?`, `#BEZUG!`, `#ZAHL!`, `#NV`.
+Fehler zeigen sich so: `#DIV/0!`, `#WERT!`, `#NAME?`, `#BEZUG!`, `#ZAHL!`, `#NV`.

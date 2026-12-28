@@ -1391,7 +1391,7 @@ impl App {
         None
     }
 
-    /// The formula tab comes with a formula and goes with it, like the one in OneNote.
+    /// The formula tab comes with a formula and goes with it.
     fn formula_tab(&mut self, now: f64) {
         let on = self.math.is_some();
         if on == self.tab_before.is_some() {

@@ -2,7 +2,7 @@
 
 # Notizbuch
 
-**Deine Notizen auf dem Mac – so vertraut wie OneNote, ganz ohne Konto und Cloud.**
+**Deine Notizen auf dem Mac – vertraut aufgebaut, ganz ohne Konto und Cloud.**
 
 Notizbücher, Abschnitte und Seiten. Schreiben, zeichnen, rechnen, Formeln setzen. Alles bleibt auf deinem Rechner.
 
@@ -12,9 +12,9 @@ Notizbücher, Abschnitte und Seiten. Schreiben, zeichnen, rechnen, Formeln setze
 
 ## Warum Notizbuch?
 - **Privat:** Keine Anmeldung, kein Server, keine Werbung, keine Datenübertragung. Deine Notizen liegen als Dateien auf deinem Mac.
-- **Vertraut:** Aufbau und Bedienung folgen OneNote: Notizbücher › Abschnitte › Seiten, Notizfelder frei auf der Seite.
+- **Vertraut:** Notizbücher › Abschnitte › Seiten, Notizfelder frei auf der Seite – ein bewährter Aufbau, schnell verstanden.
 - **Wie eine Mac-App:** Native Menüleiste, Kontextmenüs und Kurzbefehle, helles und dunkles Aussehen, sanfte Übergänge.
-- **Mit starkem Formeleditor:** Formeln tippst du wie in OneNote (UnicodeMath), ohne LaTeX zu kennen.
+- **Mit starkem Formeleditor:** Formeln tippst du als Text (UnicodeMath-Schreibweise), ohne LaTeX zu kennen.
 - **Schnell und klein:** Eine einzelne App in Rust, keine Browser-Hülle.
 
 ## Funktionen
@@ -22,7 +22,7 @@ Notizbücher, Abschnitte und Seiten. Schreiben, zeichnen, rechnen, Formeln setze
 |---|---|
 | **Ordnen** | Notizbücher, Abschnitte, Seiten und Unterseiten, Favoriten, Farben, Seitenvorlagen, Papierkorb (60 Tage) |
 | **Schreiben** | Notizfelder frei platzieren, Überschriften, Listen, Aufgaben mit Kästchen, Tags, Links zwischen Seiten mit `[[…]]`, Tages- und Wochennotizen |
-| **Formeln und Rechnen** | Formeleditor, Funktionsgraphen, Kopfrechnen im Text (`12*3=`), Einheiten, Gleichungen, Tabellen mit Excel-artigen Formeln |
+| **Formeln und Rechnen** | Formeleditor, Funktionsgraphen, Kopfrechnen im Text (`12*3=`), Einheiten, Gleichungen, Tabellen mit Tabellenkalkulations-Formeln |
 | **Zeichnen** | Stift, Bleistift, Marker, Radierer, Formenerkennung, Lasso |
 | **Medien** | Bilder, PDF-Ausdrucke, Anhänge, Tonaufnahmen |
 | **Finden** | Suche über alle Notizen, auch bei Tippfehlern und im Text von Bildern; gemerkte Suchen |

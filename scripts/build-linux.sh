@@ -17,7 +17,7 @@ cat > "dist/$NAME/notizbuch.desktop" <<'D'
 [Desktop Entry]
 Type=Application
 Name=Notizbuch
-Comment=Notizen wie in OneNote
+Comment=Notizen mit Notizbüchern, Abschnitten und Seiten
 Exec=notizbuch
 Icon=notizbuch
 Categories=Office;

@@ -105,9 +105,9 @@ def pagehead(eyebrow,h,lead):
 # ---------------------------------------------------------------- Start
 def index():
     feats = [
-     card("folder","Ordnen wie in OneNote","Notizbücher, Abschnitte, Seiten und Unterseiten. Favoriten, Farben, Seitenvorlagen und ein Papierkorb, der 60 Tage lang aufhebt.",["Unterseiten","Favoriten","Vorlagen"]),
+     card("folder","Ordnen in Notizbüchern","Notizbücher, Abschnitte, Seiten und Unterseiten. Favoriten, Farben, Seitenvorlagen und ein Papierkorb, der 60 Tage lang aufhebt.",["Unterseiten","Favoriten","Vorlagen"]),
      card("pen","Notizfelder frei platzieren","Klick irgendwohin und schreibe los. Jedes Notizfeld lässt sich am oberen Rand verschieben, Hilfslinien rasten ein.",["Überschriften","Listen","Aufgaben","Tags"]),
-     card("sigma","Der Formeleditor","Formeln tippst du wie in OneNote, ohne LaTeX zu kennen. Dazu Funktionsgraphen, Kopfrechnen im Text und Gleichungen lösen.",["UnicodeMath","Graphen","Einheiten"]),
+     card("sigma","Der Formeleditor","Formeln tippst du als Text, ohne LaTeX zu kennen. Dazu Funktionsgraphen, Kopfrechnen im Text und Gleichungen lösen.",["UnicodeMath","Graphen","Einheiten"]),
      card("brush","Zeichnen mit Gefühl","Stift, Bleistift, Marker, Radierer, Lineal und Geodreieck. Formen werden erkannt, Handschrift lässt sich in Text umwandeln.",["Lasso","Formenerkennung"]),
      card("search","Finden, was du suchst","Eine Suche über alle Notizen. Sie verzeiht Tippfehler und liest auch Text in Bildern. Suchen lassen sich merken.",["Tippfehler","Bildtext","Regex"]),
      card("lock","Abschnitte verschlüsseln","Mit Kennwort und AES-256. Bilder und Anhänge schließt der Schutz mit ein. Sperrt sich nach Inaktivität selbst.",["AES-256","Kein Konto"]),
@@ -117,7 +117,7 @@ def index():
 <img class="icon-big" src="assets/icon-208.png" alt="Notizbuch-Symbol" width="104" height="104">
 <span class="eyebrow">Notizen für den Mac · Version {VERSION}</span>
 <h1>Schreiben, rechnen, <span class="grad">zeichnen.</span><br>Alles bleibt bei dir.</h1>
-<p class="lead">Notizbuch ist eine native Mac-App mit dem Aufbau von OneNote. Ohne Konto, ohne Cloud, ohne Werbung. Deine Notizen liegen als Dateien auf deinem Rechner.</p>
+<p class="lead">Notizbuch ist eine native Mac-App mit Notizbüchern, Abschnitten und Seiten. Ohne Konto, ohne Cloud, ohne Werbung. Deine Notizen liegen als Dateien auf deinem Rechner.</p>
 <div class="actions"><div class="dlwrap"><a class="btn primary" id="dl-main" href="download.html">Für macOS laden</a><span class="ver" id="dl-ver">v{VERSION}</span></div><a class="btn ghost" href="funktionen.html">Funktionen ansehen</a></div>
 <small id="dl-note">Kostenlos und quelloffen (GPL 3) · Apple Silicon (M1 oder neuer)</small>
 <div class="shot"><div class="dots"><b></b><b></b><b></b></div><div class="frame"><picture><source type="image/webp" srcset="assets/screenshot-1060.webp 1060w, assets/screenshot.webp 2120w" sizes="(max-width:1128px) 94vw, 1060px"><img src="assets/screenshot.png" decoding="async" alt="Notizbuch mit Notizbüchern, Abschnitten, Seitenliste und einer Seite mit Text, Tabelle, Zeichnung und Formel" width="2880" height="1800"></picture></div></div>
@@ -133,7 +133,7 @@ def index():
 <section style="padding-top:20px"><div class="wrap">
 <div class="center" style="margin-bottom:48px"><span class="eyebrow rv">Warum Notizbuch</span><h2 class="rv" style="--d:.07s">Vertraut im Aufbau.<br>Neu in der Ruhe.</h2></div>
 <div class="grid g3">{"".join(f'<div {rv(i)}>{c}</div>' for i,c in enumerate([
-  card("eye","Vertraut","Notizbücher › Abschnitte › Seiten, Notizfelder frei auf der Seite. Wer OneNote kennt, findet sich sofort zurecht."),
+  card("eye","Vertraut","Notizbücher › Abschnitte › Seiten, Notizfelder frei auf der Seite. Der Aufbau ist schnell verstanden."),
   card("lock","Privat","Keine Anmeldung, kein Server, keine Datenübertragung. Notizbuch löscht oder überschreibt nie Dateien, die es nicht kennt."),
   card("cmd","Wie eine Mac-App","Native Menüleiste, Kontextmenüs und Kurzbefehle. Helles und dunkles Aussehen, sanfte Übergänge, voll per Tastatur bedienbar.")]))}</div>
 </div></section>
@@ -157,7 +157,7 @@ def index():
 <div class="card rv" style="--d:.1s"><span class="eyebrow">Erweitern</span><h3 style="font-size:28px">Eigene Befehle als Plugin</h3><p>Ein Ordner, eine <code>plugin.json</code> und ein Skript. Schon steht dein Befehl im Menü „Plugins“.</p><a href="plugins.html">Plugins ansehen →</a></div>
 </div></div></section>
 {cta()}'''
-    write("index.html","Notizbuch – Notizen für den Mac, privat und ohne Cloud","Notizbuch ist eine native Mac-App im Aufbau von OneNote: schreiben, rechnen, zeichnen, Formeln setzen. Ohne Konto, ohne Cloud, quelloffen.",body)
+    write("index.html","Notizbuch – Notizen für den Mac, privat und ohne Cloud","Notizbuch ist eine native Mac-App mit Notizbüchern, Abschnitten und Seiten: schreiben, rechnen, zeichnen, Formeln setzen. Ohne Konto, ohne Cloud, quelloffen.",body)
 
 # ---------------------------------------------------------------- Funktionen
 def funktionen():
@@ -170,7 +170,7 @@ def funktionen():
       ["Links zwischen Seiten und Abschnitten mit <code>[[…]]</code>","Rückverweise: wer verlinkt oder erwähnt diese Seite?","Verknüpfungsgraph über alle Seiten","Seiten ineinander einbetten","Mindmap aus einer Gliederung","Ablaufdiagramme aus Text","<code>notizbuch://</code>-Links von außen"]),
      ("sigma","Formeln und Rechnen","Der Kern der App",
       ["Formeleditor mit UnicodeMath-Eingabe, ganz ohne LaTeX","Formeln nummerieren und darauf verweisen","Lieblingsformeln und eigene Kürzel","LaTeX einsetzen mit <code>\\(..\\)</code>, <code>\\[..\\]</code> und <code>$$</code>","Funktionsgraphen mit besonderen Punkten","Kopfrechnen, Variablen und Einheiten im Text","Gleichungen lösen"]),
-     ("table","Tabellen","Mit Excel-artigen Formeln",
+     ("table","Tabellen","Mit Tabellenformeln",
       ["Zellen mit <code>=</code> rechnen, z. B. <code>=SUMME(A1:A3)</code>","Über 50 Funktionen, auch mit englischen Namen","Zellen verbinden und teilen","Zeilen und Spalten per Ziehen umsortieren","Farben nach Wert, formatierter Text in Zellen","Summe der Markierung in der Statusleiste","Diagramme aus Tabellen"]),
      ("brush","Zeichnen","Für Hand und Stift",
       ["Stift, Bleistift, Marker, Radierer, Teilradierer","<b>Formenerkennung</b>: Gezeichnetes wird begradigt","Lasso: färben, vergrößern, drehen, duplizieren","Lineal und Geodreieck mit Winkelmesser","„Meine Stifte“ für Favoriten","Handschrift in Text umwandeln und durchsuchbar machen"]),
@@ -199,7 +199,7 @@ def funktionen():
 
 # ---------------------------------------------------------------- Formeln
 def formeln():
-    body = pagehead("Der Formeleditor","Formeln tippen wie in OneNote.","Kein LaTeX nötig. Du schreibst, was du meinst, Notizbuch setzt es sauber.") + f'''
+    body = pagehead("Der Formeleditor","Formeln einfach tippen.","Kein LaTeX nötig. Du schreibst, was du meinst, Notizbuch setzt es sauber.") + f'''
 <section style="padding-top:20px"><div class="wrap"><div class="demo">
 <div><h2 class="rv">Los geht’s mit <kbd>⌥=</kbd></h2>
 <p class="lead rv" style="--d:.07s">Drücke <kbd>⌥=</kbd> oder <kbd>⌥⌘M</kbd> und tippe los. Mit <code>^</code> stellst du hoch, mit <code>_</code> tief. Zeichen und Vorlagen liegen im Menüband.</p>
@@ -223,7 +223,7 @@ def formeln():
 </div></div></section>
 
 <section><div class="wrap narrow"><h2 class="rv">Tabellen mit Formeln</h2>
-<p class="rv">Zellen, die mit <code>=</code> beginnen, rechnen wie in Excel. Zellen heißen A1, B2, Bereiche <code>A1:B3</code>, Argumente trennt <code>;</code>, das Dezimalzeichen ist das Komma.</p>
+<p class="rv">Zellen, die mit <code>=</code> beginnen, rechnen wie in einer Tabellenkalkulation. Zellen heißen A1, B2, Bereiche <code>A1:B3</code>, Argumente trennt <code>;</code>, das Dezimalzeichen ist das Komma.</p>
 <table class="rv"><tr><th>Gruppe</th><th>Funktionen</th></tr>
 <tr><td>Summen und Zählen</td><td>SUMME, PRODUKT, MITTELWERT, MIN, MAX, MEDIAN, ANZAHL, ANZAHL2, STABW, VARIANZ, KGRÖSSTE, KKLEINSTE</td></tr>
 <tr><td>Bedingt</td><td>SUMMEWENN, ZÄHLENWENN, MITTELWERTWENN</td></tr>
@@ -231,9 +231,9 @@ def formeln():
 <tr><td>Logik</td><td>WENN, UND, ODER, NICHT, WENNFEHLER, ISTZAHL, ISTTEXT, ISTLEER, ISTFEHLER, WAHR, FALSCH</td></tr>
 <tr><td>Text</td><td>LÄNGE, GROSS, KLEIN, GLÄTTEN, LINKS, RECHTS, TEIL, VERKETTEN (oder <code>&amp;</code>)</td></tr>
 <tr><td>Suchen</td><td>SVERWEIS, INDEX, ZEILEN, SPALTEN</td></tr></table>
-<p class="muted rv">Operatoren: <code>+ - * / ^ &amp; = &lt;&gt; &lt; &gt; &lt;= &gt;=</code> und <code>%</code>. Englische Namen (SUM, IF, ROUND …) gelten auch. Fehler zeigen sich wie in Excel: <code>#DIV/0!</code>, <code>#WERT!</code>, <code>#NAME?</code>, <code>#BEZUG!</code>, <code>#ZAHL!</code>, <code>#NV</code>.</p></div></section>
+<p class="muted rv">Operatoren: <code>+ - * / ^ &amp; = &lt;&gt; &lt; &gt; &lt;= &gt;=</code> und <code>%</code>. Englische Namen (SUM, IF, ROUND …) gelten auch. Fehler zeigen sich so: <code>#DIV/0!</code>, <code>#WERT!</code>, <code>#NAME?</code>, <code>#BEZUG!</code>, <code>#ZAHL!</code>, <code>#NV</code>.</p></div></section>
 {cta()}'''
-    write("formeln.html","Formeleditor und Rechnen – Notizbuch","Formeln tippen wie in OneNote, Kopfrechnen im Text, Einheiten, Gleichungen, Funktionsgraphen und Tabellenformeln in Notizbuch.",body)
+    write("formeln.html","Formeleditor und Rechnen – Notizbuch","Formeln einfach tippen, Kopfrechnen im Text, Einheiten, Gleichungen, Funktionsgraphen und Tabellenformeln in Notizbuch.",body)
 
 # ---------------------------------------------------------------- Privatsphäre
 def sicherheit():
@@ -505,7 +505,7 @@ def changelog():
 <h3>Neu</h3><ul>
 <li>Kennwort für die ganze Bibliothek; geschützte Abschnitte schließen Bilder und Anhänge ein</li>
 <li>Notizbuch als lokales Git-Repository führen, einzelne Abschnitte zum Zurückholen sichern</li>
-<li>Tabellen mit Excel-artigen Formeln, verbundenen Zellen, Farben nach Wert und Diagrammen</li>
+<li>Tabellen mit Tabellenformeln, verbundenen Zellen, Farben nach Wert und Diagrammen</li>
 <li>Rechnen im Text mit Variablen und Einheiten, Gleichungen lösen, besondere Punkte im Graphen</li>
 <li>Formeln nummerieren und darauf verweisen, Lieblingsformeln, LaTeX einsetzen</li>
 <li>Zeichnen: Lineal, Geodreieck, Lasso-Werkzeuge, Teilradierer, mehr Formen, eigene Stifte, Handschrift in Text</li>
@@ -578,7 +578,7 @@ def anleitungen():
 <tr><td><code>5 km in m= </code></td><td>rechnet Einheiten um</td></tr>
 <tr><td><code>2x+3=7 =&gt; </code></td><td>löst die Gleichung</td></tr></table>'''))
     S.append(("tabellen","Tabellen",'''
-<p>Zellen, die mit <code>=</code> beginnen, rechnen wie in Excel, zum Beispiel <code>=SUMME(A1:A3)</code>. Zellen heißen A1, B2, Bereiche <code>A1:B3</code>, Argumente trennt <code>;</code>, das Dezimalzeichen ist das Komma. Texte stehen in <code>"…"</code>.</p>
+<p>Zellen, die mit <code>=</code> beginnen, rechnen wie in einer Tabellenkalkulation, zum Beispiel <code>=SUMME(A1:A3)</code>. Zellen heißen A1, B2, Bereiche <code>A1:B3</code>, Argumente trennt <code>;</code>, das Dezimalzeichen ist das Komma. Texte stehen in <code>"…"</code>.</p>
 <p>Zellen lassen sich verbinden und teilen, Zeilen und Spalten per Ziehen umsortieren, nach Wert einfärben, und aus Tabellen entstehen Diagramme. Die Summe der Markierung steht in der Statusleiste. Alle Funktionen listet die Seite <a href="formeln.html">Formeleditor und Rechnen</a>.</p>'''))
     S.append(("zeichnen","Zeichnen",'''
 <p>Im Reiter <b>Zeichnen</b> wählst du Stift, Bleistift, Marker, Radierer oder eine Form.</p>

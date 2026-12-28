@@ -65,7 +65,7 @@ Bilder und Screenshots fügst du mit ⌘V ein, Dateien als Anhang über das Men�
 - **Gleichungen:** `2x+3=7 =>` löst sie.
 
 ## Tabellen
-Zellen, die mit `=` beginnen, rechnen wie in Excel, zum Beispiel `=SUMME(A1:A3)`. Alle Funktionen stehen in [TABELLENFORMELN.md](TABELLENFORMELN.md).
+Zellen, die mit `=` beginnen, rechnen wie in einer Tabellenkalkulation, zum Beispiel `=SUMME(A1:A3)`. Alle Funktionen stehen in [TABELLENFORMELN.md](TABELLENFORMELN.md).
 
 ## Zeichnen
 Im Reiter **Zeichnen** wählst du Stift, Bleistift, Marker, Radierer oder eine Form. Mit dem **Lasso** umkreist du Striche und kannst sie färben, vergrößern, drehen oder duplizieren. Stifte, die du oft brauchst, merkst du dir unter „Meine Stifte“.
