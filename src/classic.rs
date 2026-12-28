@@ -223,14 +223,9 @@ pub fn chrome(app: &mut App, ctx: &egui::Context) {
             ui.multiply_opacity(0.2 + 0.8 * mac::ease_out(t));
             let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), RIBBON_H), Sense::hover());
             ui.painter().rect_filled(rect, 14.0, p.ribbon);
-            let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(vec2(6.0, 0.0))).layout(egui::Layout::top_down(egui::Align::Min)));
+            let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)));
             inner.set_clip_rect(rect);
-            egui::ScrollArea::horizontal().id_salt("c_ribbon_scroll").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(&mut inner, |ui| {
-                ui.set_height(RIBBON_H);
-                ui.horizontal_centered(|ui| {
-                    crate::ribbon::content(app, ui);
-                });
-            });
+            crate::classic_ribbon::content(app, &mut inner, rect);
         });
     if !show && !app.full_page {
         // eingeklappt: nur ein dünner Abstand

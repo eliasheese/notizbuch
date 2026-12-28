@@ -4,6 +4,8 @@ mod app;
 mod sysfonts;
 mod skin;
 mod classic;
+mod classic_icons;
+mod classic_ribbon;
 mod skinui;
 mod skindemo;
 mod lang;

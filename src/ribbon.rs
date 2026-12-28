@@ -489,7 +489,7 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
     });
 }
 
-fn current_state(app: &App, ctx: &egui::Context) -> (CharFmt, Option<Paragraph>) {
+pub(crate) fn current_state(app: &App, ctx: &egui::Context) -> (CharFmt, Option<Paragraph>) {
     let Some((cid, pi)) = app.target_para() else { return (CharFmt::default(), None) };
     let Some(page) = app.cur_page() else { return (CharFmt::default(), None) };
     let Some(Body::Text { paras }) = page.items.iter().find(|c| c.id == cid).map(|c| &c.body) else {
