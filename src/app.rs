@@ -339,6 +339,7 @@ pub struct App {
     pub tag_cache: ScanCache<Vec<TagHit>>,
     pub task_cache: ScanCache<Vec<(TagHit, Option<chrono::NaiveDate>)>>,
     pub links_cache: ScanCache<(Vec<String>, std::collections::HashMap<String, u64>, Vec<(u64, String)>, Vec<(u64, String, usize)>)>,
+    pub stub_cache: ScanCache<Section>,
     pub hashtag_cache: ScanCache<Vec<(String, usize)>>,
     pub backlink_cache: Option<(u64, u64, usize, f64, Vec<(u64, String)>, Vec<(u64, String)>)>,
     /// The whole library is locked: only the password screen is shown.
@@ -691,6 +692,7 @@ impl App {
             tag_cache: Default::default(),
             task_cache: Default::default(),
             hashtag_cache: Default::default(),
+            stub_cache: Default::default(),
             links_cache: Default::default(),
             backlink_cache: None,
             lib_gate: false,

@@ -717,10 +717,16 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
     let id = if left { "pages" } else { "pages_r" };
     mac::side_panel(ctx, left, id, open, 240.0, (180.0, 400.0), frame, true, |ui| {
         let p = mac::pal();
-        let Some(sec) = app.cur_section().map(|s| s.stub()) else {
+        // Die Kurzfassung des Abschnitts wird nur bei Änderungen neu gebaut, nicht in jedem Bild.
+        let Some(sid) = app.cur_section().map(|s| s.id) else {
             ui.label(RichText::new("Kein Abschnitt").color(p.secondary));
             return;
         };
+        let (key, now) = (app.scan_key(&format!("stub{sid}{}", app.lib.settings.page_sort as u8), Scope::All), ui.input(|i| i.time));
+        let mut cache = std::mem::take(&mut app.stub_cache);
+        let sec = cache.get(key, now, app.scan_quiet(), || app.cur_section().map(|s| s.stub()).unwrap_or_else(|| Section { id: sid, name: String::new(), color: 0, pages: vec![], sealed: vec![] }));
+        app.stub_cache = cache;
+        let sec: &Section = &sec;
         if app.is_locked(sec.id) {
             ui.add_space(40.0);
             ui.vertical_centered(|ui| {
