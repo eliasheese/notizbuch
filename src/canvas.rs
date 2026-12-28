@@ -495,7 +495,7 @@ fn draw_title(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mut
     }
     ui.allocate_new_ui(UiBuilder::new().max_rect(r), |ui| {
         let out = TextEdit::singleline(&mut page.title)
-            .interactive(app.tool == Tool::Type)
+            .interactive(crate::app::text_selection_allowed(app.tool))
             .id(id)
             .frame(false)
             .font(font)
@@ -1609,7 +1609,7 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
             }
             let out = TextEdit::multiline(&mut para.text)
                 .id(id)
-                .interactive(app.tool == Tool::Type)
+                .interactive(crate::app::text_selection_allowed(app.tool))
                 .frame(false)
                 .margin(Margin::ZERO)
                 .desired_width(w)
@@ -2073,6 +2073,12 @@ fn draw_connectors(app: &App, painter: &egui::Painter, origin: egui::Pos2, z: f3
 /// The paragraphs in between are highlighted as a whole; copy, cut, delete, typing and formatting work on all of them.
 fn select_across(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, rects: &[(usize, Rect)], busy: &mut bool) {
     let ctx = ui.ctx().clone();
+    // Beim Zeichnen, Radieren, Lasso usw. wird kein Text markiert.
+    if !crate::app::text_selection_allowed(app.tool) {
+        app.para_sel = None;
+        app.press_para = None;
+        return;
+    }
     let (pos, down, pressed, shift) = ctx.input(|i| (i.pointer.interact_pos(), i.pointer.primary_down(), i.pointer.primary_pressed(), i.modifiers.shift));
     let at = |p: egui::Pos2| rects.iter().find(|(_, r)| p.y >= r.top() && p.y <= r.bottom() && p.x >= r.left() - 30.0 && p.x <= r.right() + 30.0).map(|(i, _)| *i);
     let n = paras.len();
@@ -2463,7 +2469,7 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                         ui.set_width(w);
                         TextEdit::multiline(cell)
                             .id(id)
-                            .interactive(app.tool == Tool::Type)
+                            .interactive(crate::app::text_selection_allowed(app.tool))
                             .frame(false)
                             .font(font.clone())
                             .desired_width(w - 10.0 * z)

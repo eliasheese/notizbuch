@@ -572,6 +572,12 @@ fn script_events(step: &str) -> Vec<egui::Event> {
     }
 }
 
+/// Text can only be selected, clicked into or edited in the mode „Eingabe“; every drawing mode
+/// (pen, pencil, marker, lasso, eraser, ruler, shapes, space, laser) leaves the text alone.
+pub fn text_selection_allowed(tool: Tool) -> bool {
+    tool == Tool::Type
+}
+
 impl App {
     /// Die App mit geladener Bibliothek, noch ohne Fenster; auch für die Ablauftests.
     pub(crate) fn blank(lib: Library, data_dir: PathBuf, store: crate::store::Store, read_only: bool, screenshot: Option<PathBuf>) -> Self {
@@ -3392,5 +3398,19 @@ mod date_form_tests {
         assert_eq!(super::date_form(7, t), "Freitag");
         assert!(super::date_form(3, t).starts_with("Samstag, 19. Dezember"));
         assert!(super::date_form(5, t).starts_with("Montag, 21. Dezember"));
+    }
+}
+
+#[cfg(test)]
+mod tool_tests {
+    use super::*;
+    use crate::model::InkKind;
+
+    #[test]
+    fn text_is_selectable_only_in_type_mode() {
+        assert!(text_selection_allowed(Tool::Type));
+        for t in [Tool::Ink(InkKind::Pen), Tool::Ink(InkKind::Pencil), Tool::Ink(InkKind::Highlighter), Tool::Eraser, Tool::Lasso, Tool::Space, Tool::Laser] {
+            assert!(!text_selection_allowed(t));
+        }
     }
 }
