@@ -753,6 +753,14 @@ impl Lines {
     }
 }
 
+/// A system font chosen by the user: family name and the files of regular, bold, italic, bold italic.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct ExtraFont {
+    pub name: String,
+    #[serde(default)]
+    pub files: [Option<String>; 4],
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Page {
     pub id: u64,
@@ -1171,6 +1179,9 @@ pub struct Settings {
     /// Font of text without one of its own; `None` is the standard font.
     #[serde(default)]
     pub default_font: Option<u8>,
+    /// System fonts that were picked; font number 7 + k in a format means entry k.
+    #[serde(default)]
+    pub extra_fonts: Vec<ExtraFont>,
     #[serde(default = "eleven")]
     pub default_size: f32,
     #[serde(default = "one")]
@@ -1322,6 +1333,7 @@ impl Default for Settings {
             follow_system: true,
             smooth_caret: true,
             default_font: None,
+            extra_fonts: vec![],
             default_size: 11.0,
             default_zoom: 1.0,
             line_spacing: 1.0,

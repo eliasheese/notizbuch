@@ -20,3 +20,5 @@
 - [ ] **Pfeiltasten in Tabellen**: ←/→ am Anfang/Ende des Zelltextes wechseln die Zelle (am Zeilenende in die nächste Zeile); ↑/↓ in der ersten/letzten Textzeile der Zelle wechseln die Zeile. Mit ⇧ wird weiter markiert, Tab/⇧Tab unverändert.
 
 - [ ] **Tabellen-Raster**: Einfügen → Tabelle ▾: lückenloses, eckiges 8×8-Raster mit dünnen Linien; beim Überfahren färbt sich der Bereich von links oben bis zur Zelle, die Überschrift zeigt live „Zeilen × Spalten: 2×3“. Klick fügt ein. Hell/Dunkel prüfen.
+
+- [ ] **Systemschriften**: Ribbon Start und Einstellungen → Standardschrift: unter den eingebauten Schriften „Alle Schriften durchsuchen …“ listet alle installierten Familien (kurz „Lade Schriften …“ nach dem Start). Eine wählen: Text wechselt (Fett/Kursiv nutzen die passenden Schnitte), nach Neustart bleibt die Wahl; Export als HTML nennt den Schriftnamen. Wählbare Schrift danach deinstalliert: Text fällt auf Inter zurück, kein Absturz.

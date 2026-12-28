@@ -166,11 +166,12 @@ fn contents(app: &mut App, ui: &mut Ui) {
             });
         }
         1 => {
-            let name = |i: Option<u8>| i.and_then(|i| style::FONTS.get(i as usize)).map(|f| f.0).unwrap_or("Standard");
+            let shown = s.default_font.and_then(style::font_name).unwrap_or_else(|| crate::lang::tr("Standard"));
             row(ui, "Standardschrift", |ui| {
-                egui::ComboBox::from_id_salt("prefs_font").icon(mac::combo_icon).width(190.0).selected_text(name(s.default_font)).show_ui(ui, |ui| {
-                    for i in std::iter::once(None).chain((0..style::FONTS.len() as u8).map(Some)) {
-                        ui.selectable_value(&mut s.default_font, i, name(i));
+                egui::ComboBox::from_id_salt("prefs_font").icon(mac::combo_icon).width(190.0).selected_text(shown).show_ui(ui, |ui| {
+                    if let Some(c) = crate::sysfonts::picker(ui, &app.sys_fonts, &mut app.font_search, &mut s.extra_fonts, s.default_font, false) {
+                        s.default_font = c;
+                        ui.close_menu();
                     }
                 });
             });

@@ -257,16 +257,11 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
     group(ui, "Schriftart", |ui| {
         let size = cur_fmt.size.unwrap_or_else(|| cur_para.as_ref().map(|p| p.style.props().size_pt).unwrap_or(11.0));
         popup_combo(ui, |ui| {
-            let name = |i: Option<u8>| i.and_then(|i| style::FONTS.get(i as usize)).map(|f| f.0).unwrap_or("Standard");
-            egui::ComboBox::from_id_salt("fontname").icon(crate::mac::combo_icon).width(128.0).selected_text(name(cur_fmt.font)).show_ui(ui, |ui| {
-                for i in std::iter::once(None).chain((0..style::FONTS.len() as u8).map(Some)) {
-                    let mut t = RichText::new(name(i));
-                    if let Some(i) = i {
-                        t = t.family(style::font_family(i, false, false).0);
-                    }
-                    if ui.selectable_label(cur_fmt.font == i, t).clicked() {
-                        app.apply_char(&ctx, CharOp::Font(i));
-                    }
+            let shown = cur_fmt.font.and_then(style::font_name).unwrap_or_else(|| crate::lang::tr("Standard"));
+            egui::ComboBox::from_id_salt("fontname").icon(crate::mac::combo_icon).width(128.0).selected_text(shown).show_ui(ui, |ui| {
+                if let Some(c) = crate::sysfonts::picker(ui, &app.sys_fonts, &mut app.font_search, &mut app.lib.settings.extra_fonts, cur_fmt.font, true) {
+                    app.apply_char(&ctx, CharOp::Font(c));
+                    ui.close_menu();
                 }
             });
         });

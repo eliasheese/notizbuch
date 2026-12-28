@@ -389,7 +389,7 @@ pub const FONTS: [(&str, &str, &str); 7] = [
 
 /// Family of a chosen font; the flag asks for slanting if there is no italic cut.
 pub fn font_family(i: u8, bold: bool, italic: bool) -> (FontFamily, bool) {
-    if i as usize >= FONTS.len() {
+    if i as usize >= font_count() {
         return family_for(Fam::Body, bold, italic);
     }
     let cut = match (bold, italic) {
@@ -398,7 +398,71 @@ pub fn font_family(i: u8, bold: bool, italic: bool) -> (FontFamily, bool) {
         (false, true) => "i",
         (true, true) => "bi",
     };
-    (FontFamily::Name(format!("user{i}{cut}").into()), italic && FONTS[i as usize].0 == "Comic Sans MS")
+    let synth = match FONTS.get(i as usize) {
+        Some(f) => italic && f.0 == "Comic Sans MS",
+        None => italic && EXTRA.lock().ok().and_then(|e| e.get(i as usize - FONTS.len()).map(|f| f.files[2].is_none() && f.files[3].is_none())).unwrap_or(false),
+    };
+    (FontFamily::Name(format!("user{i}{cut}").into()), synth)
+}
+
+use crate::model::ExtraFont;
+use std::sync::Mutex;
+
+/// Chosen system fonts (index `FONTS.len() + k` in a character format is entry k) and the font set without them.
+static EXTRA: Mutex<Vec<ExtraFont>> = Mutex::new(Vec::new());
+static BASE: Mutex<Option<FontDefinitions>> = Mutex::new(None);
+
+/// How many chosen system fonts egui already knows (it takes new font sets one frame late; asking for a
+/// family it does not have would panic).
+static LIVE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static PENDING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static SET_PASS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
+
+pub fn font_count() -> usize {
+    FONTS.len() + LIVE.load(Ordering::Relaxed)
+}
+
+/// At the start of every frame: fonts set in an earlier frame are in use now.
+pub fn tick_fonts(ctx: &egui::Context) {
+    if ctx.cumulative_pass_nr() > SET_PASS.load(Ordering::Relaxed) {
+        LIVE.store(PENDING.load(Ordering::Relaxed), Ordering::Relaxed);
+    }
+}
+
+/// Name of the font with this index (built in or a chosen system font).
+pub fn font_name(i: u8) -> Option<String> {
+    match FONTS.get(i as usize) {
+        Some(f) => Some(f.0.to_string()),
+        None => EXTRA.lock().ok()?.get(i as usize - FONTS.len()).map(|f| f.name.clone()),
+    }
+}
+
+pub fn extra_matches(list: &[ExtraFont]) -> bool {
+    EXTRA.lock().map_or(true, |e| e.as_slice() == list)
+}
+
+/// Takes the chosen system fonts into the font set (the files are read here, once).
+pub fn set_extra_fonts(ctx: &egui::Context, list: &[ExtraFont]) {
+    if let Ok(mut e) = EXTRA.lock() {
+        *e = list.to_vec();
+    }
+    let base = BASE.lock().ok().and_then(|b| b.clone());
+    if let Some(mut fonts) = base {
+        add_user_fonts(&mut fonts);
+        PENDING.store(list.len().min(255 - FONTS.len()), Ordering::Relaxed);
+        SET_PASS.store(ctx.cumulative_pass_nr(), Ordering::Relaxed);
+        ctx.set_fonts(fonts);
+    }
+}
+
+fn finish_fonts(ctx: &egui::Context, mut fonts: FontDefinitions) {
+    if let Ok(mut b) = BASE.lock() {
+        *b = Some(fonts.clone());
+    }
+    add_user_fonts(&mut fonts);
+    // A new context (the page renderer) has the chosen fonts from its first frame.
+    LIVE.store(EXTRA.lock().map_or(0, |e| e.len().min(255 - FONTS.len())), Ordering::Relaxed);
+    ctx.set_fonts(fonts);
 }
 
 /// Inter (SIL OFL 1.1, siehe LIZENZEN.txt): die Standardschrift für Notiztext auf allen Systemen.
@@ -427,6 +491,23 @@ fn add_user_fonts(fonts: &mut FontDefinitions) {
                 chain.push(key.clone());
             } else if fonts.font_data.contains_key(&format!("user{i}")) {
                 chain.push(format!("user{i}"));
+            }
+            chain.extend(body.iter().cloned());
+            fonts.families.insert(FontFamily::Name(key.into()), chain);
+        }
+    }
+    let extra = EXTRA.lock().map(|e| e.clone()).unwrap_or_default();
+    for (k, f) in extra.iter().enumerate().take(255 - FONTS.len()) {
+        let i = FONTS.len() + k;
+        let data: Vec<Option<Vec<u8>>> = f.files.iter().map(|p| p.as_ref().and_then(|p| std::fs::metadata(p).ok().filter(|m| m.len() < 60 << 20).and_then(|_| std::fs::read(p).ok()))).collect();
+        for (n, cut) in ["", "b", "i", "bi"].iter().enumerate() {
+            let key = format!("user{i}{cut}");
+            let mut chain = vec![];
+            // A missing cut borrows the regular one (or the bold one for bold italic).
+            let pick = data[n].as_ref().map(|d| (n, d)).or_else(|| (n == 3).then(|| data[1].as_ref().map(|d| (1, d))).flatten()).or_else(|| data[0].as_ref().map(|d| (0, d)));
+            if let Some((_, d)) = pick {
+                fonts.font_data.insert(key.clone(), FontData::from_owned(d.clone()));
+                chain.push(key.clone());
             }
             chain.extend(body.iter().cloned());
             fonts.families.insert(FontFamily::Name(key.into()), chain);
@@ -536,8 +617,7 @@ pub fn setup_fonts(ctx: &egui::Context) {
     let ui_bold = fonts.families.get(&FontFamily::Name("body_b".into())).cloned().unwrap_or_default();
     fonts.families.insert(FontFamily::Name("ui_semibold".into()), ui_bold);
     add_math_fonts(&mut fonts);
-    add_user_fonts(&mut fonts);
-    ctx.set_fonts(fonts);
+    finish_fonts(ctx, fonts);
 }
 
 /// macOS: SF Pro for the interface (Apple's system font), Helvetica Neue for note text (it has real
@@ -600,8 +680,7 @@ fn setup_fonts_mac(ctx: &egui::Context) -> bool {
     REAL_ITALIC.store(true, Ordering::Relaxed);
     add_inter(&mut fonts);
     add_math_fonts(&mut fonts);
-    add_user_fonts(&mut fonts);
-    ctx.set_fonts(fonts);
+    finish_fonts(ctx, fonts);
     true
 }
 

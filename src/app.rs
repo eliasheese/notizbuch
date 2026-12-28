@@ -144,6 +144,9 @@ pub struct App {
     pub prev_focus: Option<(u64, usize)>,
     pub last_focus: Option<(u64, usize)>,
     pub want_focus: Option<FocusReq>,
+    /// Installed fonts, scanned in the background once the app is up.
+    pub sys_fonts: std::sync::Arc<std::sync::Mutex<Option<Vec<crate::sysfonts::SysFont>>>>,
+    pub font_search: String,
     /// Obere Leiste (Menü, Ribbon): Klicks dort lassen Caret und Auswahl der Seite stehen.
     pub keep_focus_click: bool,
     pub focused_cell: Option<(u64, usize, usize)>,
@@ -595,6 +598,8 @@ impl App {
             prev_focus: None,
             last_focus: None,
             want_focus: None,
+            sys_fonts: Default::default(),
+            font_search: String::new(),
             keep_focus_click: false,
             focused_cell: None,
             last_cell: None,
@@ -889,6 +894,9 @@ impl App {
         if let Some(msg) = notice {
             app.status = msg;
         }
+        if window_page.is_none() {
+            app.scan_system_fonts();
+        }
         app.apply_visuals(&cc.egui_ctx);
         app
     }
@@ -953,6 +961,25 @@ impl App {
 
     pub fn cur_section(&self) -> Option<&Section> {
         self.lib.notebooks.get(self.nb)?.sections.get(self.sec)
+    }
+
+    /// Starts the scan of the installed fonts (once; never while testing or taking pictures).
+    pub fn scan_system_fonts(&self) {
+        let slot = self.sys_fonts.clone();
+        if slot.lock().map_or(true, |s| s.is_some()) {
+            return;
+        }
+        std::thread::spawn(move || {
+            let list = crate::sysfonts::scan();
+            if let Ok(mut s) = slot.lock() {
+                *s = Some(list);
+            }
+        });
+    }
+
+    /// Number of the font for a system font; it is added to the chosen ones on first use.
+    pub fn system_font_index(&mut self, f: &crate::sysfonts::SysFont) -> Option<u8> {
+        crate::sysfonts::index_for(&mut self.lib.settings.extra_fonts, f)
     }
 
     pub fn reset_focus(&mut self) {
@@ -2729,6 +2756,10 @@ impl App {
             self.last_cell = self.focused_cell;
         }
         // Only notes and cells can hold formulas, not titles or the search field.
+        crate::style::tick_fonts(ctx);
+        if !crate::style::extra_matches(&self.lib.settings.extra_fonts) {
+            crate::style::set_extra_fonts(ctx, &self.lib.settings.extra_fonts);
+        }
         crate::style::set_default_font(self.lib.settings.default_font, self.lib.settings.default_size);
         crate::mathtex::set_custom(&self.lib.settings.formula_keys);
         if crate::lang::english() != self.lib.settings.english {

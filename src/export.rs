@@ -148,7 +148,7 @@ pub fn container_html(page: &Page, c: &Container) -> String {
                             css.push_str(&format!("font-size:{sz}pt;"));
                         }
                         let mut t = ml(&t);
-                        if let Some((name, ..)) = f.font.and_then(|i| crate::style::FONTS.get(i as usize)) {
+                        if let Some(name) = f.font.and_then(crate::style::font_name) {
                             css.push_str(&format!("font-family:'{name}';"));
                         }
                         if f.bold {
