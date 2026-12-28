@@ -331,6 +331,8 @@ pub struct App {
     /// Character under the pointer where the press began (for selecting across paragraphs).
     pub press_char: usize,
     /// Pages that link to the shown page, kept for a moment: (page, last change, number of pages, time, links, mentions).
+    /// Stand der Seite am Ende des letzten Bildes: so muss nicht jedes Bild die ganze Seite kopieren.
+    pub page_base: Option<Page>,
     pub backlink_cache: Option<(u64, u64, usize, f64, Vec<(u64, String)>, Vec<(u64, String)>)>,
     /// The whole library is locked: only the password screen is shown.
     pub lib_gate: bool,
@@ -676,6 +678,7 @@ impl App {
             select_all_page: false,
             press_para: None,
             press_char: 0,
+            page_base: None,
             backlink_cache: None,
             lib_gate: false,
             lib_pw: None,
@@ -2872,7 +2875,19 @@ impl App {
         }
 
         crate::style::set_custom_tags(&self.lib.settings.custom_tags);
-        let before = self.cur_page().cloned();
+        // Nur bei einer Änderung wird die Seite kopiert, nicht in jedem Bild.
+        let before = match self.cur_page() {
+            Some(cur) => {
+                if self.page_base.as_ref() != Some(cur) {
+                    self.page_base = Some(cur.clone());
+                }
+                self.page_base.take()
+            }
+            None => {
+                self.page_base = None;
+                None
+            }
+        };
 
         // Window background behind the floating sidebar and inspector.
         let p = crate::mac::pal();
@@ -2971,7 +2986,10 @@ impl App {
         }
 
         // Undo history: one step per editing burst (pause of 1 s).
-        if let (Some(b), Some(cur)) = (before, self.cur_page()) {
+        let unchanged = matches!((&before, self.cur_page()), (Some(b), Some(cur)) if b == cur);
+        if unchanged {
+            self.page_base = before;
+        } else if let (Some(b), Some(cur)) = (before, self.cur_page()) {
             if b.id == cur.id && *cur != b {
                 self.keep_version(&b, false);
                 if now - self.last_change > 1.0 {
