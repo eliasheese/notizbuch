@@ -53,9 +53,10 @@ export class Renderer {
      * @param {number} w
      * @param {number} h
      * @param {number} dpr
+     * @param {number} scale
      */
-    paint(w, h, dpr) {
-        wasm.renderer_paint(this.__wbg_ptr, w, h, dpr);
+    paint(w, h, dpr, scale) {
+        wasm.renderer_paint(this.__wbg_ptr, w, h, dpr, scale);
     }
 }
 if (Symbol.dispose) Renderer.prototype[Symbol.dispose] = Renderer.prototype.free;

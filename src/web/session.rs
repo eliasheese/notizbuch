@@ -69,6 +69,9 @@ pub fn session_note(s: &str) {
     });
 }
 
+/// Breite in Punkten, unter der die Oberfläche verkleinert wird (gleicher Wert in `webclient/dist/main.js`).
+pub const MIN_WIDTH: f32 = 900.0;
+
 pub struct Session {
     pub id: u64,
     pub out: SyncSender<Out>,
@@ -168,6 +171,11 @@ impl Session {
         self.need_frame || !self.events.is_empty() || !self.carry.is_empty() || self.due.lock().unwrap().is_some_and(|d| d <= now)
     }
 
+    /// Kleiner als 900 pt breite Fenster werden verkleinert dargestellt (die Oberfläche ist für mehr gebaut).
+    fn scale(&self) -> f32 {
+        (self.size.x / MIN_WIDTH).min(1.0)
+    }
+
     fn set_mods(&mut self, m: u8) {
         self.mods = Modifiers {
             alt: m & proto::ALT != 0,
@@ -179,7 +187,8 @@ impl Session {
     }
 
     pub fn handle(&mut self, m: ClientMsg) {
-        let pos = |x: f32, y: f32| egui::pos2(x, y);
+        let f = self.scale();
+        let pos = move |x: f32, y: f32| egui::pos2(x / f, y / f);
         match m {
             ClientMsg::Size { w, h, dpr, mac, .. } => {
                 self.size = egui::vec2(w.clamp(200.0, 8000.0), h.clamp(200.0, 8000.0));
@@ -216,7 +225,7 @@ impl Session {
             }
             ClientMsg::Wheel { dx, dy, m } => {
                 self.set_mods(m);
-                self.events.push(Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(-dx, -dy), modifiers: self.mods });
+                self.events.push(Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(-dx, -dy) / f, modifiers: self.mods });
             }
             ClientMsg::Key { k, down, rep, m } => {
                 self.set_mods(m);
@@ -272,7 +281,8 @@ impl Session {
         *self.due.lock().unwrap() = None;
         self.need_frame = false;
         let mut raw = egui::RawInput::default();
-        let rect = Rect::from_min_size(Pos2::ZERO, self.size);
+        let (f, dpr) = (self.scale(), self.dpr);
+        let rect = Rect::from_min_size(Pos2::ZERO, self.size / f);
         raw.screen_rect = Some(rect);
         raw.time = Some(self.t0.elapsed().as_secs_f64());
         raw.modifiers = self.mods;
@@ -280,7 +290,7 @@ impl Session {
         raw.events = std::mem::take(&mut self.events);
         raw.viewports.insert(
             egui::ViewportId::ROOT,
-            egui::ViewportInfo { native_pixels_per_point: Some(self.dpr), focused: Some(true), inner_rect: Some(rect), outer_rect: Some(rect), ..Default::default() },
+            egui::ViewportInfo { native_pixels_per_point: Some(dpr * f), focused: Some(true), inner_rect: Some(rect), outer_rect: Some(rect), ..Default::default() },
         );
         eframe::App::raw_input_hook(&mut self.app, &self.ctx, &mut raw);
 

@@ -7,6 +7,7 @@ const ime = document.getElementById("ime");
 const overlay = document.getElementById("overlay");
 const toast = document.getElementById("toast");
 const MOD = (e) => (e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0);
+const MIN_W = 900; // Die App ist für mindestens 900 pt Breite gebaut; schmaler wird verkleinert gezeichnet (wie am Host).
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 let ws = null, renderer = null, sid = 0, dirty = false, retry = 0;
@@ -22,7 +23,7 @@ const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">
 
 function paintSoon() {
   if (dirty) return; dirty = true;
-  requestAnimationFrame(() => { dirty = false; const s = size(); renderer.paint(s.w, s.h, s.dpr); });
+  requestAnimationFrame(() => { dirty = false; const s = size(); renderer.paint(s.w, s.h, s.dpr, Math.min(1, s.w / MIN_W)); });
 }
 
 function connect() {
@@ -109,6 +110,8 @@ function onKey(e, down) {
   const printable = e.key.length === 1 && !e.ctrlKey && !e.metaKey;
   if (!printable || e.key === " ") e.preventDefault();
   send({ t: "key", k: e.key, down, rep: e.repeat, m: MOD(e) });
+  // Leertaste: erzeugt kein Eingabeereignis (wir unterdrücken die Standardaktion), also Text selbst schicken.
+  if (down && e.key === " " && !e.ctrlKey && !e.metaKey) send({ t: "text", s: " " });
 }
 ime.addEventListener("keydown", (e) => onKey(e, true));
 ime.addEventListener("keyup", (e) => onKey(e, false));

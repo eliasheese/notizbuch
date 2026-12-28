@@ -47,7 +47,7 @@ impl Renderer {
     }
 
     /// Malen. `w`/`h` in CSS-Pixeln, `dpr` Pixeldichte.
-    pub fn paint(&mut self, w: f32, h: f32, dpr: f32) {
+    pub fn paint(&mut self, w: f32, h: f32, dpr: f32, scale: f32) {
         let (pw, ph) = ((w * dpr).round().max(1.0) as u32, (h * dpr).round().max(1.0) as u32);
         if self.canvas.width() != pw || self.canvas.height() != ph {
             self.canvas.set_width(pw);
@@ -59,6 +59,6 @@ impl Renderer {
             self.gl.clear_color(0.97, 0.97, 0.97, 1.0);
             self.gl.clear(glow::COLOR_BUFFER_BIT);
         }
-        self.painter.paint_primitives([pw, ph], dpr, &self.prims);
+        self.painter.paint_primitives([pw, ph], dpr * scale, &self.prims);
     }
 }

@@ -81,8 +81,8 @@ in `prefs.rs`, `rfd::…` → `crate::fd::…` überall, Schutz der Zwischenabla
   fehlen noch. Mausrad, Trackpad und Stift am Computer funktionieren.
 - Zwischenablage: Einfügen von **Text** aus dem Browser geht (⌘V), Bilder aus der Zwischenablage des Browsers noch nicht.
   Kopieren schreibt in die Zwischenablage des Browsers (braucht `https` oder `localhost`, sonst Ersatzweg).
-- Sehr schmale Fenster (Handy hochkant): die App ist für ≥ 900 pt Breite gebaut; Seitenleiste per ⌃⌘S ausblenden.
-  Eine echte Handy-Anordnung gibt es nicht.
+- Schmale Fenster (< 900 pt, z. B. Handy): die App ist für ≥ 900 pt gebaut und wird dann **verkleinert** gezeichnet (wie am Host).
+  Eine echte Handy-Anordnung gibt es nicht; in sehr schmalen Fenstern überlappen sich Teile des Menübands.
 - Mikrofon-Aufnahme, Sprachausgabe, native Menüleiste und macOS-Systemdialoge sind in Browser-Sitzungen aus.
 - Kennwortgeschützte Abschnitte: Der Browser muss sie selbst entsperren (eigene Sitzung); Entsperren am Host gilt nicht für ihn.
 - Rückgängig ist je Sitzung getrennt und stellt den ganzen Seitenstand wieder her (überschreibt dabei Änderungen anderer).
@@ -101,6 +101,10 @@ in `prefs.rs`, `rfd::…` → `crate::fd::…` überall, Schutz der Zwischenabla
 5. **Einfügen → Bild** im Browser: es erscheint eine Aufforderung, eine Datei vom Gerät zu wählen; danach liegt das Bild auf der Seite
    (auch am Host). **Exportieren → PDF** im Browser: Download wird angeboten.
 6. Server ausschalten: Browser zeigt „Verbindung getrennt“.
+
+Ende-zu-Ende geprüft am 28.12.2026 (Linux-VM, Headless-Chromium mit Software-WebGL): Das ganze Fenster erscheint im Browser, Klicken und Tippen
+(auch Leerzeichen) ändert den Text in der Bibliothek des Hosts, Fenstergröße ändern passt die Ansicht an. Wiederholbar mit
+`NB_E2E_SECS=60 cargo test serve_for_browser -- --ignored --nocapture` (Server auf Port 8799) und einem Browser-Skript.
 
 Automatisch geprüft (`cargo test web`): Anmeldung, Sperre, Origin, Bild-Ende-zu-Ende über echten WebSocket, Bildformat,
 Ereigniszuordnung, Synchronisation Browser → Host → anderer Browser, Kopplung, Upload-Ersatz für Dateidialoge, Rückfragen.
