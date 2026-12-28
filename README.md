@@ -53,6 +53,15 @@ Notizbuch vorher beenden (⌘Q); deine Notizen bleiben unberührt. Mehr dazu in 
 
 Nur bauen, ohne zu installieren: `sh scripts/build-mac.sh` legt `Notizbuch.app` in den Ordner des Repos.
 
+### Release veröffentlichen (für Entwickler)
+Ein Befehl am Mac baut, testet und hängt die App an den GitHub-Release; die App findet sie beim Start als „Update X.Y.Z“:
+
+```sh
+sh scripts/release-mac.sh      # einmal vorher: brew install gh && gh auth login
+```
+
+Vorher die Version in `Cargo.toml` erhöhen und in `CHANGELOG.md` einen Abschnitt dafür anlegen (die Version muss höher sein als die zuletzt veröffentlichte). Das Skript legt den Release `vX.Y.Z` an, falls es ihn noch nicht gibt, lädt `Notizbuch-vX.Y.Z-arm64.zip` samt `.sha256` hoch (`--clobber`, also beliebig oft wiederholbar) und markiert ihn als „Latest“. `NUR_BAUEN=1` baut und packt nur.
+
 ### Linux und Windows
 Linux läuft als Entwicklungsstand mit Einschränkungen ([docs/LINUX.md](docs/LINUX.md)), Windows ist geplant.
 
