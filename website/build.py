@@ -6,7 +6,7 @@ import html, os, hashlib, json, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import i18n
 REPO = "https://github.com/eliasheese/notizbuch"
-VERSION = "2.0.0"
+VERSION = "2.0.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Englische Fassung: Dateiname der deutschen Seite -> Dateiname unter en/ (die deutschen Seiten sind die Quelle)
 PAGES = {"index.html":"index.html","funktionen.html":"features.html","formeln.html":"formulas.html","sicherheit.html":"privacy.html",

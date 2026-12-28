@@ -1123,7 +1123,6 @@ fn my_pens(app: &mut App, ui: &mut Ui) {
 
 fn draw_tab(app: &mut App, ui: &mut Ui) {
     group_w(ui, "Werkzeuge", 900.0, |ui| {
-        ui.set_max_width(520.0);
         if big(app, ui, app.tool == Tool::Type, "cursorarrow", "Eingabe", "Text eingeben und auswählen (Esc)").clicked() {
             app.tool = Tool::Type;
         }
