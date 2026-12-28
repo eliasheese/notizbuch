@@ -28,7 +28,11 @@ fn sealed_bytes(prev_file: &Path, key: &crate::crypto::Key, page: &Page) -> Vec<
         .and_then(|b| serde_json::from_slice::<Sealed>(&b).ok().map(|s| (b, s)))
         .filter(|(_, s)| crate::store::open_page(key, s).is_some_and(|old| old == *page))
         .map(|(b, _)| b);
-    same.unwrap_or_else(|| serde_json::to_vec_pretty(&crate::store::seal_page(key, page)).unwrap_or_default())
+    same.unwrap_or_else(|| {
+        // If the system cannot encrypt, the last good file stays (never a readable page, never a panic).
+        let fresh = crate::store::try_seal_page(key, page).and_then(|s| serde_json::to_vec_pretty(&s).ok());
+        fresh.or_else(|| std::fs::read(prev_file).ok()).unwrap_or_default()
+    })
 }
 
 /// Alle Dateien (Pfad im Repository, Inhalt), die das Notizbuch ausmachen. Geschützte Abschnitte

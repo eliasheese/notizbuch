@@ -1742,7 +1742,7 @@ pub fn dialogs(app: &mut App, ctx: &egui::Context) {
         .flatten();
         if let Some(ok) = done {
             if ok {
-                if let Some(ni) = app.lib.notebooks.iter().position(|n| n.id == id) {
+                if let Some(ni) = app.lib.notebooks.iter().position(|n| n.id == id).filter(|_| app.crypto_ok()) {
                     app.remember("Notizbuch gelöscht");
                     let nb = app.lib.notebooks.remove(ni);
                     for s in nb.sections {

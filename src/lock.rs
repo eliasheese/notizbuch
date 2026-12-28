@@ -53,7 +53,20 @@ impl App {
         }
     }
 
+    /// Can the system encrypt with the keys that are open? Checked before something is moved to a closed
+    /// place (trash, lock), so a failure leaves everything as it was.
+    pub fn crypto_ok(&mut self) -> bool {
+        let ok = self.keys.values().all(|k| k.try_seal(b"Notizbuch").is_some());
+        if !ok {
+            self.status = "Die Verschlüsselung ist auf diesem System fehlgeschlagen; es wurde nichts geändert.".into();
+        }
+        ok
+    }
+
     pub fn lock_section(&mut self, sid: u64) {
+        if !self.crypto_ok() {
+            return;
+        }
         if self.recording.is_some() {
             self.toggle_recording();
         }
