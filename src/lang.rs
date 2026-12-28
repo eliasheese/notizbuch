@@ -292,6 +292,8 @@ const TABLE: &[(&str, &str)] = &[
     ("Updates", "Updates"),
     ("Beim Start nach neuer Version suchen", "Check for a new version at launch"),
     ("Jetzt suchen", "Check Now"),
+    ("Textcursor", "Text cursor"),
+    ("Gleitender Cursor beim Tippen", "Smooth cursor while typing"),
     ("Auf Updates prüfen …", "Check for Updates …"),
     ("Aktualisieren", "Update"),
     ("Später", "Later"),

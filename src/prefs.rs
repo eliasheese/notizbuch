@@ -135,6 +135,9 @@ fn contents(app: &mut App, ui: &mut Ui) {
                     s.english = i == 1;
                 }
             });
+            row(ui, "Textcursor", |ui| {
+                mac::switch(ui, &mut s.smooth_caret, "Gleitender Cursor beim Tippen");
+            });
             row(ui, "Menüleiste", |ui| {
                 mac::switch(ui, &mut s.menubar_icon, "Symbol für schnelle Notiz");
             });

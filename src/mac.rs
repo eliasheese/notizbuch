@@ -88,6 +88,32 @@ pub fn anim_snap(ctx: &egui::Context, id: Id, target: f32, seconds: f32) -> f32 
     at(from, to, t0)
 }
 
+/// Der Textcursor wie in VS Code: gleitet in ca. 0,1 s zur neuen Stelle, blinkt erst nach einer Pause.
+/// Der eigene Cursor des Textfelds ist dafür ausgeblendet (Strich auf `NONE`); `native` ist dessen Stil.
+pub fn smooth_caret(ui: &Ui, id: Id, out: &egui::text_edit::TextEditOutput, native: egui::Stroke) {
+    let ctx = ui.ctx();
+    let key = id.with("smooth_caret");
+    let Some(range) = out.cursor_range.filter(|_| out.response.has_focus()) else {
+        ctx.data_mut(|d| d.remove_temp::<(f32, f32, f64)>(key));
+        return;
+    };
+    let now = ctx.input(|i| i.time);
+    let r = out.galley.pos_from_cursor(&range.primary).translate(out.galley_pos.to_vec2());
+    let (x, y) = (anim_snap(ctx, key.with("x"), r.center().x, 0.1), anim_snap(ctx, key.with("y"), r.top(), 0.1));
+    // Zeitpunkt der letzten Bewegung: während des Tippens bleibt der Strich sichtbar.
+    let (lx, ly, since) = ctx.data(|d| d.get_temp::<(f32, f32, f64)>(key)).unwrap_or((r.center().x, r.top(), now));
+    let since = if (lx - r.center().x).abs() > 0.5 || (ly - r.top()).abs() > 0.5 { now } else { since };
+    ctx.data_mut(|d| d.insert_temp(key, (r.center().x, r.top(), since)));
+    let idle = now - since;
+    let on = idle < 0.5 || ((idle - 0.5) / 0.53) as u32 % 2 == 1;
+    if idle >= 0.5 {
+        ctx.request_repaint_after(std::time::Duration::from_millis(530));
+    }
+    if on {
+        ui.painter().line_segment([pos2(x, y), pos2(x, y + r.height())], egui::Stroke::new(native.width.max(1.5), native.color));
+    }
+}
+
 /// A smoothly animated number (cubic ease-out towards the target).
 pub fn anim_value(ctx: &egui::Context, id: Id, target: f32, seconds: f32) -> f32 {
     ctx.animate_value_with_time(id, target, dur(seconds))

@@ -1165,6 +1165,9 @@ pub struct Settings {
     /// Follow the macOS appearance (light/dark) automatically.
     #[serde(default = "yes")]
     pub follow_system: bool,
+    /// Der Textcursor gleitet beim Tippen und Löschen zur neuen Stelle (wie in VS Code).
+    #[serde(default = "yes")]
+    pub smooth_caret: bool,
     /// Font of text without one of its own; `None` is the standard font.
     #[serde(default)]
     pub default_font: Option<u8>,
@@ -1317,6 +1320,7 @@ impl Default for Settings {
             page_sort: PageSort::Manual,
             show_dates: true,
             follow_system: true,
+            smooth_caret: true,
             default_font: None,
             default_size: 11.0,
             default_zoom: 1.0,

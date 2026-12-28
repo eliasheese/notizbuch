@@ -1601,6 +1601,11 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 ui.fonts(|fo| fo.layout_job(job))
             };
             let w = ui.available_width().max(30.0);
+            let smooth = app.lib.settings.smooth_caret && !app.printing && !crate::mac::reduce_motion();
+            let native_caret = ui.visuals().text_cursor.stroke;
+            if smooth {
+                ui.visuals_mut().text_cursor.stroke = EStroke::NONE;
+            }
             let out = TextEdit::multiline(&mut para.text)
                 .id(id)
                 .frame(false)
@@ -1616,6 +1621,10 @@ fn text_body(app: &mut App, ui: &mut Ui, cid: u64, paras: &mut Vec<Paragraph>, z
                 .layouter(&mut layouter)
                 .show(ui);
 
+            if smooth {
+                ui.visuals_mut().text_cursor.stroke = native_caret;
+                crate::mac::smooth_caret(ui, id, &out, native_caret);
+            }
             if scroll {
                 ui.scroll_to_rect(out.response.rect, Some(egui::Align::Center));
             }
