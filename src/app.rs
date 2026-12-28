@@ -1852,7 +1852,7 @@ impl App {
                 x: 48.0,
                 y,
                 w: 120.0 * cols as f32,
-                body: Body::Table { cells: vec![vec![String::new(); cols]; rows], widths: vec![120.0; cols], borders: true, style: TableStyle { header: rows > 1, cells: vec![], spans: vec![], cond: vec![], rich: vec![] } },
+                body: Body::Table { cells: vec![vec![String::new(); cols]; rows], widths: vec![120.0; cols], borders: true, style: TableStyle { header: false, cells: vec![], spans: vec![], cond: vec![], rich: vec![] } },
             });
             self.selected = Some(cid);
         }
