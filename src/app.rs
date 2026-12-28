@@ -2146,9 +2146,9 @@ impl App {
         if day != self.backup_day {
             self.backup_day = day;
             let copy = crate::store::sealed_copy(&self.lib, &self.keys);
-            crate::extras::daily_backup(&self.data_dir, &copy, self.lib.settings.backup_days);
-            let dir = self.data_dir.clone();
+            let (dir, keep) = (self.data_dir.clone(), self.lib.settings.backup_days);
             crate::safety::spawn_guarded(move || {
+                crate::extras::daily_backup(&dir, &copy, keep);
                 crate::bulk::weekly_zip(&dir, &copy);
             });
         }
@@ -2505,10 +2505,11 @@ fn open_library(dir: &std::path::Path) -> (Library, crate::store::Store, bool, O
     if store::exists(dir) {
         return match Store::load(dir) {
             Ok(Some((lib, st, broken))) => {
-                crate::extras::daily_backup(dir, &lib, days(&lib));
+                // Tages- und Wochensicherung laufen im Hintergrund, damit der Start nicht auf sie wartet.
                 {
-                    let (dir, lib) = (dir.to_path_buf(), lib.clone());
+                    let (dir, lib, keep) = (dir.to_path_buf(), lib.clone(), days(&lib));
                     crate::safety::spawn_guarded(move || {
+                        crate::extras::daily_backup(&dir, &lib, keep);
                         crate::bulk::weekly_zip(&dir, &lib);
                     });
                 }
