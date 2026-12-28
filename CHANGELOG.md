@@ -9,6 +9,7 @@ Aufräum- und Tempo-Release nach dem Stabilitäts- und Performance-Durchgang.
 - Update-Hinweis: Beim Start fragt Notizbuch im Hintergrund die GitHub-Releases ab (abschaltbar unter Einstellungen › Allgemein › Updates). Gibt es eine neuere Version, erscheint „Update X.Y.Z“ in der Statusleiste. Am Mac und unter Windows ersetzt „Aktualisieren“ die App an Ort und Stelle (Prüfsumme wird geprüft) und startet neu; sonst führt der Hinweis zur Release-Seite
 
 ### Geändert
+- Menü „Notizbuch“ › „Auf Updates prüfen …“ (direkt unter „Über Notizbuch“); unter Linux ersetzt sich die App beim Update wie am Mac selbst, wenn sie im Benutzerordner liegt
 - Der Auswahlbalken (Menüband-Register, Seiten- und Notizbuchliste) schnappt schnell zum neuen Element, statt gleichmäßig zu gleiten
 - Weniger Arbeit je Bild: Seite wird nur bei Änderung kopiert; Suche, Tags, Aufgaben, Schlagwörter, Verknüpfungen und Seitenliste werden zwischengespeichert; Handschrift außerhalb des Sichtbaren und Zeilen außerhalb der Liste werden nicht gemalt
 - Schnellerer Start: Seitendateien werden auf mehreren Kernen gelesen, Tages- und Wochensicherung laufen im Hintergrund

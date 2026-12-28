@@ -9,6 +9,7 @@ use eframe::egui::{self, Event, Key, Modifiers};
 pub enum Cmd {
     Quit,
     About,
+    CheckUpdates,
     Prefs,
     NewNotebook,
     NewSection,
@@ -267,7 +268,7 @@ impl App {
     /// Alle Menüs; das erste ist das App-Menü.
     pub fn menus(&self) -> Vec<(&'static str, Vec<MItem>)> {
         let s = &self.lib.settings;
-        let app_menu = vec![item("Über Notizbuch", Cmd::About), MItem::Sep, keyed("Einstellungen …", Cmd::Prefs, ",", CMD)];
+        let app_menu = vec![item("Über Notizbuch", Cmd::About), item("Auf Updates prüfen …", Cmd::CheckUpdates), MItem::Sep, keyed("Einstellungen …", Cmd::Prefs, ",", CMD)];
         let file = vec![
             keyed("Neue Seite", Cmd::NewPage, "n", CMD),
             keyed("Neue Unterseite", Cmd::NewSubpage, "n", CMD | ALT),
@@ -601,6 +602,8 @@ impl App {
         match cmd {
             Cmd::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Cmd::About => macos::about_panel(),
+            // Wie „Jetzt suchen“ in den Einstellungen: das Ergebnis erscheint als Dialog oder in der Statusleiste.
+            Cmd::CheckUpdates => self.updater.check(ctx, true),
             Cmd::Prefs => self.show_prefs = true,
             Cmd::Help => self.show_help = true,
             Cmd::Guide => self.guide = Some(self.guide.unwrap_or(0)),

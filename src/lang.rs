@@ -292,6 +292,7 @@ const TABLE: &[(&str, &str)] = &[
     ("Updates", "Updates"),
     ("Beim Start nach neuer Version suchen", "Check for a new version at launch"),
     ("Jetzt suchen", "Check Now"),
+    ("Auf Updates prüfen …", "Check for Updates …"),
     ("Aktualisieren", "Update"),
     ("Später", "Later"),
     ("Neuigkeiten", "What's New"),
