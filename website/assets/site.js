@@ -128,10 +128,11 @@
     markNav();initPage();
     var t=hash&&d.getElementById(decodeURIComponent(hash.slice(1)));
     if(t)t.scrollIntoView({behavior:'instant'});else scrollTo({top:y||0,behavior:'instant'});
-    // Seitenwechsel: Was schon im Bild ist, steht sofort da (keine Wartephase mit leerer Seite);
-    // Einblenden beim Scrollen bleibt für alles darunter.
+    // Seitenwechsel: Was schon im Bild ist, startet sofort sichtbar (ab 60 % Deckkraft, ohne Verzögerung)
+    // und läuft dann in voller Länge ein; Einblenden beim Scrollen bleibt für alles darunter.
     var nm2=d.querySelector('main');nm2.classList.add('swapped');
-    nm2.querySelectorAll('.rv').forEach(function(el){var r=el.getBoundingClientRect();if(r.top<innerHeight&&r.bottom>0)el.classList.add('in','now')});
+    var vis=[];nm2.querySelectorAll('.rv').forEach(function(el){var r=el.getBoundingClientRect();if(r.top<innerHeight&&r.bottom>0){el.style.transition='none';el.classList.add('now');vis.push(el)}});
+    void nm2.offsetWidth;vis.forEach(function(el){el.style.transition='';el.classList.add('in')});
   }
   var busy=0;
   function go(u,push){
