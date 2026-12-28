@@ -141,12 +141,12 @@ impl App {
             self.status = "Keine unverschlüsselten Sicherungen geschützter Abschnitte gefunden".into();
             return;
         }
-        let ok = rfd::MessageDialog::new()
+        let ok = crate::fd::MessageDialog::new()
             .set_title("Alte Sicherungen entfernen?")
             .set_description(format!("{} Tagessicherung(en) enthalten Seiten geschützter Abschnitte unverschlüsselt. Sie werden gelöscht; die heutigen Sicherungen entstehen neu und enthalten nur Verschlüsseltes.", list.len()))
-            .set_buttons(rfd::MessageButtons::OkCancel)
+            .set_buttons(crate::fd::MessageButtons::OkCancel)
             .show();
-        if matches!(ok, rfd::MessageDialogResult::Ok) {
+        if matches!(ok, crate::fd::MessageDialogResult::Ok) {
             let n = list.iter().filter(|p| std::fs::remove_file(p).is_ok()).count();
             self.status = format!("{n} alte Sicherung(en) entfernt");
         }

@@ -1,0 +1,128 @@
+// Browser-Teil des Live-Webservers: Netzwerk, Eingabe, Zwischenablage, Upload/Download.
+// Das Bild selbst malt der Wasm-Renderer (notizbuch_web.js); gerechnet wird am Host.
+import init, { Renderer } from "./notizbuch_web.js";
+
+const canvas = document.getElementById("c");
+const ime = document.getElementById("ime");
+const overlay = document.getElementById("overlay");
+const toast = document.getElementById("toast");
+const MOD = (e) => (e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0);
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+let ws = null, renderer = null, sid = 0, dirty = false, retry = 0;
+const send = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+const size = () => ({ w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio || 1 });
+const sendSize = () => { const s = size(); send({ t: "size", ...s, mac: isMac, dark: matchMedia("(prefers-color-scheme: dark)").matches }); };
+
+function showToast(html, ms = 6000) {
+  toast.innerHTML = html; toast.hidden = false;
+  clearTimeout(showToast.t); showToast.t = setTimeout(() => (toast.hidden = true), ms);
+}
+const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function paintSoon() {
+  if (dirty) return; dirty = true;
+  requestAnimationFrame(() => { dirty = false; const s = size(); renderer.paint(s.w, s.h, s.dpr); });
+}
+
+function connect() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => { retry = 0; overlay.hidden = true; sendSize(); };
+  ws.onmessage = (ev) => {
+    if (typeof ev.data !== "string") {
+      try { renderer.apply(new Uint8Array(ev.data)); paintSoon(); } catch (e) { console.error(e); }
+      return;
+    }
+    const m = JSON.parse(ev.data);
+    switch (m.t) {
+      case "hello": sid = m.id; break;
+      case "cursor": canvas.style.cursor = m.c; break;
+      case "copy": copyText(m.s); break;
+      case "open": window.open(m.url, "_blank", "noopener,noreferrer"); break;
+      case "note": showToast(esc(m.s)); break;
+      case "download": {
+        showToast(`<a href="${esc(m.url)}" download="${esc(m.name)}">${esc(m.name)} herunterladen</a>`, 20000);
+        const a = document.createElement("a"); a.href = m.url; a.download = m.name; document.body.appendChild(a); a.click(); a.remove();
+        break;
+      }
+      case "upload": askUpload(m); break;
+    }
+  };
+  ws.onclose = () => {
+    overlay.innerHTML = '<div class="box">Verbindung getrennt. Verbinde neu …</div>'; overlay.hidden = false;
+    setTimeout(connect, Math.min(5000, 500 * ++retry));
+  };
+}
+
+function copyText(s) {
+  const fallback = () => { ime.value = s; ime.select(); document.execCommand("copy"); ime.value = ""; };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(s).catch(fallback); else fallback();
+}
+
+function askUpload(m) {
+  overlay.innerHTML = '<div class="box"><p>Notizbuch möchte eine Datei von diesem Gerät.</p><input type="file" id="f" hidden><button id="pick">Datei wählen …</button><button class="plain" id="no">Abbrechen</button></div>';
+  overlay.hidden = false;
+  const f = document.getElementById("f");
+  f.accept = (m.accept || []).join(","); f.multiple = !!m.multiple;
+  document.getElementById("pick").onclick = () => f.click();
+  document.getElementById("no").onclick = () => { overlay.hidden = true; send({ t: "upload_cancel" }); };
+  f.onchange = async () => {
+    overlay.innerHTML = '<div class="box">Lade hoch …</div>';
+    try {
+      for (const file of f.files) {
+        const r = await fetch(`/upload?sid=${sid}&id=${m.id}&name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
+        if (!r.ok) throw new Error(await r.text());
+      }
+      send({ t: "uploaded", id: m.id });
+    } catch (e) { showToast("Upload fehlgeschlagen: " + esc(String(e.message || e))); send({ t: "upload_cancel" }); }
+    overlay.hidden = true;
+  };
+}
+
+// ---------- Eingabe
+const pos = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+canvas.addEventListener("pointerdown", (e) => {
+  canvas.setPointerCapture(e.pointerId); ime.focus({ preventScroll: true });
+  send({ t: "button", ...pos(e), b: e.button, down: true, m: MOD(e) }); e.preventDefault();
+});
+canvas.addEventListener("pointerup", (e) => { send({ t: "button", ...pos(e), b: e.button, down: false, m: MOD(e) }); e.preventDefault(); });
+canvas.addEventListener("pointercancel", (e) => send({ t: "button", ...pos(e), b: e.button, down: false, m: MOD(e) }));
+canvas.addEventListener("pointermove", (e) => {
+  // Beim Zeichnen jede Zwischenstelle schicken, sonst nur die letzte.
+  const list = e.buttons && e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const c of list.length ? list : [e]) send({ t: "move", ...pos(c) });
+});
+canvas.addEventListener("pointerleave", (e) => { if (!e.buttons) send({ t: "leave" }); });
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("wheel", (e) => {
+  const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+  send({ t: "wheel", dx: e.deltaX * k, dy: e.deltaY * k, m: MOD(e) }); e.preventDefault();
+}, { passive: false });
+
+const PASS = new Set(["F5", "F11", "F12"]);
+function onKey(e, down) {
+  if (e.isComposing || PASS.has(e.key)) return;
+  const cmd = isMac ? e.metaKey : e.ctrlKey;
+  // ⌘V soll das Einfügen-Ereignis des Browsers auslösen (liefert den Text der Zwischenablage).
+  if (cmd && e.key.toLowerCase() === "v") return;
+  const printable = e.key.length === 1 && !e.ctrlKey && !e.metaKey;
+  if (!printable || e.key === " ") e.preventDefault();
+  send({ t: "key", k: e.key, down, rep: e.repeat, m: MOD(e) });
+}
+ime.addEventListener("keydown", (e) => onKey(e, true));
+ime.addEventListener("keyup", (e) => onKey(e, false));
+ime.addEventListener("input", (e) => { if (!e.isComposing && ime.value) { send({ t: "text", s: ime.value }); ime.value = ""; } });
+ime.addEventListener("compositionend", (e) => { if (e.data) send({ t: "text", s: e.data }); ime.value = ""; });
+ime.addEventListener("paste", (e) => { const s = e.clipboardData.getData("text/plain"); if (s) send({ t: "paste", s }); e.preventDefault(); });
+ime.addEventListener("copy", (e) => e.preventDefault());
+window.addEventListener("focus", () => send({ t: "focus", on: true }));
+window.addEventListener("blur", () => send({ t: "focus", on: false }));
+window.addEventListener("resize", () => { sendSize(); });
+document.addEventListener("keydown", (e) => { if (document.activeElement !== ime && !PASS.has(e.key)) ime.focus({ preventScroll: true }); });
+setInterval(() => send({ t: "ping" }), 10000);
+
+await init();
+renderer = new Renderer(canvas);
+ime.focus({ preventScroll: true });
+connect();

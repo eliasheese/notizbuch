@@ -602,6 +602,9 @@ impl App {
         if self.lib_gate && !matches!(cmd, Cmd::Quit | Cmd::About) {
             return;
         }
+        if self.web {
+            self.web_cmd = Some(cmd.clone());
+        }
         match cmd {
             Cmd::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Cmd::About => {
@@ -840,7 +843,7 @@ impl App {
                     return;
                 };
                 if matches!(cmd, Cmd::CardSavePng(_)) {
-                    if let Some(path) = rfd::FileDialog::new().set_file_name("Notizfeld.png").add_filter("PNG", &["png"]).save_file() {
+                    if let Some(path) = crate::fd::FileDialog::new().set_file_name("Notizfeld.png").add_filter("PNG", &["png"]).save_file() {
                         self.status = match crate::store::write_atomic(&path, &png) {
                             Ok(_) => format!("Gesichert: {}", path.display()),
                             Err(e) => format!("Sichern fehlgeschlagen: {e}"),
@@ -1041,12 +1044,12 @@ impl App {
             Cmd::PluginRun(i, j) => {
                 let Some((plugin, cmd)) = self.plugins.get(i).and_then(|p| p.befehle.get(j).map(|c| (p.clone(), c.clone()))) else { return };
                 if !self.lib.settings.trusted_plugins.contains(&plugin.name) {
-                    let ok = rfd::MessageDialog::new()
+                    let ok = crate::fd::MessageDialog::new()
                         .set_title(format!("Plugin „{}“ starten?", plugin.name))
                         .set_description("Ein Plugin ist ein Programm, das mit deinen Rechten läuft und den Text der Seite bekommt. Starte nur Plugins, denen du vertraust.")
-                        .set_buttons(rfd::MessageButtons::YesNo)
+                        .set_buttons(crate::fd::MessageButtons::YesNo)
                         .show();
-                    if !matches!(ok, rfd::MessageDialogResult::Yes) {
+                    if !matches!(ok, crate::fd::MessageDialogResult::Yes) {
                         return;
                     }
                     self.lib.settings.trusted_plugins.push(plugin.name.clone());

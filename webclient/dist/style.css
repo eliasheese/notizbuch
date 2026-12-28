@@ -1,0 +1,16 @@
+:root { color-scheme: light dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #f7f7f7; overscroll-behavior: none; }
+canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; touch-action: none; outline: none; }
+#ime { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; resize: none; font-size: 16px; }
+#overlay { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; }
+#overlay[hidden], #toast[hidden] { display: none; }
+#overlay .box { background: Canvas; color: CanvasText; border-radius: 12px; padding: 20px 24px; max-width: 360px; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+#overlay button, .login button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #8884; background: #0a84ff; color: #fff; margin-right: 8px; }
+#overlay button.plain { background: transparent; color: inherit; }
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #222; color: #fff; padding: 8px 14px; border-radius: 10px; font-size: 14px; }
+#toast a { color: #7cc0ff; }
+.login { display: flex; align-items: center; justify-content: center; }
+.login form { background: Canvas; color: CanvasText; padding: 28px; border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.15); width: 280px; }
+.login h1 { margin: 0 0 8px; font-size: 22px; }
+.login p { margin: 0 0 14px; font-size: 14px; opacity: .7; }
+.login input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid #8886; margin-bottom: 12px; }

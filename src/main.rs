@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod fd;
+mod web;
 mod sysfonts;
 mod lang;
 mod bulk;
@@ -118,7 +120,7 @@ fn main() -> eframe::Result<()> {
                 file
             }
             Err(()) => {
-                rfd::MessageDialog::new()
+                crate::fd::MessageDialog::new()
                     .set_title("Notizbuch läuft bereits")
                     .set_description("Ein anderes Notizbuch-Fenster arbeitet schon mit deinen Notizen. Damit nichts überschrieben wird, startet kein zweites.")
                     .show();

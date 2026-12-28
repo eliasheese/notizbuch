@@ -188,7 +188,7 @@ impl App {
             self.status = "Keine offenen Aufgaben mit Datum".into();
             return;
         }
-        if let Some(path) = rfd::FileDialog::new().set_file_name("aufgaben.ics").add_filter("Kalender", &["ics"]).save_file() {
+        if let Some(path) = crate::fd::FileDialog::new().set_file_name("aufgaben.ics").add_filter("Kalender", &["ics"]).save_file() {
             self.status = match std::fs::write(&path, ics(&tasks)) {
                 Ok(()) => format!("{} Aufgaben exportiert", tasks.len()),
                 Err(e) => format!("Export fehlgeschlagen: {e}"),
