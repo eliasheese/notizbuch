@@ -11,3 +11,5 @@
 - [ ] Gleitender Cursor (Einstellungen › Allgemein › „Gleitender Cursor beim Tippen“, Standard an): beim Tippen und Löschen gleitet der Strich in ca. 0,1 s zur neuen Stelle, blinkt erst nach einer kurzen Pause; Pfeiltasten und Klick bewegen ihn weich; Markieren, Zeilenwechsel und IME (Umlaute, ´ + e) funktionieren wie vorher; Schalter aus: normaler Cursor; „Bewegung reduzieren“: normaler Cursor.
 
 - [ ] **Caret bleibt bei Ribbon-Klicks**: In einem Absatz Text markieren, im Ribbon Tab wechseln oder Fett klicken: Markierung/Caret bleiben. Neues leeres Notizfeld anlegen, Ribbon „Einfügen“ öffnen: Feld wird nicht verworfen. Klick ins Leere der Seitenliste oder Notizbuchliste verwirft den Caret weiterhin.
+
+- [ ] **Tags-Symbol**: Ribbon „Start“ → Gruppe Tags: „Tags ▾“ hat ein Symbol wie „Aufgabe“ und „Übersicht“; Klick öffnet die Tag-Liste, Auswahl schließt sie.

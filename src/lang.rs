@@ -194,6 +194,8 @@ const TABLE: &[(&str, &str)] = &[
     ("Mindmap aus Gliederung", "Mind Map from Outline"),
     ("Mit Pfeil verbinden", "Connect with Arrow"),
     ("Tags", "Tags"),
+    ("Tags ▾", "Tags ▾"),
+    ("Tag für den Absatz wählen", "Choose a tag for the paragraph"),
     ("Aufgabe", "To Do"),
     ("Aufgaben", "Tasks"),
     ("Alle Tags entfernen", "Remove All Tags"),

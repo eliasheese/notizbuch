@@ -1061,6 +1061,7 @@ fn fallback_glyph(name: &str) -> Option<&'static str> {
         "decrease.indent" => "⇤",
         "link" => "🔗",
         "tag" => "🏷",
+        "tag.fill" => "🔖",
         "checkmark.square" => "☑",
         "tablecells" => "▦",
         "photo" => "🖼",

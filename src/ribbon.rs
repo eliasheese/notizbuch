@@ -440,7 +440,12 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
         if big(app, ui, tags_now.contains(&0), "checkmark.square", "Aufgabe", "Als Aufgabe markieren (⌘1)").clicked() {
             app.toggle_tag(0);
         }
-        ui.menu_button(crate::lang::tr("Tags ▾"), |ui| {
+        let id = ui.make_persistent_id("tags_menu");
+        let b = mac::big_button(ui, "tag.fill", "Tags ▾", false, app.lib.settings.ribbon_labels).on_hover_text(crate::lang::tr("Tag für den Absatz wählen"));
+        if b.clicked() {
+            ui.memory_mut(|m| m.toggle_popup(id));
+        }
+        egui::popup_below_widget(ui, id, &b, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
             egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
                 for (i, def) in style::tag_list().into_iter().enumerate() {
                     let resp = ui.horizontal(|ui| {
@@ -454,13 +459,13 @@ fn home_tab(app: &mut App, ui: &mut Ui) {
                     });
                     if resp.inner.clicked() {
                         app.toggle_tag(i);
-                        ui.close_menu();
+                        ui.memory_mut(|m| m.close_popup());
                     }
                 }
                 ui.separator();
                 if ui.button(crate::lang::tr("Alle Tags entfernen   ⌘0")).clicked() {
                     app.apply_para(|p| p.tags.clear());
-                    ui.close_menu();
+                    ui.memory_mut(|m| m.close_popup());
                 }
             });
         });
