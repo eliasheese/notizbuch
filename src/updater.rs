@@ -564,10 +564,10 @@ mod tests {
 
     #[test]
     fn finds_the_windows_exe_only_for_the_package() {
-        assert!(exe_of(Path::new(r"C:\Users\x\Notizbuch\Notizbuch.exe")).is_ok());
-        assert!(exe_of(Path::new(r"C:\Users\x\Notizbuch\NOTIZBUCH.EXE")).is_ok());
-        assert!(exe_of(Path::new(r"C:\src\notizbuch\target\release\notizbuch.exe")).is_err());
-        assert!(exe_of(Path::new(r"C:\Windows\cmd.exe")).is_err());
+        assert!(exe_of(Path::new("C:/Users/x/Notizbuch/Notizbuch.exe")).is_ok());
+        assert!(exe_of(Path::new("C:/Users/x/Notizbuch/NOTIZBUCH.EXE")).is_ok());
+        assert!(exe_of(Path::new("C:/src/notizbuch/target/release/notizbuch.exe")).is_err());
+        assert!(exe_of(Path::new("C:/Windows/cmd.exe")).is_err());
     }
 
     #[cfg(not(windows))]
