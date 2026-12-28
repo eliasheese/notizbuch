@@ -27,7 +27,7 @@ Entweder den Ordner `Notizbuch` aus `Application Support` kopieren (Notizbuch vo
 Sie liegt 60 Tage im Papierkorb. Außerdem gibt es täglich eine Sicherung (**Ablage › Automatische Sicherungen zeigen**) und den Versionsverlauf der Seite.
 
 **Kann ich Notizen aus OneNote übernehmen?**
-Ein direkter Import aus OneNote ist nicht vorgesehen. Exportiere dort als PDF oder Text; Texte lassen sich in Notizbuch einfügen.
+Ja, über einen Export aus OneNote. Die OneNote-Dateien (.one, .onepkg) liest Notizbuch nicht direkt. Exportiere in OneNote als Word-Dokument (.docx) oder Webseite (.mht) und importiere die Dateien (Ablage › Importieren): Text, Überschriften, Listen und Tabellen kommen an, Bilder, Handschrift und Tags nicht. Ein PDF-Export lässt sich als PDF-Ausdruck einfügen. Ausführlich: Website › Anleitungen › „Von OneNote wechseln“.
 
 ## Kennwörter
 **Ich habe das Kennwort eines Abschnitts vergessen.**

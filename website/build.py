@@ -75,9 +75,9 @@ def foot():
 <p class="muted" style="margin-top:12px;max-width:290px">Deine Notizen auf dem Mac. Ohne Konto, ohne Cloud, ohne Werbung.</p></div>
 <div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a><a href="installation.html">Installieren</a></div>
 <div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="plugins.html">Plugins (für Entwickler)</a><a href="faq.html">Häufige Fragen</a><a href="changelog.html">Änderungen</a></div>
-<div><h4>Projekt</h4><a href="{REPO}">Quellcode auf GitHub</a><a href="{REPO}/issues/new/choose">Fehler melden</a><a href="{REPO}/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="impressum.html">Impressum</a></div>
+<div><h4>Projekt</h4><a href="{REPO}">Quellcode auf GitHub</a><a href="{REPO}/issues/new/choose">Fehler melden</a><a href="{REPO}/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="lizenzen.html">Lizenzen &amp; Danksagungen</a><a href="impressum.html">Impressum</a></div>
 </div>
-<div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später.</span><span>Version {VERSION}</span></div>
+<div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später. Alle genannten Marken gehören ihren Inhabern; keine Verbindung zu oder Billigung durch diese.</span><span>Version {VERSION}</span></div>
 <a class="to-top" href="#top" aria-label="Nach oben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Nach oben</a>
 </div></footer>
 <script src="{asset("site.js")}" defer></script>
@@ -464,7 +464,7 @@ FAQ = [
   ("Werden meine Notizen irgendwo hochgeladen?","Nein. Notizbuch hat keinen Server, kein Konto und keine Verbindung ins Netz für deine Notizen."),
   ("Wie ziehe ich auf einen neuen Mac um?","Entweder den Ordner <code>Notizbuch</code> aus <code>Application Support</code> kopieren (Notizbuch vorher beenden) oder <b>Ablage › Sicherung mit Bildern und Anhängen (ZIP) …</b> erstellen und auf dem neuen Mac über <b>Sicherung importieren …</b> einlesen."),
   ("Ich habe eine Seite aus Versehen gelöscht.","Sie liegt 60 Tage im Papierkorb. Außerdem gibt es täglich eine Sicherung (<b>Ablage › Automatische Sicherungen zeigen</b>) und den Versionsverlauf der Seite."),
-  ("Kann ich Notizen aus OneNote übernehmen?","Ein direkter Import aus OneNote ist nicht vorgesehen. Exportiere dort als PDF oder Text, Texte lassen sich in Notizbuch einfügen. Notizbuch selbst importiert Word, Excel, HTML, Markdown, Text, Bilder, PDF und Ordner.")]),
+  ("Kann ich Notizen aus OneNote übernehmen?","Ja, über einen Export aus OneNote. Die OneNote-Dateien (.one, .onepkg) liest Notizbuch nicht direkt. Exportiere in OneNote als Word-Dokument (.docx) oder Webseite (.mht) und importiere die Dateien in Notizbuch: Text, Überschriften, Listen und Tabellen kommen an, Bilder, Handschrift und Tags nicht. Ein PDF-Export lässt sich als PDF-Ausdruck einfügen. Die Anleitung steht unter <a href=\"anleitungen.html#onenote\">Von OneNote wechseln</a>.")]),
  ("Kennwörter",[
   ("Ich habe das Kennwort eines Abschnitts vergessen.","Es gibt keine Möglichkeit, es zurückzusetzen. Das ist der Preis echter Verschlüsselung. Eine Tagessicherung aus der Zeit vor dem Schützen kann den Inhalt noch enthalten."),
   ("Sind meine Bilder im geschützten Abschnitt auch verschlüsselt?","Ja, Bilder und Anhänge liegen dort nur verschlüsselt auf der Platte.")]),
@@ -532,7 +532,7 @@ def impressum():
 <h2 class="rv">Datenschutz</h2>
 <p class="rv">Diese Website ist rein statisch. Sie setzt keine Cookies, bindet keine externen Schriften, Skripte oder Tracker ein und sendet selbst keine Daten an Dritte. Lediglich die Einstellung für helles oder dunkles Aussehen speichert der Browser lokal (<code>localStorage</code>), sie verlässt dein Gerät nicht. Der Webserver, auf dem die Seite liegt, kann technisch bedingt Zugriffsdaten (z. B. IP-Adresse) protokollieren; ergänze dazu die Angaben deines Hosters. Links zu GitHub führen auf Seiten Dritter.</p>
 <p class="rv">Die App Notizbuch selbst überträgt keine Notizen und legt kein Konto an.</p>
-<h2 class="rv">Lizenz</h2><p class="rv">Notizbuch steht unter der <a href="{REPO}/blob/main/LICENSE">GNU General Public License 3</a> oder später. Fremde Anteile (NoteCraft unter MIT, KaTeX-Schriften unter OFL, Rust-Bibliotheken) sind in <a href="{REPO}/blob/main/NOTICE">NOTICE</a> aufgeführt. Apple, macOS, Mac und OneNote sind Marken der jeweiligen Inhaber; Notizbuch ist unabhängig und steht in keiner Verbindung zu ihnen.</p>
+<h2 class="rv">Lizenz</h2><p class="rv">Notizbuch steht unter der <a href="{REPO}/blob/main/LICENSE">GNU General Public License 3</a> oder später. Fremde Anteile (NoteCraft unter MIT, die Schriften Inter und KaTeX unter OFL, Rust-Bibliotheken) sind auf der Seite <a href="lizenzen.html">Lizenzen &amp; Danksagungen</a> und in <a href="{REPO}/blob/main/THIRD-PARTY-LICENSES.md">THIRD-PARTY-LICENSES.md</a> aufgeführt. Alle genannten Marken (zum Beispiel Apple, macOS, Mac, Microsoft, OneNote, Windows, GitHub) gehören ihren jeweiligen Inhabern; Notizbuch ist unabhängig und steht in keiner Verbindung zu ihnen.</p>
 </div></section>'''
     write("impressum.html","Impressum – Notizbuch","Impressum und Datenschutz der Notizbuch-Website.",body)
 
@@ -660,6 +660,17 @@ def anleitungen():
 <li>Dateien fehlen? <b>Ablage › Bibliothek prüfen</b> meldet es.</li>
 <li>Mehr in den <a href="faq.html">häufigen Fragen</a>.</li></ul>
 <p>Fehler melden kannst du als <a href="{REPO}/issues/new/choose">Issue</a>. Nenne, was du getan hast, was passiert ist, was du erwartet hast und deine macOS-Version, aber hänge keine echten Notizen an.</p>'''))
+    S.append(("onenote","Von OneNote wechseln",'''
+<p>Notizbuch liest <b>keine</b> OneNote-Dateien (<code>.one</code>, <code>.onepkg</code>) direkt, weil dieses Format nicht offen dokumentiert ist und ein Import nicht zuverlässig wäre. Die Notizen kommen trotzdem hinüber, wenn du sie in OneNote in ein offenes Format exportierst und dann in Notizbuch importierst. Welche Wege dein OneNote anbietet, hängt von Version und System ab; die Menünamen können abweichen.</p>
+<table><tr><th>Export in OneNote</th><th>Import in Notizbuch</th><th>Was ankommt</th></tr>
+<tr><td><b>Word-Dokument</b> (<code>.docx</code>), je Seite oder Abschnitt</td><td>Ablage › Importieren, oder Datei auf das Fenster ziehen</td><td>Text, Überschriften, Listen, Tabellen. Bilder, Handschrift, Tags und Audio nicht.</td></tr>
+<tr><td><b>Webseite</b> (<code>.mht</code> oder <code>.htm</code>)</td><td>wie oben</td><td>Titel, Text, Überschriften, Listen, Tabellen. Bilder nicht.</td></tr>
+<tr><td><b>PDF</b></td><td>Einfügen › PDF-Ausdruck</td><td>Aussehen bleibt erhalten, du schreibst darauf. Der Text ist durchsuchbar, aber nicht bearbeitbar.</td></tr>
+<tr><td><b>Markdown</b> über Werkzeuge anderer Anbieter</td><td>Ordner importieren</td><td>Text, Überschriften, Listen, Tabellen, Bilder, die im Ordner liegen. Prüfe das Werkzeug selbst; Notizbuch empfiehlt keines.</td></tr></table>
+<ol class="steps"><li>In OneNote die Seiten oder Abschnitte exportieren (Datei › Exportieren), am besten als Word-Dokument.</li>
+<li>In Notizbuch den Abschnitt wählen, in den die Seiten sollen, und <b>Ablage › Importieren</b> wählen. Mehrere Dateien auf einmal gehen.</li>
+<li>Prüfe die wichtigsten Seiten. Was nicht ankommt (Bilder, Handschrift), holst du bei Bedarf aus dem PDF-Export dazu.</li></ol>
+<div class="note">Die Exportdateien <code>.one</code> und <code>.onepkg</code> eignen sich nur zum Aufbewahren des Originals. OneNote und Microsoft sind Marken von Microsoft; Notizbuch ist unabhängig und steht in keiner Verbindung zu ihnen.</div>'''))
     toc = "".join(f'<a href="#{i}">{t}</a>' for i,t,_ in S)
     content = "".join(f'<h2 id="{i}" data-search>{t}</h2><div data-search>{h}</div>' if False else f'<h2 id="{i}">{t}</h2>{h}' for i,t,h in S)
     body = pagehead("Anleitungen","Notizbuch Schritt für Schritt.","Die Bedienungsanleitung der App, erweitert um Beispiele und Tabellen. Dieselben Grundlagen findest du in der App unter „Hilfe“.") + f'''
@@ -668,5 +679,24 @@ def anleitungen():
 <article class="prose">{content}</article></div></div></section>{cta()}'''
     write("anleitungen.html","Anleitungen – Notizbuch","Bedienungsanleitung für Notizbuch: erste Schritte, Schreiben, Formeln, Tabellen, Zeichnen, Verschlüsseln, Sichern, Plugins und Kurzbefehle.",body)
 
-for f in (index,funktionen,formeln,sicherheit,download,installation,plugins,faq,changelog,impressum,anleitungen): f()
+def lizenzen():
+    body = pagehead("Lizenzen","Lizenzen &amp; Danksagungen.","Notizbuch ist freie Software. Hier steht, was von anderen darin steckt und unter welchen Bedingungen.") + f'''
+<section style="padding-top:10px"><div class="wrap narrow prose">
+<h2 class="rv">Notizbuch selbst</h2>
+<p class="rv">GNU General Public License 3 oder später. Den Text findest du in der Datei <a href="{REPO}/blob/main/LICENSE">LICENSE</a>; er liegt auch jedem Paket bei.</p>
+<h2 class="rv">Schriften</h2>
+<table class="rv"><tr><th>Schrift</th><th>Lizenz</th><th>Quelle</th></tr>
+<tr><td><b>Inter</b> (Standardschrift für Notizen), © 2016 The Inter Project Authors, unverändert</td><td>SIL Open Font License 1.1</td><td><a href="https://github.com/rsms/inter">github.com/rsms/inter</a></td></tr>
+<tr><td><b>KaTeX</b>-Schriften (Formelsatz)</td><td>SIL Open Font License 1.1</td><td><a href="https://github.com/KaTeX/KaTeX">github.com/KaTeX/KaTeX</a></td></tr></table>
+<p class="muted rv">Die Schriften werden nur mitgeliefert und nicht einzeln verkauft. Diese Website lädt keine Schriften von Dritten; sie nutzt Systemschriften.</p>
+<h2 class="rv">Code und Daten anderer</h2>
+<p class="rv">Formel-Befehle, Seitenvorlagen, Farben und Formenerkennung sind aus <b>NoteCraft</b> (AlienTech Software, MIT-Lizenz) angepasst. Dazu kommen über 400 freie Rust-Bibliotheken (MIT, Apache-2.0, BSD, Zlib, Unicode und ähnliche, alle mit der GPL 3 vereinbar). Die vollständige, maschinell erzeugte Liste mit Lizenztexten steht in <a href="{REPO}/blob/main/THIRD-PARTY-LICENSES.md">THIRD-PARTY-LICENSES.md</a>, die kurze Übersicht in <a href="{REPO}/blob/main/NOTICE">NOTICE</a>. Beides liegt auch in jedem Paket und in der App unter Einstellungen › Sicherung › „Lizenzen und Danksagungen …“.</p>
+<h2 class="rv">Programme des Systems</h2>
+<p class="rv">Notizbuch liefert keine fremden Programme mit. Unter Linux nutzt es, falls vorhanden, <code>hunspell</code>, <code>tesseract</code>, Poppler, <code>lp</code>, <code>arecord</code>, <code>ffplay</code>; am Mac die Dienste des Systems (Rechtschreibung, Texterkennung, Druck).</p>
+<h2 class="rv">Marken</h2>
+<p class="rv">Alle genannten Produkt- und Firmennamen, zum Beispiel OneNote, Microsoft, Word, Excel, Windows, Apple, macOS, Mac, GitHub, Google, Cloudflare und Linux, sind Marken ihrer jeweiligen Inhaber. Notizbuch ist unabhängig und steht in keiner Verbindung zu diesen Firmen; sie unterstützen oder empfehlen es nicht. Namen werden nur genannt, um Dateiformate und Systeme sachlich zu beschreiben.</p>
+</div></section>'''
+    write("lizenzen.html","Lizenzen und Danksagungen – Notizbuch","Lizenzen, Schriften (Inter, KaTeX), Bibliotheken und Marken-Hinweise von Notizbuch.",body)
+
+for f in (index,funktionen,formeln,sicherheit,download,installation,plugins,faq,changelog,impressum,anleitungen,lizenzen): f()
 print("fertig")
