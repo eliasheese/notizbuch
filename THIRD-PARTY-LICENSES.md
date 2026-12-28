@@ -1,6 +1,6 @@
 # Drittanbieter-Lizenzen und Danksagungen
 
-Notizbuch 1.0.2 steht unter der **GNU General Public License 3 oder später** (Datei `LICENSE`). Diese Datei nennt alles, was von anderen stammt und im Programm steckt. Sie wird mit `sh scripts/third-party.sh` aus `Cargo.lock` erzeugt und liegt in jedem Paket.
+Notizbuch 2.0.0 steht unter der **GNU General Public License 3 oder später** (Datei `LICENSE`). Diese Datei nennt alles, was von anderen stammt und im Programm steckt. Sie wird mit `sh scripts/third-party.sh` aus `Cargo.lock` erzeugt und liegt in jedem Paket.
 
 *Third-party licences and credits. Notizbuch is free software under the GNU GPL v3 or later. The list below names every library and font that ships inside the app.*
 

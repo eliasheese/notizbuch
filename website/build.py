@@ -4,7 +4,7 @@ Aufruf im Ordner website/:  python3 build.py
 Die fertigen .html-Dateien liegen im Repo; zum Hosten reicht der Ordner. build.py ist nur zum Bearbeiten."""
 import html, os, hashlib
 REPO = "https://github.com/eliasheese/notizbuch"
-VERSION = "1.0.2"
+VERSION = "2.0.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 def asset(name):

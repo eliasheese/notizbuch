@@ -2,6 +2,32 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
+## [2.0.0] – 28.12.2026
+Erste vollständige Version: Notizbuch ist jetzt auf Mac, Windows und Linux nutzbar, hält sich selbst aktuell und fühlt sich rund an. Die größten Neuerungen sind die moderne Standardschrift Inter mit Zugriff auf alle installierten Schriften, ein gleitender Cursor, Tabellen mit Pfeiltasten-Bedienung und einem Einfüge-Raster, der Export einzelner Notizfelder und ein deutlich schnellerer Start. Dazu kommen Lizenzliste und Credits in der App, eine Anleitung für den Umstieg von OneNote und viele Verbesserungen an Stabilität und Bedienung.
+
+### Neu
+- Notizbuch gibt es für Mac, Windows und Linux; beim Start meldet es neue Versionen und ersetzt sich auf Wunsch selbst (abschaltbar unter Einstellungen › Allgemein › Updates) (#377, #398, #365, #366, #367, #368, #369, 3ad7b4f)
+- Neue Standardschrift Inter; alle installierten Systemschriften sind wählbar, mit Suche (0913f99, 4fe01e9)
+- Gleitender Cursor beim Tippen und Löschen, abschaltbar unter Einstellungen › Textcursor (42479d0)
+- Rechtsklick auf ein Notizfeld › Exportieren: als PNG sichern, als Bild, als Text oder als formatierten Text kopieren (912579c)
+- Tabellen: Pfeiltasten wechseln zwischen Zellen, neues Einfüge-Raster mit Live-Anzeige „Zeilen × Spalten: 2×3“, Kopfzeile nach Wunsch im Menüband „Tabelle“ (4fbb2d7, ef5d9f0, 715e303)
+- Import von Webseiten (`.mht`/`.mhtml`) und Anleitung „Von OneNote wechseln“ (38295fc, e39ec70)
+- Lizenzen und Danksagungen: „Über Notizbuch“ unter Windows und Linux, Lizenzliste in der App, `THIRD-PARTY-LICENSES.md` in allen Paketen, eigene Seite auf der Website (d2d7fe0, e39ec70)
+- Website mit Funktionen, Anleitungen, Download, Installation, Plugin-Seite für Entwickler und dem Reiter „Neues“ (#376, #397, #399, #400, #401, #402, #403, #404, 6b82afd)
+- Stabilitäts-Werkzeuge: Index-Rettung, Konsistenzprüfung, Fehlerverlauf, zweite Tagessicherung und ZIP-Wochensicherung (#378, #379, #380, #381, #382, #383, #384)
+
+### Geändert
+- Deutlich schnellerer Start und flüssigere Bedienung bei großen Bibliotheken: Seitendateien werden parallel gelesen, Sicherungen laufen im Hintergrund, Suche, Tags, Aufgaben und Seitenliste werden zwischengespeichert (#392, #393, #394, #396, 9398f62, bd32611)
+- Cursor und Markierung bleiben bei Klicks ins Menüband und in Menüs erhalten; ein leeres neues Notizfeld verschwindet dabei nicht mehr (5f8c061)
+- Zeichnen-Menüband: alle Werkzeuge stehen in einer Reihe, „Platz“ und „Laser“ oben (365bdf1)
+- Auswahlbalken schnappt schnell zum neuen Element (9e6c5d9); „Tags“ im Menüband hat ein Symbol (f8aab52)
+- Neutrale Texte ohne Vergleiche mit fremden Marken, Markenhinweise überall, Release-Skripte für alle drei Systeme (4c44295, 2052fc4, c8b3290)
+
+### Behoben
+- Ist ein Zeichenmodus aktiv (alles außer „Eingabe“), lässt sich auf der Seite kein Text mehr markieren (eb4b500)
+- Verschlüsselungsfehler führen nicht mehr zum Absturz; von außen geänderte Seiten kommen als Konfliktseite zurück; HTML-Import mit echtem Leser (#387, #388, #389, #390)
+- Tabellenformeln mit langen Ketten (z. B. `=A1+A1` über viele Zeilen) ließen die Anzeige einfrieren (99c923b)
+
 ## [1.0.2] – 28.12.2026
 Dieses Update bringt eine moderne Standardschrift (Inter), alle installierten Schriften zur Auswahl und einen gleitenden Cursor. Tabellen lassen sich mit den Pfeiltasten durchwandern und haben keine Kopfzeile mehr, solange du sie nicht einschaltest. Dazu kommen der Export einzelner Notizfelder, der Import von Webseiten aus OneNote-Exporten und eine vollständige Lizenzliste.
 
