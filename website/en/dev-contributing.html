@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contributing – Notizbuch Developers</title>
+<meta name="description" content="Build, test, conventions, pull request checklist">
+<meta name="theme-color" content="#7c4ddb">
+<link rel="alternate" hreflang="en" href="dev-contributing.html">
+<meta property="og:title" content="Contributing – Notizbuch Developers">
+<meta property="og:description" content="Build, test, conventions, pull request checklist">
+<meta property="og:image" content="../assets/icon.png">
+<link rel="icon" type="image/png" href="../assets/icon-208.png">
+<link rel="apple-touch-icon" href="../assets/icon-208.png">
+<link rel="stylesheet" href="../assets/style.css?v=5bad789d">
+<script>try{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+
+</head>
+<body id="top">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menu" aria-expanded="false">☰</button>
+<nav><a href="index.html">Home</a><a href="features.html">Features</a><a href="formulas.html">Formulas</a><a href="privacy.html">Privacy</a><a href="guides.html" aria-current="page">Guides</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a><a class="cta" href="download.html">Download</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Toggle light/dark">◐</button><a class="lang-sw" href="../anleitungen.html#fuer-entwickler" hreflang="de" lang="de" data-lang="de" title="Auf Deutsch lesen" aria-label="Auf Deutsch lesen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>DE</a></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">For Developers</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Contributing</h1><p class="lead rv" style="--d:.14s">Build, test, conventions, pull request checklist</p></div></section><section style="padding-top:10px"><div class="wrap"><div class="doc">
+<aside class="toc"><h4>For Developers</h4><a href="developers.html">Overview</a><a href="dev-plugin-development.html">Plugin development</a><a href="dev-file-formats.html">File formats</a><a href="dev-format-plugin.html">Plugin manifest (plugin.json)</a><a href="dev-format-nbskin.html">Skin files (.nbskin)</a><a href="dev-format-nbbook.html">Notebook files (.nbbook)</a><a href="dev-format-library.html">Library on disk</a><a href="dev-format-backup.html">Backups</a><a href="dev-project-structure.html">Project structure</a><a href="dev-architecture.html">Architecture</a><a href="dev-contributing.html" class="on">Contributing</a><h4 style="margin-top:22px">On this page</h4><a href="#what-the-project-is-and-is-not">What the project is (and is not)</a><a href="#prerequisites">Prerequisites</a><a href="#build">Build</a><a href="#testing">Testing</a><a href="#workflow">Workflow</a><a href="#rules-for-changes">Rules for changes</a><a href="#documentation">Documentation</a><a href="#website">Website</a><a href="#releases">Releases</a></aside>
+<article class="prose devdoc"><p>Thank you for helping. This page is the developer's view of <code>CONTRIBUTING.md</code>: how to build, test, structure a change and get it merged. Notizbuch is free software under GPL-3.0-or-later; by contributing you agree that your work is published under that licence. The <a href="https://github.com/eliasheese/notizbuch/blob/main/CODE_OF_CONDUCT.md" rel="noopener noreferrer">Code of Conduct</a> applies. Report security problems privately (see <a href="https://github.com/eliasheese/notizbuch/blob/main/SECURITY.md" rel="noopener noreferrer">SECURITY.md</a>), never in a public issue.</p>
+<h2 id="what-the-project-is-and-is-not">What the project is (and is not)</h2>
+<p>A local notes app for macOS in the spirit of OneNote, with the look and behaviour of a real Mac app. One user, no servers, no accounts. Features must work <b>without an Apple Developer account, a server or a paid service</b>. Do not copy names, logos, icons or texts of other products.</p>
+<h2 id="prerequisites">Prerequisites</h2>
+<ul><li><a href="https://rustup.rs" rel="noopener noreferrer">Rust</a> (stable). The crate uses edition 2021 and <code>eframe = 0.29.1</code>.</li><li><b>macOS (Apple Silicon):</b> Xcode command-line tools (<code>xcode-select --install</code>).</li><li><b>Linux:</b> the usual window and graphics development packages (X11 or Wayland, OpenGL). Linux is a development build: macOS-only parts are placeholders. See <code>docs/LINUX.md</code>.</li><li>Optional: Python 3 for the website build; <code>gh</code> for pull requests.</li></ul>
+<h2 id="build">Build</h2>
+<pre><code>cargo build --release            # build the binary
+sh scripts/build-mac.sh          # Notizbuch.app (arm64, ad-hoc signed) in the repo root
+sh scripts/build-linux.sh        # Linux package in dist/
+sh scripts/lokal-aktualisieren.sh   # on a Mac: pull main, test, build, install to /Applications</code></pre>
+<p>The version number is set only in <code>Cargo.toml</code>; the build scripts take it from there. Debug builds use <code>opt-level = 1</code> (dependencies 2) so the app stays usable.</p>
+<h2 id="testing">Testing</h2>
+<pre><code>cargo test                       # all tests
+cargo check --target aarch64-apple-darwin   # compile-check the macOS code from Linux</code></pre>
+<ul><li>Tests are unit tests next to the code. Bigger suites: <code>src/robust.rs</code> (corrupt and truncated data of every file kind) and <code>src/web/tests.rs</code>.</li><li>Encryption uses CommonCrypto on macOS and pure-Rust primitives elsewhere; both produce identical bytes, so run the crypto tests on both if you touch <code>crypto.rs</code>.</li><li><b>Changes to the formula editor need tests.</b> It is considered finished.</li><li><b>UI changes need a screenshot</b> next to the existing interface: ``<code>sh sh scripts/shot.sh /tmp/shot.png --light --do "move:900,600|do:prefs|move:900,600" </code>`<code> </code>--screenshot<code> mode never saves and shows sample data or </code>--library file.json<code>. Screenshot coordinates are pixels (2880×1800), </code>--do<code> expects points (1440×900); put </code>move:` steps between actions as waits.</li><li>Anything only verifiable on a Mac goes into <code>MAC-TESTS.md</code> with the issue or PR number, in the same pull request.</li></ul>
+<h3 id="never-touch-real-notes">Never touch real notes</h3>
+<p><code>~/Library/Application Support/Notizbuch/</code> holds the user's notes. For tests use a copy: <code>APPDATA=/path/test</code> moves the data folder to <code>/path/test/Notizbuch</code>. Check with <code>pgrep -fl Notizbuch.app</code> before opening the app and never quit a running instance uninvited.</p>
+<h2 id="workflow">Workflow</h2>
+<ol><li><b>Find or open an issue.</b> Tasks are GitHub issues; use the labels <code>bereich:…</code> and <code>größe:…</code> for new ideas.</li><li><b>Branch</b> from <code>main</code>: <code>aufgabe/&lt;number&gt;-short-name</code>. Never work directly on <code>main</code>.</li><li><b>Make the change</b> following the rules below.</li><li><b>Run <code>cargo test</code></b> locally. The CI workflows are currently disabled to save build minutes, so local results are what counts.</li><li><b>Open a pull request</b> with the template (<code>.github/pull_request_template.md</code>): what changes from the user's point of view, <code>Closes #&lt;number&gt;</code>, what you checked and what you did <b>not</b> try.</li><li><b>Merge</b> by squash, once the maintainer agrees.</li></ol>
+<p>A change is <i>done</i> when <code>cargo test</code> passes, <code>sh scripts/build-mac.sh</code> builds, UI changes were looked at in a screenshot, and the pull request says honestly what was not tried.</p>
+<h2 id="rules-for-changes">Rules for changes</h2>
+<p><b>Data model</b></p>
+<ul><li>Every new field gets <code>#[serde(default)]</code> (and <code>skip_serializing_if</code> where sensible) so old libraries stay readable. Never rename or remove fields of released formats.</li><li>Do not write to a file without the atomic write helper <code>store::write_atomic</code>. Never delete or overwrite unknown or unreadable files.</li></ul>
+<p><b>Protected sections</b> (see <a href="dev-architecture.html#protected-sections-and-encryption">Architecture</a>)</p>
+<ul><li>Protected pages stay encrypted on disk, in backups, in the history, in the trash, in templates and in exports.</li><li>Read pictures and attachments via <code>store::read_file</code> or <code>App::plain_path</code>.</li></ul>
+<p><b>Interface</b></p>
+<ul><li>Follow the Apple Human Interface Guidelines: structure, terms, spacing, shortcuts, dialogs as in a real Mac app; native menus and context menus; SF Symbols.</li><li>Use the building blocks of <code>mac.rs</code> and colours from <code>mac::pal()</code> / <code>style.rs</code>. No private colours, radii or fonts. Light and dark mode must both look right.</li><li>Animate: fade, expand, switch and hover use <code>mac::anim</code> and <code>mac::ease_out</code>; avoid hard cuts.</li><li>Keep the interface tidy: rare actions go to sub-menus or settings.</li><li>Text in the code is German; add the English text to the table in <code>lang.rs</code>.</li></ul>
+<p><b>Code style</b></p>
+<ul><li>Match the surrounding code. Do not run <code>cargo fmt</code> over whole files. Keep an existing UTF-8 BOM.</li><li>egui pitfalls: query <code>lost_focus()</code> before calling <code>request_focus()</code> in the same frame; <code>with_layout(right_to_left)</code> takes all remaining height, so use <code>allocate_ui_with_layout</code> in dialogs.</li></ul>
+<p><b>Licences</b></p>
+<ul><li>New third-party code or fonts need a compatible licence and an entry in <code>LIZENZEN.txt</code> / <code>THIRD-PARTY-LICENSES.md</code> (<code>sh scripts/third-party.sh</code> regenerates the latter).</li></ul>
+<h2 id="documentation">Documentation</h2>
+<ul><li><b>User manuals</b> are in <code>docs/</code> (German) and in the app's help (<code>assets/anleitungen.txt</code>).</li><li><b>Developer documentation</b> (this folder, English) is the source of the website's <i>For Developers</i> section. Change a file format, the plugin interface or the structure? Update the matching page in the same pull request.</li><li>Every release has a section in <code>CHANGELOG.md</code> with the same text on GitHub; the format is described in <code>docs/RELEASE-NOTES.md</code>.</li></ul>
+<h2 id="website">Website</h2>
+<p>The site in <code>website/</code> is static HTML generated by one script:</p>
+<pre><code>python3 website/build.py          # regenerate all pages (German and English)
+python3 -m http.server -d website # preview at http://localhost:8000</code></pre>
+<ul><li>The German pages are defined in <code>build.py</code>; English comes from <code>website/i18n/en.json</code> (key = German text). A new German text without an entry makes the build fail with a list of the missing texts.</li><li>The <i>For Developers</i> pages are English only and are generated from <code>docs/developer/*.md</code> (list: <code>DEV_PAGES</code> in <code>build.py</code>). Edit the Markdown, rebuild, commit the generated HTML. Links between pages are written as ordinary Markdown links (<code>format-nbskin.md</code>); the build turns them into site links. Links to <code>../../src/...</code> become links to the file on GitHub.</li><li>Supported Markdown: headings, paragraphs, lists, tables, block quotes, fenced code, inline code, bold, italic, links. No raw HTML.</li><li>Commit the generated <code>.html</code> files together with their sources. The build is deterministic; a rebuild without changes must leave the repository clean.</li></ul>
+<h2 id="releases">Releases</h2>
+<p>Maintainers only: raise the version in <code>Cargo.toml</code>, add the <code>CHANGELOG.md</code> section, merge, tag <code>vX.Y.Z</code> and run the release scripts (<code>release-mac.sh</code>, <code>release-linux.sh</code>, <code>release-windows.ps1</code>). Contributors do not need to do anything for a release.</p>
+<p class="muted devsrc">This page is generated from <a href="https://github.com/eliasheese/notizbuch/blob/main/docs/developer/contributing.md" rel="noopener noreferrer"><code>docs/developer/contributing.md</code></a> in the repository. Found a mistake? Fix it there.</p></article></div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Your notes on your Mac. No account, no cloud, no ads.</p></div>
+<div><h4>Product</h4><a href="features.html">Features</a><a href="formulas.html">Formula editor</a><a href="privacy.html">Privacy</a><a href="download.html">Download</a><a href="installation.html">Install</a></div>
+<div><h4>Learn</h4><a href="guides.html">Guides</a><a href="developers.html">For Developers</a><a href="plugins.html">Plugins (for developers)</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a></div>
+<div><h4>Project</h4><a href="https://github.com/eliasheese/notizbuch">Source code on GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Report a bug</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">License (GPL 3)</a><a href="licenses.html">Licenses &amp; credits</a><a href="imprint.html">Imprint</a></div>
+</div>
+<div class="fine"><span>Notizbuch is free software under the GNU GPL 3 or later. All trademarks mentioned belong to their owners; no affiliation with or endorsement by them.</span><span>Version 2.0.1</span></div>
+<a class="to-top" href="#top" aria-label="Back to top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Back to top</a>
+</div></footer>
+<script src="../assets/site.js?v=616756a6" defer></script>
+</body></html>

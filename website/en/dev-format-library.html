@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The library on disk – Notizbuch Developers</title>
+<meta name="description" content="index.json, page files, the page JSON model, encrypted pages, versions history">
+<meta name="theme-color" content="#7c4ddb">
+<link rel="alternate" hreflang="en" href="dev-format-library.html">
+<meta property="og:title" content="The library on disk – Notizbuch Developers">
+<meta property="og:description" content="index.json, page files, the page JSON model, encrypted pages, versions history">
+<meta property="og:image" content="../assets/icon.png">
+<link rel="icon" type="image/png" href="../assets/icon-208.png">
+<link rel="apple-touch-icon" href="../assets/icon-208.png">
+<link rel="stylesheet" href="../assets/style.css?v=5bad789d">
+<script>try{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+
+</head>
+<body id="top">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menu" aria-expanded="false">☰</button>
+<nav><a href="index.html">Home</a><a href="features.html">Features</a><a href="formulas.html">Formulas</a><a href="privacy.html">Privacy</a><a href="guides.html" aria-current="page">Guides</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a><a class="cta" href="download.html">Download</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Toggle light/dark">◐</button><a class="lang-sw" href="../anleitungen.html#fuer-entwickler" hreflang="de" lang="de" data-lang="de" title="Auf Deutsch lesen" aria-label="Auf Deutsch lesen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>DE</a></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">For Developers</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">The library on disk</h1><p class="lead rv" style="--d:.14s"><code>index.json</code>, page files, the page JSON model, encrypted pages, versions history</p></div></section><section style="padding-top:10px"><div class="wrap"><div class="doc">
+<aside class="toc"><h4>For Developers</h4><a href="developers.html">Overview</a><a href="dev-plugin-development.html">Plugin development</a><a href="dev-file-formats.html">File formats</a><a href="dev-format-plugin.html">Plugin manifest (plugin.json)</a><a href="dev-format-nbskin.html">Skin files (.nbskin)</a><a href="dev-format-nbbook.html">Notebook files (.nbbook)</a><a href="dev-format-library.html" class="on">Library on disk</a><a href="dev-format-backup.html">Backups</a><a href="dev-project-structure.html">Project structure</a><a href="dev-architecture.html">Architecture</a><a href="dev-contributing.html">Contributing</a><h4 style="margin-top:22px">On this page</h4><a href="#data-folder">Data folder</a><a href="#bibliothekindexjson">bibliothek/index.json</a><a href="#page-files-seitenidjson">Page files seiten/&lt;id&gt;.json</a><a href="#encrypted-pages">Encrypted pages</a><a href="#page-history-versionsjson">Page history versions.json</a><a href="#compatibility-rules">Compatibility rules</a></aside>
+<article class="prose devdoc"><p>How Notizbuch stores your notes: one structure file, one file per page, separate folders for pictures and attachments. Sources: <code>src/store.rs</code> (reading, writing, recovery), <code>src/model.rs</code> (all data types), <code>src/crypto.rs</code> (encryption).</p>
+<h2 id="data-folder">Data folder</h2>
+<div class="tbl"><table><thead><tr><th>System</th><th>Data folder</th></tr></thead><tbody><tr><td>macOS</td><td><code>~/Library/Application Support/Notizbuch/</code></td></tr><tr><td>Linux</td><td><code>~/.local/share/Notizbuch/</code> (or below <code>$XDG_DATA_HOME</code>)</td></tr><tr><td>Windows</td><td><code>%APPDATA%\Notizbuch\</code></td></tr></tbody></table></div>
+<p><code>APPDATA=/some/path</code> (or <code>NOTIZBUCH_DATEN</code>) moves it to <code>/some/path/Notizbuch</code>; use this for tests and never point tools at real notes.</p>
+<pre><code>Notizbuch/
+├─ bibliothek/
+│  ├─ index.json            structure, settings, trash, templates, section protection data
+│  ├─ index.json.bak        the copy from before the last change
+│  └─ seiten/
+│     ├─ 12.json            page 12, plain JSON
+│     ├─ 13.nbp             page 13 of a protected section, encrypted
+│     ├─ .konflikt/         disk versions of pages changed from outside (e.g. by a sync service)
+│     └─ .defekt/           unreadable page files, kept aside
+├─ bilder/                  pictures (encrypted files start with "NBENC1" on protected pages)
+├─ dateien/                 attachments
+├─ plugins/                 plugin folders, see Plugin development
+├─ sicherungen/             automatic backups and crash copies (absturz-&lt;time&gt;.json), see Backups
+├─ versions.json            page history
+├─ fenster.json             window position and size
+├─ sperre                   lock file: computer name and time of the last start
+├─ .offen/                  decrypted temporary copies; deleted when sections lock
+└─ absturz.log              crash notes</code></pre>
+<p>Rules the app follows and your tools should too:</p>
+<ul><li>Files are written <b>atomically</b>: data goes to <code>&lt;name&gt;.tmp</code>, then is renamed. Leftover <code>*.json.tmp</code>, <code>*.nbp.tmp</code>, <code>*.txt.tmp</code> files from a crash are deleted at start; nothing else is ever deleted or overwritten silently.</li><li>Only changed files are written (autosave every 2 seconds).</li><li>Unknown or unreadable files are left alone.</li><li>Page numbers (<code>&lt;id&gt;</code>) must be unique across the whole library; duplicates found at load time are renumbered, and <code>next_id</code> is raised above the highest id in use.</li><li>A page file that cannot be parsed is left untouched, a copy goes to <code>seiten/.defekt/</code>, and a stand-in page titled "Nicht lesbare Seite" is shown. It is not overwritten.</li><li>A single process may use a data folder: <code>sperre</code> holds a file lock. Two programs writing at once can lose changes.</li></ul>
+<h2 id="bibliothekindexjson"><code>bibliothek/index.json</code></h2>
+<div class="tbl"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Version field</td><td><code>version</code>, currently <b>1</b> (<code>Index.version</code>)</td></tr><tr><td>Encoding</td><td>UTF-8 JSON, compact</td></tr><tr><td>Reader behaviour</td><td>If the file is damaged, <code>index.json.bak</code> is tried, then a daily backup from <code>sicherungen/</code>; the damaged file is kept as <code>index-defekt-&lt;time&gt;.json</code> and the user is told</td></tr></tbody></table></div>
+<pre><code>{
+  "version": 1,
+  "library": {
+    "notebooks": [
+      {
+        "id": 2, "name": "Physics", "color": 0, "expanded": true,
+        "sections": [
+          { "id": 3, "name": "Mechanics", "color": 1, "pages": [] }
+        ]
+      }
+    ],
+    "trash": [],
+    "secmeta": { "3": { "group": "", "hint": "" } },
+    "next_id": 20,
+    "settings": { "dark": false, "skin": "standard" },
+    "templates": []
+  },
+  "pages": {
+    "3": [ { "id": 12, "sealed": false }, { "id": 13, "sealed": true } ]
+  }
+}</code></pre>
+<div class="tbl"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>library.notebooks[]</code></td><td><code>id</code>, <code>name</code>, <code>color</code> (index into the colour table), <code>expanded</code>, <code>archived</code> (omitted if false), <code>sections[]</code></td></tr><tr><td><code>sections[]</code></td><td><code>id</code>, <code>name</code>, <code>color</code>. <code>pages</code> is <b>always empty</b> here; the order and files of pages are in the top-level <code>pages</code> map</td></tr><tr><td><code>library.trash[]</code></td><td>Deleted pages and sections, each <code>{ "deleted": &lt;unix seconds&gt;, "what": … }</code>. <code>what</code> is one of <code>{"Page":{page, notebook, section, section_name}}</code>, <code>{"Section":{section, notebook}}</code>, <code>{"SealedPage":{page:{id,data}, notebook, section, section_name}}</code></td></tr><tr><td><code>library.secmeta</code></td><td>Map of section id → <code>SecMeta</code>: <code>group</code>, optional <code>template</code>, optional <code>lock</code>, <code>hint</code></td></tr><tr><td><code>library.next_id</code></td><td>Counter for new ids (notebooks, sections, pages, notes). Always higher than every id in use</td></tr><tr><td><code>library.settings</code></td><td>All user preferences (<code>model::Settings</code>), also the custom skins, trusted plugins and the web server settings. Every field has a default</td></tr><tr><td><code>library.templates[]</code></td><td>Pages saved as templates, stored inline as full <code>Page</code> objects</td></tr><tr><td><code>pages</code></td><td>Map of section id (as a string key) → ordered list of <code>{id, sealed}</code>; <code>sealed: true</code> means the file is <code>&lt;id&gt;.nbp</code></td></tr></tbody></table></div>
+<h3 id="secmeta-and-the-lock"><code>SecMeta</code> and the lock</h3>
+<pre><code>{ "group": "Work", "hint": "first pet", "lock": { "salt": "&lt;base64, 16 bytes&gt;", "check": "&lt;base64&gt;" } }</code></pre>
+<ul><li><code>lock.salt</code> – the 16-byte PBKDF2 salt.</li><li><code>lock.check</code> – the text <code>Notizbuch</code> sealed with the section key; a password is right if this opens.</li><li><code>hint</code> is readable <b>without</b> the password: nothing secret belongs there.</li><li><code>pw</code> (a hash, old libraries only) is replaced by <code>lock</code> on the first unlock.</li><li>A <i>locked</i> section has an empty <code>pages</code> list in memory and its encrypted pages in <code>sealed</code>.</li></ul>
+<h2 id="page-files-seitenidjson">Page files <code>seiten/&lt;id&gt;.json</code></h2>
+<p>A single <code>Page</code> object, compact JSON. Every field except <code>id</code>, <code>title</code> and <code>created</code> has a serde default.</p>
+<div class="tbl"><table><thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>id</code></td><td>u64</td><td>Page number; must equal the number in the file name. Encrypted pages take their id from the index entry instead</td></tr><tr><td><code>title</code></td><td>string</td><td></td></tr><tr><td><code>created</code>, <code>modified</code></td><td>i64</td><td>Unix seconds</td></tr><tr><td><code>level</code></td><td>u8</td><td>Sub-page depth, 0 – 2</td></tr><tr><td><code>collapsed</code>, <code>favorite</code></td><td>bool</td><td>Sub-pages folded; marked as favourite (omitted if false)</td></tr><tr><td><code>mark</code>, <code>icon</code></td><td>u8, string</td><td>Colour mark and icon of the page (omitted when empty)</td></tr><tr><td><code>items</code></td><td>array of <code>Container</code></td><td>The notes on the page, back to front</td></tr><tr><td><code>strokes</code></td><td>array of <code>Stroke</code></td><td>Ink: <code>kind</code> (<code>Pen</code>, <code>Pencil</code>, <code>Highlighter</code>), <code>color</code> <code>[r,g,b]</code>, <code>mm</code> width, <code>pts</code> <code>[[x,y],…]</code>, optional <code>fill</code>, <code>dashed</code></td></tr><tr><td><code>color</code>, <code>lines</code>, <code>line_color</code></td><td></td><td>Page colour <code>[r,g,b]</code> or <code>null</code>; <code>lines</code> is one of <code>None</code>, <code>RuleNarrow</code>, <code>RuleCollege</code>, <code>RuleStandard</code>, <code>RuleWide</code>, <code>GridSmall</code>, <code>GridMedium</code>, <code>GridLarge</code>, <code>GridVeryLarge</code>, <code>DotsSmall</code>, <code>Dots</code>, <code>DotsLarge</code>, <code>Millimeter</code>, <code>Music</code></td></tr><tr><td><code>props</code></td><td>array of <code>[name, value]</code></td><td>Page properties</td></tr><tr><td><code>looks</code></td><td>map note id → <code>CardLook</code></td><td>Fill, border, rotation, image corrections per note</td></tr><tr><td><code>connectors</code></td><td>array</td><td>Arrows between notes: <code>{from, to, label}</code></td></tr><tr><td><code>size</code></td><td>u8</td><td>Fixed sheet size: 0 free, 1 A4, 2 A5, 3 Letter</td></tr><tr><td><code>maths</code></td><td>map number → formula</td><td>Formulas used inside text (see below)</td></tr><tr><td><code>ink_text</code></td><td>string</td><td>Recognised text of the ink, for search</td></tr></tbody></table></div>
+<p>When a page is read, <code>Page::sanitize()</code> repairs it: empty tables and text notes get a cell or paragraph, non-finite or absurd sizes are clamped, strokes without two points are dropped, arrows to missing notes are removed.</p>
+<h3 id="containers-notes">Containers (notes)</h3>
+<pre><code>{ "id": 15, "x": 120.0, "y": 80.0, "w": 480.0,
+  "body": { "Text": { "paras": [ … ] } } }</code></pre>
+<p><code>body</code> is an externally tagged enum. The variants:</p>
+<div class="tbl"><table><thead><tr><th>Variant</th><th>Fields</th></tr></thead><tbody><tr><td><code>Text</code></td><td><code>paras</code>: array of paragraph</td></tr><tr><td><code>Table</code></td><td><code>cells</code> (rows of strings), <code>widths</code>, <code>borders</code> (default true), <code>style</code> (header row, cell shading/alignment/number formats, merged cells, conditional colours, rich cells)</td></tr><tr><td><code>Image</code></td><td><code>file</code> (name in <code>bilder/</code>), <code>h</code>, <code>text</code> (OCR text), <code>caption</code></td></tr><tr><td><code>Graph</code></td><td><code>expr</code>, <code>h</code>, <code>range</code>, <code>center</code></td></tr><tr><td><code>Chart</code></td><td><code>source</code> (note id of a table), <code>kind</code> (0 bars, 1 lines, 2 pie), <code>h</code></td></tr><tr><td><code>Web</code></td><td><code>url</code>, <code>h</code></td></tr><tr><td><code>Embed</code></td><td><code>page</code> (id of the embedded page), <code>h</code></td></tr><tr><td><code>File</code></td><td><code>file</code> (name in <code>dateien/</code>), <code>name</code>, <code>size</code></td></tr><tr><td><code>Math</code></td><td><code>row</code>: formula nodes</td></tr></tbody></table></div>
+<h3 id="paragraphs">Paragraphs</h3>
+<p>Text is stored once, formatting as run-lengths:</p>
+<pre><code>{
+  "text": "Hello world",
+  "runs": [ { "n": 6 }, { "n": 5, "bold": true, "color": [200, 30, 30] } ],
+  "style": "H1",
+  "list": "Bullet",
+  "indent": 1,
+  "tags": [ { "kind": 0, "done": false } ],
+  "links": [ [123456, "https://example.org"] ]
+}</code></pre>
+<ul><li><code>runs</code>: consecutive character runs <code>n</code> (counted in Unicode scalar values) with their format; omitted when the whole text has the default format. The sum of <code>n</code> equals the length of <code>text</code>.</li><li>Format keys inside a run (<code>CharFmt</code>, all optional): <code>bold</code>, <code>italic</code>, <code>underline</code>, <code>strike</code>, <code>sub</code>, <code>sup</code>, <code>mono</code>, <code>color</code>, <code>highlight</code>, <code>size</code>, <code>font</code>, <code>link</code>.</li><li><code>link</code> is a 32-bit FNV-1a hash of the address; the address is stored in the paragraph's <code>links</code> list as <code>[hash, url]</code>.</li><li><code>style</code>: <code>Normal</code>, <code>H1</code>–<code>H6</code>, <code>PageTitle</code>, <code>Citation</code>, <code>Quote</code>, <code>Code</code>, <code>Info</code>, <code>Warning</code>, <code>Note</code>. <code>list</code>: <code>None</code>, <code>Bullet</code>, <code>Number</code>. <code>align</code>: <code>Left</code>, <code>Center</code>, <code>Right</code>.</li><li>Other optional keys: <code>rule</code>, <code>lang</code>, <code>list_fmt</code>, <code>list_start</code>, <code>folded</code>, <code>rec</code> (<code>[file, second]</code> of an audio recording).</li><li>A formula inside text is one private-use character <code>U+E100 + n</code> (n &lt; 1024) that points to <code>page.maths[n]</code>.</li></ul>
+<h2 id="encrypted-pages">Encrypted pages</h2>
+<p>Protected sections are encrypted <b>per page</b> and <b>per attached file</b>; the structure (<code>index.json</code>) stays readable.</p>
+<div class="tbl"><table><thead><tr><th>Step</th><th>Detail</th></tr></thead><tbody><tr><td>Key</td><td>PBKDF2-HMAC-SHA256, 600,000 rounds, 16-byte random salt → 64 bytes: first 32 are the AES key, last 32 the HMAC key</td></tr><tr><td>Cipher</td><td>AES-256-CBC with PKCS#7 padding, random 16-byte IV</td></tr><tr><td>Authentication</td><td>HMAC-SHA256 over everything before the tag (encrypt-then-MAC)</td></tr><tr><td>Password text</td><td>Tried as typed, then as NFC and NFD, so umlauts work across macOS and Linux</td></tr></tbody></table></div>
+<p>File layout of a <code>.nbp</code> page file and of encrypted pictures and attachments:</p>
+<pre><code>offset 0   "NBENC1"          6 bytes, magic and format version
+offset 6   IV                16 bytes
+offset 22  ciphertext        multiple of 16 bytes (AES-CBC, PKCS#7)
+end-32     HMAC-SHA256 tag   32 bytes, over magic + IV + ciphertext</code></pre>
+<p>The plaintext of a page file is the compact page JSON. In backups and <code>.nbbook</code> files the same bytes appear base64-encoded in <code>Section.sealed[].data</code>, with the page id in <code>Section.sealed[].id</code>.</p>
+<p>Decrypting with a script (Python, <code>cryptography</code> package):</p>
+<pre><code>import hashlib, hmac, base64
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+from cryptography.hazmat.primitives import padding
+
+def open_nbp(data: bytes, password: str, salt_b64: str) -&gt; bytes:
+    salt = base64.b64decode(salt_b64)
+    keys = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000, 64)
+    enc, mac = keys[:32], keys[32:]
+    assert data[:6] == b"NBENC1"
+    body, tag = data[:-32], data[-32:]
+    if not hmac.compare_digest(hmac.new(mac, body, "sha256").digest(), tag):
+        raise ValueError("wrong password or damaged file")
+    dec = Cipher(algorithms.AES(enc), modes.CBC(body[6:22])).decryptor()
+    padded = dec.update(body[22:]) + dec.finalize()
+    unpad = padding.PKCS7(128).unpadder()
+    return unpad.update(padded) + unpad.finalize()</code></pre>
+<p>The salt of a section is <code>secmeta[&lt;section id&gt;].lock.salt</code> in <code>index.json</code>. There is no password reset: without the password the data cannot be recovered.</p>
+<h2 id="page-history-versionsjson">Page history <code>versions.json</code></h2>
+<p>A JSON object: page id (string) → list of the last 20 states, oldest first.</p>
+<pre><code>{ "12": [ { "at": 1766000000, "page": { …full Page object… } } ] }</code></pre>
+<ul><li>A state is kept at most every ten minutes of editing, or when forced (before a restore).</li><li>Earlier states of protected pages are <b>never</b> written to this file.</li><li>Versions of pages that no longer exist (not even in the trash) are removed at start.</li><li>An unreadable file is renamed to <code>versions-defekt.json</code>.</li></ul>
+<h2 id="compatibility-rules">Compatibility rules</h2>
+<ol><li><b>New fields always get <code>#[serde(default)]</code></b> (and <code>skip_serializing_if</code> for empty values) so old libraries load and old files stay minimal.</li><li>Unknown fields are ignored by readers. Do not write fields the app does not know if you want round-trip safety: they are dropped on the next save.</li><li><code>Index.version</code> changes only if the file layout itself changes (for example the move from the single <code>library.json</code> to this per-page layout, which happened once; the old file is kept as <code>library-vor-seitenspeicher.json</code>).</li><li>Never write a page of a protected section as a plain <code>.json</code> file.</li></ol>
+<p class="muted devsrc">This page is generated from <a href="https://github.com/eliasheese/notizbuch/blob/main/docs/developer/format-library.md" rel="noopener noreferrer"><code>docs/developer/format-library.md</code></a> in the repository. Found a mistake? Fix it there.</p></article></div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Your notes on your Mac. No account, no cloud, no ads.</p></div>
+<div><h4>Product</h4><a href="features.html">Features</a><a href="formulas.html">Formula editor</a><a href="privacy.html">Privacy</a><a href="download.html">Download</a><a href="installation.html">Install</a></div>
+<div><h4>Learn</h4><a href="guides.html">Guides</a><a href="developers.html">For Developers</a><a href="plugins.html">Plugins (for developers)</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a></div>
+<div><h4>Project</h4><a href="https://github.com/eliasheese/notizbuch">Source code on GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Report a bug</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">License (GPL 3)</a><a href="licenses.html">Licenses &amp; credits</a><a href="imprint.html">Imprint</a></div>
+</div>
+<div class="fine"><span>Notizbuch is free software under the GNU GPL 3 or later. All trademarks mentioned belong to their owners; no affiliation with or endorsement by them.</span><span>Version 2.0.1</span></div>
+<a class="to-top" href="#top" aria-label="Back to top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Back to top</a>
+</div></footer>
+<script src="../assets/site.js?v=616756a6" defer></script>
+</body></html>

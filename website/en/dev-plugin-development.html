@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plugin development – Notizbuch Developers</title>
+<meta name="description" content="Write a plugin step by step: manifest, input and output, examples in shell and Python, packaging, security">
+<meta name="theme-color" content="#7c4ddb">
+<link rel="alternate" hreflang="en" href="dev-plugin-development.html">
+<meta property="og:title" content="Plugin development – Notizbuch Developers">
+<meta property="og:description" content="Write a plugin step by step: manifest, input and output, examples in shell and Python, packaging, security">
+<meta property="og:image" content="../assets/icon.png">
+<link rel="icon" type="image/png" href="../assets/icon-208.png">
+<link rel="apple-touch-icon" href="../assets/icon-208.png">
+<link rel="stylesheet" href="../assets/style.css?v=5bad789d">
+<script>try{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+
+</head>
+<body id="top">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menu" aria-expanded="false">☰</button>
+<nav><a href="index.html">Home</a><a href="features.html">Features</a><a href="formulas.html">Formulas</a><a href="privacy.html">Privacy</a><a href="guides.html" aria-current="page">Guides</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a><a class="cta" href="download.html">Download</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Toggle light/dark">◐</button><a class="lang-sw" href="../anleitungen.html#fuer-entwickler" hreflang="de" lang="de" data-lang="de" title="Auf Deutsch lesen" aria-label="Auf Deutsch lesen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>DE</a></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">For Developers</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Plugin development</h1><p class="lead rv" style="--d:.14s">Write a plugin step by step: manifest, input and output, examples in shell and Python, packaging, security</p></div></section><section style="padding-top:10px"><div class="wrap"><div class="doc">
+<aside class="toc"><h4>For Developers</h4><a href="developers.html">Overview</a><a href="dev-plugin-development.html" class="on">Plugin development</a><a href="dev-file-formats.html">File formats</a><a href="dev-format-plugin.html">Plugin manifest (plugin.json)</a><a href="dev-format-nbskin.html">Skin files (.nbskin)</a><a href="dev-format-nbbook.html">Notebook files (.nbbook)</a><a href="dev-format-library.html">Library on disk</a><a href="dev-format-backup.html">Backups</a><a href="dev-project-structure.html">Project structure</a><a href="dev-architecture.html">Architecture</a><a href="dev-contributing.html">Contributing</a><h4 style="margin-top:22px">On this page</h4><a href="#how-a-plugin-runs">How a plugin runs</a><a href="#where-plugins-live">Where plugins live</a><a href="#your-first-plugin">Your first plugin</a><a href="#input-modes-eingabe">Input modes (eingabe)</a><a href="#output-modes-ausgabe">Output modes (ausgabe)</a><a href="#a-python-example">A Python example</a><a href="#rules-the-loader-enforces">Rules the loader enforces</a><a href="#platform-notes">Platform notes</a><a href="#testing-and-debugging">Testing and debugging</a><a href="#distributing-a-plugin">Distributing a plugin</a><a href="#security-model">Security model</a></aside>
+<article class="prose devdoc"><p>A Notizbuch plugin is a folder with a <code>plugin.json</code> manifest and one or more programs or scripts. Notizbuch starts the program, writes text to its standard input and reads the answer from standard output. Plugins can be written in any language that can read stdin and write stdout: shell, Python, Node, a compiled binary.</p>
+<p>Source: <code>src/plugins.rs</code>. The manifest reference is in <a href="dev-format-plugin.html">Plugin manifest</a>.</p>
+<h2 id="how-a-plugin-runs">How a plugin runs</h2>
+<ol><li>At start, and whenever you choose <b>Plugins › Reload Plugins</b>, Notizbuch reads every <code>plugins/&lt;folder&gt;/plugin.json</code> in the data folder.</li><li>Commands appear under <b>Plugins</b>: a plugin with one command is a single item named <code>&lt;plugin&gt; – &lt;command&gt;</code>; a plugin with several commands gets a submenu named after the plugin. A plugin without a valid command has no entry.</li><li>Before the first run of a plugin Notizbuch asks whether you trust it. The answer is remembered per plugin <b>name</b> (<code>Settings.trusted_plugins</code>).</li><li>On a click the program <code>start</code> is executed directly (no shell), with the plugin folder as working directory. The input text is written to stdin as UTF-8, stdout is read as UTF-8 (at most 1 MB). The process is killed after 15 seconds.</li><li>The output is shown in the status bar (prefixed with the plugin name), inserted as a new note, or copied to the clipboard, depending on <code>ausgabe</code>.</li></ol>
+<p>Exit code and stderr are ignored. The environment variable <code>NOTIZBUCH_PLUGIN</code> holds the plugin name.</p>
+<h2 id="where-plugins-live">Where plugins live</h2>
+<div class="tbl"><table><thead><tr><th>System</th><th>Plugins folder</th></tr></thead><tbody><tr><td>macOS</td><td><code>~/Library/Application Support/Notizbuch/plugins</code></td></tr><tr><td>Linux</td><td><code>~/.local/share/Notizbuch/plugins</code> (or below <code>$XDG_DATA_HOME</code>)</td></tr><tr><td>Windows</td><td><code>%APPDATA%\Notizbuch\plugins</code></td></tr></tbody></table></div>
+<p>Use <b>Plugins › Open Plugins Folder</b> in the app to find it. Each plugin is a direct subfolder:</p>
+<pre><code>plugins/
+  wordcount/
+    plugin.json
+    count.sh</code></pre>
+<h2 id="your-first-plugin">Your first plugin</h2>
+<p><code>plugins/wordcount/plugin.json</code>:</p>
+<pre><code>{
+  "name": "Word count",
+  "beschreibung": "Counts the words of the current page",
+  "befehle": [
+    { "titel": "Count words", "start": "count.sh", "eingabe": "seite", "ausgabe": "status" }
+  ]
+}</code></pre>
+<p><code>plugins/wordcount/count.sh</code>:</p>
+<pre><code>#!/bin/sh
+echo "$(wc -w) words"</code></pre>
+<p>Make the script executable (<code>chmod +x count.sh</code>), choose <b>Plugins › Reload Plugins</b>, then run <b>Count words</b>.</p>
+<h2 id="input-modes-eingabe">Input modes (<code>eingabe</code>)</h2>
+<div class="tbl"><table><thead><tr><th>Value</th><th>What the program receives on stdin</th></tr></thead><tbody><tr><td><code>seite</code> (default)</td><td>The page title, an empty line, then the plain text of every note on the page, separated by empty lines</td></tr><tr><td><code>auswahl</code></td><td>The text of the selected note, otherwise the paragraph that has the cursor; empty if neither exists</td></tr><tr><td><code>keine</code></td><td>Nothing: stdin receives an empty text</td></tr></tbody></table></div>
+<h2 id="output-modes-ausgabe">Output modes (<code>ausgabe</code>)</h2>
+<div class="tbl"><table><thead><tr><th>Value</th><th>What Notizbuch does with stdout</th></tr></thead><tbody><tr><td><code>status</code> (default)</td><td>Shows <code>&lt;plugin&gt;: &lt;first line&gt;</code> in the status bar; empty output shows "done"</td></tr><tr><td><code>einfuegen</code></td><td>Inserts the whole output (trailing whitespace trimmed) as a new note on the current page; empty output inserts nothing</td></tr><tr><td><code>zwischenablage</code></td><td>Copies the output (trailing whitespace trimmed) to the clipboard</td></tr></tbody></table></div>
+<h2 id="a-python-example">A Python example</h2>
+<p><code>plugins/stats/plugin.json</code>:</p>
+<pre><code>{
+  "name": "Statistics",
+  "beschreibung": "Counts words and names the most frequent one",
+  "befehle": [
+    { "titel": "Analyse page", "start": "stats.py", "eingabe": "seite", "ausgabe": "status" },
+    { "titel": "Analyse selection", "start": "stats.py", "eingabe": "auswahl", "ausgabe": "zwischenablage" }
+  ]
+}</code></pre>
+<p><code>plugins/stats/stats.py</code> (executable):</p>
+<pre><code>#!/usr/bin/env python3
+import re
+import sys
+from collections import Counter
+
+# Always read and write UTF-8 (Windows often defaults to cp1252)
+sys.stdin.reconfigure(encoding="utf-8")
+sys.stdout.reconfigure(encoding="utf-8")
+
+words = re.findall(r"\w+", sys.stdin.read().lower())
+if not words:
+    print("No words")
+else:
+    word, n = Counter(words).most_common(1)[0]
+    print(f"{len(words)} words, most frequent: {word} ({n}x)")</code></pre>
+<h2 id="rules-the-loader-enforces">Rules the loader enforces</h2>
+<ul><li><code>plugin.json</code> must be valid JSON with a <code>name</code>. A broken manifest is skipped silently.</li><li>A command needs a non-empty <code>titel</code> and a <code>start</code> path. A command whose <code>start</code> contains <code>..</code> or is an absolute path is dropped.</li><li><code>start</code> is resolved inside the plugin folder and must be a file; otherwise the run fails with "… missing in the plugin folder".</li><li>Unknown fields are ignored, so you can add your own metadata such as <code>"version"</code> or <code>"author"</code>.</li><li>Plugins are listed sorted by name, case-insensitively.</li></ul>
+<h2 id="platform-notes">Platform notes</h2>
+<ul><li><b>macOS and Linux:</b> the file needs the executable bit and, for scripts, a shebang line (<code>#!/bin/sh</code>, <code>#!/usr/bin/env python3</code>). Save scripts with Unix line endings, or the interpreter lookup fails.</li><li><b>Windows:</b> <code>.exe</code>, <code>.bat</code> and <code>.cmd</code> can be started directly. Start other scripts through a <code>.bat</code> wrapper (see below). Plugins on Windows have had little testing.</li></ul>
+<pre><code>@echo off
+python "%~dp0stats.py"</code></pre>
+<h2 id="testing-and-debugging">Testing and debugging</h2>
+<p>Run the program in a terminal exactly as Notizbuch would:</p>
+<pre><code>cd plugins/wordcount
+printf 'Title\n\nSome text' | NOTIZBUCH_PLUGIN="Word count" ./count.sh
+python3 -m json.tool plugin.json    # validates the manifest</code></pre>
+<p>stderr is discarded by Notizbuch, so write diagnostics to a log file while developing.</p>
+<div class="tbl"><table><thead><tr><th>Symptom</th><th>Cause</th></tr></thead><tbody><tr><td>Plugin missing from the menu</td><td>Invalid <code>plugin.json</code>, wrong folder depth, or no command with a title; reload the plugins</td></tr><tr><td>"Permission denied"</td><td>Missing executable bit</td></tr><tr><td>"No such file or directory" although the file exists</td><td>Missing interpreter, or CRLF line endings in the shebang line</td></tr><tr><td>"Exec format error"</td><td>No shebang line, or a binary for another system</td></tr><tr><td>"… longer than 15 seconds"</td><td>The program was killed after the time limit</td></tr><tr><td>Broken umlauts</td><td>Input or output not handled as UTF-8</td></tr><tr><td>No trust prompt any more</td><td>Trust is stored per plugin name; a changed script under the same name is not asked again</td></tr></tbody></table></div>
+<h2 id="distributing-a-plugin">Distributing a plugin</h2>
+<ul><li>Share the whole folder as a ZIP (<code>zip -r stats.zip stats</code>) or a Git repository. Receivers drop it into their plugins folder.</li><li>The executable bit is lost by many download paths: document <code>chmod +x</code>.</li><li>Ship a short README (purpose, required programs, supported systems), a licence file and a version.</li><li>Do not hard-code paths, ship credentials, or use the network without telling users.</li><li>There is no central plugin directory. Notizbuch asks before the first run but does not inspect the code.</li></ul>
+<h2 id="security-model">Security model</h2>
+<p>A plugin is an ordinary program and runs with the rights of the user. For protected (encrypted) sections a plugin receives the decrypted text of the open page as soon as the section is unlocked and the plugin is run. Only run plugins you trust, and read plugins you download before starting them.</p>
+<p class="muted devsrc">This page is generated from <a href="https://github.com/eliasheese/notizbuch/blob/main/docs/developer/plugin-development.md" rel="noopener noreferrer"><code>docs/developer/plugin-development.md</code></a> in the repository. Found a mistake? Fix it there.</p></article></div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Your notes on your Mac. No account, no cloud, no ads.</p></div>
+<div><h4>Product</h4><a href="features.html">Features</a><a href="formulas.html">Formula editor</a><a href="privacy.html">Privacy</a><a href="download.html">Download</a><a href="installation.html">Install</a></div>
+<div><h4>Learn</h4><a href="guides.html">Guides</a><a href="developers.html">For Developers</a><a href="plugins.html">Plugins (for developers)</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a></div>
+<div><h4>Project</h4><a href="https://github.com/eliasheese/notizbuch">Source code on GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Report a bug</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">License (GPL 3)</a><a href="licenses.html">Licenses &amp; credits</a><a href="imprint.html">Imprint</a></div>
+</div>
+<div class="fine"><span>Notizbuch is free software under the GNU GPL 3 or later. All trademarks mentioned belong to their owners; no affiliation with or endorsement by them.</span><span>Version 2.0.1</span></div>
+<a class="to-top" href="#top" aria-label="Back to top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Back to top</a>
+</div></footer>
+<script src="../assets/site.js?v=616756a6" defer></script>
+</body></html>
