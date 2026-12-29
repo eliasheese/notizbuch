@@ -14,6 +14,10 @@
 - [ ] „Im lokalen Netz“ lässt sich nur mit Passwort einschalten; vom zweiten Gerät anmelden; nach 5 falschen Passwörtern Sperre
 - [ ] Kopplung ein/aus: blättern wirkt auf alle bzw. nur auf sich
 - [ ] Server ausschalten: Browser zeigt „Verbindung getrennt“; ohne Einschalten startet nie ein Server
+- [ ] Webserver mit „Auch von anderen Geräten erreichbar“: ohne Passwort lässt sich das Häkchen nicht setzen und eine rote Meldung erklärt warum; mit Passwort (Setzen, dann Häkchen, dann einschalten) startet der Server und zeigt die Adresse mit der IP; ist der Port belegt, steht das als rote Meldung unter dem Schalter (cc8361f)
+- [ ] ⌘, bei offenem, aber verdecktem Einstellungsfenster holt es nach vorn (af6da1a)
+- [ ] Einstellungen › Skins: Klick irgendwo auf eine Skin-Zeile (auch auf den Namen) wählt den Skin, der Name lässt sich nicht markieren, der Zeiger wird zur Hand; dasselbe gilt für Beschriftungen in den anderen Reitern (cac28eb)
+- [ ] Eigener Skin angelegt: das Einstellungsfenster lässt sich in der Höhe aufziehen, der Inhalt scrollt, nichts ist abgeschnitten (82e06fb)
 
 ## 2.0.1
 - [ ] Menüband „Zeichnen“: alle Werkzeuge einschließlich „Platz“ und „Laser“ stehen in einer Reihe (c3a9ab0, ab3c9ab)

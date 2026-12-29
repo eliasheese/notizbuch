@@ -390,3 +390,23 @@ fn serve_for_browser() {
         std::fs::write(out, format!("{}\n{}", titles.join("|"), text.join("\n"))).unwrap();
     }
 }
+
+#[test]
+fn network_release_needs_a_password_and_errors_are_explained() {
+    use crate::model::WebSettings;
+    let mut w = WebSettings::default();
+    assert_eq!(super::listen_ip(&w), Ok([127, 0, 0, 1]));
+    w.lan = true;
+    let e = super::listen_ip(&w).unwrap_err();
+    assert!(e.contains("Passwort"), "{e}");
+    w.pw_hash = "x".into();
+    assert_eq!(super::listen_ip(&w), Ok([0, 0, 0, 0]));
+    // Ein Port, der schon belegt ist, wird erklärt statt verschluckt.
+    let taken = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = taken.local_addr().unwrap().port();
+    let err = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap_err();
+    let msg = super::bind_error(port, &err);
+    assert!(msg.contains("belegt") && msg.contains(&port.to_string()), "{msg}");
+    let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+    assert!(super::bind_error(80, &denied).contains("Firewall"));
+}

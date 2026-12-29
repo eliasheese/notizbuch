@@ -44,14 +44,29 @@ pub struct Hub {
     ctx: egui::Context,
 }
 
+/// Auf welcher Adresse der Server lauschen darf: im lokalen Netz nur mit Passwort.
+pub fn listen_ip(w: &crate::model::WebSettings) -> Result<[u8; 4], String> {
+    if w.lan && w.pw_hash.is_empty() {
+        return Err("Für die Freigabe im lokalen Netz brauchst du zuerst ein Passwort. Setze eines (Feld „Passwort“, dann „Setzen“) und schalte den Server dann ein.".into());
+    }
+    Ok(if w.lan { [0, 0, 0, 0] } else { [127, 0, 0, 1] })
+}
+
+/// Eine Meldung, die sagt, woran das Öffnen des Anschlusses gescheitert ist.
+pub fn bind_error(port: u16, e: &std::io::Error) -> String {
+    match e.kind() {
+        std::io::ErrorKind::AddrInUse => format!("Der Port {port} ist schon belegt (läuft Notizbuch oder ein anderes Programm dort?). Wähle einen anderen Port."),
+        std::io::ErrorKind::PermissionDenied => format!("Der Port {port} darf nicht geöffnet werden (Berechtigung oder Firewall). Wähle einen Port ab 1024 oder erlaube Notizbuch in den Firewall-Einstellungen."),
+        std::io::ErrorKind::AddrNotAvailable => format!("Die Adresse ist nicht verfügbar (kein Netz?). Port {port} konnte nicht geöffnet werden."),
+        _ => format!("Port {port} lässt sich nicht öffnen: {e}"),
+    }
+}
+
 /// Starten. Im lokalen Netz nur mit Passwort.
 pub fn start(app: &App, ctx: &egui::Context, port: u16) -> Result<Box<Hub>, String> {
     let w = &app.lib.settings.web;
-    if w.lan && w.pw_hash.is_empty() {
-        return Err("Im lokalen Netz ist ein Passwort nötig. Lege zuerst eines fest.".into());
-    }
-    let ip = if w.lan { [0, 0, 0, 0] } else { [127, 0, 0, 1] };
-    let listener = TcpListener::bind((std::net::Ipv4Addr::from(ip), port)).map_err(|e| format!("Port {port} lässt sich nicht öffnen: {e}"))?;
+    let ip = listen_ip(w)?;
+    let listener = TcpListener::bind((std::net::Ipv4Addr::from(ip), port)).map_err(|e| bind_error(port, &e))?;
     let addr = listener.local_addr().map_err(|e| e.to_string())?;
     let (tx, rx) = std::sync::mpsc::channel();
     let upload_dir = app.data_dir.join("web-uploads");
@@ -259,14 +274,27 @@ pub fn prefs_ui(app: &mut App, ui: &mut egui::Ui) {
             if on {
                 let port = app.lib.settings.web.port;
                 match start(app, ui.ctx(), port) {
-                    Ok(h) => app.web_hub = Some(h),
-                    Err(e) => app.status = e,
+                    Ok(h) => {
+                        app.web_hub = Some(h);
+                        app.web_error.clear();
+                    }
+                    Err(e) => app.web_error = e,
                 }
             } else if let Some(mut h) = app.web_hub.take() {
                 h.stop();
+                app.web_error.clear();
             }
         }
     });
+    // Die Freigabe im Netz ohne Passwort gibt es nicht: ein altes Häkchen ohne Passwort wird zurückgenommen.
+    if !running && app.lib.settings.web.lan && app.lib.settings.web.pw_hash.is_empty() {
+        app.lib.settings.web.lan = false;
+        app.web_error = "Die Freigabe im lokalen Netz wurde ausgeschaltet, weil kein Passwort gesetzt ist.".into();
+    }
+    if !app.web_error.is_empty() {
+        ui.add_space(4.0);
+        ui.label(egui::RichText::new(app.web_error.clone()).font(mac::font(12.0)).color(egui::Color32::from_rgb(200, 60, 50)));
+    }
     note(ui, "Zeigt dieses Fenster im Browser, auch auf anderen Geräten: dort lässt sich schreiben, markieren, zeichnen und blättern.");
     ui.add_space(8.0);
     if let Some(h) = &app.web_hub {
@@ -286,7 +314,15 @@ pub fn prefs_ui(app: &mut App, ui: &mut egui::Ui) {
         ui.end_row();
         ui.label(crate::lang::tr("Im lokalen Netz"));
         ui.add_enabled_ui(!running, |ui| {
-            mac::switch(ui, &mut s.lan, "Auch von anderen Geräten erreichbar");
+            let mut lan = s.lan;
+            if mac::switch(ui, &mut lan, "Auch von anderen Geräten erreichbar") {
+                if lan && s.pw_hash.is_empty() {
+                    app.web_error = "Für die Freigabe im lokalen Netz brauchst du zuerst ein Passwort. Setze eines (Feld „Passwort“, dann „Setzen“).".into();
+                } else {
+                    s.lan = lan;
+                    app.web_error.clear();
+                }
+            }
         });
         ui.end_row();
         ui.label(crate::lang::tr("Kopplung"));

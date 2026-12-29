@@ -74,6 +74,8 @@ fn note(ui: &mut Ui, text: &str) {
 }
 
 fn contents(app: &mut App, ui: &mut Ui) {
+    // Beschriftungen sind keine Textfelder: kein Text-Cursor, kein versehentliches Markieren.
+    ui.style_mut().interaction.selectable_labels = false;
     ui.vertical_centered(|ui| {
         if let Some(i) = mac::segmented(ui, egui::Id::new("prefs_tabs"), &PAGES, app.prefs_tab, 28.0) {
             app.prefs_tab = i;
@@ -479,14 +481,17 @@ fn git_section(app: &mut App, ui: &mut Ui) {
 
 pub fn windows(app: &mut App, ctx: &egui::Context) {
     if app.show_prefs {
-        let builder = egui::ViewportBuilder::default().with_title("Einstellungen").with_inner_size([600.0, 540.0]).with_resizable(false);
+        let builder = egui::ViewportBuilder::default().with_title("Einstellungen").with_inner_size([600.0, 540.0]).with_min_inner_size([520.0, 320.0]).with_resizable(true);
         ctx.show_viewport_immediate(egui::ViewportId::from_hash_of("prefs"), builder, |ctx, class| {
             if class == egui::ViewportClass::Embedded {
                 // Screenshots and tests: an ordinary window inside the app.
                 egui::Window::new("Einstellungen").collapsible(false).resizable(false).default_width(560.0).show(ctx, |ui| contents(app, ui));
             } else {
                 let p = mac::pal();
-                egui::CentralPanel::default().frame(egui::Frame::none().fill(p.window).inner_margin(20.0)).show(ctx, |ui| contents(app, ui));
+                egui::CentralPanel::default().frame(egui::Frame::none().fill(p.window).inner_margin(20.0)).show(ctx, |ui| {
+                    // Wächst der Inhalt (eigener Skin, Webserver), scrollt er, statt abgeschnitten zu werden.
+                    egui::ScrollArea::vertical().id_salt("prefs_scroll").auto_shrink([false, false]).show(ui, |ui| contents(app, ui));
+                });
             }
             let close = ctx.input_mut(|i| {
                 i.viewport().close_requested() || i.consume_key(egui::Modifiers::NONE, egui::Key::Escape) || i.consume_key(egui::Modifiers::COMMAND, egui::Key::W)

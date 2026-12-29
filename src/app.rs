@@ -265,6 +265,8 @@ pub struct App {
     /// Sitzung eines Web-Clients (Live-Webserver): speichert nichts, öffnet keine Systemdialoge.
     pub web: bool,
     pub web_hub: Option<Box<crate::web::Hub>>,
+    /// Warum der Webserver nicht startet (in den Einstellungen sichtbar).
+    pub web_error: String,
     /// Letzter Befehl, damit ein Befehl nach dem Upload einer Datei noch einmal laufen kann.
     pub web_cmd: Option<crate::commands::Cmd>,
     pub screenshot: Option<PathBuf>,
@@ -742,6 +744,7 @@ impl App {
             no_save,
             web: false,
             web_hub: None,
+            web_error: String::new(),
             web_cmd: None,
             screenshot,
             skin_msg: None,

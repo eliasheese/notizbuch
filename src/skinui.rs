@@ -56,6 +56,7 @@ pub fn tab(app: &mut App, ui: &mut Ui) {
     for s in &all {
         let on = s.id == cur;
         let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), egui::Sense::click());
+        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
         if on {
             ui.painter().rect_filled(r, 8.0, p.selection);
         } else if resp.hovered() {
@@ -67,7 +68,7 @@ pub fn tab(app: &mut App, ui: &mut Ui) {
         }
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(egui::pos2(r.left() + 32.0, r.top()), egui::pos2(r.right() - 8.0, r.bottom()))).layout(egui::Layout::left_to_right(egui::Align::Center)));
         let tag = if skin::is_builtin(&s.id) { "" } else { "  ·  eigener" };
-        child.label(RichText::new(format!("{}{}", crate::lang::tr(&s.name), crate::lang::tr(tag))).font(mac::font(13.0)).color(p.label));
+        child.add(egui::Label::new(RichText::new(format!("{}{}", crate::lang::tr(&s.name), crate::lang::tr(tag))).font(mac::font(13.0)).color(p.label)).selectable(false));
         child.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             swatches(ui, s, dark_now);
             if s.layout == Layout::Klassisch {

@@ -621,7 +621,13 @@ impl App {
             }
             // Wie „Jetzt suchen“ in den Einstellungen: das Ergebnis erscheint als Dialog oder in der Statusleiste.
             Cmd::CheckUpdates => self.updater.check(ctx, true),
-            Cmd::Prefs => self.show_prefs = true,
+            Cmd::Prefs => {
+                // Liegt das Fenster schon offen im Hintergrund, kommt es nach vorn, wie frisch geöffnet.
+                if self.show_prefs {
+                    ctx.send_viewport_cmd_to(egui::ViewportId::from_hash_of("prefs"), egui::ViewportCommand::Focus);
+                }
+                self.show_prefs = true;
+            }
             Cmd::Help => self.show_help = true,
             Cmd::Guide => self.guide = Some(self.guide.unwrap_or(0)),
             Cmd::NewNotebook => self.add_notebook(),
