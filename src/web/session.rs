@@ -69,6 +69,9 @@ pub fn session_note(s: &str) {
     });
 }
 
+/// Größtes Bild, das sich aus der Zwischenablage des Browsers einfügen lässt.
+const MAX_PASTED_IMAGE: u64 = 30 << 20;
+
 /// Breite in Punkten, unter der die Oberfläche verkleinert wird (gleicher Wert in `webclient/dist/main.js`).
 pub const MIN_WIDTH: f32 = 900.0;
 
@@ -269,6 +272,19 @@ impl Session {
     }
 
     pub fn on_upload(&mut self, id: u64, path: PathBuf) {
+        // Kennung 0: ein Bild, das im Browser eingefügt wurde (kein Dialog, der darauf wartet).
+        if id == 0 {
+            let bytes = std::fs::metadata(&path).ok().filter(|m| m.len() <= MAX_PASTED_IMAGE).and_then(|_| std::fs::read(&path).ok());
+            let _ = std::fs::remove_file(&path);
+            match bytes {
+                Some(b) => self.app.web_paste = Some(b),
+                None => {
+                    let _ = self.out.try_send(Out::Msg(ServerMsg::Note { s: "Das Bild ist zu groß zum Einfügen (höchstens 30 MB)".into() }));
+                }
+            }
+            self.need_frame = true;
+            return;
+        }
         if self.upload_req.as_ref().is_some_and(|(r, _)| *r == id) {
             self.uploads_ready.push(path);
         } else {

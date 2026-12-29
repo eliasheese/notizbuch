@@ -317,6 +317,8 @@ pub struct App {
     pub palette: Option<crate::palette::Palette>,
     /// Ein in der Befehlspalette gewählter Befehl, ausgeführt im nächsten Bild.
     pub pending_cmd: Option<crate::commands::Cmd>,
+    /// Ein im Browser eingefügtes Bild (Live-Webserver), das im nächsten Bild der Sitzung eingesetzt wird.
+    pub web_paste: Option<Vec<u8>>,
     /// Pages shown in extra windows of this same program.
     pub windows: Vec<u64>,
     /// A row or column being dragged to a new place in a table: (table, is row, from, target index before the move).
@@ -779,6 +781,7 @@ impl App {
             idle: Default::default(),
             palette: None,
             pending_cmd: None,
+            web_paste: None,
             spot: None,
             replacement: String::new(),
             confirm_replace: None,
@@ -2841,6 +2844,9 @@ impl App {
         self.run_menu_commands(ctx);
         if let Some(c) = self.pending_cmd.take() {
             self.run(ctx, c);
+        }
+        if let Some(png) = self.web_paste.take() {
+            self.paste_image(ctx, &png);
         }
         if let Some(c) = self.script_command.take() {
             use crate::commands::Cmd;

@@ -162,7 +162,19 @@ ime.addEventListener("keydown", (e) => onKey(e, true));
 ime.addEventListener("keyup", (e) => onKey(e, false));
 ime.addEventListener("input", (e) => { if (!e.isComposing && ime.value) { send({ t: "text", s: ime.value }); ime.value = ""; } });
 ime.addEventListener("compositionend", (e) => { if (e.data) send({ t: "text", s: e.data }); ime.value = ""; });
-ime.addEventListener("paste", (e) => { const s = e.clipboardData.getData("text/plain"); if (s) send({ t: "paste", s }); e.preventDefault(); });
+ime.addEventListener("paste", (e) => {
+  e.preventDefault();
+  const s = e.clipboardData.getData("text/plain");
+  if (s) return send({ t: "paste", s });
+  // Ein Bild aus der Zwischenablage (Screenshot, kopiertes Bild): als Upload mit der Kennung 0, der Host setzt es ein.
+  const item = [...(e.clipboardData.items || [])].find((i) => i.kind === "file" && i.type.startsWith("image/"));
+  const file = item && item.getAsFile();
+  if (!file) return;
+  const ext = (file.type.split("/")[1] || "png").replace(/[^a-z0-9]/gi, "");
+  fetch(`/upload?sid=${sid}&id=0&name=${encodeURIComponent("einfuegen." + ext)}`, { method: "POST", body: file })
+    .then(async (r) => { if (!r.ok) throw new Error(await r.text()); })
+    .catch((err) => showToast("Bild einfügen fehlgeschlagen: " + esc(String(err.message || err))));
+});
 ime.addEventListener("copy", (e) => e.preventDefault());
 window.addEventListener("focus", () => send({ t: "focus", on: true }));
 window.addEventListener("blur", () => send({ t: "focus", on: false }));

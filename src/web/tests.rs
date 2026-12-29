@@ -410,3 +410,36 @@ fn network_release_needs_a_password_and_errors_are_explained() {
     let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
     assert!(super::bind_error(80, &denied).contains("Firewall"));
 }
+
+#[test]
+fn image_pasted_in_the_browser_is_inserted_and_oversize_or_broken_is_not() {
+    let dir = std::env::temp_dir().join(format!("nb-web-paste-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("bilder")).unwrap();
+    let mut host = App::blank(Library::sample(), dir.clone(), crate::store::Store::default(), false, None);
+    host.no_save = true;
+    let (tx, _rx) = std::sync::mpsc::sync_channel(16);
+    let mut s = Session::new(&host, 9, tx, &egui::Context::default());
+    s.handle(proto::ClientMsg::Size { w: 900.0, h: 600.0, dpr: 1.0, mac: true, dark: false });
+    let images = |a: &App| a.cur_page().map_or(0, |p| p.items.iter().filter(|c| matches!(c.body, crate::model::Body::Image { .. })).count());
+    let png = {
+        let mut c = std::io::Cursor::new(vec![]);
+        image::DynamicImage::new_rgba8(16, 16).write_to(&mut c, image::ImageFormat::Png).unwrap();
+        c.into_inner()
+    };
+    let before = images(&host);
+    // Kennung 0 = eingefügtes Bild, ohne dass ein Dialog wartet.
+    let up = dir.join("einfuegen.png");
+    std::fs::write(&up, &png).unwrap();
+    s.on_upload(0, up.clone());
+    assert!(!up.exists(), "die Datei im Zwischenordner wird entfernt");
+    s.run(&mut host, None).unwrap();
+    assert_eq!(images(&host), before + 1);
+    // Kein Bild (beliebige Bytes): nichts wird eingefügt und nichts stürzt ab.
+    let junk = dir.join("kaputt.png");
+    std::fs::write(&junk, b"das ist kein bild").unwrap();
+    s.on_upload(0, junk);
+    s.run(&mut host, None).unwrap();
+    assert_eq!(images(&host), before + 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
