@@ -28,7 +28,7 @@ Notizbuch/
 ├─ plugins/                 plugin folders, see Plugin development
 ├─ sicherungen/             automatic backups and crash copies (absturz-<time>.json), see Backups
 ├─ versions.json            page history
-├─ fenster.json             window position and size
+├─ fenster.json             panel widths and zoom
 ├─ sperre                   lock file: computer name and time of the last start
 ├─ .offen/                  decrypted temporary copies; deleted when sections lock
 └─ absturz.log              crash notes

@@ -5,7 +5,10 @@ Inline-Code, fett, kursiv, Links. Kein rohes HTML (alles wird maskiert)."""
 import html, os, re
 
 REPO = "https://github.com/eliasheese/notizbuch"
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "developer")
+HERE = os.path.dirname(os.path.abspath(__file__))
+# Quellen je Sprache: Englisch im Repo unter docs/developer, Deutsch daneben für die Website
+ROOTS = {"en": os.path.join(HERE, "..", "docs", "developer"), "de": os.path.join(HERE, "dev-de")}
+ROOT = ROOTS["en"]   # wird von render() und load_pages() auf die Sprache gestellt
 
 def page_name(md_file):
     """README.md -> developers.html, foo-bar.md -> dev-foo-bar.html"""
@@ -51,8 +54,13 @@ def slug(text):
 
 ITEM = re.compile(r'^(\s*)([-*+]|\d+\.)\s+(.*)$')
 
-def render(md):
+def use(lang):
+    global ROOT
+    ROOT = ROOTS[lang]
+
+def render(md, lang="en"):
     """-> (title, html, toc[(id, text)])"""
+    use(lang)
     lines = md.replace('\r', '').split('\n')
     out, toc, title = [], [], None
     ids = {}
@@ -109,7 +117,8 @@ def render(md):
         out.append('<p>%s</p>' % inline(' '.join(buf)))
     return title or '', '\n'.join(out), toc
 
-def load_pages():
+def load_pages(lang="en"):
+    use(lang)
     """Alle Seiten in der Reihenfolge der Tabelle in README.md: [(md_file, page_name, title, summary)]."""
     readme = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
     pages = []

@@ -79,4 +79,4 @@ separate `tests/` folder. See [Contributing](contributing.md#testing).
 ## Website
 
 `website/build.py` generates every page of the site in German (`website/*.html`) and English (`website/en/*.html`). The developer
-section is built from `docs/developer/*.md`. See `website/README.md` and [Contributing](contributing.md#website).
+section is built from `docs/developer/*.md` (English) and `website/dev-de/*.md` (German). See `website/README.md` and [Contributing](contributing.md#website).

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Die Bibliothek auf der Platte – Notizbuch für Entwickler</title>
+<meta name="description" content="index.json, Seitendateien, das JSON-Modell einer Seite, verschlüsselte Seiten, Seitenverlauf">
+<meta name="theme-color" content="#7c4ddb">
+<link rel="alternate" hreflang="de" href="dev-format-library.html">
+<link rel="alternate" hreflang="en" href="en/dev-format-library.html">
+<link rel="alternate" hreflang="x-default" href="dev-format-library.html">
+<meta property="og:title" content="Die Bibliothek auf der Platte – Notizbuch für Entwickler">
+<meta property="og:description" content="index.json, Seitendateien, das JSON-Modell einer Seite, verschlüsselte Seiten, Seitenverlauf">
+<meta property="og:image" content="assets/icon.png">
+<link rel="icon" type="image/png" href="assets/icon-208.png">
+<link rel="apple-touch-icon" href="assets/icon-208.png">
+<link rel="stylesheet" href="assets/style.css?v=5bad789d">
+<script>try{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{if(localStorage.getItem("nb-lang")==="en")location.replace("en/dev-format-library.html"+location.search+location.hash)}catch(e){}</script>
+</head>
+<body id="top">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menü" aria-expanded="false">☰</button>
+<nav><a href="index.html">Start</a><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeln</a><a href="sicherheit.html">Privatsphäre</a><a href="anleitungen.html" aria-current="page">Anleitungen</a><a href="faq.html">FAQ</a><a href="neues.html">Neues</a><a class="cta" href="download.html">Laden</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Quellcode auf GitHub" title="Quellcode auf GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button><a class="lang-sw" href="en/dev-format-library.html" hreflang="en" lang="en" data-lang="en" title="Switch to English" aria-label="Switch to English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>EN</a></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">Für Entwickler</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Die Bibliothek auf der Platte</h1><p class="lead rv" style="--d:.14s"><code>index.json</code>, Seitendateien, das JSON-Modell einer Seite, verschlüsselte Seiten, Seitenverlauf</p></div></section><section style="padding-top:10px"><div class="wrap"><div class="doc">
+<aside class="toc"><h4>Für Entwickler</h4><a href="developers.html">Übersicht</a><a href="dev-plugin-development.html">Plugin-Entwicklung</a><a href="dev-file-formats.html">Dateiformate</a><a href="dev-format-plugin.html">Plugin-Manifest (plugin.json)</a><a href="dev-format-nbskin.html">Skin-Dateien (.nbskin)</a><a href="dev-format-nbbook.html">Notizbuch-Dateien (.nbbook)</a><a href="dev-format-library.html" class="on">Bibliothek auf der Platte</a><a href="dev-format-backup.html">Sicherungen</a><a href="dev-project-structure.html">Projektstruktur</a><a href="dev-architecture.html">Architektur</a><a href="dev-contributing.html">Mitwirken</a><h4 style="margin-top:22px">Auf dieser Seite</h4><a href="#datenordner">Datenordner</a><a href="#bibliothekindexjson">bibliothek/index.json</a><a href="#seitendateien-seitenidjson">Seitendateien seiten/&lt;id&gt;.json</a><a href="#verschlüsselte-seiten">Verschlüsselte Seiten</a><a href="#seitenverlauf-versionsjson">Seitenverlauf versions.json</a><a href="#kompatibilitätsregeln">Kompatibilitätsregeln</a></aside>
+<article class="prose devdoc"><p>So legt Notizbuch deine Notizen ab: eine Strukturdatei, eine Datei je Seite, eigene Ordner für Bilder und Anhänge. Quellen: <code>src/store.rs</code> (Lesen, Schreiben, Wiederherstellen), <code>src/model.rs</code> (alle Datentypen), <code>src/crypto.rs</code> (Verschlüsselung).</p>
+<h2 id="datenordner">Datenordner</h2>
+<div class="tbl"><table><thead><tr><th>System</th><th>Datenordner</th></tr></thead><tbody><tr><td>macOS</td><td><code>~/Library/Application Support/Notizbuch/</code></td></tr><tr><td>Linux</td><td><code>~/.local/share/Notizbuch/</code> (oder unter <code>$XDG_DATA_HOME</code>)</td></tr><tr><td>Windows</td><td><code>%APPDATA%\Notizbuch\</code></td></tr></tbody></table></div>
+<p><code>APPDATA=/ein/pfad</code> (oder <code>NOTIZBUCH_DATEN</code>) verlegt ihn nach <code>/ein/pfad/Notizbuch</code>; nutze das zum Testen und richte Werkzeuge nie auf echte Notizen.</p>
+<pre><code>Notizbuch/
+├─ bibliothek/
+│  ├─ index.json            Struktur, Einstellungen, Papierkorb, Vorlagen, Schutzdaten der Abschnitte
+│  ├─ index.json.bak        die Fassung vor der letzten Änderung
+│  └─ seiten/
+│     ├─ 12.json            Seite 12, reines JSON
+│     ├─ 13.nbp             Seite 13 eines geschützten Abschnitts, verschlüsselt
+│     ├─ .konflikt/         Plattenfassungen von Seiten, die von außen geändert wurden (z. B. durch einen Sync-Dienst)
+│     └─ .defekt/           nicht lesbare Seitendateien, beiseitegelegt
+├─ bilder/                  Bilder (verschlüsselte Dateien geschützter Seiten beginnen mit „NBENC1“)
+├─ dateien/                 Anhänge
+├─ plugins/                 Plugin-Ordner, siehe Plugin-Entwicklung
+├─ sicherungen/             automatische Sicherungen und Absturzkopien (absturz-&lt;Zeit&gt;.json), siehe Sicherungen
+├─ versions.json            Seitenverlauf
+├─ fenster.json             Spaltenbreiten und Zoom
+├─ sperre                   Sperrdatei: Rechnername und Zeit des letzten Starts
+├─ .offen/                  entschlüsselte temporäre Kopien; werden beim Sperren der Abschnitte gelöscht
+└─ absturz.log              Absturzvermerke</code></pre>
+<p>Regeln, die die App einhält und die auch deine Werkzeuge einhalten sollten:</p>
+<ul><li>Dateien werden <b>atomar</b> geschrieben: Die Daten gehen nach <code>&lt;Name&gt;.tmp</code>, danach wird umbenannt. Übrig gebliebene <code>*.json.tmp</code>, <code>*.nbp.tmp</code>, <code>*.txt.tmp</code> nach einem Absturz werden beim Start gelöscht; sonst wird nie etwas stillschweigend gelöscht oder überschrieben.</li><li>Es werden nur geänderte Dateien geschrieben (Autosave alle 2 Sekunden).</li><li>Unbekannte oder nicht lesbare Dateien bleiben unangetastet.</li><li>Seitennummern (<code>&lt;id&gt;</code>) müssen in der ganzen Bibliothek eindeutig sein; beim Laden gefundene Doppelte werden neu nummeriert, und <code>next_id</code> wird über die höchste verwendete Nummer gehoben.</li><li>Eine Seitendatei, die sich nicht lesen lässt, bleibt unberührt, eine Kopie kommt nach <code>seiten/.defekt/</code>, und eine Platzhalterseite mit dem Titel „Nicht lesbare Seite“ wird gezeigt. Sie wird nicht überschrieben.</li><li>Nur ein Prozess darf einen Datenordner nutzen: <code>sperre</code> hält eine Dateisperre. Zwei Programme, die gleichzeitig schreiben, können Änderungen verlieren.</li></ul>
+<h2 id="bibliothekindexjson"><code>bibliothek/index.json</code></h2>
+<div class="tbl"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Versionsfeld</td><td><code>version</code>, derzeit <b>1</b> (<code>Index.version</code>)</td></tr><tr><td>Kodierung</td><td>UTF-8-JSON, kompakt</td></tr><tr><td>Verhalten beim Lesen</td><td>Ist die Datei beschädigt, wird <code>index.json.bak</code> versucht, dann eine Tagessicherung aus <code>sicherungen/</code>; die beschädigte Datei bleibt als <code>index-defekt-&lt;Zeit&gt;.json</code> erhalten, und der Nutzer wird informiert</td></tr></tbody></table></div>
+<pre><code>{
+  "version": 1,
+  "library": {
+    "notebooks": [
+      {
+        "id": 2, "name": "Physics", "color": 0, "expanded": true,
+        "sections": [
+          { "id": 3, "name": "Mechanics", "color": 1, "pages": [] }
+        ]
+      }
+    ],
+    "trash": [],
+    "secmeta": { "3": { "group": "", "hint": "" } },
+    "next_id": 20,
+    "settings": { "dark": false, "skin": "standard" },
+    "templates": []
+  },
+  "pages": {
+    "3": [ { "id": 12, "sealed": false }, { "id": 13, "sealed": true } ]
+  }
+}</code></pre>
+<div class="tbl"><table><thead><tr><th>Feld</th><th>Bedeutung</th></tr></thead><tbody><tr><td><code>library.notebooks[]</code></td><td><code>id</code>, <code>name</code>, <code>color</code> (Index in die Farbtabelle), <code>expanded</code>, <code>archived</code> (entfällt, wenn false), <code>sections[]</code></td></tr><tr><td><code>sections[]</code></td><td><code>id</code>, <code>name</code>, <code>color</code>. <code>pages</code> ist hier <b>immer leer</b>; Reihenfolge und Dateien der Seiten stehen in der Tabelle <code>pages</code> auf oberster Ebene</td></tr><tr><td><code>library.trash[]</code></td><td>Gelöschte Seiten und Abschnitte, je <code>{ "deleted": &lt;Unix-Sekunden&gt;, "what": … }</code>. <code>what</code> ist eins von <code>{"Page":{page, notebook, section, section_name}}</code>, <code>{"Section":{section, notebook}}</code>, <code>{"SealedPage":{page:{id,data}, notebook, section, section_name}}</code></td></tr><tr><td><code>library.secmeta</code></td><td>Tabelle Abschnittsnummer → <code>SecMeta</code>: <code>group</code>, optional <code>template</code>, optional <code>lock</code>, <code>hint</code></td></tr><tr><td><code>library.next_id</code></td><td>Zähler für neue Nummern (Notizbücher, Abschnitte, Seiten, Notizfelder). Immer höher als jede verwendete Nummer</td></tr><tr><td><code>library.settings</code></td><td>Alle Einstellungen des Nutzers (<code>model::Settings</code>), auch eigene Skins, vertraute Plugins und die Webserver-Einstellungen. Jedes Feld hat einen Standardwert</td></tr><tr><td><code>library.templates[]</code></td><td>Als Vorlage gespeicherte Seiten, als vollständige <code>Page</code>-Objekte direkt abgelegt</td></tr><tr><td><code>pages</code></td><td>Tabelle Abschnittsnummer (als Textschlüssel) → geordnete Liste von <code>{id, sealed}</code>; <code>sealed: true</code> heißt, die Datei ist <code>&lt;id&gt;.nbp</code></td></tr></tbody></table></div>
+<h3 id="secmeta-und-die-sperre"><code>SecMeta</code> und die Sperre</h3>
+<pre><code>{ "group": "Work", "hint": "first pet", "lock": { "salt": "&lt;base64, 16 bytes&gt;", "check": "&lt;base64&gt;" } }</code></pre>
+<ul><li><code>lock.salt</code> – das 16 Byte lange PBKDF2-Salz.</li><li><code>lock.check</code> – der mit dem Abschnittsschlüssel versiegelte Text <code>Notizbuch</code>; ein Kennwort ist richtig, wenn sich dieser Block öffnen lässt.</li><li><code>hint</code> ist <b>ohne</b> Kennwort lesbar: Nichts Geheimes gehört hinein.</li><li><code>pw</code> (ein Hash, nur in alten Bibliotheken) wird beim ersten Entsperren durch <code>lock</code> ersetzt.</li><li>Ein <i>gesperrter</i> Abschnitt hat im Speicher eine leere Liste <code>pages</code> und seine verschlüsselten Seiten in <code>sealed</code>.</li></ul>
+<h2 id="seitendateien-seitenidjson">Seitendateien <code>seiten/&lt;id&gt;.json</code></h2>
+<p>Ein einzelnes <code>Page</code>-Objekt, kompaktes JSON. Jedes Feld außer <code>id</code>, <code>title</code> und <code>created</code> hat einen serde-Standardwert.</p>
+<div class="tbl"><table><thead><tr><th>Feld</th><th>Typ</th><th>Bedeutung</th></tr></thead><tbody><tr><td><code>id</code></td><td>u64</td><td>Seitennummer; muss der Nummer im Dateinamen entsprechen. Verschlüsselte Seiten nehmen ihre Nummer stattdessen aus dem Eintrag im Index</td></tr><tr><td><code>title</code></td><td>Text</td><td></td></tr><tr><td><code>created</code>, <code>modified</code></td><td>i64</td><td>Unix-Sekunden</td></tr><tr><td><code>level</code></td><td>u8</td><td>Tiefe der Unterseite, 0 – 2</td></tr><tr><td><code>collapsed</code>, <code>favorite</code></td><td>bool</td><td>Unterseiten eingeklappt; als Favorit markiert (entfällt, wenn false)</td></tr><tr><td><code>mark</code>, <code>icon</code></td><td>u8, Text</td><td>Farbmarke und Symbol der Seite (entfällt, wenn leer)</td></tr><tr><td><code>items</code></td><td>Liste von <code>Container</code></td><td>Die Notizfelder der Seite, hinten nach vorn</td></tr><tr><td><code>strokes</code></td><td>Liste von <code>Stroke</code></td><td>Tinte: <code>kind</code> (<code>Pen</code>, <code>Pencil</code>, <code>Highlighter</code>), <code>color</code> <code>[r,g,b]</code>, <code>mm</code> Stärke, <code>pts</code> <code>[[x,y],…]</code>, optional <code>fill</code>, <code>dashed</code></td></tr><tr><td><code>color</code>, <code>lines</code>, <code>line_color</code></td><td></td><td>Seitenfarbe <code>[r,g,b]</code> oder <code>null</code>; <code>lines</code> ist eins von <code>None</code>, <code>RuleNarrow</code>, <code>RuleCollege</code>, <code>RuleStandard</code>, <code>RuleWide</code>, <code>GridSmall</code>, <code>GridMedium</code>, <code>GridLarge</code>, <code>GridVeryLarge</code>, <code>DotsSmall</code>, <code>Dots</code>, <code>DotsLarge</code>, <code>Millimeter</code>, <code>Music</code></td></tr><tr><td><code>props</code></td><td>Liste von <code>[Name, Wert]</code></td><td>Seiteneigenschaften</td></tr><tr><td><code>looks</code></td><td>Tabelle Notiznummer → <code>CardLook</code></td><td>Füllung, Rahmen, Drehung, Bildkorrekturen je Notizfeld</td></tr><tr><td><code>connectors</code></td><td>Liste</td><td>Pfeile zwischen Notizfeldern: <code>{from, to, label}</code></td></tr><tr><td><code>size</code></td><td>u8</td><td>Feste Blattgröße: 0 frei, 1 A4, 2 A5, 3 Letter</td></tr><tr><td><code>maths</code></td><td>Tabelle Nummer → Formel</td><td>Formeln im Fließtext (siehe unten)</td></tr><tr><td><code>ink_text</code></td><td>Text</td><td>Erkannter Text der Tinte, für die Suche</td></tr></tbody></table></div>
+<p>Beim Lesen einer Seite repariert <code>Page::sanitize()</code> sie: Leere Tabellen und Textfelder bekommen eine Zelle bzw. einen Absatz, nicht endliche oder absurde Maße werden begrenzt, Striche ohne zwei Punkte entfallen, Pfeile zu fehlenden Notizfeldern werden entfernt.</p>
+<h3 id="container-notizfelder">Container (Notizfelder)</h3>
+<pre><code>{ "id": 15, "x": 120.0, "y": 80.0, "w": 480.0,
+  "body": { "Text": { "paras": [ … ] } } }</code></pre>
+<p><code>body</code> ist eine extern markierte Aufzählung (enum). Die Varianten:</p>
+<div class="tbl"><table><thead><tr><th>Variante</th><th>Felder</th></tr></thead><tbody><tr><td><code>Text</code></td><td><code>paras</code>: Liste von Absätzen</td></tr><tr><td><code>Table</code></td><td><code>cells</code> (Zeilen aus Texten), <code>widths</code>, <code>borders</code> (Standard true), <code>style</code> (Kopfzeile, Zellfüllung/-ausrichtung/Zahlenformate, verbundene Zellen, bedingte Farben, formatierte Zellen)</td></tr><tr><td><code>Image</code></td><td><code>file</code> (Name in <code>bilder/</code>), <code>h</code>, <code>text</code> (Texterkennung), <code>caption</code></td></tr><tr><td><code>Graph</code></td><td><code>expr</code>, <code>h</code>, <code>range</code>, <code>center</code></td></tr><tr><td><code>Chart</code></td><td><code>source</code> (Notiznummer einer Tabelle), <code>kind</code> (0 Balken, 1 Linien, 2 Kreis), <code>h</code></td></tr><tr><td><code>Web</code></td><td><code>url</code>, <code>h</code></td></tr><tr><td><code>Embed</code></td><td><code>page</code> (Nummer der eingebetteten Seite), <code>h</code></td></tr><tr><td><code>File</code></td><td><code>file</code> (Name in <code>dateien/</code>), <code>name</code>, <code>size</code></td></tr><tr><td><code>Math</code></td><td><code>row</code>: Formelknoten</td></tr></tbody></table></div>
+<h3 id="absätze">Absätze</h3>
+<p>Der Text wird einmal gespeichert, die Formatierung als Läufe:</p>
+<pre><code>{
+  "text": "Hello world",
+  "runs": [ { "n": 6 }, { "n": 5, "bold": true, "color": [200, 30, 30] } ],
+  "style": "H1",
+  "list": "Bullet",
+  "indent": 1,
+  "tags": [ { "kind": 0, "done": false } ],
+  "links": [ [123456, "https://example.org"] ]
+}</code></pre>
+<ul><li><code>runs</code>: aufeinanderfolgende Zeichenläufe <code>n</code> (in Unicode-Skalarwerten gezählt) mit ihrer Formatierung; entfällt, wenn der ganze Text das Standardformat hat. Die Summe aller <code>n</code> entspricht der Länge von <code>text</code>.</li><li>Formatschlüssel in einem Lauf (<code>CharFmt</code>, alle optional): <code>bold</code>, <code>italic</code>, <code>underline</code>, <code>strike</code>, <code>sub</code>, <code>sup</code>, <code>mono</code>, <code>color</code>, <code>highlight</code>, <code>size</code>, <code>font</code>, <code>link</code>.</li><li><code>link</code> ist ein 32-Bit-FNV-1a-Hash der Adresse; die Adresse steht in der Liste <code>links</code> des Absatzes als <code>[Hash, URL]</code>.</li><li><code>style</code>: <code>Normal</code>, <code>H1</code>–<code>H6</code>, <code>PageTitle</code>, <code>Citation</code>, <code>Quote</code>, <code>Code</code>, <code>Info</code>, <code>Warning</code>, <code>Note</code>. <code>list</code>: <code>None</code>, <code>Bullet</code>, <code>Number</code>. <code>align</code>: <code>Left</code>, <code>Center</code>, <code>Right</code>.</li><li>Weitere optionale Schlüssel: <code>rule</code>, <code>lang</code>, <code>list_fmt</code>, <code>list_start</code>, <code>folded</code>, <code>rec</code> (<code>[Datei, Sekunde]</code> einer Tonaufnahme).</li><li>Eine Formel im Text ist ein einzelnes Zeichen aus dem privaten Bereich <code>U+E100 + n</code> (n &lt; 1024), das auf <code>page.maths[n]</code> zeigt.</li></ul>
+<h2 id="verschlüsselte-seiten">Verschlüsselte Seiten</h2>
+<p>Geschützte Abschnitte werden <b>je Seite</b> und <b>je angehängter Datei</b> verschlüsselt; die Struktur (<code>index.json</code>) bleibt lesbar.</p>
+<div class="tbl"><table><thead><tr><th>Schritt</th><th>Einzelheiten</th></tr></thead><tbody><tr><td>Schlüssel</td><td>PBKDF2-HMAC-SHA256, 600.000 Runden, 16 Byte Zufallssalz → 64 Bytes: die ersten 32 sind der AES-Schlüssel, die letzten 32 der HMAC-Schlüssel</td></tr><tr><td>Chiffre</td><td>AES-256-CBC mit PKCS#7-Auffüllung, zufälliger 16-Byte-IV</td></tr><tr><td>Beglaubigung</td><td>HMAC-SHA256 über alles vor dem Siegel (Encrypt-then-MAC)</td></tr><tr><td>Kennworttext</td><td>Wie getippt versucht, dann als NFC und NFD, damit Umlaute zwischen macOS und Linux funktionieren</td></tr></tbody></table></div>
+<p>Aufbau einer <code>.nbp</code>-Seitendatei und verschlüsselter Bilder und Anhänge:</p>
+<pre><code>Offset 0   "NBENC1"          6 Bytes, Kennung und Formatversion
+Offset 6   IV                16 Bytes
+Offset 22  Chiffretext       Vielfaches von 16 Bytes (AES-CBC, PKCS#7)
+Ende-32    HMAC-SHA256-Siegel  32 Bytes, über Kennung + IV + Chiffretext</code></pre>
+<p>Der Klartext einer Seitendatei ist das kompakte Seiten-JSON. In Sicherungen und <code>.nbbook</code>-Dateien stehen dieselben Bytes Base64-kodiert in <code>Section.sealed[].data</code>, mit der Seitennummer in <code>Section.sealed[].id</code>.</p>
+<p>Entschlüsseln mit einem Skript (Python, Paket <code>cryptography</code>):</p>
+<pre><code>import hashlib, hmac, base64
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+from cryptography.hazmat.primitives import padding
+
+def open_nbp(data: bytes, password: str, salt_b64: str) -&gt; bytes:
+    salt = base64.b64decode(salt_b64)
+    keys = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000, 64)
+    enc, mac = keys[:32], keys[32:]
+    assert data[:6] == b"NBENC1"
+    body, tag = data[:-32], data[-32:]
+    if not hmac.compare_digest(hmac.new(mac, body, "sha256").digest(), tag):
+        raise ValueError("wrong password or damaged file")
+    dec = Cipher(algorithms.AES(enc), modes.CBC(body[6:22])).decryptor()
+    padded = dec.update(body[22:]) + dec.finalize()
+    unpad = padding.PKCS7(128).unpadder()
+    return unpad.update(padded) + unpad.finalize()</code></pre>
+<p>Das Salz eines Abschnitts steht in <code>secmeta[&lt;Abschnittsnummer&gt;].lock.salt</code> in <code>index.json</code>. Ein Zurücksetzen des Kennworts gibt es nicht: Ohne das Kennwort sind die Daten nicht wiederherstellbar.</p>
+<h2 id="seitenverlauf-versionsjson">Seitenverlauf <code>versions.json</code></h2>
+<p>Ein JSON-Objekt: Seitennummer (als Text) → Liste der letzten 20 Stände, der älteste zuerst.</p>
+<pre><code>{ "12": [ { "at": 1766000000, "page": { …full Page object… } } ] }</code></pre>
+<ul><li>Ein Stand wird höchstens alle zehn Minuten Bearbeitung festgehalten, oder wenn es erzwungen wird (vor einer Wiederherstellung).</li><li>Frühere Stände geschützter Seiten werden <b>nie</b> in diese Datei geschrieben.</li><li>Stände von Seiten, die es nicht mehr gibt (auch nicht im Papierkorb), werden beim Start entfernt.</li><li>Eine nicht lesbare Datei wird in <code>versions-defekt.json</code> umbenannt.</li></ul>
+<h2 id="kompatibilitätsregeln">Kompatibilitätsregeln</h2>
+<ol><li><b>Neue Felder bekommen immer <code>#[serde(default)]</code></b> (und <code>skip_serializing_if</code> für leere Werte), damit alte Bibliotheken laden und alte Dateien klein bleiben.</li><li>Leser ignorieren unbekannte Felder. Schreibe keine Felder, die die App nicht kennt, wenn du Rundreisen unverändert überstehen willst: Sie gehen beim nächsten Speichern verloren.</li><li><code>Index.version</code> ändert sich nur, wenn sich der Dateiaufbau selbst ändert (zum Beispiel der Umzug von der einen <code>library.json</code> in diesen Aufbau mit einer Datei je Seite, der einmal stattfand; die alte Datei bleibt als <code>library-vor-seitenspeicher.json</code>).</li><li>Schreibe nie eine Seite eines geschützten Abschnitts als einfache <code>.json</code>-Datei.</li></ol>
+<p class="muted devsrc">Diese Seite wird aus <a href="https://github.com/eliasheese/notizbuch/blob/main/website/dev-de/format-library.md" rel="noopener noreferrer"><code>website/dev-de/format-library.md</code></a> erzeugt; die englische Vorlage steht in <a href="https://github.com/eliasheese/notizbuch/blob/main/docs/developer/format-library.md" rel="noopener noreferrer"><code>docs/developer/format-library.md</code></a>.</p></article></div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Deine Notizen auf dem Mac. Ohne Konto, ohne Cloud, ohne Werbung.</p></div>
+<div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a><a href="installation.html">Installieren</a></div>
+<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="developers.html">Für Entwickler</a><a href="plugins.html">Plugins (für Entwickler)</a><a href="faq.html">Häufige Fragen</a><a href="neues.html">Neues</a></div>
+<div><h4>Projekt</h4><a href="https://github.com/eliasheese/notizbuch">Quellcode auf GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Fehler melden</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="lizenzen.html">Lizenzen &amp; Danksagungen</a><a href="impressum.html">Impressum</a></div>
+</div>
+<div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später. Alle genannten Marken gehören ihren Inhabern; keine Verbindung zu oder Billigung durch diese.</span><span>Version 2.0.1</span></div>
+<a class="to-top" href="#top" aria-label="Nach oben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Nach oben</a>
+</div></footer>
+<script src="assets/site.js?v=616756a6" defer></script>
+</body></html>

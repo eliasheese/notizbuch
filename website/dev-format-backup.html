@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sicherungen – Notizbuch für Entwickler</title>
+<meta name="description" content="Sicherungs-JSON, ZIP-Sicherungen, tägliche und wöchentliche automatische Sicherungen">
+<meta name="theme-color" content="#7c4ddb">
+<link rel="alternate" hreflang="de" href="dev-format-backup.html">
+<link rel="alternate" hreflang="en" href="en/dev-format-backup.html">
+<link rel="alternate" hreflang="x-default" href="dev-format-backup.html">
+<meta property="og:title" content="Sicherungen – Notizbuch für Entwickler">
+<meta property="og:description" content="Sicherungs-JSON, ZIP-Sicherungen, tägliche und wöchentliche automatische Sicherungen">
+<meta property="og:image" content="assets/icon.png">
+<link rel="icon" type="image/png" href="assets/icon-208.png">
+<link rel="apple-touch-icon" href="assets/icon-208.png">
+<link rel="stylesheet" href="assets/style.css?v=5bad789d">
+<script>try{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{if(localStorage.getItem("nb-lang")==="en")location.replace("en/dev-format-backup.html"+location.search+location.hash)}catch(e){}</script>
+</head>
+<body id="top">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menü" aria-expanded="false">☰</button>
+<nav><a href="index.html">Start</a><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeln</a><a href="sicherheit.html">Privatsphäre</a><a href="anleitungen.html" aria-current="page">Anleitungen</a><a href="faq.html">FAQ</a><a href="neues.html">Neues</a><a class="cta" href="download.html">Laden</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Quellcode auf GitHub" title="Quellcode auf GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button><a class="lang-sw" href="en/dev-format-backup.html" hreflang="en" lang="en" data-lang="en" title="Switch to English" aria-label="Switch to English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>EN</a></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">Für Entwickler</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Sicherungen</h1><p class="lead rv" style="--d:.14s">Sicherungs-JSON, ZIP-Sicherungen, tägliche und wöchentliche automatische Sicherungen</p></div></section><section style="padding-top:10px"><div class="wrap"><div class="doc">
+<aside class="toc"><h4>Für Entwickler</h4><a href="developers.html">Übersicht</a><a href="dev-plugin-development.html">Plugin-Entwicklung</a><a href="dev-file-formats.html">Dateiformate</a><a href="dev-format-plugin.html">Plugin-Manifest (plugin.json)</a><a href="dev-format-nbskin.html">Skin-Dateien (.nbskin)</a><a href="dev-format-nbbook.html">Notizbuch-Dateien (.nbbook)</a><a href="dev-format-library.html">Bibliothek auf der Platte</a><a href="dev-format-backup.html" class="on">Sicherungen</a><a href="dev-project-structure.html">Projektstruktur</a><a href="dev-architecture.html">Architektur</a><a href="dev-contributing.html">Mitwirken</a><h4 style="margin-top:22px">Auf dieser Seite</h4><a href="#sicherung-als-bibliotheks-json">Sicherung als Bibliotheks-JSON</a><a href="#tagessicherungen-sicherungen">Tagessicherungen (sicherungen/)</a><a href="#zip-sicherung-zip">ZIP-Sicherung (.zip)</a><a href="#weitere-exporte">Weitere Exporte</a></aside>
+<article class="prose devdoc"><p>Notizbuch schreibt und liest drei Arten von Sicherungen. Alle halten geschützte Abschnitte <b>verschlüsselt</b>. Quellen: <code>src/export.rs</code> (manuelle Sicherung, Wiederherstellen), <code>src/extras.rs</code> (Tagessicherungen), <code>src/bulk.rs</code> (ZIP-Sicherungen), <code>src/store.rs</code> (<code>sealed_copy</code>).</p>
+<div class="tbl"><table><thead><tr><th>Art</th><th>Datei</th><th>Inhalt</th><th>Entsteht</th></tr></thead><tbody><tr><td>Manuelle Sicherung</td><td><code>notizbuch-sicherung.json</code> (beliebiger Name)</td><td>Ganze Bibliothek, eingerücktes JSON, ohne Bilder</td><td>Befehl <b>Sicherung speichern</b></td></tr><tr><td>Tagessicherung</td><td><code>sicherungen/JJJJ-MM-TT.json</code>, ggf. <code>JJJJ-MM-TT-spaeter.json</code></td><td>Ganze Bibliothek, kompaktes JSON, ohne Bilder</td><td>Automatisch beim Start und im Betrieb</td></tr><tr><td>Manuelle ZIP-Sicherung</td><td><code>*.zip</code></td><td>Wie die wöchentliche ZIP-Sicherung unten</td><td>Befehl <b>Sicherung mit Bildern und Anhängen (ZIP)</b></td></tr><tr><td>Wöchentliche ZIP-Sicherung</td><td><code>sicherungen/voll-JJJJ-Www.zip</code></td><td>Ganze Bibliothek <b>mit</b> Bildern und Anhängen</td><td>Automatisch, einmal je ISO-Woche</td></tr><tr><td>Notizbuch-Datei</td><td><code>*.nbbook</code></td><td>Ein Notizbuch mit seinen Medien</td><td>Siehe <a href="dev-format-nbbook.html">Notizbuch-Dateien</a></td></tr></tbody></table></div>
+<h2 id="sicherung-als-bibliotheks-json">Sicherung als Bibliotheks-JSON</h2>
+<p>Die Datei ist ein einziges <code>Library</code>-Objekt, derselbe Aufbau wie das Feld <code>library</code> in <code>index.json</code>, aber mit den Seiten <b>direkt darin</b>:</p>
+<pre><code>{
+  "notebooks": [
+    { "id": 2, "name": "Physics", "color": 0, "expanded": true,
+      "sections": [
+        { "id": 3, "name": "Mechanics", "color": 1,
+          "pages": [ { "id": 12, "title": "Newton", "created": 1766000000, "items": [ … ] } ] },
+        { "id": 4, "name": "Private", "color": 2, "pages": [],
+          "sealed": [ { "id": 13, "data": "TkJFTkMx…" } ] }
+      ] }
+  ],
+  "trash": [],
+  "secmeta": { "4": { "lock": { "salt": "…", "check": "…" }, "hint": "" } },
+  "next_id": 20,
+  "settings": { },
+  "templates": []
+}</code></pre>
+<ul><li><b>Kein Versionsfeld.</b> Das Format ist die Bibliothek selbst; Kompatibilität beruht auf serde-Standardwerten (siehe <a href="dev-format-library.html#kompatibilitätsregeln">Kompatibilitätsregeln</a>).</li><li>Ein geschützter Abschnitt hat <code>pages: []</code> und seine Seiten in <code>sealed[]</code>: <code>data</code> ist das Base64 des <code>NBENC1</code>-Blocks, beschrieben unter <a href="dev-format-library.html#verschlüsselte-seiten">verschlüsselte Seiten</a>.</li><li>Bilder und Anhänge stehen <b>nicht</b> im JSON; die Seiten nennen nur die Dateien (<code>Image.file</code>, <code>File.file</code>).</li><li>Die manuelle Sicherung ist eingerückt, die tägliche kompakt.</li></ul>
+<h2 id="tagessicherungen-sicherungen">Tagessicherungen (<code>sicherungen/</code>)</h2>
+<ul><li>Eine Datei je Kalendertag, benannt nach dem lokalen Datum. Die neuesten <code>backup_days</code> bleiben (Standard 14; <code>Settings.backup_days</code>); gelöscht werden nur Dateien, deren Name ein Datum ist.</li><li>Haben sich Seiten mehr als sechs Stunden nach dem Schreiben der Tagessicherung geändert (eine App, die tagelang läuft), entsteht eine zweite Datei <code>JJJJ-MM-TT-spaeter.json</code>, die bei jedem solchen Anlass ersetzt wird.</li><li>Eine Sicherung, die sich direkt nach dem Schreiben nicht wieder lesen lässt, wird gelöscht; der nächste Start versucht es erneut.</li><li>Ist <code>Settings.backup_dir</code> gesetzt, gehen dieselben Dateien in einen zweiten Ordner, sofern er existiert (ein abgezogenes Laufwerk wird nicht nachgebaut).</li><li>Sicherungen, die <i>vor</i> dem Kennwort eines Abschnitts entstanden, können lesbare Seiten enthalten; die App bietet an, sie zu löschen (<code>safety.rs</code>).</li></ul>
+<h2 id="zip-sicherung-zip">ZIP-Sicherung (<code>.zip</code>)</h2>
+<pre><code>voll-2026-W52.zip
+├─ notizbuch.json    das Bibliotheks-JSON wie oben (geschützte Abschnitte versiegelt)
+├─ bilder/…
+└─ dateien/…</code></pre>
+<ul><li>Derselbe Container wie <code>.nbbook</code>: ZIP mit <b>gespeicherten</b> (nicht komprimierten) Einträgen, siehe <code>src/zip.rs</code>.</li><li>Einmal je ISO-Woche (<code>%G-W%V</code>) geschrieben, die letzten vier bleiben. Entfällt, wenn Bilder und Anhänge zusammen über 1 GB haben. Sie wird zur Kontrolle wieder eingelesen, bevor sie zählt.</li><li><b>Wiederherstellen</b> (<b>Sicherung importieren</b>) nimmt die JSON-Sicherung oder ein ZIP (erkannt an der Signatur <code>PK</code>). Der Nutzer wählt die Notizbücher und Abschnitte, die hinzukommen; sie werden als neue Notizbücher angelegt, Nummern neu vergeben, Bilder mit kollidierendem Namen bekommen ein Zahlenpräfix. Vorhandene Notizbücher werden nie überschrieben.</li></ul>
+<h2 id="weitere-exporte">Weitere Exporte</h2>
+<p>Das sind Exporte in eine Richtung, keine Sicherungen: Seite als Markdown, HTML, Text oder PDF; viele Seiten als HTML oder Markdown (geschützte Abschnitte bleiben immer draußen). Der Markdown-Export schreibt den Titel als <code>#</code>, Überschriften um eine Ebene verschoben, Formeln als <code>$…$</code>-TeX, Aufgaben als <code>[ ]</code> / <code>[x]</code>.</p>
+<p class="muted devsrc">Diese Seite wird aus <a href="https://github.com/eliasheese/notizbuch/blob/main/website/dev-de/format-backup.md" rel="noopener noreferrer"><code>website/dev-de/format-backup.md</code></a> erzeugt; die englische Vorlage steht in <a href="https://github.com/eliasheese/notizbuch/blob/main/docs/developer/format-backup.md" rel="noopener noreferrer"><code>docs/developer/format-backup.md</code></a>.</p></article></div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Deine Notizen auf dem Mac. Ohne Konto, ohne Cloud, ohne Werbung.</p></div>
+<div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a><a href="installation.html">Installieren</a></div>
+<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="developers.html">Für Entwickler</a><a href="plugins.html">Plugins (für Entwickler)</a><a href="faq.html">Häufige Fragen</a><a href="neues.html">Neues</a></div>
+<div><h4>Projekt</h4><a href="https://github.com/eliasheese/notizbuch">Quellcode auf GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Fehler melden</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="lizenzen.html">Lizenzen &amp; Danksagungen</a><a href="impressum.html">Impressum</a></div>
+</div>
+<div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später. Alle genannten Marken gehören ihren Inhabern; keine Verbindung zu oder Billigung durch diese.</span><span>Version 2.0.1</span></div>
+<a class="to-top" href="#top" aria-label="Nach oben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Nach oben</a>
+</div></footer>
+<script src="assets/site.js?v=616756a6" defer></script>
+</body></html>

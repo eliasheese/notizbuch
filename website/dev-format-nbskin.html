@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skin-Dateien (.nbskin) – Notizbuch für Entwickler</title>
+<meta name="description" content="Vollständige Referenz des Skin-Formats mit allen Farbnamen und Grenzen">
+<meta name="theme-color" content="#7c4ddb">
+<link rel="alternate" hreflang="de" href="dev-format-nbskin.html">
+<link rel="alternate" hreflang="en" href="en/dev-format-nbskin.html">
+<link rel="alternate" hreflang="x-default" href="dev-format-nbskin.html">
+<meta property="og:title" content="Skin-Dateien (.nbskin) – Notizbuch für Entwickler">
+<meta property="og:description" content="Vollständige Referenz des Skin-Formats mit allen Farbnamen und Grenzen">
+<meta property="og:image" content="assets/icon.png">
+<link rel="icon" type="image/png" href="assets/icon-208.png">
+<link rel="apple-touch-icon" href="assets/icon-208.png">
+<link rel="stylesheet" href="assets/style.css?v=5bad789d">
+<script>try{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{if(localStorage.getItem("nb-lang")==="en")location.replace("en/dev-format-nbskin.html"+location.search+location.hash)}catch(e){}</script>
+</head>
+<body id="top">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menü" aria-expanded="false">☰</button>
+<nav><a href="index.html">Start</a><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeln</a><a href="sicherheit.html">Privatsphäre</a><a href="anleitungen.html" aria-current="page">Anleitungen</a><a href="faq.html">FAQ</a><a href="neues.html">Neues</a><a class="cta" href="download.html">Laden</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Quellcode auf GitHub" title="Quellcode auf GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Hell/Dunkel wechseln">◐</button><a class="lang-sw" href="en/dev-format-nbskin.html" hreflang="en" lang="en" data-lang="en" title="Switch to English" aria-label="Switch to English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>EN</a></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">Für Entwickler</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Skin-Dateien (.nbskin)</h1><p class="lead rv" style="--d:.14s">Vollständige Referenz des Skin-Formats mit allen Farbnamen und Grenzen</p></div></section><section style="padding-top:10px"><div class="wrap"><div class="doc">
+<aside class="toc"><h4>Für Entwickler</h4><a href="developers.html">Übersicht</a><a href="dev-plugin-development.html">Plugin-Entwicklung</a><a href="dev-file-formats.html">Dateiformate</a><a href="dev-format-plugin.html">Plugin-Manifest (plugin.json)</a><a href="dev-format-nbskin.html" class="on">Skin-Dateien (.nbskin)</a><a href="dev-format-nbbook.html">Notizbuch-Dateien (.nbbook)</a><a href="dev-format-library.html">Bibliothek auf der Platte</a><a href="dev-format-backup.html">Sicherungen</a><a href="dev-project-structure.html">Projektstruktur</a><a href="dev-architecture.html">Architektur</a><a href="dev-contributing.html">Mitwirken</a><h4 style="margin-top:22px">Auf dieser Seite</h4><a href="#felder">Felder</a><a href="#metrics">metrics</a><a href="#farbnamen">Farbnamen</a><a href="#beispiel">Beispiel</a><a href="#benutzen">Benutzen</a><a href="#hinweise-für-werkzeug-autoren">Hinweise für Werkzeug-Autoren</a></aside>
+<article class="prose devdoc"><p>Quelle: <code>src/skin.rs</code> (<code>Skin</code>, <code>Metrics</code>, <code>Layout</code>, <code>COLOR_NAMES</code>), <code>src/skinui.rs</code> (Dialoge zum Importieren und Exportieren).</p>
+<div class="tbl"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Endung</td><td><code>.nbskin</code> (die Dateidialoge akzeptieren auch <code>.json</code>)</td></tr><tr><td>Inhalt</td><td>Ein JSON-Objekt, beim Export eingerückt</td></tr><tr><td>Kodierung</td><td>UTF-8; ein führendes BOM wird akzeptiert</td></tr><tr><td>Versionsfeld</td><td><b>Keins.</b> Jedes Feld hat einen Standardwert, neuere und ältere Dateien bleiben lesbar</td></tr><tr><td>Ablage in der App</td><td>Importierte Skins werden in die Bibliothekseinstellungen kopiert (<code>Settings.custom_skins</code> in <code>index.json</code>); die Datei selbst bleibt nicht erhalten</td></tr></tbody></table></div>
+<h2 id="felder">Felder</h2>
+<div class="tbl"><table><thead><tr><th>Feld</th><th>Typ</th><th>Standard</th><th>Bedeutung</th></tr></thead><tbody><tr><td><code>id</code></td><td>Text</td><td>abgeleitet</td><td>Kennung: ASCII-Buchstaben, Ziffern, <code>-</code>, <code>_</code>. Fehlt sie oder ist sie ungültig, entsteht sie aus <code>name</code>. Beim Import wird sie eindeutig gemacht (<code>name-2</code>, …); sie ersetzt nie einen eingebauten Skin</td></tr><tr><td><code>name</code></td><td>Text</td><td>–</td><td><b>In der Praxis Pflicht</b>: Ein Skin mit leerem Namen wird abgelehnt („Der Skin hat keinen Namen“)</td></tr><tr><td><code>layout</code></td><td><code>"standard"</code> oder <code>"klassisch"</code></td><td><code>"standard"</code></td><td><code>standard</code>: schwebende Seitenleiste und Werkzeugleiste mit Reitern. <code>klassisch</code>: Reiterzeile über dem Menüband, Symbolleiste links, Abschnitts- und Seitenspalte nebeneinander</td></tr><tr><td><code>body_font</code></td><td>Text</td><td><code>""</code></td><td>Schrift für Notiztext: leer ist Inter, <code>"carlito"</code> ist Carlito (OFL, metrisch kompatibel zu Calibri). Jeder andere Wert wird auf leer zurückgesetzt</td></tr><tr><td><code>metrics</code></td><td>Objekt</td><td>siehe unten</td><td>Maße in Punkten; Faktoren, wo angegeben</td></tr><tr><td><code>light</code></td><td>Objekt</td><td><code>{}</code></td><td>Farbüberschreibungen im hellen Modus: Farbname → <code>#rrggbb</code> oder <code>#rrggbbaa</code></td></tr><tr><td><code>dark</code></td><td>Objekt</td><td><code>{}</code></td><td>Farbüberschreibungen im dunklen Modus</td></tr></tbody></table></div>
+<p>Hell/Dunkel bleibt eine eigene Einstellung und wirkt in jedem Skin. Eine fehlende Farbe fällt auf die Farbe des Standard-Skins zurück.</p>
+<h2 id="metrics"><code>metrics</code></h2>
+<p>Alle Felder sind optional; Werte außerhalb des Bereichs werden begrenzt, Werte, die keine endlichen Zahlen sind, fallen auf den Standard zurück.</p>
+<div class="tbl"><table><thead><tr><th>Feld</th><th>Standard</th><th>Bereich</th><th>Bedeutung</th></tr></thead><tbody><tr><td><code>radius_control</code></td><td>7</td><td>0 – 20</td><td>Eckenradius von Knöpfen und Feldern</td></tr><tr><td><code>radius_window</code></td><td>14</td><td>0 – 28</td><td>Eckenradius von Fenstern und Dialogen</td></tr><tr><td><code>radius_panel</code></td><td>16</td><td>0 – 28</td><td>Eckenradius großer Flächen (Seitenleiste, Menüband)</td></tr><tr><td><code>hairline</code></td><td>1</td><td>0,5 – 3</td><td>Stärke feiner Linien und Ränder</td></tr><tr><td><code>spacing</code></td><td>1</td><td>0,6 – 1,6</td><td>Faktor auf die Abstände zwischen Elementen</td></tr><tr><td><code>font_scale</code></td><td>1</td><td>0,8 – 1,4</td><td>Faktor auf die Schriftgröße der Oberfläche</td></tr><tr><td><code>row_height</code></td><td>28</td><td>20 – 44</td><td>Höhe einer Listenzeile</td></tr></tbody></table></div>
+<h2 id="farbnamen">Farbnamen</h2>
+<p>31 Namen sind gültig (<code>COLOR_NAMES</code>, die Felder von <code>mac::Pal</code>). Unbekannte Namen und nicht lesbare Werte werden beim Einlesen stillschweigend verworfen, damit Dateien aus neueren Versionen nicht scheitern.</p>
+<div class="tbl"><table><thead><tr><th>Gruppe</th><th>Namen</th></tr></thead><tbody><tr><td>Akzent</td><td><code>accent</code>, <code>on_accent</code>, <code>action</code>, <code>destructive</code></td></tr><tr><td>Flächen</td><td><code>window</code>, <code>page</code>, <code>page_text</code>, <code>popover</code>, <code>group</code>, <code>field</code>, <code>titlebar</code>, <code>ribbon</code>, <code>rail</code>, <code>sections</code>, <code>pages</code>, <code>sections_sel</code>, <code>pages_sel</code></td></tr><tr><td>Seitenleiste und Glas</td><td><code>sidebar</code>, <code>glass_border</code></td></tr><tr><td>Text</td><td><code>label</code>, <code>secondary</code>, <code>tertiary</code></td></tr><tr><td>Linien und Zustände</td><td><code>separator</code>, <code>hover</code>, <code>press</code>, <code>selection</code>, <code>shadow</code></td></tr><tr><td>Bedienelemente</td><td><code>control</code>, <code>control_border</code>, <code>thumb</code>, <code>track_off</code></td></tr></tbody></table></div>
+<h3 id="schreibweise-der-farbwerte">Schreibweise der Farbwerte</h3>
+<ul><li><code>#rrggbb</code> – deckend, z. B. <code>#7c4ddb</code>.</li><li><code>#rrggbbaa</code> – mit Transparenz, z. B. <code>#00000040</code>. Die Transparenz wird beim Zeichnen vormultipliziert angewendet.</li><li>Genau 6 oder 8 Hexadezimalziffern nach <code>#</code>; keine Kurzform (<code>#fff</code>), keine Namen, kein <code>rgb()</code>. Groß- oder Kleinschreibung.</li></ul>
+<h2 id="beispiel">Beispiel</h2>
+<pre><code>{
+  "id": "forest",
+  "name": "Forest",
+  "layout": "standard",
+  "body_font": "carlito",
+  "metrics": {
+    "radius_control": 5,
+    "radius_window": 10,
+    "radius_panel": 10,
+    "hairline": 1,
+    "spacing": 1.1,
+    "font_scale": 1.0,
+    "row_height": 30
+  },
+  "light": {
+    "accent": "#2f7d4f",
+    "window": "#eef3ee",
+    "page": "#fbfdfb",
+    "selection": "#2f7d4f33"
+  },
+  "dark": {
+    "accent": "#6fcf97",
+    "window": "#16201a",
+    "page": "#1d2a22"
+  }
+}</code></pre>
+<h2 id="benutzen">Benutzen</h2>
+<ol><li>Speichere das JSON als <code>forest.nbskin</code>.</li><li>Öffne in Notizbuch <b>Einstellungen › Skins › Importieren</b>; der Skin wird sofort aktiv.</li><li>Bearbeite, dupliziere oder lösche ihn im selben Reiter. <b>Exportieren</b> schreibt <code>&lt;id&gt;.nbskin</code>.</li></ol>
+<p>Eingebaute Skins (<code>standard</code>, <code>klassisch</code>, <code>papier</code>, <code>mitternacht</code>, <code>kontrast</code>) lassen sich nicht löschen oder überschreiben; ein eigener Skin mit einer ihrer Kennungen wird ignoriert.</p>
+<h2 id="hinweise-für-werkzeug-autoren">Hinweise für Werkzeug-Autoren</h2>
+<ul><li>Schreibe <code>metrics</code> vollständig, wenn du ein vorhersehbares Ergebnis willst; unvollständige Objekte funktionieren (fehlende Felder nehmen den Standard), werden aber beim nächsten Export vereinheitlicht.</li><li>Verlasse dich nicht auf die Reihenfolge der Schlüssel; die App schreibt Farben nach Namen sortiert.</li><li>Es gibt keine Schema-Version. Braucht eine künftige Änderung eine, kommt dafür ein neues Feld; Leser sollten unbekannte Felder auf oberster Ebene wie die App ignorieren.</li></ul>
+<p class="muted devsrc">Diese Seite wird aus <a href="https://github.com/eliasheese/notizbuch/blob/main/website/dev-de/format-nbskin.md" rel="noopener noreferrer"><code>website/dev-de/format-nbskin.md</code></a> erzeugt; die englische Vorlage steht in <a href="https://github.com/eliasheese/notizbuch/blob/main/docs/developer/format-nbskin.md" rel="noopener noreferrer"><code>docs/developer/format-nbskin.md</code></a>.</p></article></div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Deine Notizen auf dem Mac. Ohne Konto, ohne Cloud, ohne Werbung.</p></div>
+<div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a><a href="installation.html">Installieren</a></div>
+<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="developers.html">Für Entwickler</a><a href="plugins.html">Plugins (für Entwickler)</a><a href="faq.html">Häufige Fragen</a><a href="neues.html">Neues</a></div>
+<div><h4>Projekt</h4><a href="https://github.com/eliasheese/notizbuch">Quellcode auf GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Fehler melden</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="lizenzen.html">Lizenzen &amp; Danksagungen</a><a href="impressum.html">Impressum</a></div>
+</div>
+<div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später. Alle genannten Marken gehören ihren Inhabern; keine Verbindung zu oder Billigung durch diese.</span><span>Version 2.0.1</span></div>
+<a class="to-top" href="#top" aria-label="Nach oben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Nach oben</a>
+</div></footer>
+<script src="assets/site.js?v=616756a6" defer></script>
+</body></html>

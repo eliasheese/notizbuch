@@ -86,7 +86,7 @@ A change is *done* when `cargo test` passes, `sh scripts/build-mac.sh` builds, U
 ## Documentation
 
 - **User manuals** are in `docs/` (German) and in the app's help (`assets/anleitungen.txt`).
-- **Developer documentation** (this folder, English) is the source of the website's *For Developers* section. Change a file format, the plugin interface or the structure? Update the matching page in the same pull request.
+- **Developer documentation** (this folder, English; German translation in `website/dev-de/`) is the source of the website's *For Developers* section. Change a file format, the plugin interface or the structure? Update the matching page in **both languages** in the same pull request.
 - Every release has a section in `CHANGELOG.md` with the same text on GitHub; the format is described in `docs/RELEASE-NOTES.md`.
 
 ## Website
@@ -99,7 +99,7 @@ python3 -m http.server -d website # preview at http://localhost:8000
 ```
 
 - The German pages are defined in `build.py`; English comes from `website/i18n/en.json` (key = German text). A new German text without an entry makes the build fail with a list of the missing texts.
-- The *For Developers* pages are English only and are generated from `docs/developer/*.md` (list: `DEV_PAGES` in `build.py`). Edit the Markdown, rebuild, commit the generated HTML. Links between pages are written as ordinary Markdown links (`format-nbskin.md`); the build turns them into site links. Links to `../../src/...` become links to the file on GitHub.
+- The *For Developers* pages are generated from Markdown: English from `docs/developer/*.md`, German from `website/dev-de/*.md` (same file names, same structure). The page list is the table in each `README.md`. Edit the Markdown, rebuild, commit the generated HTML. The build fails if one language has a page or a heading fewer than the other. Links between pages are written as ordinary Markdown links (`format-nbskin.md`); the build turns them into site links. Links to `../../src/...` become links to the file on GitHub.
 - Supported Markdown: headings, paragraphs, lists, tables, block quotes, fenced code, inline code, bold, italic, links. No raw HTML.
 - Commit the generated `.html` files together with their sources. The build is deterministic; a rebuild without changes must leave the repository clean.
 
