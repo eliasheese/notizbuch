@@ -187,8 +187,14 @@ pub fn chrome(app: &mut App, ctx: &egui::Context) {
             let resp = ui.interact(r, Id::new(("c_tab", label.clone())), Sense::click());
             let a = mac::anim(ctx, resp.id.with("act"), active, 0.18);
             let col = mac::mix_col(if resp.hovered() { p.label } else { p.secondary_tab() }, p.label, a);
-            let pf = if resp.hovered() && !active { mac::semibold(13.0) } else { f.clone() };
-            painter.text(pos2(x, row.top() + 14.0), Align2::LEFT_CENTER, &label, pf, col);
+            // Beim Überfahren blendet der Text weich zur fetten Schrift über.
+            let hv = mac::anim(ctx, resp.id.with("hover"), resp.hovered() && !active, 0.12);
+            if hv > 0.0 {
+                painter.text(pos2(x, row.top() + 14.0), Align2::LEFT_CENTER, &label, f.clone(), col.gamma_multiply(1.0 - hv));
+                painter.text(pos2(x, row.top() + 14.0), Align2::LEFT_CENTER, &label, mac::semibold(13.0), col.gamma_multiply(hv));
+            } else {
+                painter.text(pos2(x, row.top() + 14.0), Align2::LEFT_CENTER, &label, f.clone(), col);
+            }
             if a > 0.0 {
                 let w = g.size().x * a;
                 painter.rect_filled(Rect::from_center_size(pos2(x + g.size().x / 2.0, row.top() + 23.5), vec2(w, 3.0)), 1.5, p.label.gamma_multiply(a));
