@@ -83,13 +83,58 @@ function askUpload(m) {
 
 // ---------- Eingabe
 const pos = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+
+// Berührung: ein Finger wirkt wie die Maus (zeichnen, markieren). Zwei Finger scrollen (beide Richtungen) und
+// zoomen (Pinch); dabei wird der erste Finger wie ein Loslassen behandelt, der Rest der Geste bleibt wirkungslos.
+const touches = new Map();
+let gesture = null, ignoreTouch = false;
+const pair = () => [...touches.values()].slice(0, 2);
+const centre = ([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) });
+function touchDown(e) {
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY, first: pos(e), m: MOD(e) });
+  if (touches.size === 2 && !gesture) {
+    const first = [...touches.values()][0];
+    if (!ignoreTouch) send({ t: "button", ...first.first, b: 0, down: false, m: first.m });
+    gesture = centre(pair()); ignoreTouch = true; return true;
+  }
+  return ignoreTouch;
+}
+function touchMove(e) {
+  const t = touches.get(e.pointerId); if (!t) return ignoreTouch;
+  t.x = e.clientX; t.y = e.clientY;
+  if (gesture && touches.size >= 2) {
+    const c = centre(pair());
+    const dx = c.x - gesture.x, dy = c.y - gesture.y;
+    if (dx || dy) send({ t: "wheel", dx: -dx, dy: -dy, m: 0 });
+    if (gesture.d > 8 && c.d > 8 && Math.abs(c.d / gesture.d - 1) > 0.003) send({ t: "zoom", f: c.d / gesture.d });
+    gesture = c;
+  }
+  return ignoreTouch;
+}
+function touchUp(e) {
+  touches.delete(e.pointerId);
+  if (touches.size < 2) gesture = null;
+  const skip = ignoreTouch;
+  if (touches.size === 0) ignoreTouch = false;
+  return skip;
+}
 canvas.addEventListener("pointerdown", (e) => {
   canvas.setPointerCapture(e.pointerId); ime.focus({ preventScroll: true });
-  send({ t: "button", ...pos(e), b: e.button, down: true, m: MOD(e) }); e.preventDefault();
+  e.preventDefault();
+  if (e.pointerType === "touch" && touchDown(e)) return;
+  send({ t: "button", ...pos(e), b: e.button, down: true, m: MOD(e) });
 });
-canvas.addEventListener("pointerup", (e) => { send({ t: "button", ...pos(e), b: e.button, down: false, m: MOD(e) }); e.preventDefault(); });
-canvas.addEventListener("pointercancel", (e) => send({ t: "button", ...pos(e), b: e.button, down: false, m: MOD(e) }));
+canvas.addEventListener("pointerup", (e) => {
+  e.preventDefault();
+  if (e.pointerType === "touch" && touchUp(e)) return;
+  send({ t: "button", ...pos(e), b: e.button, down: false, m: MOD(e) });
+});
+canvas.addEventListener("pointercancel", (e) => {
+  if (e.pointerType === "touch" && touchUp(e)) return;
+  send({ t: "button", ...pos(e), b: e.button, down: false, m: MOD(e) });
+});
 canvas.addEventListener("pointermove", (e) => {
+  if (e.pointerType === "touch" && touchMove(e)) return;
   // Beim Zeichnen jede Zwischenstelle schicken, sonst nur die letzte.
   const list = e.buttons && e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
   for (const c of list.length ? list : [e]) send({ t: "move", ...pos(c) });
