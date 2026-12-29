@@ -130,6 +130,54 @@ fn pick(ui: &mut Ui, id: Id, anchor: &Response, items: &[String], current: Optio
     out
 }
 
+/// Eine Zeile der Auswahlliste: Text, Schriftgröße, Farbe, optional farbiger Punkt davor.
+struct GRow {
+    text: String,
+    size: f32,
+    color: Color32,
+    dot: Option<Color32>,
+}
+
+/// Auswahlliste im egui-Stil unter einer Fläche (Formatvorlagen, Tags). `open` schaltet sie um.
+fn gallery(ui: &mut Ui, id: Id, anchor: Rect, open: bool, rows: &[GRow], width: f32) -> Option<usize> {
+    let p = mac::pal();
+    let ar = ui.interact(anchor, id.with("anchor"), Sense::hover());
+    if open {
+        ui.memory_mut(|m| m.toggle_popup(id));
+    }
+    let mut out = None;
+    egui::popup::popup_below_widget(ui, id, &ar, egui::PopupCloseBehavior::CloseOnClick, |ui| {
+        ui.set_min_width(width);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        egui::ScrollArea::vertical().max_height(380.0).show(ui, |ui| {
+            for (i, row) in rows.iter().enumerate() {
+                let h = (row.size * 1.5 + 8.0).max(28.0);
+                let (r, resp) = ui.allocate_exact_size(vec2(width, h), Sense::click());
+                if resp.hovered() {
+                    ui.painter().rect_filled(r, 4.0, p.hover);
+                }
+                let mut x = r.left() + 8.0;
+                if let Some(d) = row.dot {
+                    ui.painter().circle_filled(pos2(x + 6.0, r.center().y), 5.0, d);
+                    x += 20.0;
+                }
+                ui.painter().text(pos2(x, r.center().y), Align2::LEFT_CENTER, &row.text, mac::font(row.size), row.color);
+                if resp.clicked() {
+                    out = Some(i);
+                }
+            }
+        });
+    });
+    out
+}
+
+/// Einfaches Menü aus Befehlen im egui-Stil unter einer Fläche.
+fn cmd_menu(ui: &mut Ui, id: Id, anchor: Rect, open: bool, items: Vec<(String, Cmd)>) -> Option<Cmd> {
+    let rows: Vec<GRow> = items.iter().map(|(t, _)| GRow { text: crate::lang::tr(t), size: 12.0, color: mac::pal().label, dot: None }).collect();
+    let w = rows.iter().map(|r| ui.painter().layout_no_wrap(r.text.clone(), mac::font(12.0), Color32::WHITE).size().x).fold(120.0f32, f32::max) + 24.0;
+    gallery(ui, id, anchor, open, &rows, w).map(|i| items[i].1.clone())
+}
+
 pub fn content(app: &mut App, ui: &mut Ui, rect: Rect) {
     let tab: &'static str = match app.tab {
         RibbonTab::Home => "start",
@@ -173,8 +221,16 @@ fn start(app: &mut App, rb: &mut Rb) {
     if rb.small("copy", 72.0, 33.0, "copy", "Kopieren", 100.0, true) {
         cmd(app, Cmd::Copy);
     }
+    if app.painter.is_some() {
+        rb.ui.painter().rect_filled(Rect::from_min_max(rb.at(63.0, 43.0), rb.at(163.0, 61.0)), 5.0, p.press);
+    }
     if rb.small("fp", 72.0, 52.0, "brush", "Formatieren", 100.0, true) {
         app.painter = if app.painter.is_some() { None } else { para.as_ref().map(|q| (fmt, q.style)) };
+        if app.painter.is_some() {
+            app.status = "Markiere den Text, der das Format bekommen soll".into();
+            // Das Loslassen dieses Klicks darf das Format nicht schon auf die alte Auswahl legen.
+            ctx.data_mut(|d| d.insert_temp(Id::new("painter_armed"), ctx.cumulative_pass_nr()));
+        }
     }
     rb.sep(173.0, 10.0, 64.0);
     // Schrift
@@ -234,8 +290,11 @@ fn start(app: &mut App, rb: &mut Rb) {
         app.apply_char(&ctx, CharOp::Color(None));
     }
     rb.sep(424.0, 42.0, 62.0);
-    if rb.ibtn("al", 443.0, 52.0, "align", true, true, false).clicked() {
-        macos_popup_align();
+    let al = rb.ibtn("al", 443.0, 52.0, "align", true, true, false);
+    let anchor = Rect::from_min_size(rb.at(430.0, 40.0), vec2(40.0, 24.0));
+    let items = vec![("Linksbündig".to_string(), Cmd::AlignLeft), ("Zentriert".to_string(), Cmd::AlignCenter), ("Rechtsbündig".to_string(), Cmd::AlignRight)];
+    if let Some(c) = cmd_menu(rb.ui, popup_id("start", "align"), anchor, al.clicked(), items) {
+        cmd(app, c);
     }
     rb.sep(477.0, 42.0, 62.0);
     if rb.ibtn("xc", 496.0, 52.0, "xclear", false, true, false).clicked() {
@@ -251,9 +310,15 @@ fn start(app: &mut App, rb: &mut Rb) {
     rb.label(552.0, 28.0, &crate::lang::tr("Überschrift 1"), 11.0, p.label, Align2::LEFT_CENTER);
     rb.label(552.0, 57.0, &crate::lang::tr("Überschrift 2"), 11.0, Color32::from_rgb(0x6F, 0xA8, 0xF0), Align2::LEFT_CENTER);
     icon(rb.ui.painter(), "chev", rb.at(697.0, 37.0), 7.0, false);
-    if resp.clicked() {
-        let names: Vec<crate::macos::MItem> = crate::model::ParaStyle::ALL.iter().enumerate().map(|(i, st)| crate::macos::item(st.label(), Cmd::Style(i as u8))).collect();
-        crate::macos::popup(names);
+    let rows: Vec<GRow> = crate::model::ParaStyle::ALL
+        .iter()
+        .map(|st| {
+            let pr = st.props();
+            GRow { text: st.label().to_string(), size: (pr.size_pt * 0.8).clamp(11.0, 22.0), color: pr.color.map(crate::style::c).unwrap_or(p.label), dot: None }
+        })
+        .collect();
+    if let Some(i) = gallery(rb.ui, popup_id("start", "styles"), sb, resp.clicked(), &rows, 220.0) {
+        cmd(app, Cmd::Style(i as u8));
     }
     rb.sep(716.0, 10.0, 64.0);
     // Aufgaben und Wichtig
@@ -271,21 +336,15 @@ fn start(app: &mut App, rb: &mut Rb) {
     }
     let rc = rb.hit("tagmore", Rect::from_min_size(rb.at(926.0, 7.0), vec2(20.0, 60.0)), true);
     icon(rb.ui.painter(), "chev", rb.at(937.0, 37.0), 7.0, false);
-    if rc.clicked() {
-        cmd(app, Cmd::Commands);
+    let tags = crate::style::tag_list();
+    let rows: Vec<GRow> = tags.iter().map(|t| GRow { text: crate::lang::tr(t.name), size: 12.0, color: p.label, dot: Some(crate::style::c(t.color)) }).collect();
+    if let Some(i) = gallery(rb.ui, popup_id("start", "tags"), tb, rc.clicked(), &rows, 219.0) {
+        cmd(app, Cmd::TagToggle(i as u8));
     }
     rb.sep(957.0, 10.0, 64.0);
     if rb.big("dict", 992.0, "mic", "Diktieren", None, true, app.recording.is_some()) {
         app.toggle_recording();
     }
-}
-
-fn macos_popup_align() {
-    crate::macos::popup(vec![
-        crate::macos::item("Linksbündig", Cmd::AlignLeft),
-        crate::macos::item("Zentriert", Cmd::AlignCenter),
-        crate::macos::item("Rechtsbündig", Cmd::AlignRight),
-    ]);
 }
 
 // ------------------------------------------------------------------------------------------ Einfügen
@@ -346,8 +405,10 @@ fn insert(app: &mut App, rb: &mut Rb) {
     }
     rb.sep(281.0, 10.0, 64.0);
     let pages: Vec<(u64, String)> = app.lib.notebooks.iter().flat_map(|n| n.sections.iter().flat_map(|s| s.pages.iter().map(|q| (q.id, q.title.clone())))).filter(|(_, t)| !t.trim().is_empty()).take(60).collect();
-    if rb.big("link", 308.0, "link", "Link…", None, true, false) {
-        crate::macos::popup(pages.into_iter().map(|(id, t)| crate::macos::item(t, Cmd::InsertLink(id))).collect());
+    let open = rb.big("link", 308.0, "link", "Link…", None, true, false);
+    let anchor = Rect::from_min_size(rb.at(286.0, 4.0), vec2(44.0, 66.0));
+    if let Some(c) = cmd_menu(rb.ui, popup_id("insert", "link"), anchor, open, pages.into_iter().map(|(id, t)| (t, Cmd::InsertLink(id))).collect()) {
+        cmd(app, c);
     }
     rb.sep(340.0, 10.0, 64.0);
     if rb.big("eq", 375.0, "pi", "Gleichung", None, true, false) {
@@ -561,8 +622,11 @@ fn view(app: &mut App, rb: &mut Rb) {
     if rb.big("pc", 771.0, "paper", "Papierfarbe", Some(796.0), true, false) {
         cmd(app, Cmd::PageBackground(page_id));
     }
-    if rb.big("pl", 865.0, "ruled", "Papierformatvorlage", Some(883.0), true, false) {
-        crate::macos::popup((0..6).map(|i| crate::macos::item(["Keine Linien", "Linien eng", "Linien weit", "Kariert klein", "Kariert groß", "Punkte"][i], Cmd::PageLines(i as u8))).collect());
+    let open = rb.big("pl", 865.0, "ruled", "Papierformatvorlage", Some(883.0), true, false);
+    let anchor = Rect::from_min_size(rb.at(830.0, 4.0), vec2(70.0, 66.0));
+    let items: Vec<(String, Cmd)> = (0..6).map(|i| (["Keine Linien", "Linien eng", "Linien weit", "Kariert klein", "Kariert groß", "Punkte"][i].to_string(), Cmd::PageLines(i as u8))).collect();
+    if let Some(c) = cmd_menu(rb.ui, popup_id("view", "lines"), anchor, open, items) {
+        cmd(app, c);
     }
     rb.sep(903.0, 10.0, 64.0);
     if rb.big("ht", 952.0, "hidetitle", "Seitentitel\nausblenden", None, true, false) {

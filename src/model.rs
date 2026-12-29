@@ -1171,6 +1171,12 @@ pub struct Settings {
     pub skin: String,
     #[serde(default)]
     pub custom_skins: Vec<crate::skin::Skin>,
+    /// Breite der Abschnittsspalte im Skin „Klassisch“ (0 = Standard).
+    #[serde(default)]
+    pub classic_sections_w: f32,
+    /// Gesamtbreite von Abschnitts- und Seitenspalte im Skin „Klassisch“ (0 = Standard).
+    #[serde(default)]
+    pub classic_nav_w: f32,
     #[serde(default)]
     pub always_show_containers: bool,
     #[serde(default)]
@@ -1358,6 +1364,8 @@ impl Default for Settings {
             pages_left: true,
             dark: false,
             skin: default_skin(),
+            classic_sections_w: 0.0,
+            classic_nav_w: 0.0,
             custom_skins: vec![],
             always_show_containers: false,
             new_page_lines: Lines::None,

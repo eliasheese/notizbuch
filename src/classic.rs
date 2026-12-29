@@ -145,18 +145,6 @@ pub fn chrome(app: &mut App, ctx: &egui::Context) {
         let title = app.cur_page().map(crate::app::page_title).filter(|t| !t.is_empty());
         let _ = title;
         painter.text(pos2(row.center().x, y), Align2::CENTER_CENTER, "Notizbuch", mac::semibold(12.0), p.label);
-        // Teilen
-        let w = 116.0;
-        let b = Rect::from_min_size(pos2(row.right() - 4.0 - w, row.top() + 7.0), vec2(w, 26.0));
-        let resp = ui.interact(b, Id::new("c_share"), Sense::click());
-        let fill = if resp.is_pointer_button_down_on() { mac::mix_col(p.action_fill(), Color32::BLACK, 0.15) } else if resp.hovered() { mac::mix_col(p.action_fill(), Color32::WHITE, 0.1) } else { p.action_fill() };
-        painter.rect_filled(b, 13.0, fill);
-        glyph(&painter, pos2(b.left() + 17.0, b.center().y), "share", 14.0, Color32::WHITE);
-        painter.text(pos2(b.left() + 30.0, b.center().y), Align2::LEFT_CENTER, "Freigeben", mac::semibold(13.0), Color32::WHITE);
-        glyph(&painter, pos2(b.right() - 11.0, b.center().y), "chev", 8.0, Color32::WHITE);
-        if resp.clicked() {
-            app.pending_cmd = Some(crate::commands::Cmd::PageExportPdf(app.cur_page().map(|p| p.id).unwrap_or(0)));
-        }
     });
 
     // ---- Reiter
@@ -199,15 +187,6 @@ pub fn chrome(app: &mut App, ctx: &egui::Context) {
             }
             x += g.size().x + 24.5;
         }
-        // „Sie wünschen“
-        let r = Rect::from_min_size(pos2(x - 8.0, row.top()), vec2(120.0, TABS_H));
-        let resp = ui.interact(r, Id::new("c_tell"), Sense::click());
-        let col = if resp.hovered() { p.label } else { p.secondary_tab() };
-        glyph(&painter, pos2(x + 2.0, row.top() + 14.0), "bulb", 14.0, col);
-        painter.text(pos2(x + 17.0, row.top() + 14.0), Align2::LEFT_CENTER, crate::lang::tr("Sie wünschen"), font, col);
-        if resp.clicked() {
-            app.palette = Some(crate::palette::Palette::new(crate::palette::Kind::Commands));
-        }
     });
 
     // ---- Menüband
@@ -239,7 +218,13 @@ pub fn nav(app: &mut App, ctx: &egui::Context) {
     let open = !app.full_page;
     egui::SidePanel::left("c_rail").exact_width(RAIL_W).resizable(false).show_separator_line(false).frame(egui::Frame::none().fill(p.rail)).show_animated(ctx, open, |ui| rail(app, ui));
     let open_nav = open && !app.nav_hidden;
-    egui::SidePanel::left("c_nav").exact_width(SECTIONS_W + PAGES_W).resizable(false).show_separator_line(false).frame(egui::Frame::none().fill(p.sections)).show_animated(ctx, open_nav, |ui| nav_body(app, ctx, ui));
+    let w0 = if app.lib.settings.classic_nav_w >= 200.0 { app.lib.settings.classic_nav_w } else { SECTIONS_W + PAGES_W };
+    egui::SidePanel::left("c_nav")
+        .exact_width(w0.clamp(220.0, 760.0))
+        .resizable(false)
+        .show_separator_line(false)
+        .frame(egui::Frame::none().fill(p.sections))
+        .show_animated(ctx, open_nav, |ui| nav_body(app, ctx, ui));
 }
 
 fn rail(app: &mut App, ui: &mut Ui) {
@@ -285,7 +270,7 @@ fn rail(app: &mut App, ui: &mut Ui) {
     let r = Rect::from_center_size(c0, vec2(35.0, 35.0));
     let resp = ui.interact(r, Id::new("c_avatar"), Sense::click());
     painter.circle_filled(c0, 17.5, Color32::from_rgb(0x97, 0x31, 0x31));
-    painter.text(c0, Align2::CENTER_CENTER, "NB", FontId::proportional(14.0), Color32::WHITE);
+    glyph(&painter, c0, "gear", 20.0, Color32::WHITE);
     if resp.on_hover_text(crate::lang::tr("Einstellungen")).clicked() {
         app.show_prefs = true;
     }
@@ -299,26 +284,77 @@ fn nav_body(app: &mut App, ctx: &egui::Context, ui: &mut Ui) {
     let head = Rect::from_min_size(area.min, vec2(area.width(), HEAD_H));
     let bottom = Rect::from_min_max(pos2(area.left(), area.bottom() - BOTTOM_H), area.max);
     let body = Rect::from_min_max(pos2(area.left(), head.bottom()), pos2(area.right(), bottom.top()));
-    let split = area.left() + SECTIONS_W;
+    let sec_w = {
+        let w = app.lib.settings.classic_sections_w;
+        (if w >= 80.0 { w } else { SECTIONS_W }).clamp(80.0, (area.width() - 100.0).max(80.0))
+    };
+    let split = area.left() + sec_w;
+    {
+        // rechter Rand: Breite der ganzen Navigation ziehen
+        let grip = Rect::from_min_max(pos2(area.right() - 4.0, area.top()), pos2(area.right() + 3.0, area.bottom()));
+        let gr = ui.interact(grip, Id::new("c_nav_grip"), Sense::click_and_drag());
+        if gr.hovered() || gr.dragged() {
+            ctx.set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+        }
+        if gr.dragged() {
+            if let Some(pt) = ctx.pointer_interact_pos() {
+                app.lib.settings.classic_nav_w = (pt.x - area.left()).clamp(220.0, 760.0).round();
+            }
+        }
+        if gr.double_clicked() {
+            app.lib.settings.classic_nav_w = 0.0;
+        }
+    }
     painter.rect_filled(Rect::from_min_max(pos2(split, head.bottom()), area.max), 0.0, p.pages);
     painter.hline(area.x_range(), head.bottom() - 0.5, line);
     painter.hline(area.x_range(), bottom.top() - 0.5, line);
     painter.vline(split, body.y_range(), line);
     painter.vline(split, bottom.y_range(), line);
+    {
+        let grip = Rect::from_min_max(pos2(split - 3.0, head.bottom()), pos2(split + 3.0, area.bottom()));
+        let gr = ui.interact(grip, Id::new("c_split"), Sense::click_and_drag());
+        if gr.hovered() || gr.dragged() {
+            ctx.set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+        }
+        if gr.dragged() {
+            if let Some(pt) = ctx.pointer_interact_pos() {
+                app.lib.settings.classic_sections_w = (pt.x - area.left()).clamp(80.0, (area.width() - 100.0).max(80.0)).round();
+            }
+        }
+        if gr.double_clicked() {
+            app.lib.settings.classic_sections_w = 0.0;
+        }
+    }
 
     // ---- Kopf: Notizbuch, Navigation ausblenden, Sortieren
     let nb_name = app.lib.notebooks.get(app.nb).map(|n| n.name.clone()).unwrap_or_default();
     let ncol = app.lib.notebooks.get(app.nb).map(|n| n.color).unwrap_or(9);
-    let hr = Rect::from_min_size(head.min, vec2(SECTIONS_W + PAGES_W - 90.0, HEAD_H));
+    let hr = Rect::from_min_size(head.min, vec2((area.width() - 90.0).max(60.0), HEAD_H));
     let hresp = ui.interact(hr, Id::new("c_nbhead"), Sense::click());
     glyph_color(&painter, pos2(head.left() + 18.0, head.center().y - 0.5), "notebook", 18.0, mac::mix_col(c(NAV_COLORS[ncol % 16]), Color32::WHITE, 0.45));
     painter.text(pos2(head.left() + 33.0, head.center().y - 0.5), Align2::LEFT_CENTER, &nb_name, mac::semibold(13.0), p.label);
-    if hresp.clicked() {
-        let items: Vec<crate::macos::MItem> = app.lib.notebooks.iter().filter(|n| !n.archived).map(|n| crate::macos::item(n.name.clone(), crate::commands::Cmd::OpenNotebook(n.id))).collect();
-        crate::macos::popup(items);
+    {
+        let pop = Id::new("c_nb_popup");
+        if hresp.clicked() {
+            ui.memory_mut(|m| m.toggle_popup(pop));
+        }
+        let list: Vec<(u64, String)> = app.lib.notebooks.iter().filter(|n| !n.archived).map(|n| (n.id, n.name.clone())).collect();
+        let cur = app.lib.notebooks.get(app.nb).map(|n| n.id);
+        let mut pick = None;
+        egui::popup::popup_below_widget(ui, pop, &hresp, egui::PopupCloseBehavior::CloseOnClick, |ui| {
+            ui.set_min_width(200.0);
+            for (id, name) in &list {
+                if ui.selectable_label(Some(*id) == cur, name).clicked() {
+                    pick = Some(*id);
+                }
+            }
+        });
+        if let Some(id) = pick {
+            app.pending_cmd = Some(crate::commands::Cmd::OpenNotebook(id));
+        }
     }
-    for (k, (name, tip, x)) in [("panel.collapse", "Navigation ausblenden", 224.0f32), ("sort", "Seiten sortieren", 264.0)].iter().enumerate() {
-        let r = Rect::from_center_size(pos2(head.left() + x, head.center().y - 0.5), vec2(30.0, 30.0));
+    for (k, (name, tip, x)) in [("panel.collapse", "Navigation ausblenden", -72.0f32), ("sort", "Seiten sortieren", -32.0)].iter().enumerate() {
+        let r = Rect::from_center_size(pos2(head.right() + x, head.center().y - 0.5), vec2(30.0, 30.0));
         let resp = ui.interact(r, Id::new(("c_headbtn", k)), Sense::click());
         if resp.hovered() {
             painter.rect_filled(r, 5.0, p.hover);
@@ -542,6 +578,15 @@ pub fn glyph_color(painter: &Painter, c: egui::Pos2, name: &str, size: f32, colo
             l((5.0, 0.0), (-1.0, 0.0));
             l((2.0, -3.0), (-1.0, 0.0));
             l((2.0, 3.0), (-1.0, 0.0));
+        }
+        "gear" => {
+            painter.circle_stroke(c, 5.2 * u, s);
+            painter.circle_stroke(c, 2.1 * u, s);
+            for k in 0..8 {
+                let a = k as f32 * std::f32::consts::FRAC_PI_4;
+                let d = vec2(a.cos(), a.sin());
+                painter.line_segment([c + d * 5.2 * u, c + d * 8.2 * u], Stroke::new((2.4 * u).max(1.5), color));
+            }
         }
         "sort" => {
             l((-6.0, -6.0), (-6.0, 6.0));

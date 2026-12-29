@@ -2163,6 +2163,9 @@ impl App {
         if !ctx.input(|i| i.pointer.any_released()) {
             return;
         }
+        if ctx.data(|d| d.get_temp::<u64>(egui::Id::new("painter_armed"))) == Some(ctx.cumulative_pass_nr()) {
+            return;
+        }
         let Some((cid, pi)) = self.focus else { return };
         let len = self.with_para(cid, pi, |p| p.char_len()).unwrap_or(0);
         let (a, b) = self.selection(ctx, cid, pi, len);
