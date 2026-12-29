@@ -3,9 +3,11 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [SemVer](https://semver.org/lang/de/).
 
 ## [Unveröffentlicht]
-Einzelne Notizbücher lassen sich jetzt als eine Datei weitergeben und auf einem anderen Rechner einlesen, samt Bildern, Anhängen und Zeichnungen. Geschützte Abschnitte bleiben dabei verschlüsselt.
+Notizbuch bekommt Skins: Neben dem bisherigen Standard gibt es einen klassischen, an bekannte Büro-Notizprogramme erinnernden Aufbau und eigene Skins zum Selbstgestalten. Einzelne Notizbücher lassen sich als eine Datei weitergeben und auf einem anderen Rechner einlesen, und wer möchte, öffnet seine Notizen live im Browser (Live-Webserver, standardmäßig aus).
 
 ### Neu
+- Skins: Einstellungen › Skins bietet Standard, Papier, Mitternacht, Kontrast und „Klassisch (OneNote-ähnlich)“ mit eigenem Menüband und Navigation; eigene Skins lassen sich duplizieren, bearbeiten und als `.nbskin` austauschen. Der Standard bleibt unverändert (b959d49, 3e76541, 3ab676f, b68e283)
+- Live-Webserver (Einstellungen › Webserver, standardmäßig aus): Notizbuch im Browser öffnen und bedienen, mit Passwort, Kopplung und Upload/Download statt Dateidialogen; ohne Passwort nur auf dem eigenen Rechner (647a888, a3b5a96, b4079e0)
 - Ablage › Exportieren › „Notizbuch exportieren …“ packt das gezeigte Notizbuch in eine `.nbbook`-Datei; „Notizbuch importieren …“, Doppelklick oder Ziehen aufs Fenster legt es auf einem anderen Rechner als neues Notizbuch an, ohne etwas zu überschreiben. Geschützte Abschnitte bleiben verschlüsselt und öffnen sich mit dem alten Kennwort; neuere Dateiformate und beschädigte Dateien werden mit einer klaren Meldung abgelehnt (19bd72d)
 
 ## [2.0.1] – 28.12.2026

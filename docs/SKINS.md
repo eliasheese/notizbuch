@@ -1,6 +1,6 @@
 # Skins
 
-Experiment auf dem Branch `feature/skins` (nicht in `main`).
+Seit Dezember 2026 in `main` (noch ohne Release). Der Standard-Skin ist die bisherige Oberfläche, alles andere ist zuschaltbar unter Einstellungen › Skins.
 
 ## Aufbau
 - `src/skin.rs`: Modell (Farben hell/dunkel, Abstände, Radien, Linienstärke, Schriftgröße, Layout, Fließtextschrift), JSON-Import/Export (`.nbskin`), eingebaute Skins: Standard, Papier, Mitternacht, Kontrast, Klassisch.

@@ -2,11 +2,18 @@
 
 (Alles bisher Gemergte ist am Mac bestätigt. Neue Punkte kommen hier mit der Nummer des Pull Requests dazu.)
 
-## Skins (Branch feature/skins)
+## Skins
 - Einstellungen › Skins: Skin „Klassisch (OneNote-ähnlich)“ wählen; Layout, Menüband, Abschnitts- und Seitenliste wechseln sofort. Zoom ca. 185 % für das Vergleichsbild.
 - Eigenen Skin: „Zum Bearbeiten duplizieren“, Farben ändern, Exportieren (.nbskin), löschen, wieder Importieren.
 - Hell/Dunkel im Skin „Klassisch“ prüfen (Hell ist abgeleitet, nicht nach Vorlage).
 - Zurück auf „Standard“: Oberfläche muss unverändert sein.
+
+## Live-Webserver (docs/WEBSERVER.md, „Teststeps am Mac“)
+- [ ] Einstellungen › Webserver: Schalter einschalten, Adresse `http://127.0.0.1:8787` im Browser öffnen: dasselbe Fenster erscheint; schreiben, markieren, zeichnen, blättern, Rechtsklick gehen
+- [ ] Browser: „Einfügen › Bild“ fragt nach einer Datei vom Gerät; „Exportieren › PDF“ bietet einen Download an
+- [ ] „Im lokalen Netz“ lässt sich nur mit Passwort einschalten; vom zweiten Gerät anmelden; nach 5 falschen Passwörtern Sperre
+- [ ] Kopplung ein/aus: blättern wirkt auf alle bzw. nur auf sich
+- [ ] Server ausschalten: Browser zeigt „Verbindung getrennt“; ohne Einschalten startet nie ein Server
 
 ## 2.0.1
 - [ ] Menüband „Zeichnen“: alle Werkzeuge einschließlich „Platz“ und „Laser“ stehen in einer Reihe (c3a9ab0, ab3c9ab)

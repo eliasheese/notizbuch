@@ -1,6 +1,6 @@
-# Live-Webserver (Branch `feature/web-server`)
+# Live-Webserver
 
-Stand: Entwicklungsbranch, **nicht in `main`**. Das Hauptprogramm ohne Einschalten des Servers verhält sich wie bisher
+Stand: seit Dezember 2026 in `main` (noch ohne Release), am Mac noch ungetestet. Das Hauptprogramm ohne Einschalten des Servers verhält sich wie bisher
 (der Server startet nie von selbst, nur über *Einstellungen → Webserver*).
 
 ## Was es kann
@@ -90,7 +90,7 @@ in `prefs.rs`, `rfd::…` → `crate::fd::…` überall, Schutz der Zwischenabla
 - Nicht auf dem Mac ausprobiert (nur Linux-VM, Headless-Chromium); siehe Teststeps unten.
 
 ## Teststeps am Mac
-1. `git fetch && git checkout feature/web-server && sh scripts/lokal-aktualisieren.sh` (oder `cargo run --release`).
+1. `git pull && sh scripts/lokal-aktualisieren.sh` (oder `cargo run --release`).
    Die Bibliothek bleibt unverändert; zum Probieren mit einer Kopie: `APPDATA=/pfad/test cargo run --release`.
 2. *Einstellungen (⌘,) → Webserver*: Schalter einschalten. Adresse (`http://127.0.0.1:8787`) im Browser öffnen:
    dasselbe Fenster erscheint. Schreiben, markieren, zeichnen, Seite wechseln, Menüs und Rechtsklick ausprobieren.
