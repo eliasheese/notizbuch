@@ -143,6 +143,38 @@ fn password_is_required_and_failures_are_limited() {
     let _ = connect(r.port, &cookie_of(&ok).unwrap());
 }
 
+/// Der Ablauf eines Browsers, der den Server über eine Adresse im lokalen Netz öffnet (nicht 127.0.0.1):
+/// Anmeldeseite, Anmeldung per Formular, Seite, WebSocket. Der Browser schickt dabei `Origin` und `Host`
+/// mit der Adresse des Servers. Bei `Referrer-Policy: no-referrer` schickt er für Formulare stattdessen
+/// `Origin: null` (so steht es im Fetch-Standard), und die Anmeldung wurde mit „Nicht erlaubt“ abgewiesen.
+#[test]
+fn browser_login_from_a_lan_address_works_and_foreign_origins_stay_refused() {
+    let r = rig("lanlogin", Some("geheim"), false);
+    let host = format!("192.168.7.20:{}", r.port);
+    let origin = format!("http://{host}");
+    let page = http(r.port, &format!("GET / HTTP/1.1\r\nHost: {host}\r\n\r\n"));
+    assert!(page.contains("Anmelden"));
+    assert!(page.contains("Referrer-Policy: same-origin"), "kein no-referrer: sonst wird Origin zu „null“\n{page}");
+    let login = |origin_line: &str| http(r.port, &format!("POST /login HTTP/1.1\r\nHost: {host}\r\n{origin_line}Content-Type: application/x-www-form-urlencoded\r\nContent-Length: 9\r\n\r\npw=geheim"));
+    // Ein Browser schickt Origin mit der Adresse des Servers.
+    let ok = login(&format!("Origin: {origin}\r\n"));
+    assert!(ok.starts_with("HTTP/1.1 303"), "{ok}");
+    let cookie = cookie_of(&ok).unwrap();
+    let index = http(r.port, &format!("GET / HTTP/1.1\r\nHost: {host}\r\nCookie: {cookie}\r\n\r\n"));
+    assert!(index.starts_with("HTTP/1.1 200") && !index.contains("Anmelden"));
+    // Der WebSocket mit der Adresse des Servers als Origin wird angenommen.
+    let s = TcpStream::connect(("127.0.0.1", r.port)).unwrap();
+    let mut req = format!("ws://{host}/ws").into_client_request().unwrap();
+    req.headers_mut().insert("Cookie", cookie.parse().unwrap());
+    req.headers_mut().insert("Origin", origin.parse().unwrap());
+    assert!(tungstenite::client(req, s).is_ok(), "WebSocket von der LAN-Adresse");
+    // Fremde und „null“-Origins bleiben ausgesperrt, auch mit richtigem Passwort.
+    for bad in ["Origin: null\r\n", "Origin: http://evil.example\r\n", "Origin: http://192.168.7.21:1\r\n"] {
+        let resp = login(bad);
+        assert!(resp.starts_with("HTTP/1.1 403") && cookie_of(&resp).is_none(), "{bad}: {resp}");
+    }
+}
+
 #[test]
 fn foreign_origin_is_refused() {
     let r = rig("origin", None, false);

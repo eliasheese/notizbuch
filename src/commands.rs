@@ -53,6 +53,7 @@ pub enum Cmd {
     Find,
     ToggleSpell,
     Sidebar,
+    NotebookList,
     FullPage,
     ZoomIn,
     ZoomOut,
@@ -344,6 +345,7 @@ impl App {
         };
         let view = vec![
             keyed("Seitenleiste ein-/ausblenden", Cmd::Sidebar, "s", CMD | CTRL),
+            item("Notizbuchliste ein-/ausblenden", Cmd::NotebookList),
             keyed("Ribbon ein-/ausklappen", Cmd::FoldRibbon, "r", CMD | ALT),
             keyed("Ganze Seite", Cmd::FullPage, "f", CMD | CTRL),
             item("Seitenliste links/rechts", Cmd::PagesLeft),
@@ -698,6 +700,7 @@ impl App {
                 self.menu_dirty = true;
             }
             Cmd::Sidebar => self.nav_hidden = !self.nav_hidden,
+            Cmd::NotebookList => self.lib.settings.notebooks_hidden = !self.lib.settings.notebooks_hidden,
             Cmd::FullPage => self.full_page = !self.full_page,
             Cmd::FoldRibbon => self.lib.settings.ribbon_folded = !self.lib.settings.ribbon_folded,
             Cmd::Present => {
