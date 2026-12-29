@@ -136,6 +136,12 @@ Eine kurze Zusammenfassung in zwei bis vier Sätzen: Worum geht es, was sind die
 - … (#14, 0a1b2c3)
 ```
 
+## Release checklist
+When releasing new features, ALWAYS check:
+- **Website:** should the new features also appear on the website (`website/`)? Keep it uncluttered, not every small change belongs there; for major releases it is especially worthwhile.
+- **Docs:** is there new documentation needed under `docs/`?
+- **English variant:** every change to the website must also be made in the English version (`website/en/`, `website/i18n/`). Never update only the German one.
+
 ## Fertig heißt
 `cargo test` grün, `sh scripts/build-mac.sh` baut, Änderung an der Oberfläche per Bildschirmfoto
 angesehen, und ehrlich gesagt, was nicht ausprobiert wurde.
