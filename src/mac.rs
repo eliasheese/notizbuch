@@ -166,6 +166,15 @@ pub struct Pal {
     pub track_off: Color32,
     pub destructive: Color32,
     pub shadow: Color32,
+    // Zusätze für Skins mit klassischem Aufbau (im Standard-Skin = bestehende Flächen).
+    pub titlebar: Color32,
+    pub ribbon: Color32,
+    pub rail: Color32,
+    pub sections: Color32,
+    pub pages: Color32,
+    pub pages_sel: Color32,
+    pub sections_sel: Color32,
+    pub action: Color32,
 }
 
 fn accent_for(dark: bool) -> Color32 {
@@ -185,7 +194,7 @@ fn accent_for(dark: bool) -> Color32 {
 
 impl Pal {
     fn light() -> Pal {
-        Pal {
+        Pal::skinned(Pal {
             dark: false,
             t: 0.0,
             accent: accent_for(false),
@@ -211,10 +220,18 @@ impl Pal {
             track_off: rgba(120, 120, 128, 50),
             destructive: Color32::from_rgb(0xFF, 0x3B, 0x30),
             shadow: rgba(0, 0, 0, 36),
-        }
+            titlebar: Color32::TRANSPARENT,
+            ribbon: Color32::TRANSPARENT,
+            rail: Color32::TRANSPARENT,
+            sections: Color32::TRANSPARENT,
+            pages: Color32::TRANSPARENT,
+            pages_sel: Color32::TRANSPARENT,
+            sections_sel: Color32::TRANSPARENT,
+            action: Color32::TRANSPARENT,
+        })
     }
     fn dark() -> Pal {
-        Pal {
+        Pal::skinned(Pal {
             dark: true,
             t: 1.0,
             accent: accent_for(true),
@@ -240,6 +257,65 @@ impl Pal {
             track_off: rgba(120, 120, 128, 110),
             destructive: Color32::from_rgb(0xFF, 0x45, 0x3A),
             shadow: rgba(0, 0, 0, 110),
+            titlebar: Color32::TRANSPARENT,
+            ribbon: Color32::TRANSPARENT,
+            rail: Color32::TRANSPARENT,
+            sections: Color32::TRANSPARENT,
+            pages: Color32::TRANSPARENT,
+            pages_sel: Color32::TRANSPARENT,
+            sections_sel: Color32::TRANSPARENT,
+            action: Color32::TRANSPARENT,
+        })
+    }
+    /// Füllt die Zusatzfarben mit den bestehenden Flächen und legt dann den aktiven Skin darüber.
+    fn skinned(mut p: Pal) -> Pal {
+        p.titlebar = p.window;
+        p.ribbon = p.window;
+        p.rail = p.sidebar;
+        p.sections = p.sidebar;
+        p.pages = p.window;
+        p.pages_sel = p.selection;
+        p.sections_sel = p.selection;
+        p.action = p.accent;
+        for (name, c) in crate::skin::overrides(p.dark) {
+            p.set(name, c);
+        }
+        p
+    }
+    fn set(&mut self, name: &str, c: Color32) {
+        match name {
+            "accent" => self.accent = c,
+            "on_accent" => self.on_accent = c,
+            "window" => self.window = c,
+            "page" => self.page = c,
+            "page_text" => self.page_text = c,
+            "sidebar" => self.sidebar = c,
+            "glass_border" => self.glass_border = c,
+            "popover" => self.popover = c,
+            "label" => self.label = c,
+            "secondary" => self.secondary = c,
+            "tertiary" => self.tertiary = c,
+            "separator" => self.separator = c,
+            "hover" => self.hover = c,
+            "press" => self.press = c,
+            "selection" => self.selection = c,
+            "control" => self.control = c,
+            "control_border" => self.control_border = c,
+            "field" => self.field = c,
+            "group" => self.group = c,
+            "thumb" => self.thumb = c,
+            "track_off" => self.track_off = c,
+            "destructive" => self.destructive = c,
+            "shadow" => self.shadow = c,
+            "titlebar" => self.titlebar = c,
+            "ribbon" => self.ribbon = c,
+            "rail" => self.rail = c,
+            "sections" => self.sections = c,
+            "pages" => self.pages = c,
+            "pages_sel" => self.pages_sel = c,
+            "sections_sel" => self.sections_sel = c,
+            "action" => self.action = c,
+            _ => {}
         }
     }
     /// "Increase Contrast": text further from the background, lines and control edges clearly visible.
@@ -280,6 +356,14 @@ impl Pal {
             track_off: m(a.track_off, b.track_off),
             destructive: m(a.destructive, b.destructive),
             shadow: m(a.shadow, b.shadow),
+            titlebar: m(a.titlebar, b.titlebar),
+            ribbon: m(a.ribbon, b.ribbon),
+            rail: m(a.rail, b.rail),
+            sections: m(a.sections, b.sections),
+            pages: m(a.pages, b.pages),
+            pages_sel: m(a.pages_sel, b.pages_sel),
+            sections_sel: m(a.sections_sel, b.sections_sel),
+            action: m(a.action, b.action),
         }
     }
 }
@@ -312,22 +396,23 @@ pub fn ui_semibold() -> FontFamily {
 }
 
 pub fn semibold(size: f32) -> FontId {
-    FontId::new(size, ui_semibold())
+    FontId::new(size * crate::skin::font_scale(), ui_semibold())
 }
 
 pub fn font(size: f32) -> FontId {
-    FontId::proportional(size)
+    FontId::proportional(size * crate::skin::font_scale())
 }
 
 /// egui style for the current palette: macOS metrics, overlay scroll bars, soft shadows.
 pub fn apply_style(ctx: &egui::Context) {
     let p = pal();
+    let sk = crate::skin::metrics();
     let mut v = if p.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
     v.panel_fill = p.window;
     v.window_fill = p.popover;
-    v.window_stroke = Stroke::new(1.0_f32, p.glass_border);
-    v.window_rounding = Rounding::same(14.0);
-    v.menu_rounding = Rounding::same(10.0);
+    v.window_stroke = Stroke::new(sk.hairline, p.glass_border);
+    v.window_rounding = Rounding::same(sk.radius_window);
+    v.menu_rounding = Rounding::same((sk.radius_window * 0.7).round());
     v.window_shadow = Shadow { offset: vec2(0.0, 12.0), blur: 40.0, spread: 0.0, color: p.shadow };
     v.popup_shadow = Shadow { offset: vec2(0.0, 6.0), blur: 22.0, spread: 0.0, color: p.shadow.gamma_multiply(0.8) };
     v.window_highlight_topmost = false;
@@ -348,11 +433,11 @@ pub fn apply_style(ctx: &egui::Context) {
     v.slider_trailing_fill = true;
     v.override_text_color = None;
 
-    let r = Rounding::same(7.0);
+    let r = Rounding::same(sk.radius_control);
     let w = &mut v.widgets;
     w.noninteractive.bg_fill = p.window;
     w.noninteractive.weak_bg_fill = p.window;
-    w.noninteractive.bg_stroke = Stroke::new(1.0_f32, p.separator);
+    w.noninteractive.bg_stroke = Stroke::new(sk.hairline, p.separator);
     w.noninteractive.fg_stroke = Stroke::new(1.0_f32, p.label);
     w.noninteractive.rounding = r;
 
@@ -386,8 +471,8 @@ pub fn apply_style(ctx: &egui::Context) {
     ctx.style_mut(|st| {
         st.visuals = v;
         st.animation_time = dur(0.2);
-        st.spacing.item_spacing = vec2(8.0, 5.0);
-        st.spacing.button_padding = vec2(10.0, 4.0);
+        st.spacing.item_spacing = vec2(8.0, 5.0) * sk.spacing;
+        st.spacing.button_padding = vec2(10.0, 4.0) * sk.spacing;
         st.spacing.interact_size = vec2(32.0, 24.0);
         st.spacing.menu_margin = Margin::same(6.0);
         st.spacing.window_margin = Margin::same(18.0);
@@ -402,11 +487,12 @@ pub fn apply_style(ctx: &egui::Context) {
         st.interaction.tooltip_delay = 0.6;
         st.interaction.show_tooltips_only_when_still = true;
         use egui::TextStyle as T;
+        // font() und semibold() tragen den Schriftfaktor des Skins schon in sich.
         st.text_styles.insert(T::Small, font(11.0));
         st.text_styles.insert(T::Body, font(13.0));
         st.text_styles.insert(T::Button, font(13.0));
         st.text_styles.insert(T::Heading, semibold(17.0));
-        st.text_styles.insert(T::Monospace, FontId::monospace(12.0));
+        st.text_styles.insert(T::Monospace, FontId::monospace(12.0 * sk.font_scale));
     });
 }
 
@@ -417,8 +503,8 @@ pub fn glass_frame(outer: Margin, inner: Margin) -> egui::Frame {
     let p = pal();
     egui::Frame::none()
         .fill(p.sidebar)
-        .rounding(16.0)
-        .stroke(Stroke::new(1.0_f32, p.glass_border))
+        .rounding(crate::skin::metrics().radius_panel)
+        .stroke(Stroke::new(crate::skin::metrics().hairline, p.glass_border))
         .shadow(Shadow { offset: vec2(0.0, 2.0), blur: 14.0, spread: 0.0, color: p.shadow.gamma_multiply(0.45) })
         .outer_margin(outer)
         .inner_margin(inner)

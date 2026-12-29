@@ -265,7 +265,7 @@ pub fn status_bar(app: &mut App, ctx: &egui::Context) {
 }
 
 /// Inline rename field placed over a row.
-fn rename_field_at(app: &mut App, ui: &mut egui::Ui, rect: Rect) -> Option<bool> {
+pub(crate) fn rename_field_at(app: &mut App, ui: &mut egui::Ui, rect: Rect) -> Option<bool> {
     let r = ui.put(rect, egui::TextEdit::singleline(&mut app.rename_buf).margin(Margin::symmetric(6.0, 3.0)).desired_width(rect.width()));
     if !r.has_focus() && !r.lost_focus() {
         r.request_focus();
@@ -307,6 +307,39 @@ fn template_items(lib: &Library, sid: u64) -> crate::macos::MItem {
 }
 
 const ROW_H: f32 = 28.0;
+
+/// Kontextmenü eines Abschnitts.
+pub fn section_popup(app: &App, ni: usize, si: usize) {
+    let (sid, scol) = (app.lib.notebooks[ni].sections[si].id, app.lib.notebooks[ni].sections[si].color);
+    let locked_mark = app.protected(sid);
+    use crate::commands::Cmd;
+    use crate::macos::{item, MItem};
+    let mut m = vec![
+                item("Umbenennen", Cmd::RenameSection(sid)),
+                item("Duplizieren", Cmd::DuplicateSection(sid)),
+                MItem::Sep,
+                item("Ausschneiden", Cmd::SectionClip(sid, true)),
+                item("Kopieren", Cmd::SectionClip(sid, false)),
+                item("Einsetzen", Cmd::ListPaste),
+                item("Link zum Abschnitt kopieren", Cmd::SectionCopyLink(sid)),
+                MItem::Sep,
+                color_items(scol, |c| Cmd::SectionColor(sid, c)),
+                item("Abschnittsgruppe festlegen …", Cmd::SectionGroup(sid)),
+                template_items(&app.lib, sid),
+                MItem::Sep,
+                item("Kennwort festlegen / ändern / entfernen …", Cmd::SectionPassword(sid)),
+            ];
+            if locked_mark && app.unlocked.contains(&sid) {
+                m.push(item("Jetzt sperren", Cmd::SectionLock(sid)));
+            }
+            let mut arrange = vec![item("Nach oben", Cmd::SectionMove(sid, -1)), item("Nach unten", Cmd::SectionMove(sid, 1))];
+            let others: Vec<MItem> = app.lib.notebooks.iter().enumerate().filter(|(i, _)| *i != ni).map(|(_, n)| item(n.name.clone(), Cmd::SectionTo(sid, n.id))).collect();
+            if !others.is_empty() {
+                arrange.push(MItem::Sub("Verschieben nach".into(), others));
+            }
+            m.extend([MItem::Sep, MItem::Sub("Anordnen".into(), arrange), MItem::Sep, item("Abschnitt löschen", Cmd::DeleteSection(sid))]);
+            crate::macos::popup(m);
+}
 
 pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
     let open = !app.full_page && !app.nav_hidden;
@@ -512,33 +545,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                                     app.rename_buf = sname.clone();
                                 }
                                 if resp.secondary_clicked() {
-                                    use crate::commands::Cmd;
-                                    use crate::macos::{item, MItem};
-                                    let mut m = vec![
-                                        item("Umbenennen", Cmd::RenameSection(sid)),
-                                        item("Duplizieren", Cmd::DuplicateSection(sid)),
-                                        MItem::Sep,
-                                        item("Ausschneiden", Cmd::SectionClip(sid, true)),
-                                        item("Kopieren", Cmd::SectionClip(sid, false)),
-                                        item("Einsetzen", Cmd::ListPaste),
-                                        item("Link zum Abschnitt kopieren", Cmd::SectionCopyLink(sid)),
-                                        MItem::Sep,
-                                        color_items(scol, |c| Cmd::SectionColor(sid, c)),
-                                        item("Abschnittsgruppe festlegen …", Cmd::SectionGroup(sid)),
-                                        template_items(&app.lib, sid),
-                                        MItem::Sep,
-                                        item("Kennwort festlegen / ändern / entfernen …", Cmd::SectionPassword(sid)),
-                                    ];
-                                    if locked_mark && app.unlocked.contains(&sid) {
-                                        m.push(item("Jetzt sperren", Cmd::SectionLock(sid)));
-                                    }
-                                    let mut arrange = vec![item("Nach oben", Cmd::SectionMove(sid, -1)), item("Nach unten", Cmd::SectionMove(sid, 1))];
-                                    let others: Vec<MItem> = app.lib.notebooks.iter().enumerate().filter(|(i, _)| *i != ni).map(|(_, n)| item(n.name.clone(), Cmd::SectionTo(sid, n.id))).collect();
-                                    if !others.is_empty() {
-                                        arrange.push(MItem::Sub("Verschieben nach".into(), others));
-                                    }
-                                    m.extend([MItem::Sep, MItem::Sub("Anordnen".into(), arrange), MItem::Sep, item("Abschnitt löschen", Cmd::DeleteSection(sid))]);
-                                    crate::macos::popup(m);
+                                    section_popup(app, ni, si);
                                 }
                             }
                             let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
@@ -723,329 +730,347 @@ pub fn page_panel(app: &mut App, ctx: &egui::Context) {
     let frame = egui::Frame::none().fill(p0.window).inner_margin(Margin { left: 8.0, right: 8.0, top: 6.0, bottom: 6.0 });
     let left = app.lib.settings.pages_left;
     let id = if left { "pages" } else { "pages_r" };
-    mac::side_panel(ctx, left, id, open, 240.0, (180.0, 400.0), frame, true, |ui| {
-        let p = mac::pal();
-        // Die Kurzfassung des Abschnitts wird nur bei Änderungen neu gebaut, nicht in jedem Bild.
-        let Some(sid) = app.cur_section().map(|s| s.id) else {
-            ui.label(RichText::new("Kein Abschnitt").color(p.secondary));
-            return;
-        };
-        let (key, now) = (app.scan_key(&format!("stub{sid}{}", app.lib.settings.page_sort as u8), Scope::All), ui.input(|i| i.time));
-        let mut cache = std::mem::take(&mut app.stub_cache);
-        let sec = cache.get(key, now, app.scan_quiet(), || app.cur_section().map(|s| s.stub()).unwrap_or_else(|| Section { id: sid, name: String::new(), color: 0, pages: vec![], sealed: vec![] }));
-        app.stub_cache = cache;
-        let sec: &Section = &sec;
-        if app.is_locked(sec.id) {
-            ui.add_space(40.0);
-            ui.vertical_centered(|ui| {
-                ui.label(RichText::new("🔒").size(28.0).color(p.tertiary));
-                ui.label(RichText::new("Gesperrt").font(mac::semibold(13.0)).color(p.secondary));
-            });
-            return;
-        }
-        // Header: section name, page count, sort and new page.
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                ui.label(RichText::new(&sec.name).font(mac::semibold(15.0)).color(p.label));
-                let n = sec.pages.len();
-                ui.label(RichText::new(if n == 1 { "1 Seite".to_string() } else { format!("{n} Seiten") }).font(mac::font(11.0)).color(p.secondary));
-            });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let plus = mac::hint(mac::icon_button(ui, Icon::Plus, false), "Neue Seite (⌘N), Rechtsklick für Vorlagen");
-                if plus.clicked() {
-                    app.add_page(0, "");
-                }
-                if plus.secondary_clicked() {
-                let own: Vec<String> = app.lib.templates.iter().map(|t| t.title.clone()).collect();
-                crate::macos::popup(crate::ribbon::template_items(&own));
+    mac::side_panel(ctx, left, id, open, 240.0, (180.0, 400.0), frame, true, |ui| page_body(app, ctx, ui));
+}
+
+/// Inhalt der Seitenliste (auch vom klassischen Aufbau genutzt).
+pub fn page_body(app: &mut App, ctx: &egui::Context, ui: &mut egui::Ui) {
+    let p = mac::pal();
+    let classic = crate::skin::classic();
+    // Die Kurzfassung des Abschnitts wird nur bei Änderungen neu gebaut, nicht in jedem Bild.
+    let Some(sid) = app.cur_section().map(|s| s.id) else {
+        ui.label(RichText::new("Kein Abschnitt").color(p.secondary));
+        return;
+    };
+    let (key, now) = (app.scan_key(&format!("stub{sid}{}", app.lib.settings.page_sort as u8), Scope::All), ui.input(|i| i.time));
+    let mut cache = std::mem::take(&mut app.stub_cache);
+    let sec = cache.get(key, now, app.scan_quiet(), || app.cur_section().map(|s| s.stub()).unwrap_or_else(|| Section { id: sid, name: String::new(), color: 0, pages: vec![], sealed: vec![] }));
+    app.stub_cache = cache;
+    let sec: &Section = &sec;
+    if app.is_locked(sec.id) {
+        ui.add_space(40.0);
+        ui.vertical_centered(|ui| {
+            ui.label(RichText::new("🔒").size(28.0).color(p.tertiary));
+            ui.label(RichText::new("Gesperrt").font(mac::semibold(13.0)).color(p.secondary));
+        });
+        return;
+    }
+    // Header: section name, page count, sort and new page.
+    if !classic {
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 2.0;
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.label(RichText::new(&sec.name).font(mac::semibold(15.0)).color(p.label));
+            let n = sec.pages.len();
+            ui.label(RichText::new(if n == 1 { "1 Seite".to_string() } else { format!("{n} Seiten") }).font(mac::font(11.0)).color(p.secondary));
+        });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let plus = mac::hint(mac::icon_button(ui, Icon::Plus, false), "Neue Seite (⌘N), Rechtsklick für Vorlagen");
+            if plus.clicked() {
+                app.add_page(0, "");
             }
-                let resp = mac::hint(mac::icon_button(ui, Icon::Sort, false), "Seiten sortieren");
-                let pop = ui.make_persistent_id("sort_popup");
-                if resp.clicked() {
-                    ui.memory_mut(|m| m.toggle_popup(pop));
-                }
-                egui::popup::popup_below_widget(ui, pop, &resp, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
-                    ui.set_min_width(190.0);
-                    ui.label(RichText::new("Sortieren nach").font(mac::semibold(11.0)).color(p.secondary));
-                    for (s, name) in [
-                        (PageSort::Manual, "Eigene Reihenfolge"),
-                        (PageSort::Title, "Titel"),
-                        (PageSort::Created, "Erstellungsdatum"),
-                        (PageSort::Modified, "Änderungsdatum"),
-                    ] {
-                        if ui.selectable_label(app.lib.settings.page_sort == s, name).clicked() {
-                            app.lib.settings.page_sort = s;
-                            ui.memory_mut(|m| m.close_popup());
-                        }
+            if plus.secondary_clicked() {
+            let own: Vec<String> = app.lib.templates.iter().map(|t| t.title.clone()).collect();
+            crate::macos::popup(crate::ribbon::template_items(&own));
+        }
+            let resp = mac::hint(mac::icon_button(ui, Icon::Sort, false), "Seiten sortieren");
+            let pop = ui.make_persistent_id("sort_popup");
+            if resp.clicked() {
+                ui.memory_mut(|m| m.toggle_popup(pop));
+            }
+            egui::popup::popup_below_widget(ui, pop, &resp, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+                ui.set_min_width(190.0);
+                ui.label(RichText::new("Sortieren nach").font(mac::semibold(11.0)).color(p.secondary));
+                for (s, name) in [
+                    (PageSort::Manual, "Eigene Reihenfolge"),
+                    (PageSort::Title, "Titel"),
+                    (PageSort::Created, "Erstellungsdatum"),
+                    (PageSort::Modified, "Änderungsdatum"),
+                ] {
+                    if ui.selectable_label(app.lib.settings.page_sort == s, name).clicked() {
+                        app.lib.settings.page_sort = s;
+                        ui.memory_mut(|m| m.close_popup());
                     }
-                });
+                }
             });
         });
-        ui.add_space(6.0);
-        let order = visible_pages(&sec, app.lib.settings.page_sort);
-        let mut act: Option<(&'static str, usize)> = None;
-        let move_to: Option<(usize, usize, usize)> = None;
-        let targets: Vec<(usize, usize, String)> = app
-            .lib
-            .notebooks
-            .iter()
-            .enumerate()
-            .flat_map(|(n, nb)| nb.sections.iter().enumerate().map(move |(s, sc)| (n, s, format!("{} › {}", nb.name, sc.name))))
-            .collect();
-        egui::ScrollArea::vertical().id_salt("pagelist").auto_shrink([false, false]).show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = 2.0;
-            let origin = ui.min_rect().min;
-            let pill = ui.painter().add(Shape::Noop);
-            let mut sel_rect = None;
-            let mut row_rects: Vec<(usize, Rect)> = vec![];
-            let mut dragged: Option<(usize, bool)> = None;
-            for &pi in &order {
-                let pg = &sec.pages[pi];
-                let on = pi == app.page;
-                let level = if app.lib.settings.page_sort == PageSort::Manual { pg.level } else { 0 };
-                let has_children = sec.pages.get(pi + 1).map(|n| n.level > pg.level).unwrap_or(false) && app.lib.settings.page_sort == PageSort::Manual;
-                let h = if app.lib.settings.show_dates { 50.0 } else { 30.0 };
-                let manual = app.lib.settings.page_sort == PageSort::Manual;
-                // A fixed id per page, so that the keyboard focus stays on a row when others come and go.
-                let (_, r) = ui.allocate_space(vec2(ui.available_width(), h));
-                let resp = ui.interact(r, Id::new(("pagerow", pg.id)), if manual { Sense::click_and_drag() } else { Sense::click() });
-                row_rects.push((pi, r));
-                // Tab moves from page to page and shows each one.
-                if resp.gained_focus() && !on && ui.ctx().data(|d| d.get_temp::<bool>(Id::new("kbd_nav"))).unwrap_or(false) {
-                    act = Some(("open", pi));
-                }
-                if manual && resp.dragged() {
-                    dragged = Some((pi, false));
-                } else if manual && resp.drag_stopped() {
-                    dragged = Some((pi, true));
-                }
+    });
+    ui.add_space(6.0);
+    }
+    let order = visible_pages(&sec, app.lib.settings.page_sort);
+    let mut act: Option<(&'static str, usize)> = None;
+    let move_to: Option<(usize, usize, usize)> = None;
+    let targets: Vec<(usize, usize, String)> = app
+        .lib
+        .notebooks
+        .iter()
+        .enumerate()
+        .flat_map(|(n, nb)| nb.sections.iter().enumerate().map(move |(s, sc)| (n, s, format!("{} › {}", nb.name, sc.name))))
+        .collect();
+    let dates = app.lib.settings.show_dates && !classic;
+    egui::ScrollArea::vertical().id_salt("pagelist").auto_shrink([false, false]).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = if classic { 0.0 } else { 2.0 };
+        let origin = ui.min_rect().min;
+        let pill = ui.painter().add(Shape::Noop);
+        let mut sel_rect = None;
+        let mut row_rects: Vec<(usize, Rect)> = vec![];
+        let mut dragged: Option<(usize, bool)> = None;
+        for &pi in &order {
+            let pg = &sec.pages[pi];
+            let on = pi == app.page;
+            let level = if app.lib.settings.page_sort == PageSort::Manual { pg.level } else { 0 };
+            let has_children = sec.pages.get(pi + 1).map(|n| n.level > pg.level).unwrap_or(false) && app.lib.settings.page_sort == PageSort::Manual && !(classic && pg.level > 0);
+            let h = if classic { 36.0 } else if dates { 50.0 } else { 30.0 };
+            let manual = app.lib.settings.page_sort == PageSort::Manual;
+            // A fixed id per page, so that the keyboard focus stays on a row when others come and go.
+            let (_, r) = ui.allocate_space(vec2(ui.available_width(), h));
+            let resp = ui.interact(r, Id::new(("pagerow", pg.id)), if manual { Sense::click_and_drag() } else { Sense::click() });
+            row_rects.push((pi, r));
+            // Tab moves from page to page and shows each one.
+            if resp.gained_focus() && !on && ui.ctx().data(|d| d.get_temp::<bool>(Id::new("kbd_nav"))).unwrap_or(false) {
+                act = Some(("open", pi));
+            }
+            if manual && resp.dragged() {
+                dragged = Some((pi, false));
+            } else if manual && resp.drag_stopped() {
+                dragged = Some((pi, true));
+            }
+            if on {
+                sel_rect = Some(r);
+            }
+            // Zeilen außerhalb des sichtbaren Bereichs behalten nur ihre Fläche (für Tab und Ziehen), gemalt werden sie nicht.
+            if !on && !ui.is_rect_visible(r) {
+                continue;
+            }
+            if classic {
                 if on {
-                    sel_rect = Some(r);
+                    ui.painter().rect_filled(r, 0.0, p.pages_sel);
+                } else if resp.hovered() {
+                    ui.painter().rect_filled(r, 0.0, p.hover);
                 }
-                // Zeilen außerhalb des sichtbaren Bereichs behalten nur ihre Fläche (für Tab und Ziehen), gemalt werden sie nicht.
-                if !on && !ui.is_rect_visible(r) {
-                    continue;
-                }
+            } else {
                 mac::row_hover(ui, &resp, r, on);
-                if app.page_sel.contains(&pg.id) {
-                    ui.painter().rect_filled(r, 8.0, p.accent.gamma_multiply(0.22));
+            }
+            if app.page_sel.contains(&pg.id) {
+                ui.painter().rect_filled(r, 8.0, p.accent.gamma_multiply(0.22));
+            }
+            let sel = if classic { 0.0 } else { mac::anim(ui.ctx(), Id::new(("pgsel", pg.id)), on, 0.22) };
+            let indent = if classic { 20.75 + level as f32 * 12.0 } else { 10.0 + level as f32 * 14.0 };
+            let title_col = mac::mix_col(p.label, p.on_accent, sel);
+            let sub_col = mac::mix_col(p.secondary, p.on_accent.gamma_multiply(0.85), sel);
+            if has_children {
+                let cr = Rect::from_min_size(pos2(r.left() + indent - if classic { 19.5 } else { 6.0 }, r.top()), vec2(18.0, if dates { 28.0 } else { h }));
+                let open_t = mac::anim(ui.ctx(), Id::new(("pgopen", pg.id)), !pg.collapsed, 0.2);
+                mac::chevron(ui.painter(), cr.center(), open_t, sub_col);
+                let cresp = ui.interact(cr, Id::new(("pgchev", pg.id)), Sense::click()).on_hover_text("Unterseiten ein-/ausblenden");
+                if cresp.clicked() {
+                    act = Some(("toggle", pi));
                 }
-                let sel = mac::anim(ui.ctx(), Id::new(("pgsel", pg.id)), on, 0.22);
-                let indent = 10.0 + level as f32 * 14.0;
-                let title_col = mac::mix_col(p.label, p.on_accent, sel);
-                let sub_col = mac::mix_col(p.secondary, p.on_accent.gamma_multiply(0.85), sel);
-                if has_children {
-                    let cr = Rect::from_min_size(pos2(r.left() + indent - 6.0, r.top()), vec2(18.0, if app.lib.settings.show_dates { 28.0 } else { h }));
-                    let open_t = mac::anim(ui.ctx(), Id::new(("pgopen", pg.id)), !pg.collapsed, 0.2);
-                    mac::chevron(ui.painter(), cr.center(), open_t, sub_col);
-                    let cresp = ui.interact(cr, Id::new(("pgchev", pg.id)), Sense::click()).on_hover_text("Unterseiten ein-/ausblenden");
-                    if cresp.clicked() {
-                        act = Some(("toggle", pi));
-                    }
+            }
+            let tx = indent + if has_children && !classic { 14.0 } else { 0.0 };
+            let title = crate::app::page_label(pg);
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, title.clone()));
+            let font = if level == 0 && !classic { mac::semibold(13.0) } else { mac::font(13.0) };
+            let tcol = if pg.title.trim().is_empty() { mac::mix_col(p.secondary, p.on_accent, sel) } else { title_col };
+            let clip = ui.painter().with_clip_rect(r.shrink2(vec2(4.0, 0.0)));
+            let title = if classic { crate::classic::fit(ui.painter(), &title, &font, r.width() - tx - 14.0) } else { title };
+            if dates {
+                clip.text(pos2(r.left() + tx, r.top() + 8.0), Align2::LEFT_TOP, title, font, tcol);
+                let date = short_date(pg.created);
+                let d = clip.text(pos2(r.left() + tx, r.top() + 28.0), Align2::LEFT_TOP, &date, mac::font(11.5), title_col.gamma_multiply(0.9));
+                clip.text(pos2(d.right() + 8.0, r.top() + 28.0), Align2::LEFT_TOP, pg.preview(), mac::font(11.5), sub_col);
+            } else {
+                clip.text(pos2(r.left() + tx, r.center().y), Align2::LEFT_CENTER, title, font, tcol);
+            }
+            if pg.mark > 0 {
+                // A thin bar in the page's colour at the left edge.
+                if let Some((_, c)) = crate::model::PAGE_COLORS.get(pg.mark as usize - 1) {
+                    ui.painter().rect_filled(Rect::from_min_size(pos2(r.left() + 2.0, r.top() + 6.0), vec2(3.0, r.height() - 12.0)), 1.5, Color32::from_rgb(c[0], c[1], c[2]));
                 }
-                let tx = indent + if has_children { 14.0 } else { 0.0 };
-                let title = crate::app::page_label(pg);
-                resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, title.clone()));
-                let font = if level == 0 { mac::semibold(13.0) } else { mac::font(13.0) };
-                let tcol = if pg.title.trim().is_empty() { mac::mix_col(p.secondary, p.on_accent, sel) } else { title_col };
-                let clip = ui.painter().with_clip_rect(r.shrink2(vec2(4.0, 0.0)));
-                if app.lib.settings.show_dates {
-                    clip.text(pos2(r.left() + tx, r.top() + 8.0), Align2::LEFT_TOP, title, font, tcol);
-                    let date = short_date(pg.created);
-                    let d = clip.text(pos2(r.left() + tx, r.top() + 28.0), Align2::LEFT_TOP, &date, mac::font(11.5), title_col.gamma_multiply(0.9));
-                    clip.text(pos2(d.right() + 8.0, r.top() + 28.0), Align2::LEFT_TOP, pg.preview(), mac::font(11.5), sub_col);
+            }
+            if pg.favorite {
+                ui.painter().text(pos2(r.right() - 8.0, r.top() + 8.0), Align2::RIGHT_TOP, "★", mac::font(12.0), mac::mix_col(p.secondary, p.on_accent, sel));
+            }
+            if resp.clicked() || resp.secondary_clicked() {
+                app.list_focus = crate::structure::ListFocus::Page;
+            }
+            let mods = ui.input(|i| i.modifiers);
+            if resp.clicked() && (mods.command || mods.shift) {
+                // ⌘ adds or removes a page, ⇧ takes everything between the shown page and this one.
+                let id = sec.pages[pi].id;
+                if mods.shift {
+                    let (a, b) = (app.page.min(pi), app.page.max(pi));
+                    app.page_sel = sec.pages[a..=b].iter().map(|x| x.id).collect();
                 } else {
-                    clip.text(pos2(r.left() + tx, r.center().y), Align2::LEFT_CENTER, title, font, tcol);
-                }
-                if pg.mark > 0 {
-                    // A thin bar in the page's colour at the left edge.
-                    if let Some((_, c)) = crate::model::PAGE_COLORS.get(pg.mark as usize - 1) {
-                        ui.painter().rect_filled(Rect::from_min_size(pos2(r.left() + 2.0, r.top() + 6.0), vec2(3.0, r.height() - 12.0)), 1.5, Color32::from_rgb(c[0], c[1], c[2]));
+                    if app.page_sel.is_empty() {
+                        app.page_sel.push(sec.pages[app.page.min(sec.pages.len() - 1)].id);
                     }
-                }
-                if pg.favorite {
-                    ui.painter().text(pos2(r.right() - 8.0, r.top() + 8.0), Align2::RIGHT_TOP, "★", mac::font(12.0), mac::mix_col(p.secondary, p.on_accent, sel));
-                }
-                if resp.clicked() || resp.secondary_clicked() {
-                    app.list_focus = crate::structure::ListFocus::Page;
-                }
-                let mods = ui.input(|i| i.modifiers);
-                if resp.clicked() && (mods.command || mods.shift) {
-                    // ⌘ adds or removes a page, ⇧ takes everything between the shown page and this one.
-                    let id = sec.pages[pi].id;
-                    if mods.shift {
-                        let (a, b) = (app.page.min(pi), app.page.max(pi));
-                        app.page_sel = sec.pages[a..=b].iter().map(|x| x.id).collect();
+                    if let Some(k) = app.page_sel.iter().position(|x| *x == id) {
+                        app.page_sel.remove(k);
                     } else {
-                        if app.page_sel.is_empty() {
-                            app.page_sel.push(sec.pages[app.page.min(sec.pages.len() - 1)].id);
-                        }
-                        if let Some(k) = app.page_sel.iter().position(|x| *x == id) {
-                            app.page_sel.remove(k);
-                        } else {
-                            app.page_sel.push(id);
-                        }
+                        app.page_sel.push(id);
                     }
-                } else if resp.clicked() && act.is_none() {
-                    app.page_sel.clear();
-                    act = Some(("open", pi));
                 }
-                if resp.secondary_clicked() && app.page_sel.len() > 1 && app.page_sel.contains(&sec.pages[pi].id) {
-                    use crate::commands::Cmd;
-                    use crate::macos::{item, MItem};
-                    let ids = app.page_sel.clone();
-                    let n = ids.len();
-                    let moves = targets.iter().map(|(tn, ts, name)| item(name.clone(), Cmd::PagesMoveTo(ids.clone(), app.lib.notebooks[*tn].sections[*ts].id))).collect();
-                    crate::macos::popup(vec![
-                        MItem::Label(format!("{n} Seiten ausgewählt")),
-                        MItem::Sub("Verschieben nach".into(), moves),
-                        item("Favoriten ein/aus", Cmd::PagesFavorite(ids.clone())),
-                        MItem::Sep,
-                        item(format!("{n} Seiten löschen"), Cmd::PagesDelete(ids)),
-                    ]);
-                } else if resp.secondary_clicked() {
-                    use crate::commands::Cmd;
-                    use crate::macos::{item, MItem};
-                    let id = sec.pages[pi].id;
-                    let moves = targets.iter().map(|(n, s, name)| item(name.clone(), Cmd::PageMoveTo(id, app.lib.notebooks[*n].sections[*s].id))).collect();
-                    let col = MItem::Sub("Farbe".into(), {
-                        let mut v: Vec<MItem> = crate::model::PAGE_COLORS.iter().enumerate().map(|(i, (n, _))| item(*n, Cmd::PageMark(id, i as u8 + 1))).collect();
-                        v.push(MItem::Sep);
-                        v.push(item("Keine Farbe", Cmd::PageMark(id, 0)));
-                        v
-                    });
-                    let sym = MItem::Sub("Symbol".into(), {
-                        let mut v: Vec<MItem> = ["📌", "⭐", "💡", "📖", "✅", "📅", "🔬", "🧮", "🎯", "❤️", "🔒", "🏠"].iter().map(|e| item(&format!("{e}"), Cmd::PageIcon(id, e.to_string()))).collect();
-                        v.push(MItem::Sep);
-                        v.push(item("Kein Symbol", Cmd::PageIcon(id, String::new())));
-                        v
-                    });
-                    crate::macos::popup(vec![
-                        item("Neue Unterseite darunter", Cmd::PageNewSub(id)),
-                        item("Seite duplizieren", Cmd::PageDuplicate(id)),
-                        MItem::Sep,
-                        item("Ausschneiden", Cmd::PageClip(id, true)),
-                        item("Kopieren", Cmd::PageClip(id, false)),
-                        item("Einsetzen", Cmd::ListPaste),
-                        MItem::Sep,
-                        MItem::Sub("Öffnen".into(), vec![item("Daneben öffnen (geteilte Ansicht)", Cmd::Split(id)), item("In neuem Tab öffnen", Cmd::PageTab(id)), item("In neuem Fenster öffnen", Cmd::PageWindow(id))]),
-                        MItem::Sub(
-                            "Anordnen".into(),
-                            vec![
-                                item("Unterseite erstellen (tiefer stufen)", Cmd::PageDemote(id)),
-                                item("Höher stufen", Cmd::PageLevel(id, -1)),
-                                item("Nach oben", Cmd::PageMove(id, -1)),
-                                item("Nach unten", Cmd::PageMove(id, 1)),
-                                MItem::Sub("Verschieben nach".into(), moves),
-                            ],
-                        ),
-                        MItem::Sub(
-                            "Teilen und Verknüpfen".into(),
-                            vec![
-                                item("Als PDF exportieren …", Cmd::PageExportPdf(id)),
-                                MItem::Sep,
-                                item("Link zur Seite kopieren", Cmd::PageCopyLink(id)),
-                                item("Link für andere Programme kopieren (notizbuch://)", Cmd::PageCopyUrl(id)),
-                                item("In der geöffneten Seite einbetten", Cmd::EmbedPage(id)),
-                            ],
-                        ),
-                        MItem::Sub("Aussehen".into(), vec![col, sym]),
-                        MItem::Sep,
-                        item(if sec.pages[pi].favorite { "Aus Favoriten entfernen" } else { "Zu Favoriten hinzufügen" }, Cmd::PageFavorite(id)),
-                        item(if app.lib.settings.start_page == Some(id) { "Nicht mehr als Startseite" } else { "Als Startseite festlegen" }, Cmd::StartPage(id)),
-                        item("Eigenschaften der geöffneten Seite …", Cmd::PageProps),
-                        MItem::Sep,
-                        item("Seite löschen", Cmd::PageDelete(id)),
-                    ]);
-                }
+            } else if resp.clicked() && act.is_none() {
+                app.page_sel.clear();
+                act = Some(("open", pi));
             }
-            // Drag to sort: a line shows where the page lands, letting go moves it there.
-            if let Some((from, done)) = dragged {
-                if let Some(pt) = ui.input(|i| i.pointer.interact_pos()) {
-                    if let Some(&(to, rr)) = row_rects.iter().find(|(_, rr)| pt.y >= rr.top() - 1.0 && pt.y <= rr.bottom() + 1.0) {
-                        let below = pt.y > rr.center().y;
-                        let y = if below { rr.bottom() + 1.0 } else { rr.top() - 1.0 };
-                        ui.painter().line_segment([pos2(rr.left() + 8.0, y), pos2(rr.right() - 8.0, y)], egui::Stroke::new(2.0_f32, p.accent));
-                        if done && to != from {
-                            let target = if below { to + 1 } else { to };
-                            act = Some(("reorder", from * 10000 + target));
-                        }
-                    }
-                }
-            }
-            mac::sliding_pill(ui, pill, Id::new(("pg_pill", sec.id)), origin, sel_rect, p.accent);
-        });
-        let (n, s) = (app.nb, app.sec);
-        if let Some((what, pi)) = act {
-            if what == "reorder" {
-                app.remember("Seite verschoben");
-            }
-            let pages = &mut app.lib.notebooks[n].sections[s].pages;
-            match what {
-                "open" => app.go(n, s, pi),
-                "reorder" => {
-                    let (from, target) = (pi / 10000, pi % 10000);
-                    if from < pages.len() && target <= pages.len() {
-                        let pg = pages.remove(from);
-                        let at = if target > from { target - 1 } else { target }.min(pages.len());
-                        pages.insert(at, pg);
-                        app.go(n, s, at);
-                    }
-                }
-                "toggle" => pages[pi].collapsed = !pages[pi].collapsed,
-                "sub" => {
-                    // At most two levels below a page, and only below a page of the level above.
-                    let max = if pi > 0 { pages[pi - 1].level + 1 } else { 0 };
-                    pages[pi].level = (pages[pi].level + 1).min(max).min(2);
-                }
-                "promote" => pages[pi].level = pages[pi].level.saturating_sub(1),
-                "up" if pi > 0 => {
-                    pages.swap(pi, pi - 1);
-                    app.go(n, s, pi - 1);
-                }
-                "down" if pi + 1 < pages.len() => {
-                    pages.swap(pi, pi + 1);
-                    app.go(n, s, pi + 1);
-                }
-                "newsub" => {
-                    let lvl = (pages[pi].level + 1).min(2);
-                    app.go(n, s, pi);
-                    app.add_page(lvl, "");
-                }
-                "dup" => {
-                    let mut copy = pages[pi].clone();
-                    copy.id = app.lib.new_id();
-                    for it in copy.items.iter_mut() {
-                        it.id = app.lib.new_id();
-                    }
-                    copy.title = format!("{} (Kopie)", copy.title);
-                    copy.created = now_secs();
-                    app.lib.notebooks[n].sections[s].pages.insert(pi + 1, copy);
-                    app.go(n, s, pi + 1);
-                }
-                "link" => {
-                    let t = page_title(&pages[pi]);
-                    ui.ctx().copy_text(format!("[[{t}]]"));
-                    app.status = "Link kopiert – in einen Text einfügen, ⌘-Klick öffnet ihn".into();
-                }
-                "del" => app.delete_page(n, s, pi),
-                _ => {}
+            if resp.secondary_clicked() && app.page_sel.len() > 1 && app.page_sel.contains(&sec.pages[pi].id) {
+                use crate::commands::Cmd;
+                use crate::macos::{item, MItem};
+                let ids = app.page_sel.clone();
+                let n = ids.len();
+                let moves = targets.iter().map(|(tn, ts, name)| item(name.clone(), Cmd::PagesMoveTo(ids.clone(), app.lib.notebooks[*tn].sections[*ts].id))).collect();
+                crate::macos::popup(vec![
+                    MItem::Label(format!("{n} Seiten ausgewählt")),
+                    MItem::Sub("Verschieben nach".into(), moves),
+                    item("Favoriten ein/aus", Cmd::PagesFavorite(ids.clone())),
+                    MItem::Sep,
+                    item(format!("{n} Seiten löschen"), Cmd::PagesDelete(ids)),
+                ]);
+            } else if resp.secondary_clicked() {
+                use crate::commands::Cmd;
+                use crate::macos::{item, MItem};
+                let id = sec.pages[pi].id;
+                let moves = targets.iter().map(|(n, s, name)| item(name.clone(), Cmd::PageMoveTo(id, app.lib.notebooks[*n].sections[*s].id))).collect();
+                let col = MItem::Sub("Farbe".into(), {
+                    let mut v: Vec<MItem> = crate::model::PAGE_COLORS.iter().enumerate().map(|(i, (n, _))| item(*n, Cmd::PageMark(id, i as u8 + 1))).collect();
+                    v.push(MItem::Sep);
+                    v.push(item("Keine Farbe", Cmd::PageMark(id, 0)));
+                    v
+                });
+                let sym = MItem::Sub("Symbol".into(), {
+                    let mut v: Vec<MItem> = ["📌", "⭐", "💡", "📖", "✅", "📅", "🔬", "🧮", "🎯", "❤️", "🔒", "🏠"].iter().map(|e| item(&format!("{e}"), Cmd::PageIcon(id, e.to_string()))).collect();
+                    v.push(MItem::Sep);
+                    v.push(item("Kein Symbol", Cmd::PageIcon(id, String::new())));
+                    v
+                });
+                crate::macos::popup(vec![
+                    item("Neue Unterseite darunter", Cmd::PageNewSub(id)),
+                    item("Seite duplizieren", Cmd::PageDuplicate(id)),
+                    MItem::Sep,
+                    item("Ausschneiden", Cmd::PageClip(id, true)),
+                    item("Kopieren", Cmd::PageClip(id, false)),
+                    item("Einsetzen", Cmd::ListPaste),
+                    MItem::Sep,
+                    MItem::Sub("Öffnen".into(), vec![item("Daneben öffnen (geteilte Ansicht)", Cmd::Split(id)), item("In neuem Tab öffnen", Cmd::PageTab(id)), item("In neuem Fenster öffnen", Cmd::PageWindow(id))]),
+                    MItem::Sub(
+                        "Anordnen".into(),
+                        vec![
+                            item("Unterseite erstellen (tiefer stufen)", Cmd::PageDemote(id)),
+                            item("Höher stufen", Cmd::PageLevel(id, -1)),
+                            item("Nach oben", Cmd::PageMove(id, -1)),
+                            item("Nach unten", Cmd::PageMove(id, 1)),
+                            MItem::Sub("Verschieben nach".into(), moves),
+                        ],
+                    ),
+                    MItem::Sub(
+                        "Teilen und Verknüpfen".into(),
+                        vec![
+                            item("Als PDF exportieren …", Cmd::PageExportPdf(id)),
+                            MItem::Sep,
+                            item("Link zur Seite kopieren", Cmd::PageCopyLink(id)),
+                            item("Link für andere Programme kopieren (notizbuch://)", Cmd::PageCopyUrl(id)),
+                            item("In der geöffneten Seite einbetten", Cmd::EmbedPage(id)),
+                        ],
+                    ),
+                    MItem::Sub("Aussehen".into(), vec![col, sym]),
+                    MItem::Sep,
+                    item(if sec.pages[pi].favorite { "Aus Favoriten entfernen" } else { "Zu Favoriten hinzufügen" }, Cmd::PageFavorite(id)),
+                    item(if app.lib.settings.start_page == Some(id) { "Nicht mehr als Startseite" } else { "Als Startseite festlegen" }, Cmd::StartPage(id)),
+                    item("Eigenschaften der geöffneten Seite …", Cmd::PageProps),
+                    MItem::Sep,
+                    item("Seite löschen", Cmd::PageDelete(id)),
+                ]);
             }
         }
-        if let Some((pi, tn, ts)) = move_to {
-            if (tn, ts) != (n, s) {
-                let id = app.lib.notebooks[n].sections[s].pages[pi].id;
-                app.remember("Seite verschoben");
-                if !app.move_page((n, s, pi), (tn, ts)) {
-                    app.moves.pop();
-                } else {
-                    app.go_page_id(id);
+        // Drag to sort: a line shows where the page lands, letting go moves it there.
+        if let Some((from, done)) = dragged {
+            if let Some(pt) = ui.input(|i| i.pointer.interact_pos()) {
+                if let Some(&(to, rr)) = row_rects.iter().find(|(_, rr)| pt.y >= rr.top() - 1.0 && pt.y <= rr.bottom() + 1.0) {
+                    let below = pt.y > rr.center().y;
+                    let y = if below { rr.bottom() + 1.0 } else { rr.top() - 1.0 };
+                    ui.painter().line_segment([pos2(rr.left() + 8.0, y), pos2(rr.right() - 8.0, y)], egui::Stroke::new(2.0_f32, p.accent));
+                    if done && to != from {
+                        let target = if below { to + 1 } else { to };
+                        act = Some(("reorder", from * 10000 + target));
+                    }
                 }
             }
+        }
+        if !classic {
+            mac::sliding_pill(ui, pill, Id::new(("pg_pill", sec.id)), origin, sel_rect, p.accent);
         }
     });
+    let (n, s) = (app.nb, app.sec);
+    if let Some((what, pi)) = act {
+        if what == "reorder" {
+            app.remember("Seite verschoben");
+        }
+        let pages = &mut app.lib.notebooks[n].sections[s].pages;
+        match what {
+            "open" => app.go(n, s, pi),
+            "reorder" => {
+                let (from, target) = (pi / 10000, pi % 10000);
+                if from < pages.len() && target <= pages.len() {
+                    let pg = pages.remove(from);
+                    let at = if target > from { target - 1 } else { target }.min(pages.len());
+                    pages.insert(at, pg);
+                    app.go(n, s, at);
+                }
+            }
+            "toggle" => pages[pi].collapsed = !pages[pi].collapsed,
+            "sub" => {
+                // At most two levels below a page, and only below a page of the level above.
+                let max = if pi > 0 { pages[pi - 1].level + 1 } else { 0 };
+                pages[pi].level = (pages[pi].level + 1).min(max).min(2);
+            }
+            "promote" => pages[pi].level = pages[pi].level.saturating_sub(1),
+            "up" if pi > 0 => {
+                pages.swap(pi, pi - 1);
+                app.go(n, s, pi - 1);
+            }
+            "down" if pi + 1 < pages.len() => {
+                pages.swap(pi, pi + 1);
+                app.go(n, s, pi + 1);
+            }
+            "newsub" => {
+                let lvl = (pages[pi].level + 1).min(2);
+                app.go(n, s, pi);
+                app.add_page(lvl, "");
+            }
+            "dup" => {
+                let mut copy = pages[pi].clone();
+                copy.id = app.lib.new_id();
+                for it in copy.items.iter_mut() {
+                    it.id = app.lib.new_id();
+                }
+                copy.title = format!("{} (Kopie)", copy.title);
+                copy.created = now_secs();
+                app.lib.notebooks[n].sections[s].pages.insert(pi + 1, copy);
+                app.go(n, s, pi + 1);
+            }
+            "link" => {
+                let t = page_title(&pages[pi]);
+                ui.ctx().copy_text(format!("[[{t}]]"));
+                app.status = "Link kopiert – in einen Text einfügen, ⌘-Klick öffnet ihn".into();
+            }
+            "del" => app.delete_page(n, s, pi),
+            _ => {}
+        }
+    }
+    if let Some((pi, tn, ts)) = move_to {
+        if (tn, ts) != (n, s) {
+            let id = app.lib.notebooks[n].sections[s].pages[pi].id;
+            app.remember("Seite verschoben");
+            if !app.move_page((n, s, pi), (tn, ts)) {
+                app.moves.pop();
+            } else {
+                app.go_page_id(id);
+            }
+        }
+    }
 }
 
 fn scope_combo(ui: &mut egui::Ui, id: &str, scope: &mut Scope) {

@@ -2,6 +2,12 @@
 
 mod app;
 mod sysfonts;
+mod skin;
+mod classic;
+mod classic_icons;
+mod classic_ribbon;
+mod skinui;
+mod skindemo;
 mod lang;
 mod book;
 mod bulk;
@@ -75,9 +81,17 @@ fn main() -> eframe::Result<()> {
         .and_then(|i| args.get(i + 1))
         .map(std::path::PathBuf::from);
 
+    // `--size 1710x994`: Fenstergröße in Punkten (für Vergleichsaufnahmen).
+    let size = args
+        .iter()
+        .position(|a| a == "--size")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|v| v.split_once('x'))
+        .and_then(|(w, h)| Some([w.parse::<f32>().ok()?, h.parse::<f32>().ok()?]))
+        .unwrap_or([1440.0, 900.0]);
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Notizbuch")
-        .with_inner_size([1440.0, 900.0])
+        .with_inner_size(size)
         .with_min_inner_size([900.0, 560.0]);
     // Ohne Angabe setzt eframe beim ersten Bild sein eigenes Symbol (ein großes „e“) ins Dock.
     // Ein leeres lässt das Symbol der App in Ruhe.

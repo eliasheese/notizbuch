@@ -484,10 +484,11 @@ fn draw_lines(painter: &egui::Painter, clip: Rect, origin: egui::Pos2, z: f32, p
 }
 
 fn draw_title(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mut Page, text_color: Color32) {
-    let font = FontId::new(20.0 * PT_TO_PX * z, family_for(Fam::Light, false, false).0);
+    let classic = crate::skin::classic();
+    let font = FontId::new((if classic { 18.2 } else { 20.0 }) * PT_TO_PX * z, family_for(Fam::Light, false, false).0);
     let tw = ui.fonts(|f| f.layout_no_wrap(page.title.clone(), font.clone(), text_color).size().x);
-    let w = (tw + 30.0 * z).max(380.0 * z);
-    let r = Rect::from_min_size(origin + vec2(48.0, 36.0) * z, vec2(w, 20.0 * PT_TO_PX * z * 1.35));
+    let w = (tw + 30.0 * z).max((if classic { 252.6 } else { 380.0 }) * z);
+    let r = Rect::from_min_size(origin + (if classic { vec2(44.65, 19.7) } else { vec2(48.0, 36.0) }) * z, vec2(w, 20.0 * PT_TO_PX * z * 1.35));
     let id = Id::new(("title", page.id));
     if app.focus_title {
         app.focus_title = false;
@@ -510,11 +511,12 @@ fn draw_title(app: &mut App, ui: &mut Ui, origin: egui::Pos2, z: f32, page: &mut
     });
     let painter = ui.painter();
     let pal = crate::mac::pal();
-    painter.line_segment([pos2(r.left(), r.bottom() + 3.0 * z), pos2(r.right(), r.bottom() + 3.0 * z)], EStroke::new(1.0_f32, pal.separator));
-    let small = FontId::new(10.0 * PT_TO_PX * z, egui::FontFamily::Proportional);
+    let line_x = if classic { r.left() - 11.35 * z } else { r.left() };
+    painter.line_segment([pos2(line_x, r.bottom() + 3.0 * z), pos2(r.right(), r.bottom() + 3.0 * z)], EStroke::new(1.0_f32, if classic { pal.secondary.gamma_multiply(0.8) } else { pal.separator }));
+    let small = FontId::new((if classic { 9.08 } else { 10.0 }) * PT_TO_PX * z, if classic { family_for(Fam::Body, false, false).0 } else { egui::FontFamily::Proportional });
     let meta = pal.secondary;
     let d = painter.text(pos2(r.left(), r.bottom() + 9.0 * z), egui::Align2::LEFT_TOP, date_text(page.created), small.clone(), meta);
-    let t = painter.text(pos2(d.right() + 24.0 * z, d.top()), egui::Align2::LEFT_TOP, time_text(page.created), small.clone(), meta);
+    let t = painter.text(pos2(d.right() + (if classic { 28.8 } else { 24.0 }) * z, d.top()), egui::Align2::LEFT_TOP, time_text(page.created), small.clone(), meta);
     if !page.props.is_empty() {
         let mut px = r.left();
         for (name, value) in &page.props {

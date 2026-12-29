@@ -263,6 +263,8 @@ pub struct App {
     pub last_save: f64,
     pub no_save: bool,
     pub screenshot: Option<PathBuf>,
+    /// Meldung der Skin-Einstellungen (Import/Export).
+    pub skin_msg: Option<String>,
     pub frame: u64,
     pub shot_requested: bool,
     /// With `--screenshot`: `--do "click:300,200|text:abc|key:alt+Equals"`, one step every few frames.
@@ -734,6 +736,7 @@ impl App {
             last_save: 0.0,
             no_save,
             screenshot,
+            skin_msg: None,
             frame: 0,
             shot_requested: false,
             script: Default::default(),
@@ -805,7 +808,12 @@ impl App {
         let lib = if no_save {
             // Screenshots show the sample, or a library given with --library, which is only read.
             let path = std::env::args().skip_while(|a| a != "--library").nth(1);
-            path.and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(Library::sample)
+            let demo = std::env::args().skip_while(|a| a != "--demo").nth(1);
+            if demo.as_deref() == Some("skins") {
+                crate::skindemo::library()
+            } else {
+                path.and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(Library::sample)
+            }
         } else {
             let opened = open_library(&data_dir);
             store = opened.1;
@@ -886,6 +894,12 @@ impl App {
                     }
                 }
             }
+            if let Some(z) = arg("--zoom").and_then(|z| z.parse::<f32>().ok()) {
+                app.zoom = z.clamp(0.25, 4.0);
+            }
+            if let Some(id) = arg("--skin") {
+                app.lib.settings.skin = id.clone();
+            }
         }
         if std::env::args().any(|a| a == "--dark") {
             app.lib.settings.dark = true;
@@ -926,7 +940,17 @@ impl App {
         }
         let target = if self.lib.settings.dark { 1.0 } else { 0.0 };
         let t = ctx.animate_value_with_time(egui::Id::new("theme_mix"), target, crate::mac::dur(0.35));
-        if (t - crate::mac::theme_mix()).abs() > 1e-4 || self.frame <= 1 {
+        // Skin gewechselt oder bearbeitet: neu aufbauen.
+        let want = crate::skin::find(&self.lib.settings.skin, &self.lib.settings.custom_skins);
+        let changed = crate::skin::needs_update(&want);
+        if changed {
+            let font_changed = crate::skin::body_font() != want.body_font;
+            crate::skin::activate(&want);
+            if font_changed {
+                crate::style::refresh_fonts(ctx);
+            }
+        }
+        if changed || (t - crate::mac::theme_mix()).abs() > 1e-4 || self.frame <= 1 {
             crate::mac::set_theme_mix(t);
             self.apply_visuals(ctx);
         }
@@ -2986,20 +3010,36 @@ impl App {
         }
         self.enforce_lib_lock(false);
         crate::mac::tab_group(ctx, "side");
-        crate::panels::notebook_panel(self, ctx);
+        if !crate::skin::classic() {
+            crate::panels::notebook_panel(self, ctx);
+        }
         crate::mac::tab_group(ctx, "inspector");
         crate::panels::right_panel(self, ctx);
         crate::mac::tab_group(ctx, "top");
-        #[cfg(not(target_os = "macos"))]
-        crate::panels::menu_bar(self, ctx);
-        crate::panels::top_bar(self, ctx);
-        crate::ribbon::ribbon(self, ctx);
-        self.sync_tabs();
-        crate::panels::tab_strip(self, ctx);
-        crate::mac::tab_group(ctx, "pages");
-        crate::panels::page_panel(self, ctx);
-        crate::mac::tab_group(ctx, "status");
-        crate::panels::status_bar(self, ctx);
+        if crate::skin::classic() {
+            // Klassischer Aufbau (Skin): eigene Titelzeile, Reiter, Menüband und dreigeteilte Navigation.
+            #[cfg(not(target_os = "macos"))]
+            if self.screenshot.is_none() {
+                crate::panels::menu_bar(self, ctx);
+            }
+            crate::classic::chrome(self, ctx);
+            self.sync_tabs();
+            crate::panels::tab_strip(self, ctx);
+            crate::mac::tab_group(ctx, "pages");
+            crate::classic::nav(self, ctx);
+            crate::mac::tab_group(ctx, "status");
+        } else {
+            #[cfg(not(target_os = "macos"))]
+            crate::panels::menu_bar(self, ctx);
+            crate::panels::top_bar(self, ctx);
+            crate::ribbon::ribbon(self, ctx);
+            self.sync_tabs();
+            crate::panels::tab_strip(self, ctx);
+            crate::mac::tab_group(ctx, "pages");
+            crate::panels::page_panel(self, ctx);
+            crate::mac::tab_group(ctx, "status");
+            crate::panels::status_bar(self, ctx);
+        }
         crate::mac::tab_group(ctx, "canvas");
         egui::CentralPanel::default().frame(egui::Frame::none()).show(ctx, |ui| {
             crate::canvas::panes(self, ui);
