@@ -1,0 +1,14 @@
+// Windows: das Programm-Symbol (assets/icon.ico) in die Exe einbetten (Explorer, Taskleiste, Alt+Tab).
+fn main() {
+    println!("cargo:rerun-if-changed=assets/icon.ico");
+    #[cfg(windows)]
+    {
+        if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+            let mut res = winresource::WindowsResource::new();
+            res.set_icon("assets/icon.ico");
+            res.set("FileDescription", "Notizbuch");
+            res.set("ProductName", "Notizbuch");
+            res.compile().expect("Symbol konnte nicht eingebettet werden");
+        }
+    }
+}
