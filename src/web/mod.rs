@@ -35,6 +35,8 @@ pub struct Hub {
     pub addr: SocketAddr,
     pub lan: bool,
     pub password: bool,
+    /// Mit welchen Einstellungen der Server gestartet wurde (Port, Netz, Passwort-Hash): zum Erkennen offener Änderungen.
+    pub started: (u16, bool, String),
     /// Gekoppelte Seite (id) und wie oft sie sich geändert hat.
     page: Option<u64>,
     rev: u64,
@@ -88,7 +90,9 @@ pub fn start(app: &App, ctx: &egui::Context, port: u16) -> Result<Box<Hub>, Stri
         max_clients: 8,
     });
     server::spawn(listener, shared.clone());
-    Ok(Box::new(Hub { shared, rx, sessions: vec![], addr, lan: w.lan, password: !w.pw_hash.is_empty(), page: None, rev: 0, host_seen_rev: 0, host_page: None, last_stamp: (0, 0), ctx: ctx.clone() }))
+    // Solange der Server läuft, soll macOS das Programm nicht drosseln (App Nap), auch wenn das Fenster verdeckt ist.
+    crate::macos::keep_awake(true);
+    Ok(Box::new(Hub { shared, rx, sessions: vec![], addr, lan: w.lan, password: !w.pw_hash.is_empty(), started: (addr.port(), w.lan, w.pw_hash.clone()), page: None, rev: 0, host_seen_rev: 0, host_page: None, last_stamp: (0, 0), ctx: ctx.clone() }))
 }
 
 impl Hub {
@@ -115,6 +119,7 @@ impl Hub {
         self.sessions.clear();
         self.shared.tokens.lock().unwrap().revoke_all();
         let _ = std::fs::remove_dir_all(&self.shared.upload_dir);
+        crate::macos::keep_awake(false);
     }
 
     fn stamp(&self, host: &App) -> (u64, u64) {
@@ -310,10 +315,10 @@ pub fn prefs_ui(app: &mut App, ui: &mut egui::Ui) {
     let s = &mut app.lib.settings.web;
     egui::Grid::new("web_grid").num_columns(2).spacing(egui::vec2(18.0, 12.0)).min_col_width(170.0).show(ui, |ui| {
         ui.label(crate::lang::tr("Port"));
-        ui.add_enabled(!running, egui::DragValue::new(&mut s.port).range(1024..=65535));
+        ui.add(egui::DragValue::new(&mut s.port).range(1024..=65535));
         ui.end_row();
         ui.label(crate::lang::tr("Im lokalen Netz"));
-        ui.add_enabled_ui(!running, |ui| {
+        ui.scope(|ui| {
             let mut lan = s.lan;
             if mac::switch(ui, &mut lan, "Auch von anderen Geräten erreichbar") {
                 if lan && s.pw_hash.is_empty() {
@@ -332,12 +337,12 @@ pub fn prefs_ui(app: &mut App, ui: &mut egui::Ui) {
         let key = egui::Id::new("web_pw_entry");
         let mut pw: String = ui.data(|d| d.get_temp(key)).unwrap_or_default();
         ui.horizontal(|ui| {
-            ui.add_enabled(!running, egui::TextEdit::singleline(&mut pw).password(true).desired_width(140.0).hint_text(if s.pw_hash.is_empty() { "keins gesetzt" } else { "gesetzt" }));
-            if ui.add_enabled(!running && !pw.is_empty(), egui::Button::new("Setzen")).clicked() {
+            ui.add(egui::TextEdit::singleline(&mut pw).password(true).desired_width(140.0).hint_text(if s.pw_hash.is_empty() { "keins gesetzt" } else { "gesetzt" }));
+            if ui.add_enabled(!pw.is_empty(), egui::Button::new("Setzen")).clicked() {
                 (s.pw_salt, s.pw_hash) = auth::new_password(&pw);
                 pw.clear();
             }
-            if ui.add_enabled(!running && !s.pw_hash.is_empty(), egui::Button::new("Entfernen")).clicked() {
+            if ui.add_enabled(!s.pw_hash.is_empty(), egui::Button::new("Entfernen")).clicked() {
                 s.pw_salt.clear();
                 s.pw_hash.clear();
                 s.lan = false;
@@ -347,7 +352,28 @@ pub fn prefs_ui(app: &mut App, ui: &mut egui::Ui) {
         ui.end_row();
     });
     ui.add_space(8.0);
-    note(ui, "Port, Netz und Passwort lassen sich nur bei ausgeschaltetem Server ändern. Die Verbindung ist unverschlüsselt (http):");
+    // Geänderter Port, geändertes Netz oder Passwort gelten nach einem Neustart des Servers; der geht mit einem Klick.
+    let pending = app.web_hub.as_ref().is_some_and(|h| h.started != (app.lib.settings.web.port, app.lib.settings.web.lan, app.lib.settings.web.pw_hash.clone()));
+    if pending {
+        ui.horizontal(|ui| {
+            if mac::push_button(ui, "Änderungen übernehmen", mac::ButtonKind::Primary).clicked() {
+                if let Some(mut h) = app.web_hub.take() {
+                    h.stop();
+                }
+                let port = app.lib.settings.web.port;
+                match start(app, ui.ctx(), port) {
+                    Ok(h) => {
+                        app.web_hub = Some(h);
+                        app.web_error.clear();
+                    }
+                    Err(e) => app.web_error = e,
+                }
+            }
+            note(ui, "Startet den Server neu; verbundene Browser werden getrennt und müssen sich neu anmelden.");
+        });
+        ui.add_space(4.0);
+    }
+    note(ui, "Die Verbindung ist unverschlüsselt (http):");
     note(ui, "außerhalb des eigenen Heimnetzes nur über ein VPN oder einen TLS-Proxy nutzen. Siehe docs/WEBSERVER.md.");
     let _ = Duration::from_secs(0);
 }
