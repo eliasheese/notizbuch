@@ -20,7 +20,7 @@
 - [ ] Eigener Skin angelegt: das Einstellungsfenster lässt sich in der Höhe aufziehen, der Inhalt scrollt, nichts ist abgeschnitten (82e06fb)
 
 ## Live-Webserver, Feinschliff
-- [ ] Am Handy oder iPad im Browser: ein Finger zeichnet/markiert, zwei Finger scrollen die Seite (beide Richtungen), Pinch zoomt die Seite; nach dem Loslassen entsteht kein ungewollter Klick (83e205f, fe61e25, 0afd0fe, 23782af)
+- [ ] Am Handy oder iPad im Browser: ein Finger zeichnet/markiert, zwei Finger scrollen die Seite (beide Richtungen), Pinch zoomt die Seite; nach dem Loslassen entsteht kein ungewollter Klick (bc1e0ae, ee9d903, 10de17a, a04f027)
 - [ ] Im Browser ein Bild kopieren (Screenshot) und ⌘V/Strg+V: das Bild erscheint auf der Seite (auch am Mac-Fenster); ein Text wird weiter als Text eingefügt
 - [ ] Bei laufendem Server Port oder Passwort ändern: „Änderungen übernehmen“ erscheint, startet den Server neu, die neue Adresse/das neue Passwort gilt
 - [ ] Mac-Fenster von einem anderen Fenster verdecken lassen (oder minimieren) und im Browser tippen: bleibt das Bild lebendig? Wenn nicht, bitte melden
