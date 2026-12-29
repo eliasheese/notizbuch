@@ -1164,6 +1164,9 @@ pub enum PageSort {
 pub struct Settings {
     #[serde(default = "yes")]
     pub pages_left: bool,
+    /// Nur die Notizbuchliste (linke Spalte) ausgeblendet; die Seitenliste bleibt.
+    #[serde(default)]
+    pub notebooks_hidden: bool,
     #[serde(default)]
     pub dark: bool,
     /// Gewählter Skin (Kennung) und die eigenen Skins.
@@ -1362,6 +1365,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             pages_left: true,
+            notebooks_hidden: false,
             dark: false,
             skin: default_skin(),
             classic_sections_w: 0.0,
@@ -1930,5 +1934,23 @@ mod stub_tests {
         assert!(s.strokes.is_empty());
         let sec = Section { id: 1, name: "A".into(), color: 0, pages: vec![p], sealed: vec![] };
         assert_eq!(sec.stub().pages.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod notebook_list_tests {
+    use super::*;
+
+    #[test]
+    fn notebook_list_option_is_off_by_default_and_old_libraries_stay_readable() {
+        assert!(!Settings::default().notebooks_hidden);
+        let mut v = serde_json::to_value(Settings::default()).unwrap();
+        v.as_object_mut().unwrap().remove("notebooks_hidden");
+        let old: Settings = serde_json::from_value(v).unwrap();
+        assert!(!old.notebooks_hidden, "fehlendes Feld heißt: Liste bleibt sichtbar");
+        let mut on = Settings::default();
+        on.notebooks_hidden = true;
+        let back: Settings = serde_json::from_value(serde_json::to_value(&on).unwrap()).unwrap();
+        assert!(back.notebooks_hidden);
     }
 }

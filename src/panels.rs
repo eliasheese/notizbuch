@@ -72,7 +72,7 @@ pub fn menu_bar(app: &mut App, ctx: &egui::Context) {
 
 pub fn top_bar(app: &mut App, ctx: &egui::Context) {
     let p = mac::pal();
-    let nav_open = !app.full_page && !app.nav_hidden;
+    let nav_open = !app.full_page && !app.nav_hidden && !app.lib.settings.notebooks_hidden;
     let side_t = mac::anim(ctx, Id::new("tb_nav"), nav_open, 0.32);
     egui::TopBottomPanel::top("titlebar")
         .exact_height(TOOLBAR_H)
@@ -92,13 +92,19 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 ui.add_space(TRAFFIC_W * (1.0 - side_t));
-                if mac::hint(mac::icon_button(ui, Icon::Sidebar, false), "Seitenleiste ein-/ausblenden (⌃⌘S)").clicked() {
+                let side_btn = mac::hint(mac::icon_button(ui, Icon::Sidebar, false), "Seitenleiste ein-/ausblenden (⌃⌘S)");
+                if side_btn.clicked() {
                     if app.full_page {
                         app.full_page = false;
                         app.nav_hidden = false;
                     } else {
                         app.nav_hidden = !app.nav_hidden;
                     }
+                }
+                // Rechtsklick: nur die Notizbuchliste aus- oder einblenden, die Seitenliste bleibt (mehr Platz in einem Fach).
+                if side_btn.secondary_clicked() {
+                    let hidden = app.lib.settings.notebooks_hidden;
+                    crate::macos::popup(vec![crate::macos::item(if hidden { "Notizbuchliste einblenden" } else { "Nur Notizbuchliste ausblenden" }, crate::commands::Cmd::NotebookList)]);
                 }
                 ui.add_space(4.0);
                 for (back, icon, tip) in [(true, Icon::Back, "Zurück (⌘[)"), (false, Icon::Forward, "Vor (⌘])")] {
@@ -361,7 +367,7 @@ pub fn notebook_popup(app: &App, ni: usize) {
 }
 
 pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
-    let open = !app.full_page && !app.nav_hidden;
+    let open = !app.full_page && !app.nav_hidden && !app.lib.settings.notebooks_hidden;
     let frame = mac::glass_frame(Margin { left: 8.0, right: 0.0, top: 8.0, bottom: 8.0 }, Margin { left: 10.0, right: 10.0, top: 0.0, bottom: 10.0 });
     mac::side_panel(ctx, true, "notebooks", open, 250.0, (200.0, 380.0), frame, false, |ui| {
         let p = mac::pal();
