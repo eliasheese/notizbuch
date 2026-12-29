@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Architecture – Notizbuch Developers</title>
+<meta name="description" content="How the app, storage, encryption and the web server fit together">
+<meta name="theme-color" content="#7c4ddb">
+<link rel="alternate" hreflang="en" href="dev-architecture.html">
+<meta property="og:title" content="Architecture – Notizbuch Developers">
+<meta property="og:description" content="How the app, storage, encryption and the web server fit together">
+<meta property="og:image" content="../assets/icon.png">
+<link rel="icon" type="image/png" href="../assets/icon-208.png">
+<link rel="apple-touch-icon" href="../assets/icon-208.png">
+<link rel="stylesheet" href="../assets/style.css?v=5bad789d">
+<script>try{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+
+</head>
+<body id="top">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menu" aria-expanded="false">☰</button>
+<nav><a href="index.html">Home</a><a href="features.html">Features</a><a href="formulas.html">Formulas</a><a href="privacy.html">Privacy</a><a href="guides.html" aria-current="page">Guides</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a><a class="cta" href="download.html">Download</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Toggle light/dark">◐</button><a class="lang-sw" href="../anleitungen.html#fuer-entwickler" hreflang="de" lang="de" data-lang="de" title="Auf Deutsch lesen" aria-label="Auf Deutsch lesen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>DE</a></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">For Developers</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Architecture</h1><p class="lead rv" style="--d:.14s">How the app, storage, encryption and the web server fit together</p></div></section><section style="padding-top:10px"><div class="wrap"><div class="doc">
+<aside class="toc"><h4>For Developers</h4><a href="developers.html">Overview</a><a href="dev-plugin-development.html">Plugin development</a><a href="dev-file-formats.html">File formats</a><a href="dev-format-plugin.html">Plugin manifest (plugin.json)</a><a href="dev-format-nbskin.html">Skin files (.nbskin)</a><a href="dev-format-nbbook.html">Notebook files (.nbbook)</a><a href="dev-format-library.html">Library on disk</a><a href="dev-format-backup.html">Backups</a><a href="dev-project-structure.html">Project structure</a><a href="dev-architecture.html" class="on">Architecture</a><a href="dev-contributing.html">Contributing</a><h4 style="margin-top:22px">On this page</h4><a href="#the-big-picture">The big picture</a><a href="#data-model">Data model</a><a href="#storage">Storage</a><a href="#protected-sections-and-encryption">Protected sections and encryption</a><a href="#interface-and-design-system">Interface and design system</a><a href="#interface-language">Interface language</a><a href="#plugins-and-skins">Plugins and skins</a><a href="#live-web-server">Live web server</a><a href="#updates">Updates</a><a href="#constraints-that-shape-the-code">Constraints that shape the code</a></aside>
+<article class="prose devdoc"><h2 id="the-big-picture">The big picture</h2>
+<pre><code>                 ┌──────────────────────────── App (app.rs) ─────────────────────────────┐
+ menus, keys ──▶ │ commands.rs (Cmd) ─▶ state: Library, selection, undo, dialogs        │
+ mouse           │        │                                  │                           │
+                 │  canvas.rs, panels.rs, ribbon.rs  ◀── mac.rs / style.rs / skin.rs      │
+                 └────────┼──────────────────────────────────┼───────────────────────────┘
+                          ▼                                  ▼
+                   egui (immediate mode)               store.rs ─▶ bibliothek/ on disk
+                          ▼                                  ▲
+                    eframe / winit / glow             crypto.rs for protected sections</code></pre>
+<ul><li><b>One process, one library.</b> <code>App</code> owns a <code>model::Library</code> in memory. egui redraws the whole interface every frame from that state (immediate mode); there is no separate view model.</li><li><b>Everything the user can do is a <code>Cmd</code>.</b> The menu bar, context menus, command palette and shortcuts all produce <code>Cmd</code> values that <code>commands.rs</code> executes. Add a feature by adding a <code>Cmd</code>, a handler, and an entry in the places it should appear.</li><li><b>Platform code is isolated.</b> <code>macos.rs</code> (objc2, FFI) holds everything macOS-specific. On Linux and Windows <code>linuxsys.rs</code> provides the same services with optional system programs. Code outside these files must not call OS APIs directly.</li></ul>
+<h2 id="data-model">Data model</h2>
+<pre><code>Library
+├─ notebooks[] ─ sections[] ─ pages[] ─ items[] (Container: id, x, y, w, body)
+│                           └─ sealed[]  (encrypted pages of a locked section)
+├─ secmeta{ section id → group, template, lock, hint }
+├─ trash[], templates[]
+├─ settings (Settings)
+└─ next_id</code></pre>
+<p>A page is a free canvas: containers can be placed anywhere (<code>x</code>, <code>y</code>, <code>w</code>). A container's <code>Body</code> is text, table, image, graph, chart, web view, embedded page, file or formula. Ink is stored per page, not per container. Every id (notebook, section, page, container) comes from <code>Library::new_id</code>, so ids are unique library-wide. See <a href="dev-format-library.html">Library on disk</a> for the serialised form.</p>
+<h2 id="storage">Storage</h2>
+<ul><li><b>Autosave</b> runs every two seconds and writes only changed pages (<code>Store::save</code> compares each page with what it last wrote or read).</li><li>Each page is its own file; the structure, settings, trash and templates are in <code>bibliothek/index.json</code>. Pictures and attachments are separate files referenced by name.</li><li>Writes are atomic (temporary file, then rename) and all page files are in place <b>before</b> the index is updated, so the index never points to a missing file.</li><li>Damaged data is isolated, not deleted: unreadable pages become a stand-in page and a copy is kept; a damaged index is restored from <code>index.json.bak</code> or a daily backup.</li><li>A lock file (<code>sperre</code>) keeps two instances away from one data folder, and a hint is shown if a different computer used the folder last or the folder lies in a sync service (iCloud, Dropbox, …). Files changed from outside while the app runs are detected by size and time; the other version is kept in <code>seiten/.konflikt/</code>.</li></ul>
+<h2 id="protected-sections-and-encryption">Protected sections and encryption</h2>
+<ul><li>Password → PBKDF2-HMAC-SHA256 (600,000 rounds) → AES key and HMAC key. Pages and attached files are encrypted individually with AES-256-CBC and authenticated with HMAC-SHA256 (see <a href="dev-format-library.html#encrypted-pages">encrypted pages</a>).</li><li>A <i>locked</i> section has <code>pages</code> empty and its content in <code>sealed</code>. An <i>unlocked</i> section is decrypted in memory; on disk it stays encrypted.</li><li><code>keys: HashMap&lt;section id, Key&gt;</code> lives only in memory. Keys are dropped when the section locks (manually, after inactivity, after sleep).</li><li>Rules for new code (also in <code>CLAUDE.md</code>): 1. Never place a page into a locked section; use <code>App::move_page</code>. 2. Any new place that saves or copies page content (history, trash, templates, export, temporary files) must treat protected pages: encrypted or excluded. Decrypted temporary copies go only to <code>.offen/</code>. 3. Read pictures and attachments through <code>store::read_file</code> or <code>App::plain_path</code>, never directly.</li><li>macOS uses CommonCrypto; other systems use the RustCrypto crates (<code>aes</code>, <code>cbc</code>, <code>hmac</code>, <code>pbkdf2</code>). Both produce identical bytes, so a library works on every system.</li></ul>
+<h2 id="interface-and-design-system">Interface and design system</h2>
+<p>The interface follows the Apple Human Interface Guidelines. Building blocks and colours come from <code>mac.rs</code> and <code>style.rs</code>; the active skin (<code>skin.rs</code>) overrides <code>mac::Pal</code>. New UI must use <code>mac::pal()</code> colours, existing controls and animation helpers (<code>mac::anim</code>, <code>mac::ease_out</code>), and must look right in light and dark mode. Rarely needed items go into sub-menus or settings, not into the ribbon.</p>
+<h2 id="interface-language">Interface language</h2>
+<p>German is the language in the code. <code>lang::tr(german)</code> returns the English text for a known German string and passes everything else through, so a missing translation shows German and never breaks anything. Add new strings to the table in <code>lang.rs</code>.</p>
+<h2 id="plugins-and-skins">Plugins and skins</h2>
+<p>Both are data-driven extension points with no code loading: plugins are external programs (<a href="dev-plugin-development.html">Plugin development</a>), skins are JSON (<a href="dev-format-nbskin.html">Skin files</a>). Neither can run code inside the app process.</p>
+<h2 id="live-web-server">Live web server</h2>
+<p>Optional, off by default (<i>Settings › Web server</i>); source in <code>src/web/</code>.</p>
+<ul><li><b>The host computes, the browser paints.</b> For every browser the host runs a hidden <code>App</code> session (<code>session.rs</code>) with its own egui context, navigation, selection and dialogs, but the <b>same library</b> as the main window. The session sends finished triangle meshes and textures (<code>wire.rs</code>, deflate-compressed, only when something changed). The WebAssembly client in <code>webclient/</code> decodes them and paints with WebGL. Mouse, keyboard, clipboard and size travel back as JSON (<code>proto.rs</code>) over a WebSocket.</li><li><b>Synchronisation without CRDTs.</b> All sessions and the main window run one after another on the host's UI thread. Before each session frame the host's single library is swapped in and afterwards back. There is one truth, so no merge and no conflicts; the last writer per action wins. Only the host saves.</li><li><b>Server:</b> a small HTTP/1.1 layer on <code>std::net</code> plus <code>tungstenite</code>, one thread per connection, no async runtime. Anything touching egui or the library runs only on the UI thread; server threads pass messages through channels.</li><li><b>Security:</b> loopback only by default; LAN sharing requires a password; salted, iterated SHA-256 password hash; random <code>HttpOnly</code>, <code>SameSite=Strict</code> cookie; rate limit after failed logins; <code>Origin</code> check on WebSocket and upload; strict response headers; no built-in TLS (use a VPN or a TLS proxy). Details in <code>docs/WEBSERVER.md</code> (German).</li><li>The compiled client in <code>webclient/dist/</code> is committed so that nobody needs a Wasm toolchain; rebuild it with <code>sh scripts/build-web.sh</code>.</li></ul>
+<h2 id="updates">Updates</h2>
+<p><code>updater.rs</code> checks the public GitHub releases (no token, no server of our own), shows a hint and can replace the app on request. It never runs without the setting <i>Check for updates</i> being on.</p>
+<h2 id="constraints-that-shape-the-code">Constraints that shape the code</h2>
+<ul><li>Only what works <b>without an Apple Developer account, servers or paid services</b>.</li><li>One user, local data, no network except the optional update check and the optional web server.</li><li>The code builds with many harmless warnings and is <b>not</b> formatted with <code>rustfmt</code>: follow the existing style, do not reformat whole files.</li><li>Some files start with a UTF-8 byte-order mark; keep it when scripting edits.</li></ul>
+<p class="muted devsrc">This page is generated from <a href="https://github.com/eliasheese/notizbuch/blob/main/docs/developer/architecture.md" rel="noopener noreferrer"><code>docs/developer/architecture.md</code></a> in the repository. Found a mistake? Fix it there.</p></article></div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Your notes on your Mac. No account, no cloud, no ads.</p></div>
+<div><h4>Product</h4><a href="features.html">Features</a><a href="formulas.html">Formula editor</a><a href="privacy.html">Privacy</a><a href="download.html">Download</a><a href="installation.html">Install</a></div>
+<div><h4>Learn</h4><a href="guides.html">Guides</a><a href="developers.html">For Developers</a><a href="plugins.html">Plugins (for developers)</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a></div>
+<div><h4>Project</h4><a href="https://github.com/eliasheese/notizbuch">Source code on GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Report a bug</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">License (GPL 3)</a><a href="licenses.html">Licenses &amp; credits</a><a href="imprint.html">Imprint</a></div>
+</div>
+<div class="fine"><span>Notizbuch is free software under the GNU GPL 3 or later. All trademarks mentioned belong to their owners; no affiliation with or endorsement by them.</span><span>Version 2.0.1</span></div>
+<a class="to-top" href="#top" aria-label="Back to top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Back to top</a>
+</div></footer>
+<script src="../assets/site.js?v=616756a6" defer></script>
+</body></html>

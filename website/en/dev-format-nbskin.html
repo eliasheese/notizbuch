@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skin files (.nbskin) – Notizbuch Developers</title>
+<meta name="description" content="Complete reference of the skin format, all colour names and limits">
+<meta name="theme-color" content="#7c4ddb">
+<link rel="alternate" hreflang="en" href="dev-format-nbskin.html">
+<meta property="og:title" content="Skin files (.nbskin) – Notizbuch Developers">
+<meta property="og:description" content="Complete reference of the skin format, all colour names and limits">
+<meta property="og:image" content="../assets/icon.png">
+<link rel="icon" type="image/png" href="../assets/icon-208.png">
+<link rel="apple-touch-icon" href="../assets/icon-208.png">
+<link rel="stylesheet" href="../assets/style.css?v=5bad789d">
+<script>try{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+
+</head>
+<body id="top">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menu" aria-expanded="false">☰</button>
+<nav><a href="index.html">Home</a><a href="features.html">Features</a><a href="formulas.html">Formulas</a><a href="privacy.html">Privacy</a><a href="guides.html" aria-current="page">Guides</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a><a class="cta" href="download.html">Download</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Toggle light/dark">◐</button><a class="lang-sw" href="../anleitungen.html#fuer-entwickler" hreflang="de" lang="de" data-lang="de" title="Auf Deutsch lesen" aria-label="Auf Deutsch lesen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>DE</a></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">For Developers</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Skin files (.nbskin)</h1><p class="lead rv" style="--d:.14s">Complete reference of the skin format, all colour names and limits</p></div></section><section style="padding-top:10px"><div class="wrap"><div class="doc">
+<aside class="toc"><h4>For Developers</h4><a href="developers.html">Overview</a><a href="dev-plugin-development.html">Plugin development</a><a href="dev-file-formats.html">File formats</a><a href="dev-format-plugin.html">Plugin manifest (plugin.json)</a><a href="dev-format-nbskin.html" class="on">Skin files (.nbskin)</a><a href="dev-format-nbbook.html">Notebook files (.nbbook)</a><a href="dev-format-library.html">Library on disk</a><a href="dev-format-backup.html">Backups</a><a href="dev-project-structure.html">Project structure</a><a href="dev-architecture.html">Architecture</a><a href="dev-contributing.html">Contributing</a><h4 style="margin-top:22px">On this page</h4><a href="#fields">Fields</a><a href="#metrics">metrics</a><a href="#colour-names">Colour names</a><a href="#example">Example</a><a href="#use-it">Use it</a><a href="#notes-for-tool-authors">Notes for tool authors</a></aside>
+<article class="prose devdoc"><p>Source: <code>src/skin.rs</code> (<code>Skin</code>, <code>Metrics</code>, <code>Layout</code>, <code>COLOR_NAMES</code>), <code>src/skinui.rs</code> (import and export dialogs).</p>
+<div class="tbl"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Extension</td><td><code>.nbskin</code> (the file dialogs also accept <code>.json</code>)</td></tr><tr><td>Content</td><td>One JSON object, pretty-printed on export</td></tr><tr><td>Encoding</td><td>UTF-8; a leading BOM is accepted</td></tr><tr><td>Version field</td><td><b>None.</b> Every field has a default, so newer and older files stay readable</td></tr><tr><td>Storage in the app</td><td>Imported skins are copied into the library settings (<code>Settings.custom_skins</code> in <code>index.json</code>); the file itself is not kept</td></tr></tbody></table></div>
+<h2 id="fields">Fields</h2>
+<div class="tbl"><table><thead><tr><th>Field</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead><tbody><tr><td><code>id</code></td><td>string</td><td>derived</td><td>Identifier: ASCII letters, digits, <code>-</code>, <code>_</code>. If missing or invalid, it is generated from <code>name</code>. On import it is made unique (<code>name-2</code>, …); it never replaces a built-in skin</td></tr><tr><td><code>name</code></td><td>string</td><td>–</td><td><b>Required in practice</b>: a skin with an empty name is rejected ("The skin has no name")</td></tr><tr><td><code>layout</code></td><td><code>"standard"</code> or <code>"klassisch"</code></td><td><code>"standard"</code></td><td><code>standard</code>: floating sidebar and toolbar with tabs. <code>klassisch</code>: tab row above the ribbon, icon rail on the left, section and page columns side by side</td></tr><tr><td><code>body_font</code></td><td>string</td><td><code>""</code></td><td>Font for note text: empty is Inter, <code>"carlito"</code> is Carlito (OFL, metrically compatible with Calibri). Any other value is reset to empty</td></tr><tr><td><code>metrics</code></td><td>object</td><td>see below</td><td>Sizes in points; factors where noted</td></tr><tr><td><code>light</code></td><td>object</td><td><code>{}</code></td><td>Colour overrides in light mode: colour name → <code>#rrggbb</code> or <code>#rrggbbaa</code></td></tr><tr><td><code>dark</code></td><td>object</td><td><code>{}</code></td><td>Colour overrides in dark mode</td></tr></tbody></table></div>
+<p>Light/dark mode stays a separate user setting and works in every skin. A missing colour falls back to the default skin's colour.</p>
+<h2 id="metrics"><code>metrics</code></h2>
+<p>All fields are optional; values outside the range are clamped, non-finite numbers fall back to the default.</p>
+<div class="tbl"><table><thead><tr><th>Field</th><th>Default</th><th>Range</th><th>Meaning</th></tr></thead><tbody><tr><td><code>radius_control</code></td><td>7</td><td>0 – 20</td><td>Corner radius of buttons and fields</td></tr><tr><td><code>radius_window</code></td><td>14</td><td>0 – 28</td><td>Corner radius of windows and dialogs</td></tr><tr><td><code>radius_panel</code></td><td>16</td><td>0 – 28</td><td>Corner radius of large surfaces (sidebar, ribbon)</td></tr><tr><td><code>hairline</code></td><td>1</td><td>0.5 – 3</td><td>Width of fine lines and borders</td></tr><tr><td><code>spacing</code></td><td>1</td><td>0.6 – 1.6</td><td>Factor on spacing between elements</td></tr><tr><td><code>font_scale</code></td><td>1</td><td>0.8 – 1.4</td><td>Factor on the interface font size</td></tr><tr><td><code>row_height</code></td><td>28</td><td>20 – 44</td><td>Height of a list row</td></tr></tbody></table></div>
+<h2 id="colour-names">Colour names</h2>
+<p>31 names are valid (<code>COLOR_NAMES</code>, the fields of <code>mac::Pal</code>). Unknown names and unparsable values are silently dropped when the file is read, so files from newer versions do not fail.</p>
+<div class="tbl"><table><thead><tr><th>Group</th><th>Names</th></tr></thead><tbody><tr><td>Accent</td><td><code>accent</code>, <code>on_accent</code>, <code>action</code>, <code>destructive</code></td></tr><tr><td>Surfaces</td><td><code>window</code>, <code>page</code>, <code>page_text</code>, <code>popover</code>, <code>group</code>, <code>field</code>, <code>titlebar</code>, <code>ribbon</code>, <code>rail</code>, <code>sections</code>, <code>pages</code>, <code>sections_sel</code>, <code>pages_sel</code></td></tr><tr><td>Sidebar and glass</td><td><code>sidebar</code>, <code>glass_border</code></td></tr><tr><td>Text</td><td><code>label</code>, <code>secondary</code>, <code>tertiary</code></td></tr><tr><td>Lines and states</td><td><code>separator</code>, <code>hover</code>, <code>press</code>, <code>selection</code>, <code>shadow</code></td></tr><tr><td>Controls</td><td><code>control</code>, <code>control_border</code>, <code>thumb</code>, <code>track_off</code></td></tr></tbody></table></div>
+<h3 id="colour-value-syntax">Colour value syntax</h3>
+<ul><li><code>#rrggbb</code> – opaque, e.g. <code>#7c4ddb</code>.</li><li><code>#rrggbbaa</code> – with alpha, e.g. <code>#00000040</code>. Alpha is applied as premultiplied when drawing.</li><li>Exactly 6 or 8 hexadecimal digits after <code>#</code>; no short form (<code>#fff</code>), no names, no <code>rgb()</code>. Upper or lower case.</li></ul>
+<h2 id="example">Example</h2>
+<pre><code>{
+  "id": "forest",
+  "name": "Forest",
+  "layout": "standard",
+  "body_font": "carlito",
+  "metrics": {
+    "radius_control": 5,
+    "radius_window": 10,
+    "radius_panel": 10,
+    "hairline": 1,
+    "spacing": 1.1,
+    "font_scale": 1.0,
+    "row_height": 30
+  },
+  "light": {
+    "accent": "#2f7d4f",
+    "window": "#eef3ee",
+    "page": "#fbfdfb",
+    "selection": "#2f7d4f33"
+  },
+  "dark": {
+    "accent": "#6fcf97",
+    "window": "#16201a",
+    "page": "#1d2a22"
+  }
+}</code></pre>
+<h2 id="use-it">Use it</h2>
+<ol><li>Save the JSON as <code>forest.nbskin</code>.</li><li>In Notizbuch open <b>Settings › Skins › Import</b>; the skin becomes active at once.</li><li>Edit, duplicate or delete it in the same tab. <b>Export</b> writes <code>&lt;id&gt;.nbskin</code>.</li></ol>
+<p>Built-in skins (<code>standard</code>, <code>klassisch</code>, <code>papier</code>, <code>mitternacht</code>, <code>kontrast</code>) cannot be deleted or overwritten; a custom skin with one of their ids is ignored.</p>
+<h2 id="notes-for-tool-authors">Notes for tool authors</h2>
+<ul><li>Always write full objects for <code>metrics</code> if you want a predictable result; partial objects work (missing fields use defaults) but are normalised on the next export.</li><li>Do not rely on the order of keys; the app writes colours sorted by name.</li><li>There is no schema version. If a future change needs one it will add a field; readers should ignore unknown top-level fields as the app does.</li></ul>
+<p class="muted devsrc">This page is generated from <a href="https://github.com/eliasheese/notizbuch/blob/main/docs/developer/format-nbskin.md" rel="noopener noreferrer"><code>docs/developer/format-nbskin.md</code></a> in the repository. Found a mistake? Fix it there.</p></article></div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Your notes on your Mac. No account, no cloud, no ads.</p></div>
+<div><h4>Product</h4><a href="features.html">Features</a><a href="formulas.html">Formula editor</a><a href="privacy.html">Privacy</a><a href="download.html">Download</a><a href="installation.html">Install</a></div>
+<div><h4>Learn</h4><a href="guides.html">Guides</a><a href="developers.html">For Developers</a><a href="plugins.html">Plugins (for developers)</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a></div>
+<div><h4>Project</h4><a href="https://github.com/eliasheese/notizbuch">Source code on GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Report a bug</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">License (GPL 3)</a><a href="licenses.html">Licenses &amp; credits</a><a href="imprint.html">Imprint</a></div>
+</div>
+<div class="fine"><span>Notizbuch is free software under the GNU GPL 3 or later. All trademarks mentioned belong to their owners; no affiliation with or endorsement by them.</span><span>Version 2.0.1</span></div>
+<a class="to-top" href="#top" aria-label="Back to top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Back to top</a>
+</div></footer>
+<script src="../assets/site.js?v=616756a6" defer></script>
+</body></html>

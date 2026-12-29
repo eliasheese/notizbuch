@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Notebook files (.nbbook) – Notizbuch Developers</title>
+<meta name="description" content="The single-notebook exchange package">
+<meta name="theme-color" content="#7c4ddb">
+<link rel="alternate" hreflang="en" href="dev-format-nbbook.html">
+<meta property="og:title" content="Notebook files (.nbbook) – Notizbuch Developers">
+<meta property="og:description" content="The single-notebook exchange package">
+<meta property="og:image" content="../assets/icon.png">
+<link rel="icon" type="image/png" href="../assets/icon-208.png">
+<link rel="apple-touch-icon" href="../assets/icon-208.png">
+<link rel="stylesheet" href="../assets/style.css?v=5bad789d">
+<script>try{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+
+</head>
+<body id="top">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menu" aria-expanded="false">☰</button>
+<nav><a href="index.html">Home</a><a href="features.html">Features</a><a href="formulas.html">Formulas</a><a href="privacy.html">Privacy</a><a href="guides.html" aria-current="page">Guides</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a><a class="cta" href="download.html">Download</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Toggle light/dark">◐</button><a class="lang-sw" href="../anleitungen.html#fuer-entwickler" hreflang="de" lang="de" data-lang="de" title="Auf Deutsch lesen" aria-label="Auf Deutsch lesen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>DE</a></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">For Developers</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Notebook files (.nbbook)</h1><p class="lead rv" style="--d:.14s">The single-notebook exchange package</p></div></section><section style="padding-top:10px"><div class="wrap"><div class="doc">
+<aside class="toc"><h4>For Developers</h4><a href="developers.html">Overview</a><a href="dev-plugin-development.html">Plugin development</a><a href="dev-file-formats.html">File formats</a><a href="dev-format-plugin.html">Plugin manifest (plugin.json)</a><a href="dev-format-nbskin.html">Skin files (.nbskin)</a><a href="dev-format-nbbook.html" class="on">Notebook files (.nbbook)</a><a href="dev-format-library.html">Library on disk</a><a href="dev-format-backup.html">Backups</a><a href="dev-project-structure.html">Project structure</a><a href="dev-architecture.html">Architecture</a><a href="dev-contributing.html">Contributing</a><h4 style="margin-top:22px">On this page</h4><a href="#layout">Layout</a><a href="#import-behaviour">Import behaviour</a><a href="#versioning-rules">Versioning rules</a><a href="#reading-a-nbbook-with-your-own-tools">Reading a .nbbook with your own tools</a></aside>
+<article class="prose devdoc"><p>A <code>.nbbook</code> file carries <b>one notebook</b> with its pictures and attachments in a single file, for handing it to someone else or moving it to another installation. Source: <code>src/book.rs</code> (<code>pack</code>, <code>check</code>, <code>import_book_path</code>) and <code>src/zip.rs</code>.</p>
+<div class="tbl"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td>Extension</td><td><code>.nbbook</code></td></tr><tr><td>Container</td><td>ZIP, <b>entries stored uncompressed</b> (method 0), written by Notizbuch's own minimal <code>zip.rs</code></td></tr><tr><td>Format name</td><td><code>notizbuch-buch</code> (<code>format</code> field of <code>buch.json</code>)</td></tr><tr><td>Current version</td><td><b>1</b> (<code>FORMAT_VERSION</code>)</td></tr><tr><td>Size limits</td><td>The file is read completely into memory: at most 1,500,000,000 bytes and 200,000 entries. The writer is limited to 65,535 entries and 4 GB (no ZIP64)</td></tr></tbody></table></div>
+<h2 id="layout">Layout</h2>
+<pre><code>book.nbbook (ZIP)
+├─ buch.json        manifest
+├─ notizbuch.json   a library that contains exactly this notebook
+├─ bilder/…         pictures used by the notebook's pages
+└─ dateien/…        attachments used by the notebook's pages</code></pre>
+<p>Entry names use <code>/</code>, are UTF-8, and are flat inside <code>bilder/</code> and <code>dateien/</code> (no subfolders, no leading dot).</p>
+<h3 id="buchjson"><code>buch.json</code></h3>
+<pre><code>{
+  "format": "notizbuch-buch",
+  "version": 1,
+  "app": "2.0.1",
+  "name": "Physics"
+}</code></pre>
+<div class="tbl"><table><thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>format</code></td><td>string</td><td>Must be <code>"notizbuch-buch"</code>, otherwise the file is rejected ("not a Notizbuch file")</td></tr><tr><td><code>version</code></td><td>integer ≥ 1</td><td>Package format version. <code>0</code>, missing, or greater than the app's <code>FORMAT_VERSION</code> is rejected with "comes from a newer version of Notizbuch"</td></tr><tr><td><code>app</code></td><td>string</td><td>Version of the app that wrote the file. Informational</td></tr><tr><td><code>name</code></td><td>string</td><td>Notebook name for the status message. Defaults to <code>"Notizbuch"</code></td></tr></tbody></table></div>
+<h3 id="notizbuchjson"><code>notizbuch.json</code></h3>
+<p>A <a href="dev-format-library.html">library</a> in the single-file layout (the same object a <a href="dev-format-backup.html">backup</a> contains), reduced to the exported notebook:</p>
+<ul><li><code>notebooks</code> holds exactly one notebook, with all its sections and pages inline.</li><li><code>trash</code> and <code>templates</code> are emptied, <code>settings</code> is reset to defaults, <code>secmeta</code> only keeps entries of the notebook's sections.</li><li><b>Protected sections stay encrypted.</b> Their pages are in <code>Section.sealed</code> (base64 of the <code>NBENC1</code> blob, see <a href="dev-format-library.html#encrypted-pages">encrypted pages</a>). Salt, hint and group travel in <code>secmeta</code>. The recipient needs the same password.</li><li>Unlocked sections are sealed on export; a locked section needs no key to be exported.</li></ul>
+<h3 id="bilder-and-dateien"><code>bilder/</code> and <code>dateien/</code></h3>
+<p>Only files referenced by the notebook's <code>Image</code> and <code>File</code> notes are included. If the notebook contains a locked section (its references are hidden inside the encrypted pages) <b>all</b> pictures and attachments of the data folder are included. Files of protected pages are already encrypted (<code>NBENC1</code>) and stay so.</p>
+<h2 id="import-behaviour">Import behaviour</h2>
+<ol><li>The file is checked: ZIP readable (a ZIP without <code>buch.json</code> is reported as "not a single-notebook file"; whole-library backups use <i>Import Backup</i> instead), <code>buch.json</code> valid, version supported, <code>notizbuch.json</code> parses and contains a notebook.</li><li>Pictures and attachments are written into the data folder. If a file name already exists with <i>different</i> content, the new file gets a prefix (<code>2-name.png</code>) and the notes are rewritten to point to it; identical files are reused.</li><li>The notebook is added as a <b>new</b> notebook. All ids (notebook, sections, pages, notes) are renumbered from the importing library's counter so nothing collides; passwords and groups move with their sections.</li><li>Importing never merges into an existing notebook and never changes other notebooks.</li></ol>
+<p>Double-clicking a <code>.nbbook</code> or dropping it on the window runs the same import. Read-only mode refuses it.</p>
+<h2 id="versioning-rules">Versioning rules</h2>
+<ul><li>New fields in the library JSON need <b>no</b> package version: they use serde defaults, old readers ignore unknown fields.</li><li>Only a change to the package itself (entry names, manifest semantics, container) raises <code>version</code>.</li><li>A reader must reject <code>version</code> above what it understands and must not guess.</li></ul>
+<h2 id="reading-a-nbbook-with-your-own-tools">Reading a <code>.nbbook</code> with your own tools</h2>
+<p>Any ZIP library reads it. <code>buch.json</code> and <code>notizbuch.json</code> are plain JSON; pictures are the original files.</p>
+<pre><code>unzip -p Physics.nbbook buch.json
+unzip -p Physics.nbbook notizbuch.json | python3 -m json.tool | head</code></pre>
+<p>For writing, store entries without compression, UTF-8 names (general-purpose flag bit 11), and CRC-32 values; Notizbuch's reader (<code>zip::read</code>) only accepts archives that are stored sequentially from the first byte (it reads the local headers one after the other and does not use the central directory), so a ZIP with data descriptors or compression is <b>not</b> accepted.</p>
+<p class="muted devsrc">This page is generated from <a href="https://github.com/eliasheese/notizbuch/blob/main/docs/developer/format-nbbook.md" rel="noopener noreferrer"><code>docs/developer/format-nbbook.md</code></a> in the repository. Found a mistake? Fix it there.</p></article></div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Your notes on your Mac. No account, no cloud, no ads.</p></div>
+<div><h4>Product</h4><a href="features.html">Features</a><a href="formulas.html">Formula editor</a><a href="privacy.html">Privacy</a><a href="download.html">Download</a><a href="installation.html">Install</a></div>
+<div><h4>Learn</h4><a href="guides.html">Guides</a><a href="developers.html">For Developers</a><a href="plugins.html">Plugins (for developers)</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a></div>
+<div><h4>Project</h4><a href="https://github.com/eliasheese/notizbuch">Source code on GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Report a bug</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">License (GPL 3)</a><a href="licenses.html">Licenses &amp; credits</a><a href="imprint.html">Imprint</a></div>
+</div>
+<div class="fine"><span>Notizbuch is free software under the GNU GPL 3 or later. All trademarks mentioned belong to their owners; no affiliation with or endorsement by them.</span><span>Version 2.0.1</span></div>
+<a class="to-top" href="#top" aria-label="Back to top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Back to top</a>
+</div></footer>
+<script src="../assets/site.js?v=616756a6" defer></script>
+</body></html>

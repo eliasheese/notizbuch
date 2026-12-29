@@ -4,7 +4,7 @@ Aufruf im Ordner website/:  python3 build.py
 Die fertigen .html-Dateien liegen im Repo; zum Hosten reicht der Ordner. build.py ist nur zum Bearbeiten."""
 import html, os, hashlib, json, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import i18n
+import i18n, devdocs
 REPO = "https://github.com/eliasheese/notizbuch"
 VERSION = "2.0.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -85,7 +85,7 @@ def foot():
 <div><a class="brand" href="index.html" style="opacity:1"><img src="assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
 <p class="muted" style="margin-top:12px;max-width:290px">Deine Notizen auf dem Mac. Ohne Konto, ohne Cloud, ohne Werbung.</p></div>
 <div><h4>Produkt</h4><a href="funktionen.html">Funktionen</a><a href="formeln.html">Formeleditor</a><a href="sicherheit.html">Privatsphäre</a><a href="download.html">Download</a><a href="installation.html">Installieren</a></div>
-<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="plugins.html">Plugins (für Entwickler)</a><a href="faq.html">Häufige Fragen</a><a href="neues.html">Neues</a></div>
+<div><h4>Lernen</h4><a href="anleitungen.html">Anleitungen</a><a href="en/developers.html">Für Entwickler</a><a href="plugins.html">Plugins (für Entwickler)</a><a href="faq.html">Häufige Fragen</a><a href="neues.html">Neues</a></div>
 <div><h4>Projekt</h4><a href="{REPO}">Quellcode auf GitHub</a><a href="{REPO}/issues/new/choose">Fehler melden</a><a href="{REPO}/blob/main/LICENSE">Lizenz (GPL 3)</a><a href="lizenzen.html">Lizenzen &amp; Danksagungen</a><a href="impressum.html">Impressum</a></div>
 </div>
 <div class="fine"><span>Notizbuch ist freie Software unter der GNU GPL 3 oder später. Alle genannten Marken gehören ihren Inhabern; keine Verbindung zu oder Billigung durch diese.</span><span>Version {VERSION}</span></div>
@@ -123,6 +123,7 @@ def write(name, title, desc, body):
     de = page.replace("<!--ALT-->",alt_links(name,"de")).replace("<!--REDIR-->",redirect_script(name)).replace("<!--LANG-->",lang_switch(name,"de"))
     with open(os.path.join(HERE,name),"w",encoding="utf-8") as f: f.write(de)
     en = i18n.translate(page, EN_TABLE, VERSION, MISSING, PAGES)
+    en = en.replace('href="en/', 'href="')   # Verweise auf die englischen Entwicklerseiten liegen in en/ selbst
     en = en.replace("<!--ALT-->",alt_links(name,"en")).replace("<!--REDIR-->","").replace("<!--LANG-->",lang_switch(name,"en"))
     os.makedirs(os.path.join(HERE,"en"),exist_ok=True)
     with open(os.path.join(HERE,"en",PAGES[name]),"w",encoding="utf-8") as f: f.write(en)
@@ -390,7 +391,8 @@ Das Skript braucht kein <code>root</code>: Das Programm kommt nach <code>~/.loca
 # ---------------------------------------------------------------- Plugins
 def plugins():
     body = pagehead('<span class="badge dev" style="margin:0 8px 0 0">Für Entwickler</span> Erweitern',"Plugins: eigene Befehle in Minuten.","Ein Plugin ist ein Ordner mit einer kleinen Beschreibung und einem Skript. Mehr braucht es nicht.") + '''
-<section style="padding-top:0"><div class="wrap narrow"><div class="note rv"><b>Diese Seite richtet sich an Entwickler und Bastler.</b> Du brauchst Grundkenntnisse in einer Skriptsprache oder Shell. Um Notizbuch zu benutzen, ist kein Plugin nötig.</div></div></section>
+<section style="padding-top:0"><div class="wrap narrow"><div class="note rv"><b>Diese Seite richtet sich an Entwickler und Bastler.</b> Du brauchst Grundkenntnisse in einer Skriptsprache oder Shell. Um Notizbuch zu benutzen, ist kein Plugin nötig.</div>
+<p class="muted rv" style="margin-top:14px">Die vollständige englische Referenz steht unter <a href="en/dev-plugin-development.html">Plugin development</a> und <a href="en/dev-format-plugin.html">Plugin manifest</a> (Bereich <a href="en/developers.html">Für Entwickler</a>).</p></div></section>
 <section style="padding-top:20px"><div class="wrap narrow prose">
 <h2 class="rv">So sieht ein Plugin aus</h2>
 <pre class="rv"><code>plugins/woerter/plugin.json
@@ -629,6 +631,64 @@ def impressum():
     write("impressum.html","Impressum – Notizbuch","Impressum und Datenschutz der Notizbuch-Website.",body)
 
 # ---------------------------------------------------------------- Anleitungen
+# ---------------------------------------------------------------- Für Entwickler (aus docs/developer/*.md)
+DEV_ICONS = {"plugin-development.md":"plug","file-formats.md":"layers","format-plugin.md":"cmd","format-nbskin.md":"brush","format-nbbook.md":"folder",
+             "format-library.md":"lock","format-backup.md":"clock","project-structure.md":"table","architecture.md":"globe","contributing.md":"check"}
+
+def dev_band():
+    """Gut sichtbarer Bereich auf der Seite „Anleitungen“. Die Karten kommen aus der Tabelle in docs/developer/README.md."""
+    cards = "".join(f'<div {rv(i%3)}><a class="card devcard" href="en/{pn}">{icon(DEV_ICONS.get(f,"cmd"))}<h3>{html.escape(t)}</h3><p>{md_inline(sm)}</p></a></div>'
+                    for i,(f,pn,t,sm) in enumerate(devdocs.load_pages()))
+    return f'''
+<section id="fuer-entwickler" style="padding-top:10px"><div class="wrap"><div class="dev-band rv">
+<span class="eyebrow">Für Entwickler</span>
+<h2>Notizbuch erweitern und mitentwickeln.</h2>
+<p class="lead">Plugins schreiben, die Dateiformate lesen und schreiben, den Aufbau des Projekts verstehen und Code beitragen: Die Entwicklerdokumentation liegt im Repository und hier auf der Website. Sie ist auf Englisch.</p>
+<p><a class="btn primary" href="en/developers.html">Zur Entwicklerdokumentation</a> <a class="btn ghost" href="{REPO}/tree/main/docs/developer">Auf GitHub ansehen</a></p>
+<div class="grid g3 devgrid">{cards}</div>
+</div></div></section>'''
+
+DEV_DESC_SRC = "Bedienungsanleitung für Notizbuch: erste Schritte, Schreiben, Formeln, Tabellen, Zeichnen, Verschlüsseln, Sichern, Plugins und Kurzbefehle."
+
+def write_dev(fname, title, desc, main):
+    """Eine rein englische Seite unter en/: Kopf und Fuß werden wie bei jeder englischen Seite übersetzt, der Inhalt bleibt wie er ist."""
+    page = head("Anleitungen – Notizbuch", DEV_DESC_SRC, "anleitungen.html") + "<!--MAIN-->" + foot()
+    en = i18n.translate(page, EN_TABLE, VERSION, MISSING, PAGES)
+    t_en = EN_TABLE["Anleitungen – Notizbuch"]; d_en = EN_TABLE[DEV_DESC_SRC]
+    full_title = f"{title} – Notizbuch Developers"
+    en = en.replace(f"<title>{html.escape(t_en)}</title>", f"<title>{html.escape(full_title)}</title>")
+    en = en.replace(html.escape(t_en, True), html.escape(full_title, True)).replace(html.escape(d_en, True), html.escape(desc, True))
+    alt = f'<link rel="alternate" hreflang="en" href="{SITE+"/en/" if SITE else ""}{fname}">' + (f'\n<link rel="canonical" href="{SITE}/en/{fname}">' if SITE else "")
+    glob = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>'
+    sw = f'<a class="lang-sw" href="../anleitungen.html#fuer-entwickler" hreflang="de" lang="de" data-lang="de" title="Auf Deutsch lesen" aria-label="Auf Deutsch lesen">{glob}DE</a>'
+    en = en.replace('href="en/', 'href="')
+    en = en.replace("<!--ALT-->", alt).replace("<!--REDIR-->", "").replace("<!--LANG-->", sw).replace("<!--MAIN-->", main)
+    os.makedirs(os.path.join(HERE, "en"), exist_ok=True)
+    with open(os.path.join(HERE, "en", fname), "w", encoding="utf-8") as f: f.write(en)
+
+def dev_pages():
+    pages = devdocs.load_pages()
+    present = {f for f in os.listdir(devdocs.ROOT) if f.endswith(".md")}
+    unlisted = present - {"README.md"} - {f for f,_,_,_ in pages}
+    if unlisted:
+        print("Entwicklerseiten fehlen in der Tabelle von docs/developer/README.md:", ", ".join(sorted(unlisted)), file=sys.stderr); sys.exit(1)
+    for f in ["README.md"] + [p[0] for p in pages]:
+        title, body, toc = devdocs.render(open(os.path.join(devdocs.ROOT, f), encoding="utf-8").read())
+        fname = devdocs.page_name(f)
+        nav = f'<a href="developers.html"{" class=\"on\"" if f=="README.md" else ""}>Overview</a>' + "".join(
+            f'<a href="{pn}"{" class=\"on\"" if pn==fname else ""}>{html.escape(t)}</a>' for _,pn,t,_ in pages)
+        here = "".join(f'<a href="#{i}">{html.escape(t)}</a>' for i,t in toc)
+        lead = {"README.md":"Plugins, file formats, project structure and contributing: everything to extend, integrate with and work on Notizbuch."}.get(f)
+        if lead is None: lead = next((sm for ff,_,_,sm in pages if ff==f), "")
+        src = f"{REPO}/blob/main/docs/developer/{f}"
+        main = (pagehead("For Developers", html.escape(title), md_inline(lead)) +
+            f'''<section style="padding-top:10px"><div class="wrap"><div class="doc">
+<aside class="toc"><h4>For Developers</h4>{nav}{f'<h4 style="margin-top:22px">On this page</h4>{here}' if here else ''}</aside>
+<article class="prose devdoc">{body}
+<p class="muted devsrc">This page is generated from <a href="{src}" rel="noopener noreferrer"><code>docs/developer/{f}</code></a> in the repository. Found a mistake? Fix it there.</p></article></div></div></section>''')
+        desc = lead if len(lead) < 200 else lead[:197] + "…"
+        write_dev(fname, title if f!="README.md" else "For Developers", re.sub(r'[`*]', '', desc), main)
+
 def anleitungen():
     S = []  # (id, titel, html)
     S.append(("start","Erste Schritte",'''
@@ -764,12 +824,12 @@ def anleitungen():
 <li>In Notizbuch den Abschnitt wählen, in den die Seiten sollen, und <b>Ablage › Importieren</b> wählen. Mehrere Dateien auf einmal gehen.</li>
 <li>Prüfe die wichtigsten Seiten. Was nicht ankommt (Bilder, Handschrift), holst du bei Bedarf aus dem PDF-Export dazu.</li></ol>
 <div class="note">Die Exportdateien <code>.one</code> und <code>.onepkg</code> eignen sich nur zum Aufbewahren des Originals. OneNote und Microsoft sind Marken von Microsoft; Notizbuch ist unabhängig und steht in keiner Verbindung zu ihnen.</div>'''))
-    toc = "".join(f'<a href="#{i}">{t}</a>' for i,t,_ in S)
+    toc = "".join(f'<a href="#{i}">{t}</a>' for i,t,_ in S) + '<a href="#fuer-entwickler">Für Entwickler</a>'
     content = "".join(f'<h2 id="{i}" data-search>{t}</h2><div data-search>{h}</div>' if False else f'<h2 id="{i}">{t}</h2>{h}' for i,t,h in S)
     body = pagehead("Anleitungen","Notizbuch Schritt für Schritt.","Die Bedienungsanleitung der App, erweitert um Beispiele und Tabellen. Dieselben Grundlagen findest du in der App unter „Hilfe“.") + f'''
 <section style="padding-top:10px"><div class="wrap"><div class="doc">
 <aside class="toc"><h4>Inhalt</h4>{toc}</aside>
-<article class="prose">{content}</article></div></div></section>{cta()}'''
+<article class="prose">{content}</article></div></div></section>{dev_band()}{cta()}'''
     write("anleitungen.html","Anleitungen – Notizbuch","Bedienungsanleitung für Notizbuch: erste Schritte, Schreiben, Formeln, Tabellen, Zeichnen, Verschlüsseln, Sichern, Plugins und Kurzbefehle.",body)
 
 def lizenzen():
@@ -791,9 +851,9 @@ def lizenzen():
 </div></section>'''
     write("lizenzen.html","Lizenzen und Danksagungen – Notizbuch","Lizenzen, Schriften (Inter, KaTeX), Bibliotheken und Marken-Hinweise von Notizbuch.",body)
 
-for f in (index,funktionen,formeln,sicherheit,download,installation,plugins,faq,neues,impressum,anleitungen,lizenzen): f()
+for f in (index,funktionen,formeln,sicherheit,download,installation,plugins,faq,neues,impressum,anleitungen,lizenzen,dev_pages): f()
 print("fertig")
 if MISSING:
     print("Fehlende englische Übersetzungen (i18n/en.json, Schlüssel = deutscher Text):", file=sys.stderr)
-    for m in sorted(MISSING): print("  -", m.replace(VERSION,"{V}")[:160], file=sys.stderr)
+    for m in sorted(MISSING): print("  -", m.replace(VERSION,"{V}"), file=sys.stderr)
     sys.exit(1)

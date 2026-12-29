@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>File formats – Notizbuch Developers</title>
+<meta name="description" content="Overview of every file format Notizbuch reads or writes, with their version fields and compatibility rules">
+<meta name="theme-color" content="#7c4ddb">
+<link rel="alternate" hreflang="en" href="dev-file-formats.html">
+<meta property="og:title" content="File formats – Notizbuch Developers">
+<meta property="og:description" content="Overview of every file format Notizbuch reads or writes, with their version fields and compatibility rules">
+<meta property="og:image" content="../assets/icon.png">
+<link rel="icon" type="image/png" href="../assets/icon-208.png">
+<link rel="apple-touch-icon" href="../assets/icon-208.png">
+<link rel="stylesheet" href="../assets/style.css?v=5bad789d">
+<script>try{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+
+</head>
+<body id="top">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menu" aria-expanded="false">☰</button>
+<nav><a href="index.html">Home</a><a href="features.html">Features</a><a href="formulas.html">Formulas</a><a href="privacy.html">Privacy</a><a href="guides.html" aria-current="page">Guides</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a><a class="cta" href="download.html">Download</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Toggle light/dark">◐</button><a class="lang-sw" href="../anleitungen.html#fuer-entwickler" hreflang="de" lang="de" data-lang="de" title="Auf Deutsch lesen" aria-label="Auf Deutsch lesen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>DE</a></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">For Developers</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">File formats</h1><p class="lead rv" style="--d:.14s">Overview of every file format Notizbuch reads or writes, with their version fields and compatibility rules</p></div></section><section style="padding-top:10px"><div class="wrap"><div class="doc">
+<aside class="toc"><h4>For Developers</h4><a href="developers.html">Overview</a><a href="dev-plugin-development.html">Plugin development</a><a href="dev-file-formats.html" class="on">File formats</a><a href="dev-format-plugin.html">Plugin manifest (plugin.json)</a><a href="dev-format-nbskin.html">Skin files (.nbskin)</a><a href="dev-format-nbbook.html">Notebook files (.nbbook)</a><a href="dev-format-library.html">Library on disk</a><a href="dev-format-backup.html">Backups</a><a href="dev-project-structure.html">Project structure</a><a href="dev-architecture.html">Architecture</a><a href="dev-contributing.html">Contributing</a><h4 style="margin-top:22px">On this page</h4><a href="#overview">Overview</a><a href="#versioning-policy">Versioning policy</a><a href="#identifiers-are-german">Identifiers are German</a><a href="#git-notebook">Git notebook</a><a href="#window-state">Window state</a><a href="#importing-foreign-formats">Importing foreign formats</a><a href="#not-a-file-format-the-web-protocol">Not a file format: the web protocol</a></aside>
+<article class="prose devdoc"><p>Notizbuch's own formats are plain JSON or ZIP files with JSON inside. This page lists every one, shows where each is described, and states how versioning works. All formats are free to read and write for other tools.</p>
+<h2 id="overview">Overview</h2>
+<div class="tbl"><table><thead><tr><th>Format</th><th>Extension / name</th><th>Container</th><th>Version field</th><th>Reference</th></tr></thead><tbody><tr><td>Notebook package</td><td><code>.nbbook</code></td><td>ZIP (stored) with JSON and media</td><td><code>buch.json</code>: <code>format</code> = <code>notizbuch-buch</code>, <code>version</code> = <b>1</b></td><td><a href="dev-format-nbbook.html">Notebook files</a></td></tr><tr><td>Skin</td><td><code>.nbskin</code></td><td>JSON</td><td>none (all fields optional)</td><td><a href="dev-format-nbskin.html">Skin files</a></td></tr><tr><td>Plugin manifest</td><td><code>plugin.json</code></td><td>JSON</td><td>none (additive)</td><td><a href="dev-format-plugin.html">Plugin manifest</a></td></tr><tr><td>Library structure</td><td><code>bibliothek/index.json</code></td><td>JSON</td><td><code>version</code> = <b>1</b></td><td><a href="dev-format-library.html">Library on disk</a></td></tr><tr><td>Page</td><td><code>bibliothek/seiten/&lt;id&gt;.json</code></td><td>JSON</td><td>none (serde defaults)</td><td><a href="dev-format-library.html#page-files-seitenidjson">Library on disk</a></td></tr><tr><td>Encrypted page, picture or attachment</td><td><code>&lt;id&gt;.nbp</code>, files in <code>bilder/</code> and <code>dateien/</code></td><td>Binary, magic <code>NBENC1</code></td><td>magic string is the version (<code>NBENC1</code>)</td><td><a href="dev-format-library.html#encrypted-pages">Library on disk</a></td></tr><tr><td>Page history</td><td><code>versions.json</code></td><td>JSON</td><td>none</td><td><a href="dev-format-library.html#page-history-versionsjson">Library on disk</a></td></tr><tr><td>Library backup</td><td><code>*.json</code>, <code>sicherungen/&lt;date&gt;.json</code></td><td>JSON</td><td>none</td><td><a href="dev-format-backup.html">Backups</a></td></tr><tr><td>ZIP backup</td><td><code>sicherungen/voll-&lt;year&gt;-W&lt;week&gt;.zip</code>, any <code>.zip</code></td><td>ZIP (stored) with JSON and media</td><td>none</td><td><a href="dev-format-backup.html#zip-backup-zip">Backups</a></td></tr><tr><td>Git notebook</td><td><code>git/&lt;notebook&gt;-&lt;id&gt;/</code></td><td>Git repository of Markdown files</td><td>none</td><td>below</td></tr><tr><td>Window state</td><td><code>fenster.json</code></td><td>JSON</td><td>none</td><td>below</td></tr></tbody></table></div>
+<h2 id="versioning-policy">Versioning policy</h2>
+<p>Notizbuch libraries live for years and travel between machines, so the rules are conservative:</p>
+<ol><li><b>Additive changes need no version.</b> Every new field in a data type gets <code>#[serde(default)]</code>; old files load unchanged and old versions ignore unknown fields. This covers almost all changes.</li><li><b>A version number changes only when the layout of the container changes.</b> <code>index.json</code> has <code>version</code> (1) and <code>.nbbook</code> has <code>version</code> (1). Skins, plugin manifests, pages and backups carry no version.</li><li><b>Readers reject newer versions.</b> <code>.nbbook</code> with <code>version</code> above the app's value is refused with a message telling the user to update Notizbuch; it is never partially imported.</li><li><b>Readers are tolerant inside a version.</b> Skins drop unknown or invalid colours; plugin manifests ignore unknown fields; pages are repaired by <code>Page::sanitize()</code>.</li><li><b>Nothing is destroyed silently.</b> Unreadable files are kept aside (<code>index-defekt-&lt;time&gt;.json</code>, <code>versions-defekt.json</code>, <code>seiten/.defekt/</code>) and never replaced by an empty file.</li><li><b>Protected sections are never written readable.</b> Any new feature that saves page content (history, trash, templates, exports, temporary files) must handle protected pages.</li></ol>
+<h2 id="identifiers-are-german">Identifiers are German</h2>
+<p>Several field and folder names are German: <code>bibliothek</code>, <code>seiten</code>, <code>bilder</code>, <code>dateien</code>, <code>sicherungen</code>, <code>befehle</code>, <code>titel</code>, <code>beschreibung</code>, <code>eingabe</code>, <code>ausgabe</code>, <code>start</code>, <code>buch.json</code>, <code>sperre</code>. They are part of the formats and stay.</p>
+<h2 id="git-notebook">Git notebook</h2>
+<p>The "version control with Git" section of <i>Settings › Backup</i> turns a notebook into a local Git repository under <code>git/&lt;notebook name&gt;-&lt;notebook id&gt;/</code> in the data folder (<code>src/gitsync.rs</code>). Layout:</p>
+<pre><code>git/Physics-2/
+├─ Mechanics/                 one folder per section (name made file-system safe)
+│  ├─ Newton.md               one Markdown file per page (same export as "Export page as Markdown")
+│  └─ Kepler.md
+├─ Private/                   a protected section
+│  └─ 13.nbp                  JSON {"id": 13, "data": "&lt;base64 NBENC1 blob&gt;"}  (never plain text)
+├─ bilder/                    pictures of unprotected pages
+└─ dateien/                   attachments of unprotected pages</code></pre>
+<ul><li>Duplicate names get the page or section id appended: <code>Newton (12).md</code>.</li><li>Names are cleaned: control characters and <code>/ \ : * ? " &lt; &gt; |</code> become <code>-</code>, at most 60 characters.</li><li>Protected sections contribute only encrypted data, never in the Git history either. <code>.nbp</code> files here are pretty-printed <code>Sealed</code> JSON (<code>{id, data}</code>), not raw binary like in the data folder.</li><li>The user sets up any remote; Notizbuch only commits locally.</li></ul>
+<h2 id="window-state">Window state</h2>
+<p><code>fenster.json</code> in the data folder remembers panel widths and zoom (<code>src/winstate.rs</code>):</p>
+<pre><code>{ "zoom": 1.0, "nav_hidden": false, "panels": [220.0, 260.0, null, null] }</code></pre>
+<p><code>panels</code> holds the widths of the notebook list, the page list (left), the page list (right) and the right pane (<code>null</code> = default, accepted range 100–800). The window position is kept by macOS itself. The file is optional: when missing or unreadable the defaults apply. It is not part of backups.</p>
+<h2 id="importing-foreign-formats">Importing foreign formats</h2>
+<p>The importer (<code>src/importer.rs</code>, <code>src/markdown.rs</code>, <code>src/csv.rs</code>, <code>src/docx.rs</code>, <code>src/htmlparse.rs</code>) reads text, Markdown files and folders, HTML, Word (<code>.docx</code>), Excel (<code>.xlsx</code>), CSV and images into pages. It writes <b>Word</b> (<code>.docx</code>), Markdown, HTML, text and PDF on export. These are standard formats and not specified here.</p>
+<h2 id="not-a-file-format-the-web-protocol">Not a file format: the web protocol</h2>
+<p>The live web server exchanges JSON control messages and a binary frame format over a WebSocket (<code>src/web/proto.rs</code>, <code>src/web/wire.rs</code>). Both ends ship in the same app version, so it is an internal protocol without compatibility promises. See <a href="dev-architecture.html#live-web-server">Architecture</a>.</p>
+<p class="muted devsrc">This page is generated from <a href="https://github.com/eliasheese/notizbuch/blob/main/docs/developer/file-formats.md" rel="noopener noreferrer"><code>docs/developer/file-formats.md</code></a> in the repository. Found a mistake? Fix it there.</p></article></div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Your notes on your Mac. No account, no cloud, no ads.</p></div>
+<div><h4>Product</h4><a href="features.html">Features</a><a href="formulas.html">Formula editor</a><a href="privacy.html">Privacy</a><a href="download.html">Download</a><a href="installation.html">Install</a></div>
+<div><h4>Learn</h4><a href="guides.html">Guides</a><a href="developers.html">For Developers</a><a href="plugins.html">Plugins (for developers)</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a></div>
+<div><h4>Project</h4><a href="https://github.com/eliasheese/notizbuch">Source code on GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Report a bug</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">License (GPL 3)</a><a href="licenses.html">Licenses &amp; credits</a><a href="imprint.html">Imprint</a></div>
+</div>
+<div class="fine"><span>Notizbuch is free software under the GNU GPL 3 or later. All trademarks mentioned belong to their owners; no affiliation with or endorsement by them.</span><span>Version 2.0.1</span></div>
+<a class="to-top" href="#top" aria-label="Back to top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Back to top</a>
+</div></footer>
+<script src="../assets/site.js?v=616756a6" defer></script>
+</body></html>

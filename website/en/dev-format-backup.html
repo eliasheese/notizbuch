@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Backups – Notizbuch Developers</title>
+<meta name="description" content="Backup JSON, ZIP backups, daily and weekly automatic backups">
+<meta name="theme-color" content="#7c4ddb">
+<link rel="alternate" hreflang="en" href="dev-format-backup.html">
+<meta property="og:title" content="Backups – Notizbuch Developers">
+<meta property="og:description" content="Backup JSON, ZIP backups, daily and weekly automatic backups">
+<meta property="og:image" content="../assets/icon.png">
+<link rel="icon" type="image/png" href="../assets/icon-208.png">
+<link rel="apple-touch-icon" href="../assets/icon-208.png">
+<link rel="stylesheet" href="../assets/style.css?v=5bad789d">
+<script>try{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+
+</head>
+<body id="top">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menu" aria-expanded="false">☰</button>
+<nav><a href="index.html">Home</a><a href="features.html">Features</a><a href="formulas.html">Formulas</a><a href="privacy.html">Privacy</a><a href="guides.html" aria-current="page">Guides</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a><a class="cta" href="download.html">Download</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Toggle light/dark">◐</button><a class="lang-sw" href="../anleitungen.html#fuer-entwickler" hreflang="de" lang="de" data-lang="de" title="Auf Deutsch lesen" aria-label="Auf Deutsch lesen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>DE</a></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">For Developers</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Backups</h1><p class="lead rv" style="--d:.14s">Backup JSON, ZIP backups, daily and weekly automatic backups</p></div></section><section style="padding-top:10px"><div class="wrap"><div class="doc">
+<aside class="toc"><h4>For Developers</h4><a href="developers.html">Overview</a><a href="dev-plugin-development.html">Plugin development</a><a href="dev-file-formats.html">File formats</a><a href="dev-format-plugin.html">Plugin manifest (plugin.json)</a><a href="dev-format-nbskin.html">Skin files (.nbskin)</a><a href="dev-format-nbbook.html">Notebook files (.nbbook)</a><a href="dev-format-library.html">Library on disk</a><a href="dev-format-backup.html" class="on">Backups</a><a href="dev-project-structure.html">Project structure</a><a href="dev-architecture.html">Architecture</a><a href="dev-contributing.html">Contributing</a><h4 style="margin-top:22px">On this page</h4><a href="#library-json-backup">Library JSON backup</a><a href="#daily-backups-sicherungen">Daily backups (sicherungen/)</a><a href="#zip-backup-zip">ZIP backup (.zip)</a><a href="#other-exports">Other exports</a></aside>
+<article class="prose devdoc"><p>Notizbuch writes and reads three kinds of backup. All of them keep protected sections <b>encrypted</b>. Sources: <code>src/export.rs</code> (manual backup, restore), <code>src/extras.rs</code> (daily backups), <code>src/bulk.rs</code> (ZIP backups), <code>src/store.rs</code> (<code>sealed_copy</code>).</p>
+<div class="tbl"><table><thead><tr><th>Kind</th><th>File</th><th>Content</th><th>Made</th></tr></thead><tbody><tr><td>Manual backup</td><td><code>notizbuch-sicherung.json</code> (any name)</td><td>Whole library, pretty-printed JSON, no pictures</td><td><b>Save Backup</b> command</td></tr><tr><td>Daily backup</td><td><code>sicherungen/YYYY-MM-DD.json</code>, optionally <code>YYYY-MM-DD-spaeter.json</code></td><td>Whole library, compact JSON, no pictures</td><td>Automatically at start and while running</td></tr><tr><td>Manual ZIP backup</td><td><code>*.zip</code></td><td>Same as the weekly ZIP below</td><td><b>Backup with Images and Attachments (ZIP)</b> command</td></tr><tr><td>Weekly ZIP backup</td><td><code>sicherungen/voll-YYYY-Www.zip</code></td><td>Whole library <b>with</b> pictures and attachments</td><td>Automatically, once per ISO week</td></tr><tr><td>Notebook file</td><td><code>*.nbbook</code></td><td>One notebook with its media</td><td>See <a href="dev-format-nbbook.html">Notebook files</a></td></tr></tbody></table></div>
+<h2 id="library-json-backup">Library JSON backup</h2>
+<p>The file is a single <code>Library</code> object, the same structure as the <code>library</code> member of <code>index.json</code>, but with the pages <b>inline</b>:</p>
+<pre><code>{
+  "notebooks": [
+    { "id": 2, "name": "Physics", "color": 0, "expanded": true,
+      "sections": [
+        { "id": 3, "name": "Mechanics", "color": 1,
+          "pages": [ { "id": 12, "title": "Newton", "created": 1766000000, "items": [ … ] } ] },
+        { "id": 4, "name": "Private", "color": 2, "pages": [],
+          "sealed": [ { "id": 13, "data": "TkJFTkMx…" } ] }
+      ] }
+  ],
+  "trash": [],
+  "secmeta": { "4": { "lock": { "salt": "…", "check": "…" }, "hint": "" } },
+  "next_id": 20,
+  "settings": { },
+  "templates": []
+}</code></pre>
+<ul><li><b>No version field.</b> The format is the library itself; compatibility rests on serde defaults (see <a href="dev-format-library.html#compatibility-rules">compatibility rules</a>).</li><li>A protected section has <code>pages: []</code> and its pages in <code>sealed[]</code>: <code>data</code> is the base64 of the <code>NBENC1</code> blob described in <a href="dev-format-library.html#encrypted-pages">encrypted pages</a>.</li><li>Pictures and attachments are <b>not</b> inside the JSON; pages only name the files (<code>Image.file</code>, <code>File.file</code>).</li><li>The manual backup is pretty-printed; the daily one is compact.</li></ul>
+<h2 id="daily-backups-sicherungen">Daily backups (<code>sicherungen/</code>)</h2>
+<ul><li>One file per calendar day, named by local date. The newest <code>backup_days</code> are kept (default 14; <code>Settings.backup_days</code>); only files whose name is a date are ever deleted.</li><li>If pages changed more than six hours after the day's backup was written (an app that runs for days), a second file <code>YYYY-MM-DD-spaeter.json</code> is written and replaced on each such occasion.</li><li>A backup that cannot be read back right after writing is deleted, so the next start tries again.</li><li>With <code>Settings.backup_dir</code> set, the same files go to a second folder if it exists (an unplugged drive is not recreated).</li><li>Backups made <i>before</i> a section got its password may contain readable pages; the app offers to delete them (<code>safety.rs</code>).</li></ul>
+<h2 id="zip-backup-zip">ZIP backup (<code>.zip</code>)</h2>
+<pre><code>voll-2026-W52.zip
+├─ notizbuch.json    the library JSON as above (protected sections sealed)
+├─ bilder/…
+└─ dateien/…</code></pre>
+<ul><li>Same container as <code>.nbbook</code>: ZIP with entries <b>stored</b> (not compressed), see <code>src/zip.rs</code>.</li><li>Written once per ISO week (<code>%G-W%V</code>), the last four are kept. Skipped if pictures and attachments together exceed 1 GB. It is read back for verification before it counts.</li><li><b>Restoring</b> (<b>Import Backup</b>) accepts the JSON backup or a ZIP (detected by the <code>PK</code> signature). The user picks the notebooks and sections to add; they are added as new notebooks, ids are renumbered, pictures with a clashing name get a numeric prefix. Existing notebooks are never overwritten.</li></ul>
+<h2 id="other-exports">Other exports</h2>
+<p>These are one-way exports, not backups: page as Markdown, HTML, text or PDF; many pages as HTML or Markdown (protected sections are always excluded). Markdown export writes the title as <code>#</code>, headings shifted one level, formulas as <code>$…$</code> TeX, tasks as <code>[ ]</code> / <code>[x]</code>.</p>
+<p class="muted devsrc">This page is generated from <a href="https://github.com/eliasheese/notizbuch/blob/main/docs/developer/format-backup.md" rel="noopener noreferrer"><code>docs/developer/format-backup.md</code></a> in the repository. Found a mistake? Fix it there.</p></article></div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Your notes on your Mac. No account, no cloud, no ads.</p></div>
+<div><h4>Product</h4><a href="features.html">Features</a><a href="formulas.html">Formula editor</a><a href="privacy.html">Privacy</a><a href="download.html">Download</a><a href="installation.html">Install</a></div>
+<div><h4>Learn</h4><a href="guides.html">Guides</a><a href="developers.html">For Developers</a><a href="plugins.html">Plugins (for developers)</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a></div>
+<div><h4>Project</h4><a href="https://github.com/eliasheese/notizbuch">Source code on GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Report a bug</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">License (GPL 3)</a><a href="licenses.html">Licenses &amp; credits</a><a href="imprint.html">Imprint</a></div>
+</div>
+<div class="fine"><span>Notizbuch is free software under the GNU GPL 3 or later. All trademarks mentioned belong to their owners; no affiliation with or endorsement by them.</span><span>Version 2.0.1</span></div>
+<a class="to-top" href="#top" aria-label="Back to top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Back to top</a>
+</div></footer>
+<script src="../assets/site.js?v=616756a6" defer></script>
+</body></html>

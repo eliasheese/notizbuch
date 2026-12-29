@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project structure – Notizbuch Developers</title>
+<meta name="description" content="Repository layout and what each source file does">
+<meta name="theme-color" content="#7c4ddb">
+<link rel="alternate" hreflang="en" href="dev-project-structure.html">
+<meta property="og:title" content="Project structure – Notizbuch Developers">
+<meta property="og:description" content="Repository layout and what each source file does">
+<meta property="og:image" content="../assets/icon.png">
+<link rel="icon" type="image/png" href="../assets/icon-208.png">
+<link rel="apple-touch-icon" href="../assets/icon-208.png">
+<link rel="stylesheet" href="../assets/style.css?v=5bad789d">
+<script>try{var t=localStorage.getItem("nb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+
+</head>
+<body id="top">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div><div class="grain" aria-hidden="true"></div>
+<header class="nav"><div class="wrap">
+<a class="brand" href="index.html"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<button class="burger" aria-label="Menu" aria-expanded="false">☰</button>
+<nav><a href="index.html">Home</a><a href="features.html">Features</a><a href="formulas.html">Formulas</a><a href="privacy.html">Privacy</a><a href="guides.html" aria-current="page">Guides</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a><a class="cta" href="download.html">Download</a><a class="gh-link" href="https://github.com/eliasheese/notizbuch" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a><button class="theme-toggle" aria-label="Toggle light/dark">◐</button><a class="lang-sw" href="../anleitungen.html#fuer-entwickler" hreflang="de" lang="de" data-lang="de" title="Auf Deutsch lesen" aria-label="Auf Deutsch lesen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>DE</a></nav>
+</div></header>
+<main class="page-in">
+<section style="padding-bottom:30px"><div class="wrap center"><span class="eyebrow rv">For Developers</span><h1 class="rv" style="--d:.07s;font-size:clamp(36px,5.4vw,64px)">Project structure</h1><p class="lead rv" style="--d:.14s">Repository layout and what each source file does</p></div></section><section style="padding-top:10px"><div class="wrap"><div class="doc">
+<aside class="toc"><h4>For Developers</h4><a href="developers.html">Overview</a><a href="dev-plugin-development.html">Plugin development</a><a href="dev-file-formats.html">File formats</a><a href="dev-format-plugin.html">Plugin manifest (plugin.json)</a><a href="dev-format-nbskin.html">Skin files (.nbskin)</a><a href="dev-format-nbbook.html">Notebook files (.nbbook)</a><a href="dev-format-library.html">Library on disk</a><a href="dev-format-backup.html">Backups</a><a href="dev-project-structure.html" class="on">Project structure</a><a href="dev-architecture.html">Architecture</a><a href="dev-contributing.html">Contributing</a><h4 style="margin-top:22px">On this page</h4><a href="#repository-layout">Repository layout</a><a href="#source-files-src">Source files (src/)</a><a href="#tests">Tests</a><a href="#website">Website</a></aside>
+<article class="prose devdoc"><p>Notizbuch is a local note-taking app for macOS (Apple Silicon), written in Rust with <a href="https://github.com/emilk/egui" rel="noopener noreferrer">egui</a> (<code>eframe 0.29</code>). Linux and Windows builds exist as work in progress. There are no servers, no accounts and no cloud.</p>
+<h2 id="repository-layout">Repository layout</h2>
+<pre><code>notizbuch/
+├─ Cargo.toml, Cargo.lock       the app crate; the version lives only here
+├─ src/                         all app code (about 44,000 lines, one crate)
+│  └─ web/                      live web server (host side)
+├─ webclient/                   WebAssembly client of the web server; dist/ is committed
+├─ assets/                      icons, fonts, built-in help text, templates
+├─ scripts/                     build, packaging, release and helper scripts
+├─ docs/                        documentation (German user manuals; English developer docs in docs/developer/)
+├─ website/                     the product website (static HTML generated by build.py)
+├─ .github/                     issue templates, pull request template, (disabled) workflows
+├─ CLAUDE.md                    rules for the project and for AI agents (German)
+├─ CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md, LICENSE (GPL-3.0-or-later)
+├─ CHANGELOG.md                 release notes per version (the website's "News" page reads it)
+├─ MAC-TESTS.md                 everything that nobody has confirmed on a real Mac yet
+├─ AUFGABEN.md, STATUS.md       task list and status (generated by scripts/fortschritt.sh)
+└─ LIZENZEN.txt, NOTICE, THIRD-PARTY-LICENSES.md</code></pre>
+<h2 id="source-files-src">Source files (<code>src/</code>)</h2>
+<h3 id="core">Core</h3>
+<div class="tbl"><table><thead><tr><th>File</th><th>Contents</th></tr></thead><tbody><tr><td><code>main.rs</code></td><td>Start-up, window, command line (<code>--screenshot</code>, <code>--size</code>, <code>--window</code>, …)</td></tr><tr><td><code>app.rs</code></td><td><code>App</code> state, loading and migration, autosave, undo, shortcuts, search, the <code>--do</code> test script</td></tr><tr><td><code>model.rs</code></td><td>Data model: library → notebooks → sections → pages → notes (containers); <code>Settings</code></td></tr><tr><td><code>store.rs</code></td><td>Storage on disk: <code>index.json</code>, one file per page, atomic writes, recovery, locking</td></tr><tr><td><code>crypto.rs</code>, <code>lock.rs</code>, <code>idle.rs</code></td><td>Encryption (CommonCrypto on macOS, pure Rust elsewhere), unlock/lock and passwords, auto-lock</td></tr><tr><td><code>safety.rs</code>, <code>robust.rs</code></td><td>Crash protection, "Check library", corrupt-data test corpus</td></tr><tr><td><code>commands.rs</code></td><td><code>Cmd</code>: every action from the menu bar and context menus; menu construction</td></tr><tr><td><code>structure.rs</code>, <code>flows.rs</code>, <code>nav.rs</code></td><td>Move, delete, duplicate, archive with undo; window-less flows used by tests; back/forward history</td></tr></tbody></table></div>
+<h3 id="interface">Interface</h3>
+<div class="tbl"><table><thead><tr><th>File</th><th>Contents</th></tr></thead><tbody><tr><td><code>canvas.rs</code></td><td>The page: title, notes, paragraphs, tables, pictures, ink</td></tr><tr><td><code>panels.rs</code>, <code>ribbon.rs</code>, <code>palette.rs</code>, <code>overview.rs</code>, <code>find.rs</code></td><td>Sidebar and lists, dialogs, ribbon, quick switcher and command palette, calendar and outline, find and replace</td></tr><tr><td><code>prefs.rs</code>, <code>guide.rs</code></td><td>Settings (pages: General, Font, Pages, Writing, Backup, Skins, Web server) and the help window</td></tr><tr><td><code>mac.rs</code>, <code>style.rs</code></td><td>The app's own design system (palette <code>mac::pal()</code>, controls, animation helpers) and colours, templates, fonts</td></tr><tr><td><code>skin.rs</code>, <code>skinui.rs</code>, <code>classic*.rs</code>, <code>skindemo.rs</code></td><td>Skins: model, settings tab, the "Classic" layout, demo library for screenshots</td></tr><tr><td><code>macos.rs</code>, <code>linuxsys.rs</code>, <code>fd.rs</code></td><td>Everything that talks to the OS: menus, SF Symbols, clipboard, PDF, print, spelling, OCR, audio; the Linux/Windows replacements; file dialogs</td></tr><tr><td><code>lang.rs</code></td><td>Interface language: German text in code, English from a table</td></tr></tbody></table></div>
+<h3 id="content-features">Content features</h3>
+<div class="tbl"><table><thead><tr><th>File</th><th>Contents</th></tr></thead><tbody><tr><td><code>math.rs</code>, <code>mathview.rs</code>, <code>mathtex.rs</code>, <code>mathsyms.rs</code>, <code>solve.rs</code>, <code>graph.rs</code></td><td>Formula model, layout and input, LaTeX/MathML, symbols, equation solver, function plots. The formula editor counts as finished: change it only with tests</td></tr><tr><td><code>richtext.rs</code>, <code>typing.rs</code>, <code>complete.rs</code>, <code>syntax.rs</code></td><td>Character formatting and links, typing helpers, completion for <code>[[</code> and <code>/</code>, code colouring</td></tr><tr><td><code>sheet.rs</code>, <code>calc.rs</code>, <code>chart.rs</code>, <code>csv.rs</code></td><td>Spreadsheet-style formulas in tables, inline calculation, charts, CSV</td></tr><tr><td><code>ink.rs</code>, <code>diagram.rs</code>, <code>tasks.rs</code></td><td>Ink smoothing, mind maps and flow charts, tasks with due dates</td></tr></tbody></table></div>
+<h3 id="files-in-and-out">Files in and out</h3>
+<div class="tbl"><table><thead><tr><th>File</th><th>Contents</th></tr></thead><tbody><tr><td><code>io.rs</code>, <code>render.rs</code></td><td>Pictures, PDFs, recordings, OCR; drawing a page off screen for PDF and print</td></tr><tr><td><code>importer.rs</code>, <code>markdown.rs</code>, <code>htmlparse.rs</code>, <code>docx.rs</code></td><td>Import of text, HTML, Word, Excel, Markdown</td></tr><tr><td><code>export.rs</code>, <code>bulk.rs</code>, <code>book.rs</code>, <code>zip.rs</code></td><td>Export and backup, bulk export, <code>.nbbook</code> packages, the small ZIP reader/writer</td></tr><tr><td><code>extras.rs</code>, <code>gitsync.rs</code>, <code>diff.rs</code></td><td>Templates, page history, shapes, attachments, automatic backups; Git repositories; text diff</td></tr><tr><td><code>plugins.rs</code>, <code>updater.rs</code>, <code>winstate.rs</code>, <code>sysfonts.rs</code></td><td>Plugins, in-app updates from GitHub releases, window state, installed fonts</td></tr><tr><td><code>web/</code></td><td>Live web server: <code>server.rs</code> (HTTP/WebSocket), <code>session.rs</code> (one hidden app per browser), <code>auth.rs</code>, <code>proto.rs</code>, <code>wire.rs</code></td></tr></tbody></table></div>
+<h2 id="tests">Tests</h2>
+<p>Tests live next to the code in <code>#[cfg(test)]</code> modules; <code>src/robust.rs</code> and <code>src/web/tests.rs</code> are larger test suites. The app has no separate <code>tests/</code> folder. See <a href="dev-contributing.html#testing">Contributing</a>.</p>
+<h2 id="website">Website</h2>
+<p><code>website/build.py</code> generates every page of the site in German (<code>website/*.html</code>) and English (<code>website/en/*.html</code>). The developer section is built from <code>docs/developer/*.md</code>. See <code>website/README.md</code> and <a href="dev-contributing.html#website">Contributing</a>.</p>
+<p class="muted devsrc">This page is generated from <a href="https://github.com/eliasheese/notizbuch/blob/main/docs/developer/project-structure.md" rel="noopener noreferrer"><code>docs/developer/project-structure.md</code></a> in the repository. Found a mistake? Fix it there.</p></article></div></div></section></main>
+<footer><div class="wrap">
+<div class="cols">
+<div><a class="brand" href="index.html" style="opacity:1"><img src="../assets/icon-208.png" alt="" width="30" height="30">Notizbuch</a>
+<p class="muted" style="margin-top:12px;max-width:290px">Your notes on your Mac. No account, no cloud, no ads.</p></div>
+<div><h4>Product</h4><a href="features.html">Features</a><a href="formulas.html">Formula editor</a><a href="privacy.html">Privacy</a><a href="download.html">Download</a><a href="installation.html">Install</a></div>
+<div><h4>Learn</h4><a href="guides.html">Guides</a><a href="developers.html">For Developers</a><a href="plugins.html">Plugins (for developers)</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a></div>
+<div><h4>Project</h4><a href="https://github.com/eliasheese/notizbuch">Source code on GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Report a bug</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">License (GPL 3)</a><a href="licenses.html">Licenses &amp; credits</a><a href="imprint.html">Imprint</a></div>
+</div>
+<div class="fine"><span>Notizbuch is free software under the GNU GPL 3 or later. All trademarks mentioned belong to their owners; no affiliation with or endorsement by them.</span><span>Version 2.0.1</span></div>
+<a class="to-top" href="#top" aria-label="Back to top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Back to top</a>
+</div></footer>
+<script src="../assets/site.js?v=616756a6" defer></script>
+</body></html>
