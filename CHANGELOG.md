@@ -6,10 +6,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/), Versionen nach [
 Notizbuch bekommt Skins: Neben dem bisherigen Standard gibt es einen klassischen, an bekannte Büro-Notizprogramme erinnernden Aufbau und eigene Skins zum Selbstgestalten. Einzelne Notizbücher lassen sich als eine Datei weitergeben und auf einem anderen Rechner einlesen, und wer möchte, öffnet seine Notizen live im Browser (Live-Webserver, standardmäßig aus).
 
 ### Neu
+- Notizbuchliste einzeln aus- und einblenden (Ansicht, oder Rechtsklick auf den Seitenleisten-Knopf): nur die linke Spalte verschwindet, die Seitenliste bleibt; mehr Platz beim Arbeiten in einem Fach (9ad5616)
 - Skins: Einstellungen › Skins bietet Standard, Papier, Mitternacht, Kontrast und „Klassisch (OneNote-ähnlich)“ mit eigenem Menüband und Navigation; eigene Skins lassen sich duplizieren, bearbeiten und als `.nbskin` austauschen. Der Standard bleibt unverändert (b959d49, 3e76541, 3ab676f, b68e283)
 - Live-Webserver (Einstellungen › Webserver, standardmäßig aus): Notizbuch im Browser öffnen und bedienen, mit Passwort, Kopplung und Upload/Download statt Dateidialogen; ohne Passwort nur auf dem eigenen Rechner (647a888, a3b5a96, b4079e0)
 - Live-Webserver, Feinschliff: zwei Finger scrollen und zoomen im Browser, Bilder aus der Zwischenablage des Browsers lassen sich einfügen, Port, Netz und Passwort ändern sich bei laufendem Server mit „Änderungen übernehmen“, und macOS drosselt das Programm bei verdecktem Fenster nicht mehr (bc1e0ae, ee9d903, 10de17a, a04f027)
 - Ablage › Exportieren › „Notizbuch exportieren …“ packt das gezeigte Notizbuch in eine `.nbbook`-Datei; „Notizbuch importieren …“, Doppelklick oder Ziehen aufs Fenster legt es auf einem anderen Rechner als neues Notizbuch an, ohne etwas zu überschreiben. Geschützte Abschnitte bleiben verschlüsselt und öffnen sich mit dem alten Kennwort; neuere Dateiformate und beschädigte Dateien werden mit einer klaren Meldung abgelehnt (19bd72d)
+
+### Behoben
+- Live-Webserver im lokalen Netz: Nach der Anmeldung mit richtigem Passwort erschien „Nicht erlaubt“; die Anmeldung vom zweiten Gerät funktioniert jetzt (1c9ed2b)
 
 ## [2.0.1] – 28.12.2026
 Korrektur-Update für zwei Fehler im Zeichnen-Bereich, die in 2.0.0 nur halb behoben waren: Alle Zeichenwerkzeuge stehen jetzt wirklich in einer Reihe, und in den Zeichenmodi lässt sich kein Text mehr markieren, auch nicht über mehrere Absätze hinweg.
