@@ -233,12 +233,14 @@ fn start(app: &mut App, rb: &mut Rb) {
         if app.painter.is_some() {
             app.status = "Markiere den Text, der das Format bekommen soll".into();
             // Das Loslassen dieses Klicks darf das Format nicht schon auf die alte Auswahl legen.
-            ctx.data_mut(|d| d.insert_temp(Id::new("painter_armed"), ctx.cumulative_pass_nr()));
+            crate::app::arm_format_painter(&ctx);
         }
     }
     rb.sep(173.0, 10.0, 64.0);
     // Schrift
-    let size = fmt.size.unwrap_or_else(|| para.as_ref().map(|q| q.style.props().size_pt).unwrap_or(11.0));
+    // Steht der Cursor im Seitentitel, gilt dessen Größe, nicht die des Notizfelds.
+    let title_focus = app.cur_page().map_or(false, |pg| ctx.memory(|m| m.focused()) == Some(Id::new(("title", pg.id))));
+    let size = if title_focus { 20.0 } else { fmt.size.unwrap_or_else(|| para.as_ref().map(|q| q.style.props().size_pt).unwrap_or(11.0)) };
     let font_name = fmt.font.and_then(crate::style::font_name).unwrap_or_else(|| "Calibri".to_string());
     let r = rb.combo("font", 183.0, 7.0, 98.0, 24.0, &font_name);
     let fid = popup_id("start", "font");
@@ -318,9 +320,22 @@ fn start(app: &mut App, rb: &mut Rb) {
     rb.sep(424.0, 42.0, 62.0);
     let al = rb.ibtn("al", 443.0, 52.0, "align", true, true, false);
     let anchor = Rect::from_min_size(rb.at(430.0, 40.0), vec2(40.0, 24.0));
-    let items = vec![("Linksbündig".to_string(), Cmd::AlignLeft), ("Zentriert".to_string(), Cmd::AlignCenter), ("Rechtsbündig".to_string(), Cmd::AlignRight)];
-    if let Some(c) = cmd_menu(rb.ui, popup_id("start", "align"), anchor, al.clicked(), items) {
-        cmd(app, c);
+    {
+        let cmds = [Cmd::AlignLeft, Cmd::AlignCenter, Cmd::AlignRight];
+        let mut rows: Vec<GRow> = ["Linksbündig", "Zentriert", "Rechtsbündig"].iter().map(|t| GRow { text: crate::lang::tr(t), size: 12.0, color: p.label, dot: None }).collect();
+        let spacings = [0.9_f32, 1.0, 1.15, 1.5, 2.0];
+        for v in spacings {
+            let name = if (v - 1.0).abs() < 0.01 { "Einfach".to_string() } else { format!("{v}").replace('.', ",") + "-fach" };
+            let on = (app.lib.settings.line_spacing - v).abs() < 0.01;
+            rows.push(GRow { text: format!("{}: {}{}", crate::lang::tr("Zeilenabstand"), crate::lang::tr(&name), if on { "  ✓" } else { "" }), size: 12.0, color: p.label, dot: None });
+        }
+        if let Some(i) = gallery(rb.ui, popup_id("start", "align"), anchor, al.clicked(), &rows, 230.0) {
+            if i < 3 {
+                cmd(app, cmds[i].clone());
+            } else {
+                app.lib.settings.line_spacing = spacings[i - 3];
+            }
+        }
     }
     rb.sep(477.0, 42.0, 62.0);
     if rb.ibtn("xc", 496.0, 52.0, "xclear", false, true, false).clicked() {
@@ -330,34 +345,46 @@ fn start(app: &mut App, rb: &mut Rb) {
     // Formatvorlagen
     let sb = Rect::from_min_size(rb.at(543.0, 7.0), vec2(163.0, 60.0));
     rb.ui.painter().rect_filled(sb, 4.0, mac::mix_col(p.ribbon, p.label, 0.06));
-    let resp = rb.hit("styles", sb, true);
-    let cur_style = para.as_ref().map(|q| q.style).unwrap_or_default();
-    let _ = cur_style;
-    if resp.hovered() {
-        // Beim Überfahren: die Zeile unter der Maus bekommt Füllung und weißen Rand.
-        if let Some(q) = rb.ui.input(|i| i.pointer.hover_pos()) {
-            let top = rb.at(545.0, 9.0);
-            let h = 28.0;
-            for k in 0..2 {
-                let r = Rect::from_min_size(top + vec2(0.0, k as f32 * 29.0), vec2(159.0, h));
-                if r.contains(q) {
-                    rb.ui.painter().rect_filled(r, 4.0, mac::mix_col(p.ribbon, p.label, 0.31));
-                    rb.ui.painter().rect_stroke(r, 4.0, Stroke::new(1.0_f32, Color32::from_gray(235)));
-                }
-            }
+    let _ = &para;
+    // Zwei Schnellzeilen (Überschrift 1 und 2) mit eigener Trefferfläche, daneben der Pfeil für die ganze Liste.
+    let mut picked: Option<usize> = None;
+    for (k, (label, col, style_i)) in [("Überschrift 1", p.label, 0usize), ("Überschrift 2", Color32::from_rgb(0x6F, 0xA8, 0xF0), 1usize)].into_iter().enumerate() {
+        let r = Rect::from_min_size(rb.at(545.0, 9.0 + k as f32 * 29.0), vec2(139.0, 28.0));
+        let resp = rb.ui.interact(r, Id::new(("c_style_row", k)), Sense::click());
+        if resp.hovered() || resp.is_pointer_button_down_on() {
+            rb.ui.painter().rect_filled(r, 4.0, mac::mix_col(p.ribbon, p.label, if resp.is_pointer_button_down_on() { 0.4 } else { 0.31 }));
+            rb.ui.painter().rect_stroke(r, 4.0, Stroke::new(1.0_f32, Color32::from_gray(235)));
+        }
+        rb.label(552.0, 28.0 + k as f32 * 29.0, &crate::lang::tr(label), 11.0, col, Align2::LEFT_CENTER);
+        if resp.clicked() {
+            picked = Some(style_i);
         }
     }
-    rb.label(552.0, 28.0, &crate::lang::tr("Überschrift 1"), 11.0, p.label, Align2::LEFT_CENTER);
-    rb.label(552.0, 57.0, &crate::lang::tr("Überschrift 2"), 11.0, Color32::from_rgb(0x6F, 0xA8, 0xF0), Align2::LEFT_CENTER);
-    icon(rb.ui.painter(), "chev", rb.at(697.0, 37.0), 7.0, false);
-    let rows: Vec<GRow> = crate::model::ParaStyle::ALL
+    let rc = rb.hit("stylemore", Rect::from_min_size(rb.at(686.0, 7.0), vec2(20.0, 60.0)), true);
+    icon(rb.ui.painter(), "chev", rb.at(696.0, 37.0), 7.0, false);
+    let mut rows: Vec<GRow> = crate::model::ParaStyle::ALL
         .iter()
         .map(|st| {
             let pr = st.props();
             GRow { text: st.label().to_string(), size: (pr.size_pt * 0.8).clamp(11.0, 22.0), color: pr.color.map(crate::style::c).unwrap_or(p.label), dot: None }
         })
         .collect();
-    if let Some(i) = gallery(rb.ui, popup_id("start", "styles"), sb, resp.clicked(), &rows, 220.0) {
+    let n_std = rows.len();
+    let own = app.lib.settings.styles.clone();
+    for s in &own {
+        rows.push(GRow { text: s.name.clone(), size: 12.0, color: p.label, dot: Some(p.action) });
+    }
+    rows.push(GRow { text: crate::lang::tr("Aus der Auswahl sichern"), size: 12.0, color: p.action, dot: None });
+    if let Some(i) = gallery(rb.ui, popup_id("start", "styles"), sb, rc.clicked(), &rows, 220.0) {
+        if i < n_std {
+            picked = Some(i);
+        } else if i - n_std < own.len() {
+            app.apply_style(&ctx, i - n_std);
+        } else {
+            app.save_style(&ctx);
+        }
+    }
+    if let Some(i) = picked {
         cmd(app, Cmd::Style(i as u8));
     }
     rb.sep(716.0, 10.0, 64.0);
@@ -377,15 +404,20 @@ fn start(app: &mut App, rb: &mut Rb) {
     let rc = rb.hit("tagmore", Rect::from_min_size(rb.at(926.0, 7.0), vec2(20.0, 60.0)), true);
     icon(rb.ui.painter(), "chev", rb.at(937.0, 37.0), 7.0, false);
     let tags = crate::style::tag_list();
-    let rows: Vec<GRow> = tags.iter().map(|t| GRow { text: crate::lang::tr(t.name), size: 12.0, color: p.label, dot: Some(crate::style::c(t.color)) }).collect();
+    let mut rows: Vec<GRow> = tags.iter().map(|t| GRow { text: crate::lang::tr(t.name), size: 12.0, color: p.label, dot: Some(crate::style::c(t.color)) }).collect();
+    let n_tags = rows.len();
+    rows.push(GRow { text: crate::lang::tr("Tags-Zusammenfassung"), size: 12.0, color: p.action, dot: None });
     if let Some(i) = gallery(rb.ui, popup_id("start", "tags"), tb, rc.clicked(), &rows, 219.0) {
-        cmd(app, Cmd::TagToggle(i as u8));
+        if i < n_tags {
+            cmd(app, Cmd::TagToggle(i as u8));
+        } else {
+            app.right = if app.right == RightPanel::Tags { RightPanel::None } else { RightPanel::Tags };
+        }
     }
     rb.sep(957.0, 10.0, 64.0);
     if rb.big("dict", 992.0, "mic", "Diktieren", None, true, app.recording.is_some()) {
         app.toggle_recording();
     }
-    more(app, rb, 1060.0, &ctx);
 }
 
 // ------------------------------------------------------------------------------------------ Einfügen
@@ -507,6 +539,14 @@ fn more(app: &mut App, rb: &mut Rb, x: f32, _ctx: &egui::Context) {
     }
     let p = mac::pal();
     let screen = rb.ui.ctx().screen_rect().width();
+    // Nur, was das klassische Band dieses Reiters nicht schon selbst zeigt.
+    let hidden: &[&'static str] = match rb.tab {
+        "start" => &["g:Schriftart", "g:Absatz", "g:Formatvorlagen", "g:Tags"],
+        "insert" => &["Bild", "PDF-Ausdruck", "Datei", "Aufnahme", "Beenden", "Beides", "g:Links"],
+        "draw" => &["Eingabe", "Radierer", "Stift", "Bleistift", "Marker", "Lasso", "Platz", "g:Farbe", "g:Stärke"],
+        "view" => &["g:Zoom", "Seitenfarbe", "Linien"],
+        _ => &[],
+    };
     egui::popup::popup_below_widget(rb.ui, id, &ar, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
         let w = (screen - 40.0).clamp(420.0, 1180.0);
         ui.set_min_width(w);
@@ -514,7 +554,7 @@ fn more(app: &mut App, rb: &mut Rb, x: f32, _ctx: &egui::Context) {
         egui::ScrollArea::horizontal().id_salt("c_more_scroll").show(ui, |ui| {
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
                 ui.visuals_mut().override_text_color = Some(p.label);
-                crate::ribbon::content(app, ui);
+                crate::ribbon::with_hidden(hidden, || crate::ribbon::content(app, ui));
             });
         });
     });

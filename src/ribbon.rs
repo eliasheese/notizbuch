@@ -29,7 +29,28 @@ fn sym(ui: &mut Ui, on: bool, name: &str, tip: &str) -> bool {
     named(mac::sym_button(ui, name, on, None), tip).clicked()
 }
 
+thread_local! {
+    /// Bezeichnungen (Knopf oder „g:Gruppe“), die das Menüband gerade nicht zeigt: im klassischen
+    /// „Mehr“ erscheint nur, was das klassische Band selbst nicht schon hat.
+    static HIDE: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+pub(crate) fn hid(s: &str) -> bool {
+    HIDE.with(|h| h.borrow().iter().any(|x| *x == s))
+}
+
+/// Führt `f` aus, wobei die genannten Knöpfe und Gruppen ausgeblendet sind.
+pub(crate) fn with_hidden<R>(items: &[&'static str], f: impl FnOnce() -> R) -> R {
+    let old = HIDE.with(|h| std::mem::replace(&mut *h.borrow_mut(), items.to_vec()));
+    let r = f();
+    HIDE.with(|h| *h.borrow_mut() = old);
+    r
+}
+
 fn big(app: &App, ui: &mut Ui, on: bool, name: &str, label: &str, tip: &str) -> egui::Response {
+    if hid(label) {
+        return ui.allocate_response(vec2(0.0, 0.0), Sense::hover());
+    }
     named(mac::big_button(ui, name, label, on, app.lib.settings.ribbon_labels), tip)
 }
 
@@ -47,6 +68,9 @@ fn group(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
 
 /// Like `group`, but with room for `max_w` before the buttons wrap (on narrow windows they still wrap).
 fn group_w(ui: &mut Ui, title: &str, max_w: f32, add: impl FnOnce(&mut Ui)) {
+    if hid(&format!("g:{title}")) {
+        return;
+    }
     let p = mac::pal();
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 3.0;
@@ -1269,7 +1293,7 @@ fn view_tab(app: &mut App, ui: &mut Ui) {
     });
     group(ui, "Seite einrichten", |ui| {
         let page_color = app.cur_page().and_then(|p| p.color);
-        ui.menu_button(crate::lang::tr("Seitenfarbe ▾"), |ui| {
+        if !hid("Seitenfarbe") { ui.menu_button(crate::lang::tr("Seitenfarbe ▾"), |ui| {
             if ui.selectable_label(page_color.is_none(), "Keine Farbe").clicked() {
                 if let Some(p) = app.cur_page_mut() {
                     p.color = None;
@@ -1289,7 +1313,7 @@ fn view_tab(app: &mut App, ui: &mut Ui) {
                     }
                 }
             });
-        });
+        }); }
         if ui.button(crate::lang::tr("Eigenschaften …")).on_hover_text("Eigene Felder der Seite (Status, Projekt …)").clicked() {
             app.pending_cmd = Some(crate::commands::Cmd::PageProps);
         }
@@ -1307,7 +1331,7 @@ fn view_tab(app: &mut App, ui: &mut Ui) {
             }
         });
         let lines = app.cur_page().map(|p| p.lines).unwrap_or_default();
-        ui.menu_button(crate::lang::tr("Linien ▾"), |ui| {
+        if !hid("Linien") { ui.menu_button(crate::lang::tr("Linien ▾"), |ui| {
             for l in Lines::ALL {
                 if ui.selectable_label(lines == l, l.label()).clicked() {
                     if let Some(p) = app.cur_page_mut() {
@@ -1321,7 +1345,7 @@ fn view_tab(app: &mut App, ui: &mut Ui) {
             if mac::switch(ui, &mut def, "Für neue Seiten verwenden") {
                 app.lib.settings.new_page_lines = if def { lines } else { Lines::None };
             }
-        });
+        }); }
     });
     group(ui, "Zoom", |ui| {
         if btn(ui, crate::lang::tr("−"), "Verkleinern") {

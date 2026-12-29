@@ -108,7 +108,8 @@ pub fn chrome(app: &mut App, ctx: &egui::Context) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
         }
         let painter = ui.painter().clone();
-        let y = row.top() + 20.0;
+        // Auf dem Mac liegen die echten Ampelpunkte tiefer als die gezeichneten der anderen Systeme.
+        let y = row.top() + if cfg!(target_os = "macos") { 25.0 } else { 20.0 };
         #[cfg(not(target_os = "macos"))]
         for (i, col) in [[0xFF, 0x5F, 0x57], [0xFE, 0xBC, 0x2E], [0x28, 0xC8, 0x40]].iter().enumerate() {
             painter.circle_filled(pos2(row.left() + 18.0 + i as f32 * 23.5, y), 6.5, Color32::from_rgb(col[0], col[1], col[2]));
@@ -174,7 +175,7 @@ pub fn chrome(app: &mut App, ctx: &egui::Context) {
             Some(t) if t == RibbonTab::Picture => tabs.push((t, "Bild")),
             _ => tabs.push((RibbonTab::Table, "Tabelle")),
         }
-        tabs.push((RibbonTab::File, "Datei"));
+        tabs.insert(0, (RibbonTab::File, "Datei"));
         let mut x = row.left() + 19.0;
         let font = FontId::proportional(13.0);
         for (tab, label) in tabs {
@@ -227,6 +228,9 @@ pub fn chrome(app: &mut App, ctx: &egui::Context) {
         // eingeklappt: nur ein dünner Abstand
         egui::TopBottomPanel::top("c_ribbon_gap").exact_height(3.0).show_separator_line(false).frame(egui::Frame::none().fill(p.titlebar)).show(ctx, |_| {});
     }
+    // Ein Klick ins Band oder in die Kopfzeilen lässt Caret und Markierung stehen (Ausschneiden, Formatieren …).
+    let scr = ctx.screen_rect();
+    app.ribbon_rect = Rect::from_min_max(scr.min, pos2(scr.right(), ctx.available_rect().top()));
 }
 
 /// Navigation links: Symbolleiste, Abschnitte, Seiten.
@@ -308,8 +312,15 @@ fn rail(app: &mut App, ui: &mut Ui) {
     let c0 = pos2(area.left() + 25.0, area.bottom() - 22.0);
     let r = Rect::from_center_size(c0, vec2(35.0, 35.0));
     let resp = ui.interact(r, Id::new("c_avatar"), Sense::click());
-    painter.circle_filled(c0, 17.5, Color32::from_rgb(0x97, 0x31, 0x31));
-    glyph(&painter, c0, "gear", 20.0, Color32::WHITE);
+    let hov = mac::anim(ui.ctx(), resp.id.with("hover"), resp.hovered(), 0.15);
+    let down = mac::anim(ui.ctx(), resp.id.with("down"), resp.is_pointer_button_down_on(), 0.08);
+    let base = Color32::from_rgb(0x97, 0x31, 0x31);
+    let fill = mac::mix_col(mac::mix_col(base, Color32::WHITE, 0.16 * hov), Color32::BLACK, 0.2 * down);
+    painter.circle_filled(c0, 17.5 - 1.0 * down, fill);
+    if hov > 0.0 {
+        painter.circle_stroke(c0, 17.5 - 1.0 * down, Stroke::new(1.5_f32, Color32::WHITE.gamma_multiply(0.35 * hov)));
+    }
+    glyph(&painter, c0, "gear", 20.0 - 1.5 * down, Color32::WHITE);
     if resp.on_hover_text(crate::lang::tr("Einstellungen")).clicked() {
         app.show_prefs = true;
     }
@@ -435,7 +446,7 @@ fn nav_body(app: &mut App, ctx: &egui::Context, ui: &mut Ui) {
             crate::panels::notebook_popup(app, ni);
         }
     }
-    for (k, (name, tip, x)) in [("panel.collapse", "Navigation ausblenden", -72.0f32), ("sort", "Seiten sortieren", -32.0)].iter().enumerate() {
+    for (k, (name, tip, x)) in [("sort", "Seiten sortieren", -32.0f32)].iter().enumerate() {
         let r = Rect::from_center_size(pos2(head.right() + x, head.center().y - 0.5), vec2(30.0, 30.0));
         let resp = ui.interact(r, Id::new(("c_headbtn", k)), Sense::click());
         if resp.hovered() {
@@ -443,10 +454,7 @@ fn nav_body(app: &mut App, ctx: &egui::Context, ui: &mut Ui) {
         }
         glyph(&painter, r.center(), name, 20.0, if resp.hovered() { p.label } else { p.label.gamma_multiply(0.85) });
         let resp = resp.on_hover_text(crate::lang::tr(tip));
-        if k == 0 && resp.clicked() {
-            app.nav_hidden = true;
-        }
-        if k == 1 {
+        if k == 0 {
             let pop = ui.make_persistent_id("c_sort_popup");
             if resp.clicked() {
                 ui.memory_mut(|m| m.toggle_popup(pop));

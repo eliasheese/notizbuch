@@ -201,14 +201,14 @@ pub fn paint(painter: &Painter, name: &str, c: Pos2, size: f32, dim: bool) {
             q.circlef(5.0, -3.5, 2.0, a(YELLOW));
         }
         "screenshot" => {
-            q.rect(-11.0, -3.0, 5.0, 9.0, 1.5, ink, 1.3);
-            q.circle(-3.0, 3.0, 3.0, ink, 1.2);
-            q.rect(-9.0, -6.0, -6.0, -3.0, 0.5, ink, 1.0);
-            q.line((8.0, 2.0), (8.0, 10.0), a(GREEN), 1.6);
-            q.line((4.0, 6.0), (12.0, 6.0), a(GREEN), 1.6);
-            for (x, y) in [(-11.0f32, -9.0f32), (3.0, -9.0)] {
-                q.line((x, y), (x + 4.0, y), ink, 1.0);
+            // Auswahlrahmen aus vier Ecken mit einem kleinen Bild darin
+            for (sx, sy) in [(-1.0f32, -1.0f32), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+                q.line((10.0 * sx, 7.0 * sy), (10.0 * sx, 10.0 * sy), ink, 1.4);
+                q.line((10.0 * sx, 10.0 * sy), (7.0 * sx, 10.0 * sy), ink, 1.4);
             }
+            q.rect(-5.0, -4.0, 5.0, 4.0, 1.0, ink, 1.1);
+            q.circlef(-2.0, -1.0, 1.1, a(GREEN));
+            q.poly(&[(-5.0, 4.0), (-1.0, 0.5), (1.5, 2.5), (3.0, 1.0), (5.0, 4.0)], ink, 1.0);
         }
         "link" => {
             q.rect(-11.0, -2.0, 2.0, 8.0, 5.0, ink, 1.4);

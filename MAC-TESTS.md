@@ -43,3 +43,4 @@
 - [ ] „Mehr“ auf jedem Reiter zeigt alle Standard-Befehle; Reiter „Datei“; Zurück/Vor in der Titelzeile; Schiene unten mit Aufgaben, Tags, Favoriten, Papierkorb; Notizbuchliste mit „Neues Notizbuch“
 - [ ] Meldungen und Speicherstand erscheinen unten rechts auf der Seite
 - [ ] Klassisch: Abschnitt in der Liste ziehen (Reihenfolge) und auf ein Notizbuch im unteren Feld ablegen; Reiter Tabelle und Bild; Hover über Reiter und Formatvorlagen; Tabellenzelle mit nur „✓“ als lila Häkchen
+- [ ] Klassisch: „Formatieren“ im Textfeld anklicken hängt nicht mehr; Ausschneiden, Kopieren, Einfügen im Band wirken auf die Auswahl; „Datei“ steht links vor „Start“; Rückgängig/Wiederholen auf Höhe der Ampel; Zahnrad reagiert auf Hover und Klick; „Mehr“ zeigt nur Befehle, die nicht schon im Band stehen

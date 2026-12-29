@@ -2169,7 +2169,7 @@ impl App {
         if !ctx.input(|i| i.pointer.any_released()) {
             return;
         }
-        if ctx.data(|d| d.get_temp::<u64>(egui::Id::new("painter_armed"))) == Some(ctx.cumulative_pass_nr()) {
+        if format_painter_armed(ctx) {
             return;
         }
         let Some((cid, pi)) = self.focus else { return };
@@ -3340,6 +3340,19 @@ pub fn page_label(p: &Page) -> String {
     if p.icon.is_empty() { page_title(p) } else { format!("{} {}", p.icon, page_title(p)) }
 }
 
+/// Merkt sich, dass „Formatieren“ in diesem Durchlauf eingeschaltet wurde. Wichtig: den Durchlauf zuerst
+/// erfragen und erst dann in den Speicher schreiben; `ctx.data_mut` hält die Sperre des Kontexts, und eine
+/// zweite Abfrage darin (`cumulative_pass_nr`) bliebe für immer hängen.
+pub fn arm_format_painter(ctx: &egui::Context) {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("painter_armed"), pass));
+}
+
+pub fn format_painter_armed(ctx: &egui::Context) -> bool {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<u64>(egui::Id::new("painter_armed"))) == Some(pass)
+}
+
 pub fn page_title(p: &Page) -> String {
     if p.title.trim().is_empty() {
         "Unbenannte Seite".into()
@@ -3491,5 +3504,29 @@ mod tool_tests {
         for t in [Tool::Ink(InkKind::Pen), Tool::Ink(InkKind::Pencil), Tool::Ink(InkKind::Highlighter), Tool::Eraser, Tool::Lasso, Tool::Space, Tool::Laser] {
             assert!(!text_selection_allowed(t));
         }
+    }
+}
+
+#[cfg(test)]
+mod format_painter_tests {
+    use super::*;
+
+    /// Regression: „Formatieren“ im klassischen Menüband hängte die App auf, weil innerhalb von
+    /// `ctx.data_mut` noch einmal der Kontext gelesen wurde (Selbstsperre).
+    #[test]
+    fn arming_the_format_painter_does_not_deadlock() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let ctx = egui::Context::default();
+            let mut armed = false;
+            let _ = ctx.run(Default::default(), |ctx| {
+                assert!(!format_painter_armed(ctx));
+                arm_format_painter(ctx);
+                armed = format_painter_armed(ctx);
+            });
+            let _ = tx.send(armed);
+        });
+        let armed = rx.recv_timeout(std::time::Duration::from_secs(10)).expect("Selbstsperre: arm_format_painter hängt");
+        assert!(armed);
     }
 }
