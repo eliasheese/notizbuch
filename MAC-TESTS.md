@@ -19,6 +19,12 @@
 - [ ] Einstellungen › Skins: Klick irgendwo auf eine Skin-Zeile (auch auf den Namen) wählt den Skin, der Name lässt sich nicht markieren, der Zeiger wird zur Hand; dasselbe gilt für Beschriftungen in den anderen Reitern (cac28eb)
 - [ ] Eigener Skin angelegt: das Einstellungsfenster lässt sich in der Höhe aufziehen, der Inhalt scrollt, nichts ist abgeschnitten (82e06fb)
 
+## Live-Webserver, Feinschliff
+- [ ] Am Handy oder iPad im Browser: ein Finger zeichnet/markiert, zwei Finger scrollen die Seite (beide Richtungen), Pinch zoomt die Seite; nach dem Loslassen entsteht kein ungewollter Klick (83e205f, fe61e25, 0afd0fe, 23782af)
+- [ ] Im Browser ein Bild kopieren (Screenshot) und ⌘V/Strg+V: das Bild erscheint auf der Seite (auch am Mac-Fenster); ein Text wird weiter als Text eingefügt
+- [ ] Bei laufendem Server Port oder Passwort ändern: „Änderungen übernehmen“ erscheint, startet den Server neu, die neue Adresse/das neue Passwort gilt
+- [ ] Mac-Fenster von einem anderen Fenster verdecken lassen (oder minimieren) und im Browser tippen: bleibt das Bild lebendig? Wenn nicht, bitte melden
+
 ## 2.0.1
 - [ ] Menüband „Zeichnen“: alle Werkzeuge einschließlich „Platz“ und „Laser“ stehen in einer Reihe (c3a9ab0, ab3c9ab)
 - [ ] In jedem Zeichenmodus (Stift, Bleistift, Textmarker, Radierer, Lasso, Platz, Laser) lässt sich kein Text markieren, auch nicht durch Ziehen über mehrere Absätze, Tabellenzellen und den Seitentitel; im Modus „Eingabe“ geht Markieren wie gewohnt (c3a9ab0)

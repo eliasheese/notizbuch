@@ -75,18 +75,21 @@ in `prefs.rs`, `rfd::…` → `crate::fd::…` überall, Schutz der Zwischenabla
 ## Bekannte Grenzen / noch offen
 - Latenz: jede Eingabe läuft zum Host und das Bild zurück. Im WLAN ok, übers Internet spürbar. Kein Delta-Bild, jedes
   geänderte Bild wird komplett (komprimiert) gesendet.
-- Der Host muss laufen **und sein Fenster darf nicht verdeckt/minimiert sein**: macOS pausiert sonst das Zeichnen und damit
-  die Browser-Bilder. (Abhilfe später: Sitzungen unabhängig vom Fenster takten.)
-- Touch: ein Finger wirkt wie die Maus (zeichnen, markieren). Scrollen mit zwei Fingern, Pinch-Zoom und Apple-Pencil-Druck
-  fehlen noch. Mausrad, Trackpad und Stift am Computer funktionieren.
-- Zwischenablage: Einfügen von **Text** aus dem Browser geht (⌘V), Bilder aus der Zwischenablage des Browsers noch nicht.
+- Der Host muss laufen. Ist sein Fenster verdeckt oder minimiert, kann macOS das Programm drosseln (App Nap) und die
+  Browser-Bilder bleiben stehen. Solange der Server läuft, bittet Notizbuch macOS darum, das nicht zu tun (`macos::keep_awake`);
+  ob das auf jedem Mac reicht, ist noch nicht ausprobiert. Wenn nicht: Fenster sichtbar lassen (es darf hinter anderen liegen).
+- Touch: ein Finger wirkt wie die Maus (zeichnen, markieren), zwei Finger scrollen und zoomen (Pinch). Apple-Pencil-Druck fehlt noch.
+  Mausrad, Trackpad und Stift am Computer funktionieren. Die Logik prüft `node webclient/test-touch.js webclient/dist/main.js`;
+  am echten Handy oder iPad ist sie noch nicht ausprobiert.
+- Zwischenablage: Einfügen von **Text** und von **Bildern** (Screenshot oder kopiertes Bild, ⌘V, bis 30 MB) aus dem Browser geht.
   Kopieren schreibt in die Zwischenablage des Browsers (braucht `https` oder `localhost`, sonst Ersatzweg).
 - Schmale Fenster (< 900 pt, z. B. Handy): die App ist für ≥ 900 pt gebaut und wird dann **verkleinert** gezeichnet (wie am Host).
   Eine echte Handy-Anordnung gibt es nicht; in sehr schmalen Fenstern überlappen sich Teile des Menübands.
 - Mikrofon-Aufnahme, Sprachausgabe, native Menüleiste und macOS-Systemdialoge sind in Browser-Sitzungen aus.
 - Kennwortgeschützte Abschnitte: Der Browser muss sie selbst entsperren (eigene Sitzung); Entsperren am Host gilt nicht für ihn.
 - Rückgängig ist je Sitzung getrennt und stellt den ganzen Seitenstand wieder her (überschreibt dabei Änderungen anderer).
-- Passwortänderung und Port gelten erst nach Aus- und Wiedereinschalten.
+- Port, Netz und Passwort lassen sich bei laufendem Server ändern; sie gelten nach „Änderungen übernehmen“ (startet den Server
+  neu, verbundene Browser müssen sich neu anmelden).
 - Nicht auf dem Mac ausprobiert (nur Linux-VM, Headless-Chromium); siehe Teststeps unten.
 
 ## Teststeps am Mac
