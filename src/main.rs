@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
 mod fd;
@@ -97,7 +97,7 @@ fn main() -> eframe::Result<()> {
         .with_min_inner_size([900.0, 560.0]);
     // Ohne Angabe setzt eframe beim ersten Bild sein eigenes Symbol (ein großes „e“) ins Dock.
     // Ein leeres lässt das Symbol der App in Ruhe.
-    viewport = viewport.with_icon(std::sync::Arc::new(egui::IconData::default()));
+    viewport = viewport.with_icon(std::sync::Arc::new(window_icon()));
     // macOS: unified, transparent title bar. Content runs under the traffic lights like in
     // Notes, Mail or Finder; the app draws its own toolbar there.
     #[cfg(target_os = "macos")]
@@ -146,4 +146,18 @@ fn main() -> eframe::Result<()> {
         None
     };
     eframe::run_native("Notizbuch", options, Box::new(move |cc| Ok(Box::new(app::App::new(cc, screenshot)))))
+}
+
+/// Fenstersymbol: am Mac leer (das Dock-Symbol kommt aus der App), sonst das Programm-Symbol (Titelleiste, Alt+Tab).
+fn window_icon() -> egui::IconData {
+    if cfg!(target_os = "macos") {
+        return egui::IconData::default();
+    }
+    match image::load_from_memory(include_bytes!("../assets/icon.png")) {
+        Ok(img) => {
+            let img = img.resize(256, 256, image::imageops::FilterType::Triangle).to_rgba8();
+            egui::IconData { width: img.width(), height: img.height(), rgba: img.into_raw() }
+        }
+        Err(_) => egui::IconData::default(),
+    }
 }
