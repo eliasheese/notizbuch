@@ -2452,7 +2452,9 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                     ctx.request_repaint();
                 }
                 let search = app.search_text();
-                let jc = JobCtx { zoom: z, text_color: ink, search: &search, para_highlight: None, strike_all: false, objs: Some(&inl.objs) };
+                // Klassischer Skin: eine Zelle nur mit ✓ erscheint als Aufgabenhäkchen (lila Kreis).
+                let tick = crate::skin::classic() && cell.trim() == "✓" && !ctx.memory(|m| m.has_focus(id));
+                let jc = JobCtx { zoom: z, text_color: if tick { Color32::TRANSPARENT } else { ink }, search: &search, para_highlight: None, strike_all: false, objs: Some(&inl.objs) };
                 let mut layouter = |ui: &Ui, s: &str, wrap: f32| {
                     // Solange die Zelle nicht bearbeitet wird, steht dort das Ergebnis der Formel.
                     let job = match shown[r][col].as_ref().filter(|_| !ui.memory(|m| m.has_focus(id))) {
@@ -2487,6 +2489,14 @@ fn table_body(app: &mut App, ui: &mut Ui, cid: u64, cells: &mut Vec<Vec<String>>
                             .show(ui)
                     })
                     .inner;
+                if tick {
+                    let c = out.galley_pos + out.galley.size() / 2.0;
+                    let rad = 9.0 * z;
+                    let pal = crate::mac::pal();
+                    ui.painter().circle_filled(c, rad, pal.action_fill());
+                    let st = EStroke::new((1.6 * z).max(1.0), Color32::WHITE);
+                    ui.painter().add(Shape::line(vec![c + vec2(-4.0 * z, 0.0), c + vec2(-1.2 * z, 3.0 * z), c + vec2(4.2 * z, -3.2 * z)], st));
+                }
                 let resp = out.response;
                 if resp.changed() {
                     let f = richtext::edit_fmt(&old_text, cell, &old_fmt, pending);

@@ -184,6 +184,8 @@ pub fn content(app: &mut App, ui: &mut Ui, rect: Rect) {
         RibbonTab::Insert => "insert",
         RibbonTab::Draw => "draw",
         RibbonTab::View => "view",
+        RibbonTab::Table => "table",
+        RibbonTab::Picture => "picture",
         _ => "other",
     };
     let mut rb = Rb { ui, o: rect.min, tab };
@@ -192,6 +194,8 @@ pub fn content(app: &mut App, ui: &mut Ui, rect: Rect) {
         RibbonTab::Insert => insert(app, &mut rb),
         RibbonTab::Draw => draw(app, &mut rb),
         RibbonTab::View => view(app, &mut rb),
+        RibbonTab::Table => table(app, &mut rb),
+        RibbonTab::Picture => picture(app, &mut rb),
         _ => {
             // Reiter ohne Vorlage (Tabelle, Bild, Formel, Datei): die bestehende Leiste in der Fläche.
             let mut inner = rb.ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(vec2(6.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
@@ -329,6 +333,20 @@ fn start(app: &mut App, rb: &mut Rb) {
     let resp = rb.hit("styles", sb, true);
     let cur_style = para.as_ref().map(|q| q.style).unwrap_or_default();
     let _ = cur_style;
+    if resp.hovered() {
+        // Beim Überfahren: die Zeile unter der Maus bekommt Füllung und weißen Rand.
+        if let Some(q) = rb.ui.input(|i| i.pointer.hover_pos()) {
+            let top = rb.at(545.0, 9.0);
+            let h = 28.0;
+            for k in 0..2 {
+                let r = Rect::from_min_size(top + vec2(0.0, k as f32 * 29.0), vec2(159.0, h));
+                if r.contains(q) {
+                    rb.ui.painter().rect_filled(r, 4.0, mac::mix_col(p.ribbon, p.label, 0.31));
+                    rb.ui.painter().rect_stroke(r, 4.0, Stroke::new(1.0_f32, Color32::from_gray(235)));
+                }
+            }
+        }
+    }
     rb.label(552.0, 28.0, &crate::lang::tr("Überschrift 1"), 11.0, p.label, Align2::LEFT_CENTER);
     rb.label(552.0, 57.0, &crate::lang::tr("Überschrift 2"), 11.0, Color32::from_rgb(0x6F, 0xA8, 0xF0), Align2::LEFT_CENTER);
     icon(rb.ui.painter(), "chev", rb.at(697.0, 37.0), 7.0, false);
@@ -679,4 +697,113 @@ fn view(app: &mut App, rb: &mut Rb) {
     }
     let _ = (&p, &ctx);
     more(app, rb, 1330.0, &ctx);
+}
+
+// ------------------------------------------------------------------------------------------ Tabelle
+
+/// Einträge einer Liste mit eigener Kennung (Tabellenvorgänge).
+fn op_menu(ui: &mut Ui, id: Id, anchor: Rect, open: bool, items: &[(&str, &str)]) -> Option<String> {
+    let p = mac::pal();
+    let rows: Vec<GRow> = items.iter().map(|(t, _)| GRow { text: crate::lang::tr(t), size: 12.0, color: p.label, dot: None }).collect();
+    let w = rows.iter().map(|r| ui.painter().layout_no_wrap(r.text.clone(), mac::font(12.0), Color32::WHITE).size().x).fold(150.0f32, f32::max) + 24.0;
+    gallery(ui, id, anchor, open, &rows, w).map(|i| items[i].1.to_string())
+}
+
+fn table(app: &mut App, rb: &mut Rb) {
+    let p = mac::pal();
+    let big_menu = |rb: &mut Rb, app: &mut App, id: &str, x: f32, icon: &str, label: &str, items: &[(&str, &str)]| {
+        let open = rb.big(id, x, icon, label, Some(x + 20.0), true, false);
+        let anchor = Rect::from_min_size(rb.at(x - 28.0, 4.0), vec2(70.0, 66.0));
+        if let Some(op) = op_menu(rb.ui, popup_id("table", id), anchor, open, items) {
+            if let Some(k) = op.strip_prefix("chart_") {
+                app.pending_cmd = Some(Cmd::InsertChart(k.parse().unwrap_or(0)));
+            } else {
+                app.table_op(&op);
+            }
+        }
+    };
+    big_menu(rb, app, "ins", 38.0, "table", "Zeilen und\nSpalten", &[
+        ("Zeile oberhalb", "row_above"), ("Zeile unterhalb", "row_below"), ("Spalte links", "col_left"), ("Spalte rechts", "col_right"),
+        ("Zeile löschen", "del_row"), ("Spalte löschen", "del_col"), ("Zeile nach oben", "row_up"), ("Zeile nach unten", "row_down"),
+        ("Spalte nach links", "move_left"), ("Spalte nach rechts", "move_right"), ("Summenzeile anhängen", "sum_row"),
+        ("Zelle mit rechter verbinden", "merge"), ("Verbundene Zelle teilen", "split"),
+    ]);
+    rb.sep(86.0, 10.0, 64.0);
+    big_menu(rb, app, "sort", 126.0, "align", "Sortieren", &[("Aufsteigend nach dieser Spalte", "sort_up"), ("Absteigend nach dieser Spalte", "sort_down")]);
+    big_menu(rb, app, "fill", 196.0, "spaceins", "Ausfüllen", &[("Nach unten ausfüllen", "fill_down"), ("Nach rechts ausfüllen", "fill_right")]);
+    big_menu(rb, app, "tidy", 266.0, "eraser", "Aufräumen", &[("Leerzeichen in Zellen bereinigen", "clean"), ("Doppelte Zeilen entfernen", "dedupe"), ("Leere Zeilen entfernen", "drop_empty"), ("Spalten gleich breit", "equal_cols")]);
+    big_menu(rb, app, "cond", 336.0, "highlighter", "Farben nach\nWert", &[("Farbskala (hell bis kräftig)", "cond_1"), ("Negative Zahlen rot", "cond_2"), ("Höchster grün, niedrigster rot", "cond_3"), ("Aus", "cond_0")]);
+    rb.sep(392.0, 10.0, 64.0);
+    for (k, (name, op)) in [("align", "left"), ("align", "center"), ("align", "right")].into_iter().enumerate() {
+        if rb.ibtn(&format!("al{k}"), 425.0 + k as f32 * 30.0, 19.0, name, false, true, false).clicked() {
+            app.table_op(op);
+        }
+    }
+    if rb.small("hdr", 425.0, 52.0, "task", "Kopfzeile", 90.0, true) {
+        app.table_op("header");
+    }
+    if rb.small("brd", 530.0, 52.0, "table", "Rahmen", 80.0, true) {
+        app.table_op("borders");
+    }
+    if rb.small("totxt", 530.0, 19.0, "textmode", "In Text", 80.0, true) {
+        app.table_to_text();
+    }
+    rb.sep(620.0, 10.0, 64.0);
+    big_menu(rb, app, "chart", 660.0, "fit", "Diagramm", &[("Balken", "chart_0"), ("Linien", "chart_1"), ("Kreis (erste Reihe)", "chart_2")]);
+    let _ = p;
+    let c = rb.ui.ctx().clone();
+    more(app, rb, 740.0, &c);
+}
+
+// ------------------------------------------------------------------------------------------ Bild
+
+fn picture(app: &mut App, rb: &mut Rb) {
+    let Some(id) = app.selected else {
+        let c = rb.ui.ctx().clone();
+        more(app, rb, 60.0, &c);
+        return;
+    };
+    if rb.big("rot", 38.0, "reset", "Drehen", None, true, false) {
+        cmd(app, Cmd::RotateImage(id));
+    }
+    if rb.big("ocr", 100.0, "textmode", "Text kopieren", None, true, false) {
+        cmd(app, Cmd::CopyImageText(id));
+    }
+    if rb.big("save", 170.0, "paste", "Sichern", None, true, false) {
+        cmd(app, Cmd::SaveImage(id));
+    }
+    rb.sep(212.0, 10.0, 64.0);
+    for (k, (label, op)) in [("Quadrat", "square"), ("16:9", "wide"), ("4:3", "photo")].into_iter().enumerate() {
+        if rb.small(&format!("crop{k}"), 235.0, 14.0 + k as f32 * 19.0, "fit", label, 100.0, true) {
+            app.edit_image(id, op);
+        }
+    }
+    if rb.small("fh", 345.0, 14.0, "reset", "Spiegeln ↔", 110.0, true) {
+        app.edit_image(id, "flip_h");
+    }
+    if rb.small("fv", 345.0, 33.0, "reset", "Spiegeln ↕", 110.0, true) {
+        app.edit_image(id, "flip_v");
+    }
+    rb.sep(470.0, 10.0, 64.0);
+    if rb.small("sm", 490.0, 14.0, "zoomout", "Kleiner", 100.0, true) {
+        app.scale_image(id, 0.8);
+    }
+    if rb.small("bg", 490.0, 33.0, "zoomin", "Größer", 100.0, true) {
+        app.scale_image(id, 1.25);
+    }
+    if rb.small("pw", 490.0, 52.0, "fit", "Seitenbreite", 110.0, true) {
+        app.scale_image_to(id, 640.0);
+    }
+    rb.sep(620.0, 10.0, 64.0);
+    if rb.small("front", 640.0, 14.0, "spaceins", "Nach vorn", 110.0, true) {
+        cmd(app, Cmd::CardFront(id));
+    }
+    if rb.small("back", 640.0, 33.0, "spaceins", "Nach hinten", 110.0, true) {
+        cmd(app, Cmd::CardBack(id));
+    }
+    if rb.small("del", 640.0, 52.0, "trash", "Löschen", 110.0, true) {
+        cmd(app, Cmd::CardDelete(id));
+    }
+    let c = rb.ui.ctx().clone();
+    more(app, rb, 790.0, &c);
 }

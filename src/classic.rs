@@ -186,7 +186,8 @@ pub fn chrome(app: &mut App, ctx: &egui::Context) {
             let resp = ui.interact(r, Id::new(("c_tab", label.clone())), Sense::click());
             let a = mac::anim(ctx, resp.id.with("act"), active, 0.18);
             let col = mac::mix_col(if resp.hovered() { p.label } else { p.secondary_tab() }, p.label, a);
-            painter.text(pos2(x, row.top() + 14.0), Align2::LEFT_CENTER, &label, f, col);
+            let pf = if resp.hovered() && !active { mac::semibold(13.0) } else { f.clone() };
+            painter.text(pos2(x, row.top() + 14.0), Align2::LEFT_CENTER, &label, pf, col);
             if a > 0.0 {
                 let w = g.size().x * a;
                 painter.rect_filled(Rect::from_center_size(pos2(x + g.size().x / 2.0, row.top() + 23.5), vec2(w, 3.0)), 1.5, p.label.gamma_multiply(a));
@@ -467,6 +468,7 @@ fn nav_body(app: &mut App, ctx: &egui::Context, ui: &mut Ui) {
     let mut sui = ui.new_child(egui::UiBuilder::new().max_rect(sec_rect).layout(egui::Layout::top_down(egui::Align::Min)));
     sui.set_clip_rect(sec_rect);
     sections(app, ctx, &mut sui);
+    notebook_tray(app, ctx, sec_rect);
     // ---- Seitenspalte
     let pg_rect = Rect::from_min_max(pos2(split + 1.0, body.top()), body.max);
     let mut pui = ui.new_child(egui::UiBuilder::new().max_rect(pg_rect).layout(egui::Layout::top_down(egui::Align::Min)));
@@ -506,6 +508,8 @@ fn sections(app: &mut App, ctx: &egui::Context, ui: &mut Ui) {
         let mut nav: Option<usize> = None;
         let mut popup: Option<usize> = None;
         let mut rename: Option<(u64, String)> = None;
+        let mut rows: Vec<(u64, usize, Rect)> = vec![];
+        let mut dropped: Option<(u64, egui::Pos2)> = None;
         let count = app.lib.notebooks[ni].sections.len();
         let mut prev_grp = String::new();
         let mut hidden_grp = false;
@@ -537,7 +541,16 @@ fn sections(app: &mut App, ctx: &egui::Context, ui: &mut Ui) {
             if hidden_grp && !grp.is_empty() && !(ni == app.nb && si == app.sec) {
                 continue;
             }
-            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
+            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click_and_drag());
+            rows.push((sid, si, r));
+            if resp.drag_started() || (resp.dragged() && resp.drag_delta().length() > 0.0) {
+                app.list_drag = Some((true, sid));
+            }
+            if resp.drag_stopped() {
+                if let Some(pp) = ctx.pointer_latest_pos() {
+                    dropped = Some((sid, pp));
+                }
+            }
             let on = ni == app.nb && si == app.sec;
             if on {
                 ui.painter().rect_filled(r, 0.0, p.sections_sel);
@@ -575,6 +588,26 @@ fn sections(app: &mut App, ctx: &egui::Context, ui: &mut Ui) {
             if resp.secondary_clicked() {
                 popup = Some(si);
             }
+        }
+        // Ziehen: Einfügemarke an der Zielzeile; losgelassen verschiebt der Befehl den Abschnitt.
+        if let (Some((true, drag_id)), Some(pp)) = (app.list_drag, ctx.pointer_latest_pos()) {
+            if let Some(t) = rows.iter().find(|x| x.2.contains(pp) && x.0 != drag_id).map(|x| x.2) {
+                ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::new("c_sec_drop"))).line_segment([pos2(t.left() + 6.0, t.top()), pos2(t.right() - 6.0, t.top())], Stroke::new(2.0_f32, p.action));
+            }
+            ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
+            ctx.request_repaint();
+        }
+        if let Some((id, pp)) = dropped {
+            let others: Vec<(u64, Rect)> = ctx.data(|d| d.get_temp::<Vec<(u64, Rect)>>(Id::new("c_nb_tray"))).unwrap_or_default();
+            if let Some(x) = others.iter().find(|x| x.1.contains(pp)) {
+                let at = app.lib.notebooks.iter().find(|n| n.id == x.0).map_or(0, |n| n.sections.len());
+                app.pending_cmd = Some(crate::commands::Cmd::SectionDrop(id, x.0, at));
+            } else if let Some(x) = rows.iter().find(|x| x.2.contains(pp)) {
+                app.pending_cmd = Some(crate::commands::Cmd::SectionDrop(id, nb_id, x.1));
+            }
+            app.list_drag = None;
+        } else if !ctx.input(|i| i.pointer.any_down()) && matches!(app.list_drag, Some((true, _))) {
+            app.list_drag = None;
         }
         if let Some(si) = nav {
             let page = if si == app.sec { app.page } else { 0 };
@@ -794,4 +827,46 @@ pub fn status_pill(app: &mut App, ctx: &egui::Context) {
             });
         });
     });
+}
+
+
+/// Beim Ziehen eines Abschnitts: die anderen Notizbücher als Ablageziele unten in der Abschnittsspalte.
+fn notebook_tray(app: &mut App, ctx: &egui::Context, col: Rect) {
+    let tray_id = Id::new("c_nb_tray");
+    let Some((true, _)) = app.list_drag else {
+        ctx.data_mut(|d| d.remove_temp::<Vec<(u64, Rect)>>(tray_id));
+        return;
+    };
+    let p = mac::pal();
+    let pp = ctx.pointer_latest_pos();
+    let others: Vec<(u64, String, usize)> = app.lib.notebooks.iter().enumerate().filter(|(i, n)| *i != app.nb && !n.archived).map(|(i, n)| (n.id, n.name.clone(), n.color)).collect();
+    let _ = others.len();
+    let mut targets = vec![];
+    let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::new("c_nb_tray_paint")));
+    let rows = others.len().min(6);
+    let h = 30.0;
+    let top = col.bottom() - 8.0 - rows as f32 * h - 22.0;
+    let panel = Rect::from_min_max(pos2(col.left() + 6.0, top), pos2(col.right() - 6.0, col.bottom() - 6.0));
+    if rows == 0 {
+        return;
+    }
+    painter.rect_filled(panel, 10.0, p.ribbon);
+    painter.rect_stroke(panel, 10.0, Stroke::new(1.0_f32, p.separator));
+    painter.text(pos2(panel.left() + 10.0, panel.top() + 12.0), Align2::LEFT_CENTER, crate::lang::tr("Verschieben nach"), mac::font(11.0), p.secondary);
+    for (i, (id, name, col_i)) in others.into_iter().take(rows).enumerate() {
+        let r = Rect::from_min_size(pos2(panel.left() + 4.0, panel.top() + 22.0 + i as f32 * h), vec2(panel.width() - 8.0, h));
+        if pp.map_or(false, |q| r.contains(q)) {
+            painter.rect_filled(r, 6.0, p.hover);
+        }
+        section_tab_at(&painter, pos2(r.left() + 8.0, r.center().y - 8.0), c(NAV_COLORS[col_i % 16]));
+        let font = mac::font(13.0);
+        let shown = fit(&painter, &name, &font, r.width() - 34.0);
+        painter.text(pos2(r.left() + 26.0, r.center().y), Align2::LEFT_CENTER, shown, font, p.label);
+        targets.push((id, r));
+    }
+    ctx.data_mut(|d| d.insert_temp(tray_id, targets));
+}
+
+fn section_tab_at(painter: &Painter, top_left: egui::Pos2, col: Color32) {
+    painter.rect_filled(Rect::from_min_size(top_left, vec2(6.0, 16.0)), egui::Rounding { nw: 3.0, sw: 3.0, ne: 1.0, se: 1.0 }, col);
 }

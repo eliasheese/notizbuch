@@ -27,4 +27,6 @@ Alles, was der Standard-Aufbau bietet, ist auch im klassischen erreichbar:
 - **Notizbuchliste:** Kopf der Navigation öffnet eine Liste mit „Neues Notizbuch“, Archiv ein-/ausblenden; Rechtsklick auf ein Notizbuch zeigt das gleiche Kontextmenü wie im Standard (umbenennen, Farbe, duplizieren, anordnen, archivieren, löschen).
 - **Statusleiste:** entfällt; Meldungen, Speicherfehler, Update-Hinweis und Tabellensumme erscheinen als kleine Anzeige unten rechts, Wörter, Zoom und Speicherstand beim Annähern mit der Maus.
 - **Spalten:** Trenner Abschnitte/Seiten und der rechte Rand der Navigation sind ziehbar (Doppelklick: zurücksetzen).
-- Bekannte Lücke: Ziehen von Abschnitten zwischen Notizbüchern per Maus (stattdessen Kontextmenü „Anordnen“ und „Verschieben nach“).
+- **Abschnitte ziehen:** in der Abschnittsspalte umordnen; beim Ziehen erscheinen unten die anderen Notizbücher als Ablageziele.
+- **Reiter:** Tabelle und Bild sind im klassischen Stil gezeichnet (weitere Befehle unter „Mehr“). Der Reiter Formel zeigt die unveränderte Formelleiste im klassischen Band, weil der Formeleditor als fertig gilt.
+- **Hover:** Reiter werden fett, die Formatvorlagen bekommen Rahmen und Füllung, Knöpfe und Listenzeilen hellen auf. Aufgabenhäkchen: Eine Tabellenzelle nur mit ✓ erscheint als lila Kreis.

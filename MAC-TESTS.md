@@ -42,3 +42,4 @@
 - [ ] Trennstrich zwischen Abschnitten und Seiten und rechter Rand der Navigation lassen sich ziehen
 - [ ] „Mehr“ auf jedem Reiter zeigt alle Standard-Befehle; Reiter „Datei“; Zurück/Vor in der Titelzeile; Schiene unten mit Aufgaben, Tags, Favoriten, Papierkorb; Notizbuchliste mit „Neues Notizbuch“
 - [ ] Meldungen und Speicherstand erscheinen unten rechts auf der Seite
+- [ ] Klassisch: Abschnitt in der Liste ziehen (Reihenfolge) und auf ein Notizbuch im unteren Feld ablegen; Reiter Tabelle und Bild; Hover über Reiter und Formatvorlagen; Tabellenzelle mit nur „✓“ als lila Häkchen
