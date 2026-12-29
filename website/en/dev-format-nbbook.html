@@ -41,7 +41,7 @@
 <pre><code>{
   "format": "notizbuch-buch",
   "version": 1,
-  "app": "2.0.1",
+  "app": "2.1.0",
   "name": "Physics"
 }</code></pre>
 <div class="tbl"><table><thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>format</code></td><td>string</td><td>Must be <code>"notizbuch-buch"</code>, otherwise the file is rejected ("not a Notizbuch file")</td></tr><tr><td><code>version</code></td><td>integer ≥ 1</td><td>Package format version. <code>0</code>, missing, or greater than the app's <code>FORMAT_VERSION</code> is rejected with "comes from a newer version of Notizbuch"</td></tr><tr><td><code>app</code></td><td>string</td><td>Version of the app that wrote the file. Informational</td></tr><tr><td><code>name</code></td><td>string</td><td>Notebook name for the status message. Defaults to <code>"Notizbuch"</code></td></tr></tbody></table></div>
@@ -69,7 +69,7 @@ unzip -p Physics.nbbook notizbuch.json | python3 -m json.tool | head</code></pre
 <div><h4>Learn</h4><a href="guides.html">Guides</a><a href="developers.html">For Developers</a><a href="plugins.html">Plugins (for developers)</a><a href="faq.html">FAQ</a><a href="news.html">What’s new</a></div>
 <div><h4>Project</h4><a href="https://github.com/eliasheese/notizbuch">Source code on GitHub</a><a href="https://github.com/eliasheese/notizbuch/issues/new/choose">Report a bug</a><a href="https://github.com/eliasheese/notizbuch/blob/main/LICENSE">License (GPL 3)</a><a href="licenses.html">Licenses &amp; credits</a><a href="imprint.html">Imprint</a></div>
 </div>
-<div class="fine"><span>Notizbuch is free software under the GNU GPL 3 or later. All trademarks mentioned belong to their owners; no affiliation with or endorsement by them.</span><span>Version 2.0.1</span></div>
+<div class="fine"><span>Notizbuch is free software under the GNU GPL 3 or later. All trademarks mentioned belong to their owners; no affiliation with or endorsement by them.</span><span>Version 2.1.0</span></div>
 <a class="to-top" href="#top" aria-label="Back to top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Back to top</a>
 </div></footer>
 <script src="../assets/site.js?v=616756a6" defer></script>

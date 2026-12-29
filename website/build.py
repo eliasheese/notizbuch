@@ -6,7 +6,7 @@ import html, os, hashlib, json, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import i18n, devdocs
 REPO = "https://github.com/eliasheese/notizbuch"
-VERSION = "2.0.1"
+VERSION = "2.1.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Englische Fassung: Dateiname der deutschen Seite -> Dateiname unter en/ (die deutschen Seiten sind die Quelle)
 PAGES = {"index.html":"index.html","funktionen.html":"features.html","formeln.html":"formulas.html","sicherheit.html":"privacy.html",
@@ -221,9 +221,9 @@ def funktionen():
      ("lock","Schützen","Echte Verschlüsselung",
       ["Abschnitte mit Kennwort und AES-256 schützen, samt Bildern und Anhängen","Kennwort für die ganze Bibliothek","Sperrt sich nach Inaktivität oder sofort mit ⌥⌘L","Tägliche automatische Sicherungen","Ins Git-Repository sichern, geschützte Abschnitte bleiben verschlüsselt"]),
      ("share","Weitergeben","Raus aus der App und wieder hinein",
-      ["Export als PDF (mit unsichtbarer Textebene), Markdown, Webseite, Text, Bild, Word, ZIP","Ein einzelnes Notizbuch als .nbbook-Datei weitergeben und auf einem anderen Rechner einlesen","Import von Word, Excel, HTML, Markdown, Text, Bildern, PDF und ganzen Ordnern","Sicherung samt Bildern und Anhängen als ZIP","Drucken mit ⌘P","Bibliothek prüfen: meldet fehlende Dateien"]),
+      ["Export als PDF (mit unsichtbarer Textebene), Markdown, Webseite, Text, Bild, Word, ZIP","Ein einzelnes Notizbuch als .nbbook-Datei weitergeben und auf einem anderen Rechner einlesen","Import von Word, Excel, HTML, Markdown, Text, Bildern, PDF und ganzen Ordnern","Sicherung samt Bildern und Anhängen als ZIP","Drucken mit ⌘P","Bibliothek prüfen: meldet fehlende Dateien","<b>Live-Webserver</b> (aus, bis du ihn einschaltest): Notizbuch mit Passwort im Browser öffnen, auch vom Handy-Browser aus im Heimnetz"]),
      ("keyboard","Bedienung","Für alle zugänglich",
-      ["Vollständig per Tastatur: Fokusring, sinnvolle Tab-Reihenfolge","VoiceOver-Namen für Bedienelemente","Kontrast und reduzierte Bewegung","Eigene Kurzbefehle in den Einstellungen","Oberfläche auf Deutsch und Englisch","Helles und dunkles Aussehen"]),
+      ["Vollständig per Tastatur: Fokusring, sinnvolle Tab-Reihenfolge","VoiceOver-Namen für Bedienelemente","Kontrast und reduzierte Bewegung","Eigene Kurzbefehle in den Einstellungen","Oberfläche auf Deutsch und Englisch","Helles und dunkles Aussehen","<b>Skins</b>: Standard, Papier, Mitternacht, Kontrast und „Klassisch“ mit Menüband; eigene Skins als .nbskin"]),
     ]
     secs = ""
     for i,(ic,t,sub,items) in enumerate(groups):
@@ -231,7 +231,7 @@ def funktionen():
         secs += f'<div class="card rv" id="{t.lower().replace(" ","-").replace("ö","oe").replace("ü","ue")}" style="--d:{(i%2)*.07:.2f}s">{icon(ic)}<h3>{t}</h3><p style="margin-bottom:12px"><i>{sub}</i></p><ul style="margin:0;padding-left:1.2em;color:var(--muted);font-size:15.5px">{lis}</ul></div>'
     body = pagehead("Funktionen","Alles, was drinsteckt.","Eine App, die Notizen, Rechnen, Zeichnen und Verschlüsseln unter einem Dach vereint, so leise, dass du sie vergisst.") + f'''
 <section style="padding-top:20px"><div class="wrap"><div class="grid g2">{secs}</div></div></section>
-<section style="padding-top:0"><div class="wrap narrow"><div class="note rv"><b>Ehrlich gesagt:</b> Notizbuch ist ein junges Projekt. Was noch fehlt, steht offen in der <a href="{REPO}/issues">Aufgabenliste</a>: unter anderem Skins sowie vollständige Windows- und Linux-Unterstützung. Nicht geplant sind Echtzeit-Zusammenarbeit, ein eigener Sync-Server und eine iPhone-App.</div></div></section>
+<section style="padding-top:0"><div class="wrap narrow"><div class="note rv"><b>Ehrlich gesagt:</b> Notizbuch ist ein junges Projekt. Was noch fehlt, steht offen in der <a href="{REPO}/issues">Aufgabenliste</a>: unter anderem noch mehr Feinschliff bei Windows und Linux. Nicht geplant sind Echtzeit-Zusammenarbeit, ein eigener Sync-Server und eine iPhone-App.</div></div></section>
 {cta()}'''
     write("funktionen.html","Funktionen – Notizbuch","Alle Funktionen von Notizbuch: ordnen, schreiben, rechnen, zeichnen, finden, schützen und weitergeben.",body)
 

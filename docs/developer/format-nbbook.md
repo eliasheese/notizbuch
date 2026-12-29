@@ -29,7 +29,7 @@ Entry names use `/`, are UTF-8, and are flat inside `bilder/` and `dateien/` (no
 {
   "format": "notizbuch-buch",
   "version": 1,
-  "app": "2.0.1",
+  "app": "2.1.0",
   "name": "Physics"
 }
 ```
