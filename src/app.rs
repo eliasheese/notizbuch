@@ -3058,6 +3058,7 @@ impl App {
             crate::mac::tab_group(ctx, "pages");
             crate::classic::nav(self, ctx);
             crate::mac::tab_group(ctx, "status");
+            crate::classic::status_pill(self, ctx);
         } else {
             #[cfg(not(target_os = "macos"))]
             crate::panels::menu_bar(self, ctx);

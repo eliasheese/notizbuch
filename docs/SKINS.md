@@ -18,3 +18,13 @@ Bildschirmfoto der eigenen App (`--screenshot --skin klassisch --demo skins --zo
 - Nicht im klassischen Menüband vorhandene Befehle liegen im „Mehr“-Menü und in der Menüleiste.
 - Der Fließtext der Vorlage entspricht etwa 185 % Zoom.
 - Offen: Aufgabenhäkchen in Tabellen, Details der Hover-Zustände, Reiter Tabelle/Bild/Formel im klassischen Stil.
+
+## Funktionsparität Standard ↔ Klassisch
+Alles, was der Standard-Aufbau bietet, ist auch im klassischen erreichbar:
+- **Menüband:** Jeder Reiter hat rechts „Mehr“ (auch Start). Es öffnet alle Befehle des Standard-Menübands dieses Reiters in einem Auswahlfeld im selben Stil. Dazu Reiter „Datei“ (nach „Tabelle“), Reiter Tabelle, Bild und Formel.
+- **Titelzeile:** Zurück und Vor (Seitenverlauf) neben Widerrufen/Wiederholen.
+- **Schiene links:** zusätzlich Aufgaben, Tags, Favoriten, Papierkorb (dezent unten); Suchen, Zuletzt bearbeitet, Notizbücher wie in der Vorlage.
+- **Notizbuchliste:** Kopf der Navigation öffnet eine Liste mit „Neues Notizbuch“, Archiv ein-/ausblenden; Rechtsklick auf ein Notizbuch zeigt das gleiche Kontextmenü wie im Standard (umbenennen, Farbe, duplizieren, anordnen, archivieren, löschen).
+- **Statusleiste:** entfällt; Meldungen, Speicherfehler, Update-Hinweis und Tabellensumme erscheinen als kleine Anzeige unten rechts, Wörter, Zoom und Speicherstand beim Annähern mit der Maus.
+- **Spalten:** Trenner Abschnitte/Seiten und der rechte Rand der Navigation sind ziehbar (Doppelklick: zurücksetzen).
+- Bekannte Lücke: Ziehen von Abschnitten zwischen Notizbüchern per Maus (stattdessen Kontextmenü „Anordnen“ und „Verschieben nach“).

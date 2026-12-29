@@ -153,6 +153,10 @@ pub fn paint(painter: &Painter, name: &str, c: Pos2, size: f32, dim: bool) {
             q.circlef(0.0, 0.0, 9.0, a(Color32::from_rgb(0x88, 0x2F, 0xB7)));
             q.poly(&[(-4.0, 0.5), (-1.0, 3.5), (4.5, -3.0)], Color32::WHITE, 1.6);
         }
+        "tag" => {
+            q.closed(&[(-9.0, -3.0), (-9.0, -9.0), (-3.0, -9.0), (9.0, 3.0), (3.0, 9.0)], a(PURPLE), 1.6);
+            q.circlef(-5.0, -5.0, 1.6, a(PURPLE));
+        }
         "star" => {
             let mut pts = vec![];
             for i in 0..10 {

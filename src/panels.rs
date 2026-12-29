@@ -341,6 +341,25 @@ pub fn section_popup(app: &App, ni: usize, si: usize) {
             crate::macos::popup(m);
 }
 
+/// Kontextmenü eines Notizbuchs (Seitenleiste und klassische Navigation).
+pub fn notebook_popup(app: &App, ni: usize) {
+    use crate::commands::Cmd;
+    use crate::macos::{item, MItem};
+    let (id, color) = (app.lib.notebooks[ni].id, app.lib.notebooks[ni].color);
+    crate::macos::popup(vec![
+        item("Neuer Abschnitt", Cmd::NewSectionIn(id)),
+        MItem::Sep,
+        item("Umbenennen", Cmd::RenameNotebook(id)),
+        color_items(color, |c| Cmd::NotebookColor(id, c)),
+        item("Duplizieren", Cmd::DuplicateNotebook(id)),
+        MItem::Sep,
+        MItem::Sub("Anordnen".into(), vec![item("Nach oben", Cmd::NotebookMove(id, -1)), item("Nach unten", Cmd::NotebookMove(id, 1))]),
+        if app.lib.notebooks[ni].archived { item("Aus dem Archiv holen", Cmd::Archive(id, false)) } else { item("Archivieren", Cmd::Archive(id, true)) },
+        MItem::Sep,
+        item("Notizbuch löschen …", Cmd::DeleteNotebook(id)),
+    ]);
+}
+
 pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
     let open = !app.full_page && !app.nav_hidden;
     let frame = mac::glass_frame(Margin { left: 8.0, right: 0.0, top: 8.0, bottom: 8.0 }, Margin { left: 10.0, right: 10.0, top: 0.0, bottom: 10.0 });
@@ -457,20 +476,7 @@ pub fn notebook_panel(app: &mut App, ctx: &egui::Context) {
                             app.rename_buf = name.clone();
                         }
                         if resp.secondary_clicked() {
-                            use crate::commands::Cmd;
-                            use crate::macos::{item, MItem};
-                            crate::macos::popup(vec![
-                                item("Neuer Abschnitt", Cmd::NewSectionIn(id)),
-                                MItem::Sep,
-                                item("Umbenennen", Cmd::RenameNotebook(id)),
-                                color_items(color, |c| Cmd::NotebookColor(id, c)),
-                                item("Duplizieren", Cmd::DuplicateNotebook(id)),
-                                MItem::Sep,
-                                MItem::Sub("Anordnen".into(), vec![item("Nach oben", Cmd::NotebookMove(id, -1)), item("Nach unten", Cmd::NotebookMove(id, 1))]),
-                                if app.lib.notebooks[ni].archived { item("Aus dem Archiv holen", Cmd::Archive(id, false)) } else { item("Archivieren", Cmd::Archive(id, true)) },
-                                MItem::Sep,
-                                item("Notizbuch löschen …", Cmd::DeleteNotebook(id)),
-                            ]);
+                            notebook_popup(app, ni);
                         }
 
                         // Sections fold in and out with an animated height.

@@ -132,6 +132,21 @@ pub fn chrome(app: &mut App, ctx: &egui::Context) {
                 act = Some(k as u8);
             }
         }
+        for (k, x) in [190.0f32, 217.0].into_iter().enumerate() {
+            let back = k == 0;
+            let r = Rect::from_center_size(pos2(row.left() + x, y), vec2(24.0, 24.0));
+            let can = app.history.can(back, |id| app.lib.find_page(id).is_some());
+            let resp = ui.interact(r, Id::new(("c_title_nav", k)), Sense::click());
+            let col = if !can { p.tertiary.gamma_multiply(0.7) } else if resp.hovered() { p.label } else { p.secondary };
+            if resp.hovered() && can {
+                painter.rect_filled(r, 5.0, p.hover);
+            }
+            glyph(&painter, r.center(), if back { "back" } else { "fwd" }, 16.0, col);
+            let resp = resp.on_hover_text(crate::lang::tr(if back { "Zurück (⌘[)" } else { "Vor (⌘])" }));
+            if resp.clicked() && can {
+                app.navigate(back);
+            }
+        }
         match act {
             Some(0) => app.undo(),
             Some(1) => app.redo(),
@@ -159,6 +174,7 @@ pub fn chrome(app: &mut App, ctx: &egui::Context) {
             Some(t) if t == RibbonTab::Picture => tabs.push((t, "Bild")),
             _ => tabs.push((RibbonTab::Table, "Tabelle")),
         }
+        tabs.push((RibbonTab::File, "Datei"));
         let mut x = row.left() + 19.0;
         let font = FontId::proportional(13.0);
         for (tab, label) in tabs {
@@ -265,6 +281,28 @@ fn rail(app: &mut App, ui: &mut Ui) {
             }
         }
     }
+    // Weitere Fenster des Standard-Aufbaus (Aufgaben, Tags, Favoriten, Papierkorb), dezent unten.
+    let extras = [("task", "Aufgaben", RightPanel::Tasks), ("tag", "Tags", RightPanel::Tags), ("star", "Favoriten", RightPanel::Favorites), ("trash", "Papierkorb", RightPanel::Trash)];
+    let top = area.bottom() - 52.0 - extras.len() as f32 * 38.0;
+    if top > area.top() + 4.0 * 44.0 + 20.0 {
+        painter.hline((area.left() + 12.0)..=(area.right() - 12.0), top - 6.0, Stroke::new(1.0_f32, divider()));
+        for (i, (name, tip, pane)) in extras.iter().enumerate() {
+            let r = Rect::from_min_size(pos2(area.left(), top + i as f32 * 38.0), vec2(RAIL_W, 38.0));
+            let resp = ui.interact(r, Id::new(("c_rail_x", i)), Sense::click());
+            let on = app.right == *pane;
+            if resp.hovered() {
+                painter.rect_filled(r.shrink2(vec2(4.0, 2.0)), 6.0, p.hover);
+            }
+            if on {
+                painter.rect_filled(Rect::from_min_size(pos2(r.left(), r.top() + 4.0), vec2(3.0, r.height() - 8.0)), 1.5, p.action);
+            }
+            crate::classic_icons::paint(&painter, name, r.center(), 17.0, !(on || resp.hovered()));
+            let tip = if *pane == RightPanel::Trash && !app.lib.trash.is_empty() { format!("{} ({})", crate::lang::tr(tip), app.lib.trash.len()) } else { crate::lang::tr(tip) };
+            if resp.on_hover_text(tip).clicked() {
+                app.right = if on { RightPanel::None } else { *pane };
+            }
+        }
+    }
     // Konto: Kreis mit Anfangsbuchstaben, öffnet die Einstellungen
     let c0 = pos2(area.left() + 25.0, area.bottom() - 22.0);
     let r = Rect::from_center_size(c0, vec2(35.0, 35.0));
@@ -332,25 +370,68 @@ fn nav_body(app: &mut App, ctx: &egui::Context, ui: &mut Ui) {
     let hr = Rect::from_min_size(head.min, vec2((area.width() - 90.0).max(60.0), HEAD_H));
     let hresp = ui.interact(hr, Id::new("c_nbhead"), Sense::click());
     glyph_color(&painter, pos2(head.left() + 18.0, head.center().y - 0.5), "notebook", 18.0, mac::mix_col(c(NAV_COLORS[ncol % 16]), Color32::WHITE, 0.45));
-    painter.text(pos2(head.left() + 33.0, head.center().y - 0.5), Align2::LEFT_CENTER, &nb_name, mac::semibold(13.0), p.label);
+    let cur_nb_id = app.lib.notebooks.get(app.nb).map(|n| n.id).unwrap_or(0);
+    let renaming = app.renaming == Some(crate::app::RenameTarget::Notebook(cur_nb_id));
+    if renaming {
+        let tr = Rect::from_min_size(pos2(head.left() + 30.0, head.top() + 8.0), vec2((area.width() - 120.0).max(60.0), HEAD_H - 16.0));
+        if let Some(ok) = crate::panels::rename_field_at(app, ui, tr) {
+            if ok && !app.rename_buf.trim().is_empty() {
+                if let Some(n) = app.lib.notebooks.get_mut(app.nb) {
+                    n.name = app.rename_buf.trim().to_string();
+                }
+            }
+            app.renaming = None;
+        }
+    } else {
+        painter.text(pos2(head.left() + 33.0, head.center().y - 0.5), Align2::LEFT_CENTER, &nb_name, mac::semibold(13.0), p.label);
+    }
     {
         let pop = Id::new("c_nb_popup");
-        if hresp.clicked() {
+        if hresp.clicked() && !renaming {
             ui.memory_mut(|m| m.toggle_popup(pop));
         }
-        let list: Vec<(u64, String)> = app.lib.notebooks.iter().filter(|n| !n.archived).map(|n| (n.id, n.name.clone())).collect();
+        let list: Vec<(u64, String)> = app.lib.notebooks.iter().filter(|n| !n.archived || app.show_archived).map(|n| (n.id, n.name.clone())).collect();
         let cur = app.lib.notebooks.get(app.nb).map(|n| n.id);
         let mut pick = None;
+        let mut new_nb = false;
         egui::popup::popup_below_widget(ui, pop, &hresp, egui::PopupCloseBehavior::CloseOnClick, |ui| {
             ui.set_min_width(200.0);
             for (id, name) in &list {
-                if ui.selectable_label(Some(*id) == cur, name).clicked() {
+                let resp = ui.selectable_label(Some(*id) == cur, name);
+                if resp.clicked() {
                     pick = Some(*id);
                 }
+                if resp.secondary_clicked() {
+                    if let Some(ni) = app.lib.notebooks.iter().position(|n| n.id == *id) {
+                        ctx.data_mut(|d| d.insert_temp(Id::new("c_nb_ctx"), ni));
+                    }
+                }
+            }
+            ui.separator();
+            if ui.button(crate::lang::tr("Neues Notizbuch")).clicked() {
+                new_nb = true;
+                ui.memory_mut(|m| m.close_popup());
+            }
+            let archived = app.lib.notebooks.iter().filter(|n| n.archived).count();
+            if archived > 0 {
+                let label = if app.show_archived { crate::lang::tr("Archiv ausblenden") } else { format!("{} ({archived})", crate::lang::tr("Archiv")) };
+                if ui.button(label).clicked() {
+                    app.show_archived = !app.show_archived;
+                }
+            }
+            if let Some(n) = app.lib.notebooks.get(app.nb) {
+                ui.label(egui::RichText::new(crate::lang::tr("Rechtsklick auf ein Notizbuch: weitere Befehle")).size(10.0).color(mac::pal().tertiary));
+                let _ = n;
             }
         });
         if let Some(id) = pick {
             app.pending_cmd = Some(crate::commands::Cmd::OpenNotebook(id));
+        }
+        if new_nb {
+            app.add_notebook();
+        }
+        if let Some(ni) = ctx.data_mut(|d| d.remove_temp::<usize>(Id::new("c_nb_ctx"))) {
+            crate::panels::notebook_popup(app, ni);
         }
     }
     for (k, (name, tip, x)) in [("panel.collapse", "Navigation ausblenden", -72.0f32), ("sort", "Seiten sortieren", -32.0)].iter().enumerate() {
@@ -588,6 +669,14 @@ pub fn glyph_color(painter: &Painter, c: egui::Pos2, name: &str, size: f32, colo
                 painter.line_segment([c + d * 5.2 * u, c + d * 8.2 * u], Stroke::new((2.4 * u).max(1.5), color));
             }
         }
+        "back" => {
+            l((3.0, -6.0), (-3.0, 0.0));
+            l((-3.0, 0.0), (3.0, 6.0));
+        }
+        "fwd" => {
+            l((-3.0, -6.0), (3.0, 0.0));
+            l((3.0, 0.0), (-3.0, 6.0));
+        }
         "sort" => {
             l((-6.0, -6.0), (-6.0, 6.0));
             l((-6.0, 6.0), (-9.0 + 1.5, 3.0));
@@ -630,4 +719,79 @@ impl crate::mac::Pal {
     pub fn secondary_tab(&self) -> Color32 {
         mac::mix_col(self.label, self.secondary, 0.35)
     }
+}
+
+
+/// Dezente Statusanzeige unten rechts auf der Seite (ersetzt die Statusleiste des Standard-Aufbaus):
+/// Meldungen, Speicherfehler, Update, Tabellensumme; bei Mausnähe zusätzlich Wörter, Zoom und Speicherstand.
+pub fn status_pill(app: &mut App, ctx: &egui::Context) {
+    let p = mac::pal();
+    let now = ctx.input(|i| i.time);
+    if app.status != app.status_since.0 {
+        app.status_since = (app.status.clone(), now);
+    }
+    let age = (now - app.status_since.1) as f32;
+    let msg_alpha = if app.status.is_empty() { 0.0 } else if mac::reduce_motion() { (age < 5.0) as i32 as f32 } else { 1.0 - ((age - 4.0) / 0.8).clamp(0.0, 1.0) };
+    let screen = ctx.screen_rect();
+    let corner = Rect::from_min_max(pos2(screen.right() - 340.0, screen.bottom() - 56.0), screen.max);
+    let near = ctx.input(|i| i.pointer.hover_pos().map_or(false, |q| corner.contains(q)));
+    let hv = mac::anim(ctx, Id::new("c_pill_hover"), near, 0.15);
+    let update = app.updater.available().map(|r| r.version.clone());
+    let sel_sum = app.cur_page().and_then(|pg| {
+        let (cid, r0, c0, r1, c1) = app.cell_sel?;
+        match &pg.items.iter().find(|c| c.id == cid)?.body {
+            crate::model::Body::Table { cells, .. } => crate::sheet::selection_summary(cells, r0, c0, r1, c1),
+            _ => None,
+        }
+    });
+    let pending = app.last_change > app.last_save;
+    let always = msg_alpha > 0.0 || app.save_failed || update.is_some() || sel_sum.is_some();
+    if !always && hv <= 0.0 {
+        return;
+    }
+    if msg_alpha > 0.0 {
+        ctx.request_repaint_after(std::time::Duration::from_millis(if age > 3.9 || age < 0.3 { 16 } else { 500 }));
+    }
+    egui::Area::new(Id::new("c_status_pill")).order(egui::Order::Foreground).anchor(Align2::RIGHT_BOTTOM, vec2(-14.0, -12.0)).show(ctx, |ui| {
+        egui::Frame::none().fill(p.ribbon.gamma_multiply(0.96)).rounding(14.0).stroke(Stroke::new(1.0_f32, p.separator)).inner_margin(egui::Margin::symmetric(12.0, 5.0)).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                let small = mac::font(11.5);
+                if msg_alpha > 0.0 {
+                    ui.label(egui::RichText::new(&app.status).font(small.clone()).color(p.label.gamma_multiply(msg_alpha)));
+                }
+                if app.save_failed {
+                    ui.label(egui::RichText::new(crate::lang::tr("Nicht gespeichert")).font(small.clone()).color(Color32::from_rgb(0xE5, 0x48, 0x3A)));
+                }
+                if let Some(v) = &update {
+                    if ui.add(egui::Label::new(egui::RichText::new(format!("{} {v}", crate::lang::tr("Update"))).font(small.clone()).color(p.action)).sense(Sense::click())).on_hover_text("Neue Version verfügbar").clicked() {
+                        app.updater.dialog = true;
+                    }
+                }
+                if let Some(s) = &sel_sum {
+                    ui.label(egui::RichText::new(s).font(small.clone()).color(p.secondary));
+                }
+                if hv > 0.0 {
+                    if let Some(pg) = app.cur_page() {
+                        let n = crate::typing::count(pg);
+                        if n.words > 0 {
+                            ui.label(egui::RichText::new(if n.words == 1 { "1 Wort".to_string() } else { format!("{} Wörter", n.words) }).font(small.clone()).color(p.tertiary)).on_hover_text(format!("{} Zeichen, {} ohne Leerzeichen\nLesezeit etwa {} Min.", n.chars, n.chars_without_space, n.minutes()));
+                        }
+                    }
+                    if !app.read_only && !app.save_failed {
+                        ui.label(egui::RichText::new(crate::lang::tr(if pending { "Speichert …" } else { "Gespeichert" })).font(small.clone()).color(p.tertiary));
+                    }
+                    if ui.add(egui::Label::new(egui::RichText::new("−").font(mac::font(14.0)).color(p.secondary)).sense(Sense::click())).on_hover_text("Verkleinern").clicked() {
+                        app.zoom = (app.zoom - 0.1).max(0.25);
+                    }
+                    if ui.add(egui::Label::new(egui::RichText::new(format!("{:.0} %", app.zoom * 100.0)).font(small.clone()).color(p.secondary)).sense(Sense::click())).on_hover_text("Originalgröße").clicked() {
+                        app.zoom = 1.0;
+                    }
+                    if ui.add(egui::Label::new(egui::RichText::new("+").font(mac::font(14.0)).color(p.secondary)).sense(Sense::click())).on_hover_text("Vergrößern (⌘ + Mausrad)").clicked() {
+                        app.zoom = (app.zoom + 0.1).min(4.0);
+                    }
+                }
+            });
+        });
+    });
 }

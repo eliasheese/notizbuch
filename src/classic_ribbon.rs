@@ -276,8 +276,30 @@ fn start(app: &mut App, rb: &mut Rb) {
             app.apply_char(&ctx, op);
         }
     }
-    if rb.ibtn("sub", 299.0, 52.0, "sub", true, true, fmt.sub).clicked() {
-        app.apply_char(&ctx, CharOp::Sub);
+    let sub = rb.ibtn("sub", 299.0, 52.0, "sub", true, true, fmt.sub);
+    let on_chev = sub.clicked() && sub.interact_pointer_pos().map_or(false, |q| q.x > rb.at(307.0, 0.0).x);
+    if sub.clicked() && !on_chev {
+        app.apply_char(&ctx, if fmt.sup { CharOp::Sup } else { CharOp::Sub });
+    }
+    let anchor = Rect::from_min_size(rb.at(286.0, 40.0), vec2(40.0, 24.0));
+    {
+        let id = popup_id("start", "sub");
+        let ar = rb.ui.interact(anchor, id.with("a"), Sense::hover());
+        if on_chev {
+            rb.ui.memory_mut(|m| m.toggle_popup(id));
+        }
+        let mut op = None;
+        egui::popup::popup_below_widget(rb.ui, id, &ar, egui::PopupCloseBehavior::CloseOnClick, |ui| {
+            ui.set_min_width(130.0);
+            for (t, o, on) in [("Tiefgestellt", CharOp::Sub, fmt.sub), ("Hochgestellt", CharOp::Sup, fmt.sup), ("Schrift größer", CharOp::Grow(true), false), ("Schrift kleiner", CharOp::Grow(false), false)] {
+                if ui.selectable_label(on, crate::lang::tr(t)).clicked() {
+                    op = Some(o);
+                }
+            }
+        });
+        if let Some(o) = op {
+            app.apply_char(&ctx, o);
+        }
     }
     rb.sep(331.0, 42.0, 62.0);
     let hl = app.last_highlight;
@@ -345,6 +367,7 @@ fn start(app: &mut App, rb: &mut Rb) {
     if rb.big("dict", 992.0, "mic", "Diktieren", None, true, app.recording.is_some()) {
         app.toggle_recording();
     }
+    more(app, rb, 1060.0, &ctx);
 }
 
 // ------------------------------------------------------------------------------------------ Einfügen
@@ -454,20 +477,29 @@ fn insert(app: &mut App, rb: &mut Rb) {
     more(app, rb, 1060.0, &ctx);
 }
 
-/// „Mehr“: Befehle des Standard-Menübands, die in der klassischen Vorlage keinen Platz haben.
+/// „Mehr“: alle Befehle des Standard-Menübands dieses Reiters in einem Auswahlfeld im selben Stil,
+/// damit keine Funktion verloren geht, die in der klassischen Vorlage keinen eigenen Platz hat.
 fn more(app: &mut App, rb: &mut Rb, x: f32, _ctx: &egui::Context) {
-    let tab = app.tab;
-    if rb.big("more", x, "chev", "Mehr", None, true, false) {
-        use crate::macos::{item, MItem};
-        let own: Vec<String> = app.lib.templates.iter().map(|t| t.title.clone()).collect();
-        let items = match tab {
-            RibbonTab::Insert => vec![item("Notizfeld", Cmd::InsertNote), item("CSV als Tabelle …", Cmd::ImportCsv), item("Uhrzeit", Cmd::Time), MItem::Sub("Vorlagen".into(), crate::ribbon::template_items(&own)), item("Diagramm", Cmd::InsertChart(0)), item("Webseite", Cmd::InsertWeb), item("QR-Code", Cmd::InsertQr), item("Trennlinie", Cmd::InsertRule), item("Inhaltsverzeichnis", Cmd::InsertToc)],
-            RibbonTab::Draw => vec![item("Laserpointer", Cmd::Present), item("Lineal", Cmd::Ruler), item("Winkelmesser", Cmd::Protractor), item("Handschrift in Text", Cmd::InkToText)],
-            RibbonTab::View => vec![item("Seitenlinien: keine", Cmd::PageLines(0)), item("Ganzseitenansicht", Cmd::FullPage), item("Gliederung", Cmd::Pane(0)), item("Kalender", Cmd::Pane(1)), item("Sidebar", Cmd::Sidebar)],
-            _ => vec![],
-        };
-        crate::macos::popup(items);
+    let open = rb.big("more", x, "chev", "Mehr", None, true, false);
+    let id = popup_id(rb.tab, "more");
+    let anchor = Rect::from_min_size(rb.at(x - 24.0, 4.0), vec2(48.0, 66.0));
+    let ar = rb.ui.interact(anchor, id.with("anchor"), Sense::hover());
+    if open {
+        rb.ui.memory_mut(|m| m.toggle_popup(id));
     }
+    let p = mac::pal();
+    let screen = rb.ui.ctx().screen_rect().width();
+    egui::popup::popup_below_widget(rb.ui, id, &ar, egui::PopupCloseBehavior::CloseOnClickOutside, |ui| {
+        let w = (screen - 40.0).clamp(420.0, 1180.0);
+        ui.set_min_width(w);
+        ui.set_max_width(w);
+        egui::ScrollArea::horizontal().id_salt("c_more_scroll").show(ui, |ui| {
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
+                ui.visuals_mut().override_text_color = Some(p.label);
+                crate::ribbon::content(app, ui);
+            });
+        });
+    });
 }
 
 // ------------------------------------------------------------------------------------------ Zeichnen
