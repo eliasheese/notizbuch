@@ -699,6 +699,9 @@ mod imp {
     }
 
     pub fn clipboard_string() -> Option<String> {
+        if crate::web::in_session() {
+            return None;
+        }
         unsafe {
             let pb = pasteboard();
             let s: Option<Retained<NSString>> = msg_send_id![&pb, stringForType: &*NSString::from_str("public.utf8-plain-text")];
@@ -708,6 +711,9 @@ mod imp {
 
     /// A picture on the pasteboard (a screenshot, a copied image), as PNG.
     pub fn clipboard_image() -> Option<Vec<u8>> {
+        if crate::web::in_session() {
+            return None;
+        }
         unsafe {
             let pb = pasteboard();
             for kind in ["public.png", "public.tiff"] {
@@ -726,6 +732,9 @@ mod imp {
 
     /// Legt ein PNG (ohne Alphakanal vom Aufrufer) in die Zwischenablage.
     pub fn set_clipboard_png(png: &[u8]) -> bool {
+        if crate::web::in_session() {
+            return false;
+        }
         unsafe {
             let pb = pasteboard();
             let _: isize = msg_send![&pb, clearContents];
@@ -735,6 +744,9 @@ mod imp {
 
     /// Formatierter Text (HTML) mit Klartext als Rückfall.
     pub fn set_clipboard_html(html: &str, plain: &str) -> bool {
+        if crate::web::in_session() {
+            return false;
+        }
         unsafe {
             let pb = pasteboard();
             let _: isize = msg_send![&pb, clearContents];
@@ -1144,19 +1156,31 @@ mod other {
         None
     }
     pub fn clipboard_string() -> Option<String> {
+        if crate::web::in_session() {
+            return None;
+        }
         arboard::Clipboard::new().ok()?.get_text().ok().filter(|t| !t.is_empty())
     }
     pub fn set_clipboard_png(png: &[u8]) -> bool {
+        if crate::web::in_session() {
+            return false;
+        }
         let Ok(img) = image::load_from_memory(png) else { return false };
         let rgba = img.to_rgba8();
         let data = arboard::ImageData { width: rgba.width() as usize, height: rgba.height() as usize, bytes: std::borrow::Cow::Owned(rgba.into_raw()) };
         arboard::Clipboard::new().and_then(|mut c| c.set_image(data)).is_ok()
     }
     pub fn set_clipboard_html(html: &str, plain: &str) -> bool {
+        if crate::web::in_session() {
+            return false;
+        }
         arboard::Clipboard::new().and_then(|mut c| c.set().html(html, Some(plain))).is_ok()
     }
     /// The picture on the clipboard as PNG bytes.
     pub fn clipboard_image() -> Option<Vec<u8>> {
+        if crate::web::in_session() {
+            return None;
+        }
         let img = arboard::Clipboard::new().ok()?.get_image().ok()?;
         let rgba = image::RgbaImage::from_raw(img.width as u32, img.height as u32, img.bytes.into_owned())?;
         let mut out = std::io::Cursor::new(Vec::new());

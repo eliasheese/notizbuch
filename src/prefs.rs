@@ -6,7 +6,7 @@ use crate::model::Lines;
 use crate::style;
 use eframe::egui::{self, vec2, RichText, Ui};
 
-const PAGES: [&str; 6] = ["Allgemein", "Schrift", "Seiten", "Schreiben", "Sicherung", "Skins"];
+const PAGES: [&str; 7] = ["Allgemein", "Schrift", "Seiten", "Schreiben", "Sicherung", "Skins", "Webserver"];
 
 fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
     ui.label(crate::lang::tr(label));
@@ -82,6 +82,10 @@ fn contents(app: &mut App, ui: &mut Ui) {
     ui.add_space(14.0);
     if app.prefs_tab == 5 {
         crate::skinui::tab(app, ui);
+        return;
+    }
+    if app.prefs_tab == 6 {
+        crate::web::prefs_ui(app, ui);
         return;
     }
     let old = app.lib.settings.clone();
@@ -363,7 +367,7 @@ fn contents(app: &mut App, ui: &mut Ui) {
             });
             row(ui, "Zweiter Ordner", |ui| {
                 if mac::push_button(ui, "Wählen …", mac::ButtonKind::Normal).clicked() {
-                    if let Some(d) = rfd::FileDialog::new().pick_folder() {
+                    if let Some(d) = crate::fd::FileDialog::new().pick_folder() {
                         s.backup_dir = Some(d.display().to_string());
                     }
                 }
@@ -617,7 +621,7 @@ fn shortcuts_section(app: &mut App, ui: &mut Ui) {
 
 /// Copies all notes to a folder the user picks and makes the next start use it.
 fn move_data(app: &mut App) {
-    let Some(dir) = rfd::FileDialog::new().set_title("Neuer Speicherort für die Notizen").pick_folder() else { return };
+    let Some(dir) = crate::fd::FileDialog::new().set_title("Neuer Speicherort für die Notizen").pick_folder() else { return };
     let target = dir.join("Notizbuch");
     let here = crate::app::data_dir();
     if target == here {

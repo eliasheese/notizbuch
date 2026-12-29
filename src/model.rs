@@ -1312,6 +1312,28 @@ pub struct Settings {
     pub new_page_color: Option<Rgb>,
     #[serde(default = "yes")]
     pub ribbon_labels: bool,
+    /// Live-Webserver (Branch feature/web-server).
+    #[serde(default)]
+    pub web: WebSettings,
+}
+
+/// Einstellungen des Live-Webservers. Der Server selbst läuft nie ungefragt: er wird in den Einstellungen gestartet.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct WebSettings {
+    pub port: u16,
+    /// Auch von anderen Geräten im lokalen Netz erreichbar (sonst nur von diesem Mac).
+    pub lan: bool,
+    /// Salz und Hash des Passworts (nie das Passwort selbst).
+    pub pw_salt: String,
+    pub pw_hash: String,
+    /// Gekoppelt: Host und Web-Clients zeigen dieselbe Seite.
+    pub coupled: bool,
+}
+
+impl Default for WebSettings {
+    fn default() -> Self {
+        WebSettings { port: 8787, lan: false, pw_salt: String::new(), pw_hash: String::new(), coupled: false }
+    }
 }
 
 fn margin28() -> u8 {
@@ -1390,6 +1412,7 @@ impl Default for Settings {
             git_notebooks: vec![],
             new_page_color: None,
             ribbon_labels: true,
+            web: WebSettings::default(),
         }
     }
 }

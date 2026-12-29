@@ -1049,7 +1049,7 @@ fn table_group(app: &mut App, ui: &mut Ui) {
             }
             if ui.button(crate::lang::tr("Als CSV sichern …")).clicked() {
                 ui.close_menu();
-                if let (Some(t), Some(path)) = (app.table_csv(), rfd::FileDialog::new().set_file_name("Tabelle.csv").add_filter("CSV", &["csv"]).save_file()) {
+                if let (Some(t), Some(path)) = (app.table_csv(), crate::fd::FileDialog::new().set_file_name("Tabelle.csv").add_filter("CSV", &["csv"]).save_file()) {
                     // The mark at the start tells Excel that umlauts are UTF-8.
                     app.status = match crate::store::write_atomic(&path, format!("\u{feff}{t}").as_bytes()) {
                         Ok(_) => format!("Exportiert: {}", path.display()),

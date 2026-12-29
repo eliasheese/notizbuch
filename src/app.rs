@@ -262,6 +262,11 @@ pub struct App {
     pub pw_repeat: String,
     pub last_save: f64,
     pub no_save: bool,
+    /// Sitzung eines Web-Clients (Live-Webserver): speichert nichts, öffnet keine Systemdialoge.
+    pub web: bool,
+    pub web_hub: Option<Box<crate::web::Hub>>,
+    /// Letzter Befehl, damit ein Befehl nach dem Upload einer Datei noch einmal laufen kann.
+    pub web_cmd: Option<crate::commands::Cmd>,
     pub screenshot: Option<PathBuf>,
     /// Meldung der Skin-Einstellungen (Import/Export).
     pub skin_msg: Option<String>,
@@ -452,12 +457,12 @@ fn linux_migration(new: &std::path::Path) -> Option<PathBuf> {
         return None;
     }
     let copy = matches!(
-        rfd::MessageDialog::new()
+        crate::fd::MessageDialog::new()
             .set_title("Notizen übernehmen?")
             .set_description(format!("Die Notizen liegen bisher in „{}“. Unter Linux ist der Ort jetzt „{}“. Kopieren? (Der alte Ordner bleibt unverändert.)", old.display(), new.display()))
-            .set_buttons(rfd::MessageButtons::YesNo)
+            .set_buttons(crate::fd::MessageButtons::YesNo)
             .show(),
-        rfd::MessageDialogResult::Yes
+        crate::fd::MessageDialogResult::Yes
     );
     if copy && copy_data(&old, new).is_ok() {
         None
@@ -493,16 +498,16 @@ fn missing_data_dir(base: &std::path::Path, target: PathBuf) -> PathBuf {
         if target.is_dir() {
             return target;
         }
-        let answer = rfd::MessageDialog::new()
-            .set_level(rfd::MessageLevel::Warning)
+        let answer = crate::fd::MessageDialog::new()
+            .set_level(crate::fd::MessageLevel::Warning)
             .set_title("Datenordner nicht gefunden")
             .set_description(format!("Die Notizen sollen in „{}“ liegen, der Ordner ist aber nicht da (ist die Festplatte angeschlossen?).", target.display()))
-            .set_buttons(rfd::MessageButtons::YesNoCancelCustom("Erneut versuchen".into(), "Anderen Ordner wählen".into(), "Mit leerer Bibliothek starten".into()))
+            .set_buttons(crate::fd::MessageButtons::YesNoCancelCustom("Erneut versuchen".into(), "Anderen Ordner wählen".into(), "Mit leerer Bibliothek starten".into()))
             .show();
         match answer {
-            rfd::MessageDialogResult::Custom(c) if c == "Erneut versuchen" => continue,
-            rfd::MessageDialogResult::Custom(c) if c == "Anderen Ordner wählen" => {
-                if let Some(dir) = rfd::FileDialog::new().set_title("Ordner mit den Notizen").pick_folder() {
+            crate::fd::MessageDialogResult::Custom(c) if c == "Erneut versuchen" => continue,
+            crate::fd::MessageDialogResult::Custom(c) if c == "Anderen Ordner wählen" => {
+                if let Some(dir) = crate::fd::FileDialog::new().set_title("Ordner mit den Notizen").pick_folder() {
                     let _ = crate::store::write_atomic(&base.join("ort.txt"), dir.to_string_lossy().as_bytes());
                     return dir;
                 }
@@ -735,6 +740,9 @@ impl App {
             pw_repeat: String::new(),
             last_save: 0.0,
             no_save,
+            web: false,
+            web_hub: None,
+            web_cmd: None,
             screenshot,
             skin_msg: None,
             frame: 0,
@@ -1920,13 +1928,19 @@ impl App {
     }
 
     pub fn insert_image(&mut self) {
-        if let Some(path) = rfd::FileDialog::new().add_filter("Bilder", &["png", "jpg", "jpeg"]).pick_file() {
+        if self.web {
+            self.web_cmd = Some(crate::commands::Cmd::InsertImage);
+        }
+        if let Some(path) = crate::fd::FileDialog::new().add_filter("Bilder", &["png", "jpg", "jpeg"]).pick_file() {
             self.insert_file(&path);
         }
     }
 
     pub fn attach_file(&mut self) {
-        for path in rfd::FileDialog::new().pick_files().unwrap_or_default() {
+        if self.web {
+            self.web_cmd = Some(crate::commands::Cmd::InsertFile);
+        }
+        for path in crate::fd::FileDialog::new().pick_files().unwrap_or_default() {
             self.insert_file(&path);
         }
     }
@@ -2658,7 +2672,7 @@ impl eframe::App for App {
     fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
         crate::mac::tab_redirect(ctx, input);
         input.events.append(&mut self.inject);
-        if self.no_save {
+        if self.screenshot.is_some() {
             // Screenshots must not depend on where the real mouse happens to be.
             input.events.retain(|e| matches!(e, egui::Event::Screenshot { .. }));
             input.focused = true;
@@ -2694,7 +2708,9 @@ impl eframe::App for App {
             ctx.data_mut(|d| d.insert_temp(egui::Id::new("kbd_nav"), tab && !click));
         }
         // Stürzt ein Bild ab, wird vorher noch eine Kopie des Stands geschrieben.
-        let shown = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.show_frame(ctx, frame)));
+        crate::web::pump(self);
+        let shown = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.show_frame(ctx, Some(frame))));
+        crate::web::after_host(self);
         if let Err(panic) = shown {
             self.rescue_copy();
             std::panic::resume_unwind(panic);
@@ -2732,7 +2748,13 @@ impl App {
         self.windows.retain(|w| !closed.contains(w));
     }
 
-    fn show_frame(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    /// Ein Bild für einen Web-Client (ohne Fenster).
+    pub fn update_web(&mut self, ctx: &egui::Context) {
+        self.web_cmd = None;
+        self.show_frame(ctx, None);
+    }
+
+    fn show_frame(&mut self, ctx: &egui::Context, _frame: Option<&mut eframe::Frame>) {
         self.page_windows(ctx);
         let (note, restart) = self.updater.poll();
         if let Some(n) = note {
@@ -2742,11 +2764,13 @@ impl App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
         #[cfg(target_os = "macos")]
-        crate::mac::place_traffic_lights(_frame, 20.0, crate::panels::TOOLBAR_H as f64 / 2.0);
+        if let Some(f) = _frame.as_deref() {
+            crate::mac::place_traffic_lights(f, 20.0, crate::panels::TOOLBAR_H as f64 / 2.0);
+        }
         #[cfg(target_os = "macos")]
-        if !self.no_save && !self.window_placed {
+        if let (false, false, Some(f)) = (self.no_save, self.window_placed, _frame.as_deref()) {
             self.window_placed = true;
-            crate::mac::remember_window_frame(_frame);
+            crate::mac::remember_window_frame(f);
         }
         let now = ctx.input(|i| i.time);
         self.frame += 1;
@@ -3148,16 +3172,16 @@ impl App {
         if closing && self.save_failed && !self.no_save && !self.read_only {
             // Quitting now would lose what could not be written: a copy first, then ask.
             let copy = self.rescue_elsewhere();
-            let leave = rfd::MessageDialog::new()
+            let leave = crate::fd::MessageDialog::new()
                 .set_title("Nicht gespeichert")
                 .set_description(format!(
                     "Das Speichern ist seit {} fehlgeschlagen. Der Stand liegt als Kopie in {}. Trotzdem beenden?",
                     self.save_failed_since.clone().unwrap_or_default(),
                     copy.map(|p| p.display().to_string()).unwrap_or_else(|| "(Kopie ebenfalls fehlgeschlagen)".into())
                 ))
-                .set_buttons(rfd::MessageButtons::OkCancel)
+                .set_buttons(crate::fd::MessageButtons::OkCancel)
                 .show();
-            if !matches!(leave, rfd::MessageDialogResult::Ok) {
+            if !matches!(leave, crate::fd::MessageDialogResult::Ok) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 return;
             }

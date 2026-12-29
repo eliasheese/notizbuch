@@ -31,7 +31,7 @@ Notizbuch liefert keine fremden Programme mit. Je nach System ruft es vorhandene
 - Linux (nur wenn installiert, sonst ist die Funktion aus): `hunspell` (Rechtschreibung), `tesseract` (Texterkennung), Poppler (`pdftoppm`, `pdftotext`; PDF), `lp` (Druck), `arecord` (Aufnahme), `ffplay`/`paplay`/`aplay` (Wiedergabe), `xdg-open` (Dateien öffnen).
 - Zum Bauen: Rust-Werkzeugkette (MIT/Apache-2.0), `git`, `gh` (GitHub CLI, MIT), unter macOS Xcode-Kommandozeilenwerkzeuge (Apple), unter Windows PowerShell.
 
-## Rust-Bibliotheken (430)
+## Rust-Bibliotheken (442)
 
 | Name | Version | Lizenz | Urheber / Quelle |
 |---|---|---|---|
@@ -117,6 +117,7 @@ Notizbuch liefert keine fremden Programme mit. Je nach System ruft es vorhandene
 | crunchy | 0.2.4 | MIT | Eira Fransham – https://github.com/eira-fransham/crunchy |
 | crypto-common | 0.1.7 | MIT OR Apache-2.0 | RustCrypto Developers – https://github.com/RustCrypto/traits |
 | cursor-icon | 1.2.0 | MIT OR Apache-2.0 OR Zlib | Kirill Chibisov – https://github.com/rust-windowing/cursor-icon |
+| data-encoding | 2.11.1 | MIT | https://github.com/ia0/data-encoding |
 | digest | 0.10.7 | MIT OR Apache-2.0 | RustCrypto Developers – https://github.com/RustCrypto/traits |
 | dispatch | 0.2.0 | MIT | Steven Sheldon – http://github.com/SSheldon/rust-dispatch |
 | dispatch2 | 0.3.1 | Zlib OR Apache-2.0 OR MIT | Mads Marquart, Mary – https://github.com/madsmtm/objc2 |
@@ -162,6 +163,7 @@ Notizbuch liefert keine fremden Programme mit. Je nach System ruft es vorhandene
 | generic-array | 0.14.7 | MIT | Bartłomiej Kamiński, Aaron Trent – https://github.com/fizyk20/generic-array.git |
 | gethostname | 1.1.0 | Apache-2.0 | Sebastian Wiesner – https://codeberg.org/swsnr/gethostname.rs.git |
 | getrandom | 0.2.17 | MIT OR Apache-2.0 | The Rand Project Developers – https://github.com/rust-random/getrandom |
+| getrandom | 0.3.4 | MIT OR Apache-2.0 | The Rand Project Developers – https://github.com/rust-random/getrandom |
 | getrandom | 0.4.3 | MIT OR Apache-2.0 | The Rand Project Developers – https://github.com/rust-random/getrandom |
 | gl_generator | 0.14.0 | Apache-2.0 | Brendan Zabarauskas, Corey Richardson, Arseny Kapoulkine – https://github.com/brendanzab/gl-rs/ |
 | glow | 0.13.1 | MIT OR Apache-2.0 OR Zlib | Joshua Groves, Dzmitry Malyshau – https://github.com/grovesNL/glow |
@@ -184,6 +186,8 @@ Notizbuch liefert keine fremden Programme mit. Je nach System ruft es vorhandene
 | hex | 0.4.3 | MIT OR Apache-2.0 | KokaKiwi – https://github.com/KokaKiwi/rust-hex |
 | hexf-parse | 0.2.1 | CC0-1.0 | Kang Seonghoon – https://github.com/lifthrasiir/hexf |
 | hmac | 0.12.1 | MIT OR Apache-2.0 | RustCrypto Developers – https://github.com/RustCrypto/MACs |
+| http | 1.6.0 | MIT OR Apache-2.0 | Alex Crichton, Carl Lerche, Sean McArthur – https://github.com/hyperium/http |
+| httparse | 1.10.1 | MIT OR Apache-2.0 | Sean McArthur – https://github.com/seanmonstar/httparse |
 | iana-time-zone | 0.1.65 | MIT OR Apache-2.0 | Andrew Straw, René Kijewski, Ryan Lopopolo – https://github.com/strawlab/iana-time-zone |
 | iana-time-zone-haiku | 0.1.2 | MIT OR Apache-2.0 | René Kijewski – https://github.com/strawlab/iana-time-zone |
 | icu_collections | 2.4.0 | Unicode-3.0 | The ICU4X Project Developers – https://github.com/unicode-org/icu4x |
@@ -292,10 +296,14 @@ Notizbuch liefert keine fremden Programme mit. Je nach System ruft es vorhandene
 | quick-xml | 0.30.0 | MIT | https://github.com/tafia/quick-xml |
 | quick-xml | 0.41.0 | MIT | https://github.com/tafia/quick-xml |
 | quote | 1.0.47 | MIT OR Apache-2.0 | David Tolnay – https://github.com/dtolnay/quote |
+| r-efi | 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | https://github.com/r-efi/r-efi |
 | r-efi | 6.0.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | https://github.com/r-efi/r-efi |
 | rand | 0.8.8 | MIT OR Apache-2.0 | The Rand Project Developers, The Rust Project Developers – https://github.com/rust-random/rand |
+| rand | 0.9.5 | MIT OR Apache-2.0 | The Rand Project Developers, The Rust Project Developers – https://github.com/rust-random/rand |
 | rand_chacha | 0.3.1 | MIT OR Apache-2.0 | The Rand Project Developers, The Rust Project Developers, The CryptoCorrosion Contributors – https://github.com/rust-random/rand |
+| rand_chacha | 0.9.0 | MIT OR Apache-2.0 | The Rand Project Developers, The Rust Project Developers, The CryptoCorrosion Contributors – https://github.com/rust-random/rand |
 | rand_core | 0.6.4 | MIT OR Apache-2.0 | The Rand Project Developers, The Rust Project Developers – https://github.com/rust-random/rand |
+| rand_core | 0.9.5 | MIT OR Apache-2.0 | The Rand Project Developers, The Rust Project Developers – https://github.com/rust-random/rand |
 | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib | Osspial – https://github.com/rust-windowing/raw-window-handle |
 | redox_syscall | 0.4.1 | MIT | Jeremy Soller – https://gitlab.redox-os.org/redox-os/syscall |
 | redox_syscall | 0.5.18 | MIT | Jeremy Soller – https://gitlab.redox-os.org/redox-os/syscall |
@@ -363,6 +371,7 @@ Notizbuch liefert keine fremden Programme mit. Je nach System ruft es vorhandene
 | tracing-attributes | 0.1.31 | MIT | Tokio Contributors, Eliza Weisman, David Barsky – https://github.com/tokio-rs/tracing |
 | tracing-core | 0.1.36 | MIT | Tokio Contributors – https://github.com/tokio-rs/tracing |
 | ttf-parser | 0.25.1 | MIT OR Apache-2.0 | Caleb Maclennan, Laurenz Stampfl, Yevhenii Reizner – https://github.com/harfbuzz/ttf-parser |
+| tungstenite | 0.26.2 | MIT OR Apache-2.0 | Alexey Galakhov, Daniel Abramov – https://github.com/snapview/tungstenite-rs |
 | type-map | 0.5.1 | MIT/Apache-2.0 | Jacob Brown – https://github.com/kardeiz/type-map |
 | typenum | 1.20.1 | MIT OR Apache-2.0 | https://github.com/paholg/typenum |
 | uds_windows | 1.2.1 | MIT | Azure IoT Edge Devs, Harald Hoyer – https://github.com/haraldh/rust_uds_windows |
@@ -372,11 +381,13 @@ Notizbuch liefert keine fremden Programme mit. Je nach System ruft es vorhandene
 | unicode-width | 0.1.14 | MIT OR Apache-2.0 | kwantam, Manish Goregaokar – https://github.com/unicode-rs/unicode-width |
 | unicode-xid | 0.2.6 | MIT OR Apache-2.0 | erick.tryzelaar, kwantam, Manish Goregaokar – https://github.com/unicode-rs/unicode-xid |
 | url | 2.5.9 | MIT OR Apache-2.0 | The rust-url developers – https://github.com/servo/rust-url |
+| utf-8 | 0.7.6 | MIT OR Apache-2.0 | Simon Sapin – https://github.com/SimonSapin/rust-utf8 |
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT | Henri Sivonen – https://github.com/hsivonen/utf8_iter |
 | utf_types | 1.0.0 | Apache-2.0 OR MIT | Henri Sivonen – https://github.com/hsivonen/utf_types |
 | version_check | 0.9.5 | MIT/Apache-2.0 | Sergio Benitez – https://github.com/SergioBenitez/version_check |
 | walkdir | 2.5.1 | Unlicense/MIT | Andrew Gallant – https://github.com/BurntSushi/walkdir |
 | wasi | 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | The Cranelift Project Developers – https://github.com/bytecodealliance/wasi |
+| wasip2 | 1.0.4+wasi-0.2.12 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | https://github.com/bytecodealliance/wasi-rs |
 | wasm-bindgen | 0.2.130 | MIT OR Apache-2.0 | The wasm-bindgen Developers – https://github.com/wasm-bindgen/wasm-bindgen |
 | wasm-bindgen-futures | 0.4.80 | MIT OR Apache-2.0 | The wasm-bindgen Developers – https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/futures |
 | wasm-bindgen-macro | 0.2.130 | MIT OR Apache-2.0 | The wasm-bindgen Developers – https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/macro |
@@ -434,6 +445,7 @@ Notizbuch liefert keine fremden Programme mit. Je nach System ruft es vorhandene
 | windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 | Microsoft – https://github.com/microsoft/windows-rs |
 | winit | 0.30.13 | Apache-2.0 | The winit contributors, Pierre Krieger – https://github.com/rust-windowing/winit |
 | winnow | 1.0.5 | MIT | https://github.com/winnow-rs/winnow |
+| wit-bindgen | 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Alex Crichton – https://github.com/bytecodealliance/wit-bindgen |
 | writeable | 0.6.4 | Unicode-3.0 | The ICU4X Project Developers – https://github.com/unicode-org/icu4x |
 | x11-dl | 2.21.0 | MIT | daggerbot, Erle Pereira, AltF02 – https://github.com/AltF02/x11-rs.git |
 | x11rb | 0.13.2 | MIT OR Apache-2.0 | Uli Schlachter, Eduardo Sánchez Muñoz, notgull – https://github.com/psychon/x11rb |

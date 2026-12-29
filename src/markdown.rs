@@ -254,13 +254,13 @@ fn folder_files(dir: &Path, depth: u8, rel: &mut Vec<String>, out: &mut Vec<(Vec
 
 impl App {
     pub fn choose_markdown(&mut self) {
-        if let Some(files) = rfd::FileDialog::new().add_filter("Dokumente und Bilder", &crate::importer::EXTENSIONS).pick_files() {
+        if let Some(files) = crate::fd::FileDialog::new().add_filter("Dokumente und Bilder", &crate::importer::EXTENSIONS).pick_files() {
             self.import_markdown(&files);
         }
     }
 
     pub fn choose_markdown_folder(&mut self) {
-        let Some(dir) = rfd::FileDialog::new().pick_folder() else { return };
+        let Some(dir) = crate::fd::FileDialog::new().pick_folder() else { return };
         self.import_markdown_folder(&dir);
     }
 

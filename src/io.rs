@@ -312,7 +312,7 @@ impl App {
     }
 
     pub fn import_pdf(&mut self) {
-        if let Some(path) = rfd::FileDialog::new().add_filter("PDF", &["pdf"]).pick_file() {
+        if let Some(path) = crate::fd::FileDialog::new().add_filter("PDF", &["pdf"]).pick_file() {
             self.insert_pdf(&path);
         }
     }
@@ -352,7 +352,7 @@ impl App {
         });
         let Some(file) = file else { return };
         let ext = Path::new(&file).extension().and_then(|e| e.to_str()).unwrap_or("png").to_string();
-        if let Some(to) = rfd::FileDialog::new().set_file_name(format!("Bild.{ext}")).save_file() {
+        if let Some(to) = crate::fd::FileDialog::new().set_file_name(format!("Bild.{ext}")).save_file() {
             let data = crate::store::read_file(&self.data_dir.join("bilder").join(&file), self.keys.values());
             self.status = match data.ok_or_else(|| std::io::Error::other("Bild nicht lesbar")).and_then(|d| crate::store::write_atomic(&to, &d)) {
                 Ok(_) => format!("Gesichert: {}", to.display()),
@@ -419,7 +419,7 @@ impl App {
     pub fn export_pdf(&mut self) {
         let Some(title) = self.cur_page().map(crate::app::page_title) else { return };
         let name: String = crate::safety::portable_name(title.chars().filter(|c| !"\\/:*?\"<>|".contains(*c) && !c.is_control()).collect());
-        if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{name}.pdf")).add_filter("PDF", &["pdf"]).save_file() {
+        if let Some(path) = crate::fd::FileDialog::new().set_file_name(format!("{name}.pdf")).add_filter("PDF", &["pdf"]).save_file() {
             let done = self.page_pdf().map(|data| crate::store::write_atomic(&path, &data));
             self.status = match done {
                 Some(Ok(_)) => format!("Exportiert: {}", path.display()),

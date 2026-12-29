@@ -249,7 +249,7 @@ pub fn export_page(app: &mut App, kind: &str) {
         "md" => ("Markdown", page_markdown(&page)),
         "html" => ("Webseite", page_html(&page)),
         "docx" => {
-            if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{name}.docx")).add_filter("Word", &["docx"]).save_file() {
+            if let Some(path) = crate::fd::FileDialog::new().set_file_name(format!("{name}.docx")).add_filter("Word", &["docx"]).save_file() {
                 app.status = match crate::docx::page_docx(&page).and_then(|b| crate::store::write_atomic(&path, &b)) {
                     Ok(_) => format!("Exportiert: {}", path.display()),
                     Err(e) => format!("Export fehlgeschlagen: {e}"),
@@ -259,7 +259,7 @@ pub fn export_page(app: &mut App, kind: &str) {
         }
         _ => ("Text", page.all_text()),
     };
-    if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{name}.{kind}")).add_filter(filter, &[kind]).save_file() {
+    if let Some(path) = crate::fd::FileDialog::new().set_file_name(format!("{name}.{kind}")).add_filter(filter, &[kind]).save_file() {
         app.status = match crate::store::write_atomic(&path, text.as_bytes()) {
             Ok(_) => format!("Exportiert: {}", path.display()),
             Err(e) => format!("Export fehlgeschlagen: {e}"),
@@ -268,7 +268,7 @@ pub fn export_page(app: &mut App, kind: &str) {
 }
 
 pub fn backup(app: &mut App) {
-    if let Some(path) = rfd::FileDialog::new().set_file_name("notizbuch-sicherung.json").add_filter("Sicherung", &["json"]).save_file() {
+    if let Some(path) = crate::fd::FileDialog::new().set_file_name("notizbuch-sicherung.json").add_filter("Sicherung", &["json"]).save_file() {
         let json = serde_json::to_string_pretty(&crate::store::sealed_copy(&app.lib, &app.keys)).unwrap_or_default();
         app.status = match crate::store::write_atomic(&path, json.as_bytes()) {
             Ok(_) => "Sicherung gespeichert".into(),
@@ -279,7 +279,7 @@ pub fn backup(app: &mut App) {
 
 /// Reads a backup file and asks which notebooks should come back (dialog in `panels`).
 pub fn restore_backup(app: &mut App) {
-    let Some(path) = rfd::FileDialog::new().add_filter("Sicherung", &["json", "zip"]).pick_file() else { return };
+    let Some(path) = crate::fd::FileDialog::new().add_filter("Sicherung", &["json", "zip"]).pick_file() else { return };
     let Ok(data) = std::fs::read(&path) else {
         app.status = "Datei konnte nicht gelesen werden".into();
         return;

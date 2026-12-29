@@ -73,7 +73,10 @@ pub fn parse(text: &str) -> Vec<Vec<String>> {
 
 impl App {
     pub fn choose_csv(&mut self) {
-        if let Some(path) = rfd::FileDialog::new().add_filter("CSV", &["csv", "tsv", "txt"]).pick_file() {
+        if self.web {
+            self.web_cmd = Some(crate::commands::Cmd::ImportCsv);
+        }
+        if let Some(path) = crate::fd::FileDialog::new().add_filter("CSV", &["csv", "tsv", "txt"]).pick_file() {
             self.import_csv(&path);
         }
     }
