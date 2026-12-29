@@ -74,6 +74,8 @@ fn note(ui: &mut Ui, text: &str) {
 }
 
 fn contents(app: &mut App, ui: &mut Ui) {
+    // Beschriftungen sind keine Textfelder: kein Text-Cursor, kein versehentliches Markieren.
+    ui.style_mut().interaction.selectable_labels = false;
     ui.vertical_centered(|ui| {
         if let Some(i) = mac::segmented(ui, egui::Id::new("prefs_tabs"), &PAGES, app.prefs_tab, 28.0) {
             app.prefs_tab = i;
