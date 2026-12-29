@@ -284,6 +284,30 @@ mod imp {
         }
     }
 
+    static AWAKE: Mutex<usize> = Mutex::new(0);
+
+    /// Hält macOS davon ab, das Programm zu drosseln (App Nap), solange der Live-Webserver läuft: sonst bleiben
+    /// die Bilder für Browser stehen, sobald das Fenster verdeckt oder minimiert ist. Die Anzeige darf ausgehen.
+    pub fn keep_awake(on: bool) {
+        let mut cur = crate::safety::lock_ok(&AWAKE);
+        unsafe {
+            let info: *mut AnyObject = msg_send![class!(NSProcessInfo), processInfo];
+            if on && *cur == 0 {
+                // NSActivityUserInitiatedAllowingIdleSystemSleep
+                let token: *mut AnyObject = msg_send![info, beginActivityWithOptions: 0x00EF_FFFFu64, reason: &*NSString::from_str("Live-Webserver")];
+                if !token.is_null() {
+                    let _: *mut AnyObject = msg_send![token, retain];
+                    *cur = token as usize;
+                }
+            } else if !on && *cur != 0 {
+                let token = *cur as *mut AnyObject;
+                let _: () = msg_send![info, endActivity: token];
+                let _: () = msg_send![token, release];
+                *cur = 0;
+            }
+        }
+    }
+
     /// Shows or removes the icon in the menu bar with “Neue Notiz” and “Notizbuch öffnen”.
     pub fn set_status_item(on: bool) {
         let mut cur = crate::safety::lock_ok(&STATUS);
@@ -1141,6 +1165,7 @@ mod other {
         out
     }
     pub fn set_dock_items(_: Vec<(String, Cmd)>) {}
+    pub fn keep_awake(_: bool) {}
     pub fn set_status_item(_: bool) {}
     pub fn set_status_recent(_: Vec<(String, Cmd)>) {}
     pub fn web_view(_: u64, _: &str, _: [f32; 4], _: u8) {}

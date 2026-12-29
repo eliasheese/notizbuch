@@ -90,6 +90,8 @@ pub fn start(app: &App, ctx: &egui::Context, port: u16) -> Result<Box<Hub>, Stri
         max_clients: 8,
     });
     server::spawn(listener, shared.clone());
+    // Solange der Server läuft, soll macOS das Programm nicht drosseln (App Nap), auch wenn das Fenster verdeckt ist.
+    crate::macos::keep_awake(true);
     Ok(Box::new(Hub { shared, rx, sessions: vec![], addr, lan: w.lan, password: !w.pw_hash.is_empty(), started: (addr.port(), w.lan, w.pw_hash.clone()), page: None, rev: 0, host_seen_rev: 0, host_page: None, last_stamp: (0, 0), ctx: ctx.clone() }))
 }
 
@@ -117,6 +119,7 @@ impl Hub {
         self.sessions.clear();
         self.shared.tokens.lock().unwrap().revoke_all();
         let _ = std::fs::remove_dir_all(&self.shared.upload_dir);
+        crate::macos::keep_awake(false);
     }
 
     fn stamp(&self, host: &App) -> (u64, u64) {
